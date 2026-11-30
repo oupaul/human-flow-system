@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, Clock, FileSpreadsheet, Send, Trash2, Wand2 } from "lucide-react";
@@ -16,6 +16,9 @@ import CellDialog from "@/components/schedule/CellDialog";
 import { OFF_CLASS, OFF_SHORT, SHIFT_CLASSES } from "@/components/schedule/scheduleStyles";
 import SchedulePanel from "@/components/schedule/SchedulePanel";
 import ScheduleExcelDialog from "@/components/schedule/ScheduleExcelDialog";
+import ScheduleToolbar from "@/components/schedule/ScheduleToolbar";
+import { useScheduleEditor } from "@/hooks/useScheduleEditor";
+import { cellKey, countCells, emptyCounts } from "@/lib/scheduleEdit";
 import { useAuth } from "@/contexts/AuthContext";
 import { scheduleApi } from "@/services/scheduleApi";
 import { holidayApi } from "@/services/holidayApi";
@@ -67,16 +70,22 @@ const Schedule = () => {
   const [publishAck, setPublishAck] = useState(false);
   const [focusId, setFocusId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  // 只採用最後一次讀取的結果；silent＝不顯示「載入中」（儲存後更新警示用）
+  const requestRef = useRef(0);
+  const load = useCallback(async (silent?: boolean) => {
+    const request = ++requestRef.current;
     try {
-      setLoading(true);
-      setData(await scheduleApi.getMonth(month, department === "all" ? undefined : department));
+      if (silent !== true) setLoading(true);
+      const next = await scheduleApi.getMonth(month, department === "all" ? undefined : department);
+      if (request === requestRef.current) setData(next);
     } catch (error) {
       toast.error(t("common:common.loadFailed"), { description: error instanceof Error ? error.message : undefined });
     } finally {
-      setLoading(false);
+      if (request === requestRef.current) setLoading(false);
     }
   }, [month, department, t]);
+  const reloadQuietly = useCallback(() => { load(true); }, [load]);
+  const invalidateLoads = useCallback(() => { requestRef.current += 1; }, []);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { departmentApi.getDepartments().then((d) => setDepartments(d.map((x) => x.name))).catch(() => undefined); }, []);
@@ -135,15 +144,31 @@ const Schedule = () => {
     window.setTimeout(() => setFocusId((cur) => (cur === employeeId ? null : cur)), 3000);
   };
 
-  const apply = async (cell: CellInput) => {
-    try {
-      await scheduleApi.setCells([cell]);
-      setActive(null);
-      await load();
-    } catch (error) {
-      toast.error(t("common:common.saveFailed"), { description: error instanceof Error ? error.message : undefined });
-    }
+  const openCell = (ref: { employeeId: string; date: string }) =>
+    setActive({ ...ref, name: data?.employees.find((e) => e.employeeId === ref.employeeId)?.name ?? ref.employeeId });
+  const editor = useScheduleEditor({
+    data, setData, canEdit: canEdit && !loading, resetKey: `${month}|${department}`,
+    reload: reloadQuietly, invalidate: invalidateLoads, onOpenCell: openCell,
+  });
+  const apply = (cell: CellInput) => {
+    editor.commit([cell]);
+    setActive(null);
   };
+  const activeShifts = (data?.shiftTypes ?? []).filter((s) => s.active);
+  const counts = countCells(data?.rows ?? [], new Set(employees.map((e) => e.employeeId)));
+  // 表格右側的個人統計欄（固定在右邊）
+  const summaryColumns = [
+    { key: "shift", label: t("schedule:stats.shiftShort"), title: t("schedule:stats.shift"), right: "right-24" },
+    { key: "regular_off", label: OFF_SHORT.regular_off, title: t("schedule:off.regular_off"), right: "right-16" },
+    { key: "rest_day", label: OFF_SHORT.rest_day, title: t("schedule:off.rest_day"), right: "right-8" },
+    { key: "national_holiday", label: OFF_SHORT.national_holiday, title: t("schedule:off.national_holiday"), right: "right-0" },
+  ] as const;
+  const footerRows = [
+    { key: "working", label: t("schedule:stats.working"), value: (c: ReturnType<typeof emptyCounts>) => c.shift },
+    ...(activeShifts.length > 1 ? activeShifts.map((s) => ({ key: `shift-${s.id}`, label: `${s.label} ${s.name}`, value: (c: ReturnType<typeof emptyCounts>) => c.byShift[s.id] ?? 0 })) : []),
+    { key: "off", label: t("schedule:stats.off"), value: (c: ReturnType<typeof emptyCounts>) => c.regular_off + c.rest_day + c.national_holiday },
+  ];
+  const afterBulkChange = () => { editor.resetHistory(); load(); };
 
   const publish = async () => {
     try {
@@ -161,6 +186,7 @@ const Schedule = () => {
     try {
       const result = await scheduleApi.clearUnpublished(month, department === "all" ? undefined : department);
       toast.success(t("schedule:clear.done", { count: result.deleted }));
+      editor.resetHistory();
       setClearOpen(false);
       await load();
     } catch (error) {
@@ -222,8 +248,13 @@ const Schedule = () => {
 
       {!loading && data && <SchedulePanel issues={issues} employees={employees} onFocus={focusEmployee} />}
 
-      <div className="overflow-x-auto rounded-md border bg-white">
-        <table className="w-full border-collapse text-xs">
+      {canEdit && data && (
+        <ScheduleToolbar tool={editor.tool} tools={editor.tools} onSelect={editor.setTool} shiftTypes={data.shiftTypes} shiftIndex={shiftIndex}
+          canUndo={editor.canUndo} onUndo={editor.undo} unlockPast={editor.unlockPast} onUnlockPast={editor.setUnlockPast} saving={editor.saving} />
+      )}
+
+      <div className="overflow-x-auto rounded-md border bg-white" onPointerLeave={editor.leaveGrid}>
+        <table className={`w-full border-collapse text-xs ${canEdit ? "select-none" : ""}`}>
           <thead>
             <tr>
               <th className="sticky left-0 z-10 min-w-[150px] border-b bg-gray-50 px-2 py-2 text-left">{t("common:table.name")}</th>
@@ -233,13 +264,16 @@ const Schedule = () => {
                   <div className="text-[10px] text-muted-foreground">{t(`schedule:weekdays.${d.weekday === 0 ? 7 : d.weekday}`)}</div>
                 </th>
               ))}
+              {summaryColumns.map((c) => (
+                <th key={c.key} title={c.title} className={`sticky ${c.right} z-10 w-8 min-w-8 border-b border-l bg-gray-100 text-center font-medium`}>{c.label}</th>
+              ))}
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={days.length + 1} className="py-8 text-center">{t("common:common.loading")}</td></tr>
+              <tr><td colSpan={days.length + 5} className="py-8 text-center">{t("common:common.loading")}</td></tr>
             ) : employees.length === 0 ? (
-              <tr><td colSpan={days.length + 1} className="py-8 text-center text-muted-foreground">{t("schedule:page.empty")}</td></tr>
+              <tr><td colSpan={days.length + 5} className="py-8 text-center text-muted-foreground">{t("schedule:page.empty")}</td></tr>
             ) : employees.map((e) => (
               <tr key={e.employeeId} id={`sched-row-${e.employeeId}`} className={`border-b last:border-b-0 ${focusId === e.employeeId ? "bg-amber-50" : ""}`}>
                 <td className={`sticky left-0 z-10 whitespace-nowrap px-2 py-1 ${focusId === e.employeeId ? "bg-amber-50" : "bg-white"}`}>
@@ -253,8 +287,9 @@ const Schedule = () => {
                   )}
                 </td>
                 {days.map((d) => {
-                  const c = cellMap.get(`${e.employeeId}|${d.date}`);
-                  const flagged = cellIssues.get(`${e.employeeId}|${d.date}`);
+                  const key = cellKey({ employeeId: e.employeeId, date: d.date });
+                  const c = cellMap.get(key);
+                  const flagged = cellIssues.get(key);
                   const baseTitle = c ? (c.kind === "off" ? t(`schedule:off.${c.offType}`) : `${c.shiftName} ${c.startTime}~${c.endTime}`) : "";
                   const warnTitle = (flagged ?? []).map((i) => `⚠ ${t(`schedule:check.detail.${i.type}`, i.params)}`).join("\n");
                   const cls = c ? (c.kind === "off" ? OFF_CLASS[c.offType as OffType] : SHIFT_CLASSES[shiftIndex(c.shiftTypeId) % SHIFT_CLASSES.length]) : "";
@@ -263,9 +298,17 @@ const Schedule = () => {
                       <button
                         type="button"
                         disabled={!canEdit}
-                        onClick={() => setActive({ employeeId: e.employeeId, name: e.name, date: d.date })}
+                        {...editor.cellHandlers({ employeeId: e.employeeId, date: d.date })}
+                        aria-disabled={canEdit && editor.isLocked(d.date)}
                         title={[baseTitle, warnTitle].filter(Boolean).join("\n") || undefined}
-                        className={`relative h-7 w-8 rounded text-xs ${cls || "border border-dashed text-muted-foreground hover:bg-gray-50"} ${c && !c.published ? "ring-1 ring-amber-400" : ""} ${canEdit ? "" : "cursor-default"}`}
+                        className={[
+                          "relative h-7 w-8 rounded text-xs",
+                          cls || "border border-dashed text-muted-foreground hover:bg-gray-50",
+                          c && !c.published ? "ring-1 ring-amber-400" : "",
+                          !canEdit ? "cursor-default" : editor.isLocked(d.date) ? "cursor-not-allowed opacity-50" : editor.tool.type === "select" ? "cursor-pointer" : "cursor-crosshair",
+                          editor.stroke.has(key) || editor.drag?.over === key ? "!ring-2 !ring-blue-600" : "",
+                          editor.drag?.from === key && editor.drag.over && editor.drag.over !== key ? "outline-dashed outline-2 outline-blue-600" : "",
+                        ].join(" ")}
                       >
                         {cellLabel(c)}
                         {flagged && <span className="absolute right-0 top-0 h-2 w-2 rounded-full bg-red-500" />}
@@ -273,9 +316,23 @@ const Schedule = () => {
                     </td>
                   );
                 })}
+                {summaryColumns.map((col) => (
+                  <td key={col.key} className={`sticky ${col.right} z-10 border-l bg-gray-50 text-center tabular-nums`}>{counts.byEmployee.get(e.employeeId)?.[col.key] ?? 0}</td>
+                ))}
               </tr>
             ))}
           </tbody>
+          {!loading && employees.length > 0 && (
+            <tfoot>
+              {footerRows.map((row) => (
+                <tr key={row.key} className="border-t bg-gray-50">
+                  <th scope="row" className="sticky left-0 z-10 whitespace-nowrap bg-gray-50 px-2 py-1 text-left font-medium">{row.label}</th>
+                  {days.map((d) => <td key={d.date} className="py-1 text-center tabular-nums">{row.value(counts.byDate.get(d.date) ?? emptyCounts())}</td>)}
+                  <td colSpan={summaryColumns.length} className="sticky right-0 border-l bg-gray-50" />
+                </tr>
+              ))}
+            </tfoot>
+          )}
         </table>
       </div>
       <p className="text-xs text-muted-foreground">{t("schedule:page.draftHint")}</p>
@@ -289,9 +346,9 @@ const Schedule = () => {
         onClose={() => setActive(null)}
       />
 
-      <ShiftTypesDialog open={shiftOpen} onOpenChange={setShiftOpen} canEdit={canManageShifts} onChanged={load} />
-      <ScheduleExcelDialog open={excelOpen} onOpenChange={setExcelOpen} month={month} department={department} employees={employees} onDone={load} />
-      <QuickFillDialog open={fillOpen} onOpenChange={setFillOpen} month={month} employees={employees} shiftTypes={data?.shiftTypes ?? []} onDone={load} />
+      <ShiftTypesDialog open={shiftOpen} onOpenChange={setShiftOpen} canEdit={canManageShifts} onChanged={afterBulkChange} />
+      <ScheduleExcelDialog open={excelOpen} onOpenChange={setExcelOpen} month={month} department={department} employees={employees} onDone={afterBulkChange} />
+      <QuickFillDialog open={fillOpen} onOpenChange={setFillOpen} month={month} employees={employees} shiftTypes={data?.shiftTypes ?? []} onDone={afterBulkChange} />
 
       <AlertDialog open={publishOpen} onOpenChange={(o) => { setPublishOpen(o); if (!o) setPublishAck(false); }}>
         <AlertDialogContent>

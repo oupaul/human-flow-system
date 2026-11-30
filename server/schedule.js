@@ -156,21 +156,32 @@ export async function setCells(pool, actor, cells) {
   const unknown = [...new Set(normalized.map((c) => c.employeeId))].filter((id) => !known.has(id));
   if (unknown.length > 0) throw new ScheduleError(400, `找不到員工：${unknown.join('、')}`);
 
-  let changed = 0;
-  for (const c of normalized) {
-    if (c.clear) {
-      const [r] = await pool.execute('DELETE FROM work_schedules WHERE employeeId = ? AND date = ?', [c.employeeId, c.date]);
-      changed += r.affectedRows;
-    } else {
-      await pool.execute(
-        `INSERT INTO work_schedules (employeeId, date, kind, shiftTypeId, offType, updatedBy) VALUES (?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE kind = VALUES(kind), shiftTypeId = VALUES(shiftTypeId), offType = VALUES(offType), updatedBy = VALUES(updatedBy)`,
-        [c.employeeId, c.date, c.kind, c.shiftTypeId, c.offType, actor]
-      );
-      changed += 1;
+  // 一次拖曳或對調是一個整體：全部成功或全部不寫入
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    let changed = 0;
+    for (const c of normalized) {
+      if (c.clear) {
+        const [r] = await conn.execute('DELETE FROM work_schedules WHERE employeeId = ? AND date = ?', [c.employeeId, c.date]);
+        changed += r.affectedRows;
+      } else {
+        await conn.execute(
+          `INSERT INTO work_schedules (employeeId, date, kind, shiftTypeId, offType, updatedBy) VALUES (?, ?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE kind = VALUES(kind), shiftTypeId = VALUES(shiftTypeId), offType = VALUES(offType), updatedBy = VALUES(updatedBy)`,
+          [c.employeeId, c.date, c.kind, c.shiftTypeId, c.offType, actor]
+        );
+        changed += 1;
+      }
     }
+    await conn.commit();
+    return changed;
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    throw error;
+  } finally {
+    conn.release();
   }
-  return changed;
 }
 
 // 快速填入：把「員工 × 日期區間 × 星期」展開成儲存格清單（預覽與實際填入共用）

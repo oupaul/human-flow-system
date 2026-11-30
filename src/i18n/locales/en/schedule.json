@@ -11,7 +11,7 @@
     "legendHint": "Amber outline = unpublished draft; hover a cell for details",
     "empty": "No matching employees",
     "rotatingTag": "Shift",
-    "draftHint": "Click a cell to set that day's shift or day off. Weekends and calendar holidays are shaded. For shift schedules, rest days, mandatory days off and national holidays are all shifted — put them on the actual day off.",
+    "draftHint": "Click cells or use the brushes above. Weekends and calendar holidays are shaded. For shift workers, rest days, regular days off and national holidays move to the day actually taken. Totals count filled cells only. Changes to published cells are visible to employees immediately.",
     "excel": "Excel import/export",
     "clear": "Clear drafts",
     "ownDepartmentOnly": "Managers can only edit their own department"
@@ -226,5 +226,21 @@
     "scopeAll": "all departments",
     "confirm": "Clear",
     "done": "Cleared {{count}} draft cell(s)"
+  },
+  "editor": {
+    "select": "Select",
+    "clear": "Erase",
+    "undo": "Undo",
+    "saving": "Saving",
+    "unlockPast": "Unlock past dates",
+    "lockedHint": "Past dates are locked. Turn on \"Unlock past dates\" to edit them",
+    "selectHint": "Click a cell for options; drag one cell onto another to swap. Keys: numbers pick a brush, 0 erases, V or Esc returns to select, ⌘/Ctrl+Z undoes.",
+    "paintHint": "Click to fill a cell, or hold and sweep across cells; saved on release. Press V or Esc to return to select."
+  },
+  "stats": {
+    "shift": "Working days",
+    "shiftShort": "W",
+    "working": "Working",
+    "off": "Off"
   }
 }
