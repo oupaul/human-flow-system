@@ -2,10 +2,14 @@
 //   * 登入成功／失敗由登入端點明確記錄（見 logAudit）
 //   * 登入後所有「新增、修改、刪除」類的請求由 auditMiddleware 自動記錄（不用每個路由各自處理）
 //   * 少數敏感的查詢（薪資結算、薪資匯出、員工薪資）也會記錄
-//   * 只記錄「做了什麼」與對象編號，不記錄請求內容（密碼、薪資金額等敏感資料不會寫進紀錄）
+//   * 主要資料（員工、帳號、申請、假期額度、薪資紀錄、設定等）另記「修改前／修改後」的欄位值（見 auditChanges.js），
+//     其中包含個資與薪資；密碼與金鑰只記「已變更」。請求內容本身不記錄
 //   * 只能新增、不能修改；超過保留期限（預設 2 年）的紀錄每天自動清理
 //   * 寫入失敗不影響主要操作
 // 查詢與匯出只有 admin 可用。
+
+import { trackChanges, ENTITY_TYPES } from './auditChanges.js';
+import { translate, languageOf } from './i18n/translate.js';
 
 export const AUDIT_RETENTION_DAYS = Math.max(30, Number(process.env.AUDIT_RETENTION_DAYS) || 730);
 
@@ -148,19 +152,27 @@ export async function ensureAuditSchema(pool) {
       INDEX idx_audit_actor (actorUsername),
       INDEX idx_audit_category (category)
     )`);
+  // 第二階段：修改前後明細與歷程查詢
+  for (const column of ['entityType VARCHAR(40) NULL', 'entityId VARCHAR(100) NULL', 'employeeId VARCHAR(50) NULL', 'changes MEDIUMTEXT NULL']) {
+    await pool.execute(`ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS ${column}`);
+  }
+  await pool.execute('ALTER TABLE audit_logs ADD INDEX IF NOT EXISTS idx_audit_entity (entityType, entityId)');
+  await pool.execute('ALTER TABLE audit_logs ADD INDEX IF NOT EXISTS idx_audit_employee (employeeId)');
 }
 
 // 寫一筆紀錄；失敗只印出錯誤，不丟出
 export async function logAudit(pool, req, entry) {
   try {
     await pool.execute(
-      `INSERT INTO audit_logs (actorUsername, actorRole, category, action, summary, targetId, statusCode, success, ip, userAgent)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO audit_logs (actorUsername, actorRole, category, action, summary, targetId, statusCode, success, ip, userAgent,
+         entityType, entityId, employeeId, changes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         cut(entry.actorUsername ?? req.user?.username, 100), cut(entry.actorRole ?? req.user?.role, 20),
         CATEGORIES.includes(entry.category) ? entry.category : 'other', cut(entry.action, 150), cut(entry.summary, 500) ?? '',
         cut(entry.targetId, 100), entry.statusCode ?? null, entry.success !== false,
         cut(req.ip, 64), cut(req.headers?.['user-agent'], 255),
+        entry.entityType ?? null, cut(entry.entityId, 100), cut(entry.employeeId, 50), entry.changes ? JSON.stringify(entry.changes) : null,
       ]
     );
   } catch (error) {
@@ -170,8 +182,12 @@ export async function logAudit(pool, req, entry) {
 
 // 登入後的 api 路由自動記錄。放在驗證之後（才知道是誰）、路由之前
 export function auditMiddleware(pool) {
-  return (req, res, next) => {
-    res.on('finish', () => {
+  return async (req, res, next) => {
+    const track = await trackChanges(pool, req, res).catch((error) => {
+      console.error('追蹤資料變更失敗：', error.message);
+      return null;
+    });
+    res.on('finish', async () => {
       const routePath = req.route?.path;
       if (typeof routePath !== 'string') return;
       const key = `${req.method} ${routePath}`;
@@ -191,7 +207,8 @@ export function auditMiddleware(pool) {
       if (typeof body.department === 'string' && body.department) extras.push(`部門 ${body.department}`);
       const ok = res.statusCode < 400;
       const summary = [label, targetId, extras.length ? `（${extras.join('，')}）` : '', ok ? '' : `失敗（${res.statusCode}）`].filter(Boolean).join(' ');
-      logAudit(pool, req, { category, action: key, summary, targetId, statusCode: res.statusCode, success: ok });
+      const detail = track ? await track(ok).catch((error) => { console.error('整理變更明細失敗：', error.message); return null; }) : null;
+      logAudit(pool, req, { category, action: key, summary, targetId, statusCode: res.statusCode, success: ok, ...detail });
     });
     next();
   };
@@ -221,6 +238,12 @@ function buildFilter(query) {
   const category = String(query.category || '');
   if (CATEGORIES.includes(category)) { where.push('category = ?'); params.push(category); }
   if (query.success === 'true' || query.success === 'false') { where.push('success = ?'); params.push(query.success === 'true'); }
+  if (ENTITY_TYPES.includes(query.entityType) && query.entityId) {
+    where.push('entityType = ? AND entityId = ?');
+    params.push(String(query.entityType), String(query.entityId));
+  }
+  const employeeId = String(query.employeeId || '').trim();
+  if (employeeId) { where.push('employeeId = ?'); params.push(employeeId); }
   const q = String(query.q || '').trim();
   if (q) { where.push('(summary LIKE ? OR targetId LIKE ? OR ip LIKE ?)'); params.push(like(q), like(q), like(q)); }
   return { clause: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
@@ -230,6 +253,23 @@ const csvCell = (v) => {
   let s = v == null ? '' : String(v);
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // 避免用 Excel 開啟時被當成公式
   return `"${s.replace(/"/g, '""')}"`;
+};
+
+// 紀錄以中文儲存，顯示時依畫面語言翻譯：說明＝「動作名稱 對象 （附註） 失敗（代碼）」
+function summaryFor(row, lang) {
+  if (lang === 'zh-TW') return row.summary;
+  const label = CATALOG[row.action]?.[1];
+  if (!label || !row.summary.startsWith(label)) return translate(row.summary, lang);
+  const rest = row.summary.slice(label.length)
+    .replace(/失敗（(\d+)）/, lang === 'ja' ? '失敗（$1）' : 'failed ($1)')
+    .replace(/(\d+) 人/, lang === 'ja' ? '$1 人' : '$1 people')
+    .replace(/部門 /, lang === 'ja' ? '部門 ' : 'department ')
+    .replace(/\s*（/g, ' (').replace(/）/g, ')').replace(/，/g, ', ');
+  return translate(label, lang) + rest;
+}
+
+const parseChanges = (raw) => {
+  try { return raw ? JSON.parse(raw) : null; } catch { return null; }
 };
 
 export function registerAuditRoutes(api, { pool, requireRole }) {
@@ -242,10 +282,12 @@ export function registerAuditRoutes(api, { pool, requireRole }) {
       const { clause, params } = buildFilter(req.query);
       const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM audit_logs ${clause}`, params);
       const [rows] = await pool.query(
-        `SELECT id, created_at AS createdAt, actorUsername, actorRole, category, action, summary, targetId, statusCode, success, ip
+        `SELECT id, created_at AS createdAt, actorUsername, actorRole, category, action, summary, targetId, statusCode, success, ip,
+           entityType, entityId, employeeId, changes
          FROM audit_logs ${clause} ORDER BY id DESC LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`, params
       );
-      res.json({ rows, total, page, pageSize, retentionDays: AUDIT_RETENTION_DAYS });
+      const lang = languageOf(req);
+      res.json({ rows: rows.map((r) => ({ ...r, summary: summaryFor(r, lang), changes: parseChanges(r.changes) })), total, page, pageSize, retentionDays: AUDIT_RETENTION_DAYS });
     } catch (error) {
       console.error('Error fetching audit logs:', error);
       res.status(500).json({ error: '獲取系統操作紀錄失敗', detail: error.message });
@@ -256,11 +298,13 @@ export function registerAuditRoutes(api, { pool, requireRole }) {
     try {
       const { clause, params } = buildFilter(req.query);
       const [rows] = await pool.query(
-        `SELECT created_at AS createdAt, actorUsername, actorRole, category, summary, targetId, statusCode, success, ip
+        `SELECT created_at AS createdAt, actorUsername, actorRole, category, summary, targetId, statusCode, success, ip, changes
          FROM audit_logs ${clause} ORDER BY id DESC LIMIT 20000`, params
       );
-      const header = ['時間', '操作者', '角色', '分類', '說明', '對象', '狀態碼', '結果', 'IP'];
-      const lines = [header, ...rows.map((r) => [r.createdAt, r.actorUsername, r.actorRole, r.category, r.summary, r.targetId, r.statusCode, r.success ? '成功' : '失敗', r.ip])]
+      const header = ['時間', '操作者', '角色', '分類', '說明', '對象', '狀態碼', '結果', 'IP', '變更內容'];
+      const describe = (changes) => (parseChanges(changes) ?? [])
+        .map((c) => (c.secret ? `${c.field}：已變更` : `${c.field}：${c.before ?? '（空白）'} → ${c.after ?? '（空白）'}`)).join('；');
+      const lines = [header, ...rows.map((r) => [r.createdAt, r.actorUsername, r.actorRole, r.category, r.summary, r.targetId, r.statusCode, r.success ? '成功' : '失敗', r.ip, describe(r.changes)])]
         .map((r) => r.map(csvCell).join(','));
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="audit-logs.csv"');

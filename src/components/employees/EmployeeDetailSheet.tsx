@@ -15,6 +15,7 @@ import { Wallet } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { canViewSalary } from "@/services/authApi";
 import CompensationDialog from "@/components/employees/CompensationDialog";
+import HistoryLink from "@/components/audit/HistoryLink";
 
 interface EmployeeDetailSheetProps {
   open: boolean;
@@ -143,6 +144,12 @@ const EmployeeDetailSheet = ({
                 <Button variant="outline" onClick={() => setCompensationFor(employee.employeeId)}>
                   <Wallet className="mr-2 h-4 w-4" /> {t("employees:compensation.manageButton")}
                 </Button>
+              </div>
+            )}
+
+            {user?.role === "admin" && (
+              <div>
+                <HistoryLink employeeId={employee.employeeId} label />
               </div>
             )}
 

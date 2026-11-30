@@ -1,6 +1,10 @@
 // 不需要資料庫的規則測試
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { translate, translateBody } from '../i18n/translate.js';
 import { beginLoginAttempt, loginSucceeded } from '../loginGuard.js';
 import { reviewBlock } from '../accessControl.js';
 import { randomPassword } from '../passwords.js';
@@ -64,4 +68,43 @@ test('SMB 設定：擋下可能被當成指令的字元', () => {
   for (const bad of [{ smbHost: '-L' }, { smbHost: 'a b' }, { smbShare: 'a;b' }, { smbFolder: '../x' }, { smbFolder: 'a"; !id' }, { smbUsername: 'a\nb' }]) {
     assert.throws(() => normalizeSmbConfig(bad), JSON.stringify(bad));
   }
+});
+
+// ---- 後端訊息多語系 --------------------------------------------------------------------
+const serverDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const HAN = /[一-鿿]/;
+
+// 從原始碼找出「會回給畫面」的訊息：error/message 欄位、各種 Error 類別、錯誤處理的預設訊息
+function apiMessages() {
+  const found = new Map();
+  const re = /(?:\berror:\s*|\bmessage:\s*|new [A-Za-z]*Error\(\s*(?:\d+,\s*|'[A-Za-z_]+',\s*)?(?:'[A-Za-z_]+',\s*)?|\bbad\(|handle[A-Za-z]*Error\(res, error, |\bfail\(res, error, )(['`])((?:\\.|(?!\1).)*)\1/g;
+  for (const file of fs.readdirSync(serverDir).filter((f) => f.endsWith('.js') && !/^(seed|auto-seed|migrate|fix-)/.test(f))) {
+    for (const line of fs.readFileSync(path.join(serverDir, file), 'utf8').split('\n')) {
+      if (/console\.|^\s*\/\//.test(line)) continue;
+      for (const m of line.matchAll(re)) if (HAN.test(m[2])) found.set(m[2], file);
+    }
+  }
+  return found;
+}
+
+test('每則 API 訊息都有英文與日文對照', () => {
+  const missing = [];
+  for (const [raw, file] of apiMessages()) {
+    if (raw.includes('${') && /\$\{[^}]*(`|$)/.test(raw)) continue; // 巢狀樣板無法由原始碼還原
+    const sample = raw.replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, '7').replace(/\\n/g, '\n').replace(/\\\\/g, '\\');
+    for (const lang of ['en', 'ja']) {
+      if (translate(sample, lang) === sample) missing.push(`${file}\t${lang}\t${raw}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test('翻譯：帶值、清單與未知訊息', () => {
+  assert.equal(translate('補休餘額不足，目前可用 3 小時', 'en'), 'Not enough comp time; 3 hours available');
+  assert.equal(translate('王小明（A01）已有請假申請 2 筆、打卡紀錄 5 筆，無法刪除，以免歷史資料失去對象。請改用「離職」處理。', 'en'),
+    '王小明 (A01) already has 2 × leave requests, 5 × punch records and cannot be deleted. Use "terminate" instead.');
+  assert.equal(translate('沒有對照的訊息', 'en'), '沒有對照的訊息');
+  assert.equal(translate('權限不足', 'zh-TW'), '權限不足');
+  assert.deepEqual(translateBody({ error: '權限不足', reason: '權限不足', failed: [{ error: '找不到帳號' }] }, 'en'),
+    { error: 'Insufficient permission', reason: '權限不足', failed: [{ error: 'Account not found' }] });
 });

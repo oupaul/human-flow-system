@@ -1,5 +1,6 @@
 
 import ReviewBlockNote from "@/components/ReviewBlockNote";
+import HistoryLink from "@/components/audit/HistoryLink";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -707,6 +708,7 @@ const LeaveManagement = () => {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex gap-2 justify-end">
+                            <HistoryLink entityType="leave_application" entityId={application.id} />
                             {application.status === 'pending' && application.reviewable === false && <ReviewBlockNote code={application.reviewBlock} />}
                             {application.status === 'pending' && application.reviewable !== false && (
                               <>
@@ -876,6 +878,7 @@ const LeaveManagement = () => {
                           )}
                         </TableCell>
                         <TableCell className="text-right">
+                          <HistoryLink entityType="overtime_application" entityId={application.id} />
                           {application.status === 'pending' && application.reviewable === false && <ReviewBlockNote code={application.reviewBlock} />}
                           {application.status === 'pending' && application.reviewable !== false && (
                             <div className="flex gap-2 justify-end">

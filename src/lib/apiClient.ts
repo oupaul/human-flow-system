@@ -1,3 +1,4 @@
+import i18n from "@/i18n/config";
 const API_BASE_URL = "/api";
 const TOKEN_KEY = "hrms_token";
 
@@ -59,6 +60,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(needsDeviceId(path) ? { "X-Device-Id": getDeviceId() } : {}),
       ...(isSelfView() ? { "X-Self-View": "1" } : {}),
+      "X-Lang": i18n.resolvedLanguage || "zh-TW",
       ...options.headers,
     },
   });
@@ -70,7 +72,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     if (window.location.pathname !== "/login") {
       window.location.href = "/login";
     }
-    throw new ApiError(401, "登入已過期，請重新登入");
+    throw new ApiError(401, i18n.t("toast:sessionExpired"));
   }
 
   if (!response.ok) {
@@ -100,7 +102,7 @@ function formatApiErrorMessage(errorBody: { error?: string; detail?: string } | 
 export async function apiFetchBlob(path: string): Promise<Blob> {
   const token = getToken();
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "X-Lang": i18n.resolvedLanguage || "zh-TW" },
   });
 
   if (!response.ok) {

@@ -1,3 +1,4 @@
+import i18n from "@/i18n/config";
 
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
@@ -25,8 +26,8 @@ export const useEmployees = () => {
       setEmployees(data);
     } catch (error) {
       console.error('Failed to load employees:', error);
-      toast.error("載入員工資料失敗", {
-        description: "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:employeesLoadFailed"), {
+        description: i18n.t("toast:networkHint"),
       });
     } finally {
       setLoading(false);
@@ -40,24 +41,24 @@ export const useEmployees = () => {
       // 檢查必填欄位
       if (!employeeData.name || !employeeData.employeeId || !employeeData.department || 
           !employeeData.position || !employeeData.email || !employeeData.joinDate) {
-        toast.error("新增失敗", {
-          description: "請填寫所有必填欄位（姓名、員工編號、部門、職位、電子郵件、到職日期）",
+        toast.error(i18n.t("toast:addFailed"), {
+          description: i18n.t("toast:requiredFields"),
         });
         return;
       }
 
       const result = await employeeApi.createEmployee(employeeData);
       await loadEmployees(); // 重新載入資料
-      toast.success("新增成功，已自動建立登入帳號", {
-        description: `員工 ${employeeData.name} (${employeeData.employeeId}) 已新增。`,
+      toast.success(i18n.t("toast:employeeAdded"), {
+        description: i18n.t("toast:employeeAddedDetail", { name: employeeData.name, id: employeeData.employeeId }),
       });
       if (result.temporaryPassword) {
         setCredentials([{ employeeId: employeeData.employeeId, name: employeeData.name, username: employeeData.email, password: result.temporaryPassword }]);
       }
     } catch (error) {
       console.error('Failed to create employee:', error);
-      toast.error("員工新增失敗", {
-        description: error instanceof Error ? error.message : "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:employeeAddFailed"), {
+        description: error instanceof Error ? error.message : i18n.t("toast:networkHint"),
       });
     }
   };
@@ -66,13 +67,13 @@ export const useEmployees = () => {
     try {
       await employeeApi.updateEmployee(employeeData.id, employeeData);
       await loadEmployees(); // 重新載入資料
-      toast.success("更新成功", {
-        description: `員工 ${employeeData.name} (${employeeData.employeeId}) 的資料已更新。`,
+      toast.success(i18n.t("toast:updated"), {
+        description: i18n.t("toast:employeeUpdatedDetail", { name: employeeData.name, id: employeeData.employeeId }),
       });
     } catch (error) {
       console.error('Failed to update employee:', error);
-      toast.error("員工更新失敗", {
-        description: error instanceof Error ? error.message : "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:employeeUpdateFailed"), {
+        description: error instanceof Error ? error.message : i18n.t("toast:networkHint"),
       });
     }
   };
@@ -84,13 +85,13 @@ export const useEmployees = () => {
     try {
       await employeeApi.deleteEmployee(employeeId);
       await loadEmployees(); // 重新載入資料
-      toast.success("刪除成功", {
-        description: `員工 ${employee.name} (${employee.employeeId}) 已被刪除。`,
+      toast.success(i18n.t("toast:deleted"), {
+        description: i18n.t("toast:employeeDeletedDetail", { name: employee.name, id: employee.employeeId }),
       });
     } catch (error) {
       console.error('Failed to delete employee:', error);
-      toast.error("員工刪除失敗", {
-        description: error instanceof ApiError ? error.message : "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:employeeDeleteFailed"), {
+        description: error instanceof ApiError ? error.message : i18n.t("toast:networkHint"),
         duration: 12000,
       });
     }
@@ -103,13 +104,13 @@ export const useEmployees = () => {
     try {
       await employeeApi.terminateEmployee(employeeId, terminationData);
       await loadEmployees(); // 重新載入資料
-      toast.success("狀態更新成功", {
-        description: `員工 ${employee.name} (${employee.employeeId}) 已標記為離職。`,
+      toast.success(i18n.t("toast:statusUpdated"), {
+        description: i18n.t("toast:employeeTerminatedDetail", { name: employee.name, id: employee.employeeId }),
       });
     } catch (error) {
       console.error('Failed to terminate employee:', error);
-      toast.error("員工狀態更新失敗", {
-        description: error instanceof Error ? error.message : "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:employeeStatusFailed"), {
+        description: error instanceof Error ? error.message : i18n.t("toast:networkHint"),
       });
     }
   };
@@ -123,8 +124,8 @@ export const useEmployees = () => {
       setCredentials([{ employeeId: employee.employeeId, name: employee.name, username: result.username, password: result.temporaryPassword }]);
     } catch (error) {
       console.error('Failed to reset employee password:', error);
-      toast.error("重設密碼失敗", {
-        description: error instanceof Error ? error.message : "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:resetFailed"), {
+        description: error instanceof Error ? error.message : i18n.t("toast:networkHint"),
       });
     }
   };
@@ -135,21 +136,21 @@ export const useEmployees = () => {
       await loadEmployees();
       setCredentials(result.credentials ?? []);
       if (result.failed.length === 0) {
-        toast.success("批次匯入完成", {
-          description: `已成功新增 ${result.created} 位員工，皆已自動建立登入帳號。臨時密碼請在清單中複製或下載。`,
+        toast.success(i18n.t("toast:importDone"), {
+          description: i18n.t("toast:importDoneDetail", { count: result.created }),
           duration: 15000,
         });
       } else {
-        toast.warning("批次匯入部分完成", {
-          description: `成功 ${result.created} 筆，失敗 ${result.failed.length} 筆，詳見結果列表。`,
+        toast.warning(i18n.t("toast:importPartial"), {
+          description: i18n.t("toast:importPartialDetail", { created: result.created, failed: result.failed.length }),
           duration: 15000,
         });
       }
       return result;
     } catch (error) {
       console.error('Failed to import employees:', error);
-      toast.error("批次匯入失敗", {
-        description: error instanceof Error ? error.message : "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:importFailed"), {
+        description: error instanceof Error ? error.message : i18n.t("toast:networkHint"),
       });
       return null;
     }

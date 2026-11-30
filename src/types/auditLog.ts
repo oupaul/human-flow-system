@@ -13,6 +13,17 @@ export interface AuditLog {
   statusCode: number | null;
   success: boolean;
   ip: string | null;
+  entityType: string | null;
+  entityId: string | null;
+  employeeId: string | null;
+  changes: AuditChange[] | null;
+}
+
+export interface AuditChange {
+  field: string;
+  before?: string | null;
+  after?: string | null;
+  secret?: boolean;
 }
 
 export interface AuditFilter {
@@ -22,4 +33,7 @@ export interface AuditFilter {
   category?: string;
   success?: string;
   q?: string;
+  entityType?: string;
+  entityId?: string;
+  employeeId?: string;
 }

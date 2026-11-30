@@ -1,3 +1,4 @@
+import i18n from "@/i18n/config";
 
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
@@ -33,8 +34,8 @@ export const useLeaveManagement = (year?: number) => {
       setLeaveBalances(balances);
     } catch (error) {
       console.error('Failed to load leave data:', error);
-      toast.error("載入假別資料失敗", {
-        description: "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:leaveLoadFailed"), {
+        description: i18n.t("toast:networkHint"),
       });
     } finally {
       setLoading(false);
@@ -49,19 +50,19 @@ export const useLeaveManagement = (year?: number) => {
           await leaveApi.uploadLeaveAttachment(created.id, attachment);
         } catch (uploadError) {
           console.error('Failed to upload leave attachment:', uploadError);
-          toast.error("證明文件上傳失敗", {
-            description: "請假申請已送出，但附件上傳失敗，請稍後重新上傳。",
+          toast.error(i18n.t("toast:attachmentFailed"), {
+            description: i18n.t("toast:attachmentFailedDetail"),
           });
         }
       }
       await loadAllData();
-      toast.success("請假申請成功", {
-        description: "您的請假申請已提交，等待主管審核。",
+      toast.success(i18n.t("toast:leaveSubmitted"), {
+        description: i18n.t("toast:leaveSubmittedDetail"),
       });
     } catch (error) {
       console.error('Failed to create leave application:', error);
-      toast.error("請假申請失敗", {
-        description: "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:leaveSubmitFailed"), {
+        description: i18n.t("toast:networkHint"),
       });
     }
   };
@@ -70,13 +71,13 @@ export const useLeaveManagement = (year?: number) => {
     try {
       await leaveApi.updateLeaveApplicationStatus(id, status, approver, days, reviewNote);
       await loadAllData();
-      toast.success("審核狀態已更新", {
-        description: `請假申請已${status === 'approved' ? '核准' : '拒絕'}。`,
+      toast.success(i18n.t("toast:reviewUpdated"), {
+        description: i18n.t(status === "approved" ? "toast:leaveApproved" : "toast:leaveRejected"),
       });
     } catch (error) {
       console.error('Failed to update application status:', error);
-      toast.error("審核狀態更新失敗", {
-        description: error instanceof Error ? error.message : "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:reviewFailed"), {
+        description: error instanceof Error ? error.message : i18n.t("toast:networkHint"),
       });
     }
   };
@@ -85,13 +86,13 @@ export const useLeaveManagement = (year?: number) => {
     try {
       const result = await leaveApi.recalculateAnnualLeave();
       await loadAllData();
-      toast.success("特休天數已重新計算", {
-        description: `已更新 ${result.updated} 位員工的特休餘額。`,
+      toast.success(i18n.t("toast:recalculated"), {
+        description: i18n.t("toast:recalculatedDetail", { count: result.updated }),
       });
     } catch (error) {
       console.error('Failed to recalculate annual leave:', error);
-      toast.error("重新計算特休天數失敗", {
-        description: "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:recalculateFailed"), {
+        description: i18n.t("toast:networkHint"),
       });
     }
   };
@@ -115,11 +116,11 @@ export const useLeaveManagement = (year?: number) => {
         sickLeaveUsed: updates.sickLeaveUsed,
       });
       await loadAllData();
-      toast.success("假別餘額已調整");
+      toast.success(i18n.t("toast:balanceAdjusted"));
     } catch (error) {
       console.error('Failed to adjust leave balance:', error);
-      toast.error("調整假別餘額失敗", {
-        description: error instanceof Error ? error.message : "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:balanceAdjustFailed"), {
+        description: error instanceof Error ? error.message : i18n.t("toast:networkHint"),
       });
     }
   };

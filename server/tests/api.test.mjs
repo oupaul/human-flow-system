@@ -205,3 +205,45 @@ test('備份設定：不回傳密碼、換主機需重輸密碼', async () => {
   await expectStatus(as('admin', 'PUT', '/settings/backup', { ...config, smbHost: 'other', smbPassword: '' }), 400);
   await expectStatus(as('hr', 'GET', '/settings/backup'), 403);
 });
+
+test('操作紀錄：修改前後明細、歷程查詢、密碼不入紀錄', async () => {
+  const body = { name: '稽核人', employeeId: 'T77', department: 'TA', position: '助理', email: 't77@test.invalid', phone: '', joinDate: '2027-01-01' };
+  const created = await expectStatus(as('admin', 'POST', '/employees', body), 200);
+  await expectStatus(as('admin', 'PUT', `/employees/${created.id}`, { ...body, position: '專員', active: true }), 200);
+  await expectStatus(as('admin', 'POST', `/employees/${created.id}/reset-password`), 200);
+  const leave = await applyLeave('a', '2027-06-01');
+  await expectStatus(review('mgr', leave, 'approved'), 200);
+  await expectStatus(as('admin', 'PUT', '/settings/notifications', { channel: 'none', notifyIndividuals: true, smtpHost: '127.0.0.1', smtpPort: 2525, smtpFrom: 'hr@test.invalid', smtpAuthMethod: 'basic', smtpPassword: 'top-secret-value' }), 200);
+  await sleep(500);
+  mails.length = 0;
+
+  const history = (await expectStatus(as('admin', 'GET', '/audit-logs?employeeId=T77'), 200)).rows;
+  const field = (row, name) => row.changes?.find((c) => c.field === name);
+  const createRow = history.find((r) => r.action === 'POST /employees');
+  assert.equal(field(createRow, 'position').after, '助理');
+  const updateRow = history.find((r) => r.action === 'PUT /employees/:id');
+  assert.deepEqual(field(updateRow, 'position'), { field: 'position', before: '助理', after: '專員' });
+  assert.equal(updateRow.changes.length, 1, JSON.stringify(updateRow.changes));
+  assert.ok(history.some((r) => r.action === 'POST /employees/:id/reset-password'));
+
+  const leaveRows = (await expectStatus(as('admin', 'GET', `/audit-logs?entityType=leave_application&entityId=${leave}`), 200)).rows;
+  assert.equal(leaveRows.length, 2);
+  assert.deepEqual(field(leaveRows[0], 'status'), { field: 'status', before: 'pending', after: 'approved' });
+  assert.equal(leaveRows[0].employeeId, who.a.eid);
+
+  const all = JSON.stringify((await expectStatus(as('admin', 'GET', '/audit-logs?pageSize=200'), 200)).rows);
+  assert.ok(!all.includes('top-secret-value') && !all.includes('$2a$'), '密碼或雜湊出現在紀錄裡');
+  assert.ok(all.includes('"secret":true'));
+  await expectStatus(as('hr', 'GET', '/audit-logs?employeeId=T77'), 403);
+});
+
+test('API 訊息依畫面語言回傳', async () => {
+  const lang = (l) => ({ 'X-Lang': l });
+  const en = await call(null, 'POST', '/auth/login', { username: 'nobody@test.invalid', password: 'x' }, lang('en'));
+  assert.equal(en.d.error, 'Incorrect username or password');
+  const ja = await as('mgr', 'POST', '/departments', { name: 'z', leadName: 'z' }, lang('ja'));
+  assert.equal(ja.d.error, '全社レベルの操作のため、マネージャー権限では実行できません');
+  assert.equal((await as('mgr', 'POST', '/departments', { name: 'z', leadName: 'z' })).d.error, '這是全公司層級的操作，主管權限不足');
+  const logs = await expectStatus(as('admin', 'GET', '/audit-logs?employeeId=T77', undefined, lang('en')), 200);
+  assert.ok(logs.rows.some((r) => r.summary.startsWith('Edit employee')), JSON.stringify(logs.rows.map((r) => r.summary)));
+});

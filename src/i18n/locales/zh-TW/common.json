@@ -94,7 +94,8 @@
     "saveSuccess": "儲存成功",
     "saveFailed": "儲存失敗",
     "deleteSuccess": "刪除成功",
-    "deleteFailed": "刪除失敗"
+    "deleteFailed": "刪除失敗",
+    "all": "全部"
   },
   "language": {
     "label": "語言",

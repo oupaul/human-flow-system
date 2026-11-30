@@ -42,6 +42,7 @@ import { getPunchStats } from './punchStats.js';
 import { getAccountState, registerAccountRoutes } from './accounts.js';
 import { ensureBackupSchema, registerBackupRoutes } from './backupSettings.js';
 import { randomPassword } from './passwords.js';
+import { i18nMiddleware } from './i18n/translate.js';
 import { beginLoginAttempt, loginSucceeded } from './loginGuard.js';
 import {
   AccessError, ensureApprovalSchema, getScope, assertCanReview, annotateReviewable, assertInScope, assertCanAdjust,
@@ -79,6 +80,7 @@ app.use(cors({
   credentials: true,
 }));
 app.use(express.json());
+app.use(i18nMiddleware); // 依畫面語言翻譯系統訊息
 
 // 資料庫連接配置
 const pool = mysql.createPool({

@@ -92,7 +92,7 @@ const EmployeeFilters = ({
                 <SelectContent>
                   {statusOptions.map((status) => (
                     <SelectItem key={status.value} value={status.value}>
-                      {status.label}
+                      {status.value === "all" ? t("common:common.all", { defaultValue: status.label }) : t(`employees:status.${status.value}`)}
                     </SelectItem>
                   ))}
                 </SelectContent>

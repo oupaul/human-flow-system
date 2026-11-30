@@ -1,3 +1,4 @@
+import i18n from "@/i18n/config";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { PendingCompTimeSettlement } from "@/types/compTime";
@@ -18,8 +19,8 @@ export const useCompTimeSettlements = () => {
       setPendingSettlements(data);
     } catch (error) {
       console.error("Failed to load pending comp time settlements:", error);
-      toast.error("載入待結算補休清單失敗", {
-        description: "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:compPendingLoadFailed"), {
+        description: i18n.t("toast:networkHint"),
       });
     } finally {
       setLoading(false);
@@ -30,14 +31,14 @@ export const useCompTimeSettlements = () => {
     try {
       const result = await compTimeApi.settleGrant(id);
       await loadPendingSettlements();
-      toast.success("結算完成", {
-        description: `折算 ${result.cashOutHours} 小時${result.cashOutAmount != null ? `，折算金額 NT$${result.cashOutAmount.toLocaleString()}` : ""}。${result.warning ? ` ${result.warning}` : ""}`,
+      toast.success(i18n.t("toast:settled"), {
+        description: `${i18n.t("toast:compSettledDetail", { hours: result.cashOutHours })}${result.cashOutAmount != null ? i18n.t("toast:compSettledAmount", { amount: result.cashOutAmount.toLocaleString() }) : ""}${result.warning ? ` ${result.warning}` : ""}`,
         duration: 15000,
       });
     } catch (error) {
       console.error("Failed to settle comp time grant:", error);
-      toast.error("結算失敗", {
-        description: error instanceof Error ? error.message : "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:settleFailed"), {
+        description: error instanceof Error ? error.message : i18n.t("toast:networkHint"),
       });
     }
   };

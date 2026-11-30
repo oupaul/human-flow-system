@@ -94,7 +94,8 @@
     "saveSuccess": "保存しました",
     "saveFailed": "保存に失敗しました",
     "deleteSuccess": "削除しました",
-    "deleteFailed": "削除に失敗しました"
+    "deleteFailed": "削除に失敗しました",
+    "all": "すべて"
   },
   "language": {
     "label": "言語",

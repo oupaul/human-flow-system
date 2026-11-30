@@ -1,3 +1,4 @@
+import i18n from "@/i18n/config";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { OvertimeApplication, OvertimeApplicationFormData } from "@/types/overtime";
@@ -20,8 +21,8 @@ export const useOvertimeApplications = (year?: number) => {
       setOvertimeApplications(data);
     } catch (error) {
       console.error("Failed to load overtime applications:", error);
-      toast.error("載入加班申請失敗", {
-        description: "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:overtimeLoadFailed"), {
+        description: i18n.t("toast:networkHint"),
       });
     } finally {
       setLoading(false);
@@ -32,13 +33,13 @@ export const useOvertimeApplications = (year?: number) => {
     try {
       await overtimeApi.createOvertimeApplication(data);
       await loadOvertimeApplications();
-      toast.success("加班申請已提交", {
-        description: "您的加班申請已送出，等待主管審核。",
+      toast.success(i18n.t("toast:overtimeSubmitted"), {
+        description: i18n.t("toast:overtimeSubmittedDetail"),
       });
     } catch (error) {
       console.error("Failed to create overtime application:", error);
-      toast.error("加班申請失敗", {
-        description: error instanceof Error ? error.message : "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:overtimeSubmitFailed"), {
+        description: error instanceof Error ? error.message : i18n.t("toast:networkHint"),
       });
     }
   };
@@ -47,13 +48,13 @@ export const useOvertimeApplications = (year?: number) => {
     try {
       await overtimeApi.updateOvertimeApplicationStatus(id, status, approver, reviewNote);
       await loadOvertimeApplications();
-      toast.success("審核狀態已更新", {
-        description: `加班申請已${status === "approved" ? "核准" : "拒絕"}。`,
+      toast.success(i18n.t("toast:reviewUpdated"), {
+        description: i18n.t(status === "approved" ? "toast:overtimeApproved" : "toast:overtimeRejected"),
       });
     } catch (error) {
       console.error("Failed to update overtime status:", error);
-      toast.error("審核狀態更新失敗", {
-        description: error instanceof Error ? error.message : "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:reviewFailed"), {
+        description: error instanceof Error ? error.message : i18n.t("toast:networkHint"),
       });
     }
   };

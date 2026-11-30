@@ -1,3 +1,4 @@
+import i18n from "@/i18n/config";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { CompTimeGrant } from "@/types/compTime";
@@ -19,8 +20,8 @@ export const useCompTimeGrants = (employeeId?: string) => {
       setCompTimeGrants(data);
     } catch (error) {
       console.error("Failed to load comp time grants:", error);
-      toast.error("載入補休額度失敗", {
-        description: "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:compGrantsLoadFailed"), {
+        description: i18n.t("toast:networkHint"),
       });
     } finally {
       setLoading(false);

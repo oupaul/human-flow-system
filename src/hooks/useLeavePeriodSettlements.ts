@@ -1,3 +1,4 @@
+import i18n from "@/i18n/config";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { PendingLeavePeriodSettlement } from "@/types/leavePeriod";
@@ -18,8 +19,8 @@ export const useLeavePeriodSettlements = () => {
       setPendingSettlements(data);
     } catch (error) {
       console.error("Failed to load pending leave period settlements:", error);
-      toast.error("載入待結算特休週年清單失敗", {
-        description: "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:periodsLoadFailed"), {
+        description: i18n.t("toast:networkHint"),
       });
     } finally {
       setLoading(false);
@@ -30,14 +31,14 @@ export const useLeavePeriodSettlements = () => {
     try {
       const result = await leavePeriodApi.settlePeriod(id, carryOverDays);
       await loadPendingSettlements();
-      toast.success("結算完成", {
-        description: `應折現 ${result.cashOutDays} 天${result.cashOutAmount != null ? `，折現金額 NT$${result.cashOutAmount.toLocaleString()}` : ""}，遞延 ${result.carriedOutDays} 天到下一期。${result.warning ? ` ${result.warning}` : ""}`,
+      toast.success(i18n.t("toast:settled"), {
+        description: `${i18n.t("toast:periodSettledDetail", { days: result.cashOutDays })}${result.cashOutAmount != null ? i18n.t("toast:periodSettledAmount", { amount: result.cashOutAmount.toLocaleString() }) : ""}${i18n.t("toast:periodSettledCarried", { days: result.carriedOutDays })}${result.warning ? ` ${result.warning}` : ""}`,
         duration: 15000,
       });
     } catch (error) {
       console.error("Failed to settle leave period:", error);
-      toast.error("結算失敗", {
-        description: error instanceof Error ? error.message : "請檢查網路連線或聯繫系統管理員",
+      toast.error(i18n.t("toast:settleFailed"), {
+        description: error instanceof Error ? error.message : i18n.t("toast:networkHint"),
       });
     }
   };

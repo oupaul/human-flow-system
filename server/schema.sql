@@ -740,3 +740,11 @@ ALTER TABLE approval_settings ADD COLUMN IF NOT EXISTS deputyTo DATE NULL;
 ALTER TABLE approval_settings ADD COLUMN IF NOT EXISTS reminderDays INT NOT NULL DEFAULT 3;
 ALTER TABLE approval_settings ADD COLUMN IF NOT EXISTS lastReminderDate DATE NULL;
 ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS notify_individuals BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- 操作紀錄第二階段：修改前後明細與歷程查詢
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS entityType VARCHAR(40) NULL;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS entityId VARCHAR(100) NULL;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS employeeId VARCHAR(50) NULL;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS changes MEDIUMTEXT NULL;
+ALTER TABLE audit_logs ADD INDEX IF NOT EXISTS idx_audit_entity (entityType, entityId);
+ALTER TABLE audit_logs ADD INDEX IF NOT EXISTS idx_audit_employee (employeeId);
