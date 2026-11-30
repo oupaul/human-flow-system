@@ -46,10 +46,10 @@ export const useOvertimeApplications = (year?: number) => {
 
   const updateOvertimeStatus = async (id: number, status: "approved" | "rejected", approver: string, reviewNote?: string) => {
     try {
-      await overtimeApi.updateOvertimeApplicationStatus(id, status, approver, reviewNote);
+      const updated = await overtimeApi.updateOvertimeApplicationStatus(id, status, approver, reviewNote);
       await loadOvertimeApplications();
       toast.success(i18n.t("toast:reviewUpdated"), {
-        description: i18n.t(status === "approved" ? "toast:overtimeApproved" : "toast:overtimeRejected"),
+        description: i18n.t(updated.status === "pending" ? "toast:stepApproved" : status === "approved" ? "toast:overtimeApproved" : "toast:overtimeRejected"),
       });
     } catch (error) {
       console.error("Failed to update overtime status:", error);

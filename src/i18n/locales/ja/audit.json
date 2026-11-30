@@ -79,7 +79,8 @@
     "notification_settings": "通知設定",
     "backup_settings": "バックアップ設定",
     "attendance_settings": "勤怠設定",
-    "payroll_settings": "給与設定"
+    "payroll_settings": "給与設定",
+    "approval_flow": "承認フロー"
   },
   "fields": {
     "name": "氏名・名称",
@@ -192,6 +193,7 @@
     "cutoffDay": "締日",
     "daysPerMonth": "月間日数",
     "hoursPerDay": "1日時間",
-    "defaultScheduleMode": "既定の勤務制度"
+    "defaultScheduleMode": "既定の勤務制度",
+    "managerEmployeeId": "直属上司"
   }
 }

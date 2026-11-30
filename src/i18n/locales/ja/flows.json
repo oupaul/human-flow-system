@@ -1,0 +1,73 @@
+{
+  "progress": "{{total}} 段階中 {{step}} 段階目、{{who}} の承認待ち",
+  "kind": {
+    "leave": "休暇",
+    "overtime": "残業",
+    "correction": "打刻修正",
+    "outing": "外出"
+  },
+  "stepType": {
+    "manager": "直属上司",
+    "hr": "人事",
+    "person": "指定者",
+    "final": "最終承認者"
+  },
+  "mode": {
+    "any": "いずれか1名",
+    "all": "全員の承認"
+  },
+  "unit": {
+    "days": "日",
+    "hours": "時間"
+  },
+  "inbox": {
+    "title": "自分の承認待ち（{{count}}）",
+    "description": "承認フローであなたに割り当てられた申請です。",
+    "step": "{{total}} 段階中 {{step}} · {{flow}}",
+    "approvedBy": "承認済み：",
+    "attachment": "添付を見る",
+    "approvedDays": "承認日数（代休は時間）",
+    "note": "コメント"
+  },
+  "card": {
+    "title": "承認フロー",
+    "description": "申請種類と条件ごとに承認段階を指定します。順序の小さいものから照合し、最初に一致したフローを適用します。一致しなければ従来のルールです。フローを変更しても進行中の申請には影響しません。",
+    "add": "フロー追加",
+    "empty": "フローは未設定です。従来のルールを適用しています。",
+    "order": "順序 {{order}}",
+    "disabled": "無効",
+    "delete": "削除",
+    "deleteConfirm": "フロー「{{name}}」を削除しますか？進行中の申請は影響ありません。",
+    "exampleName": "3日以上の休暇"
+  },
+  "form": {
+    "addTitle": "承認フロー追加",
+    "editTitle": "承認フロー編集",
+    "hint": "条件が空欄なら制限なし。申請者は自分の申請を承認できません。承認者がいない場合は最終承認者に回ります。",
+    "name": "フロー名",
+    "order": "順序（小さい順）",
+    "requestType": "申請種類",
+    "leaveType": "休暇種別",
+    "anyLeaveType": "すべての種別",
+    "minDays": "日数 ≥",
+    "maxDays": "日数 <",
+    "minHours": "時間 ≥",
+    "maxHours": "時間 <",
+    "department": "申請者の部門",
+    "anyDepartment": "すべての部門",
+    "role": "申請者の役割",
+    "anyRole": "すべての役割",
+    "steps": "承認段階（順番）",
+    "stepNo": "{{no}} 段階",
+    "addStep": "段階を追加",
+    "active": "有効"
+  },
+  "test": {
+    "title": "試算：誰が承認するか",
+    "amount": "日数または時間",
+    "run": "試算",
+    "none": "一致するフローがないため従来のルールです。",
+    "matched": "フロー「{{name}}」に一致：",
+    "fallback": "本来の承認者がいないため最終承認者へ"
+  }
+}

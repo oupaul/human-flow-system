@@ -58,5 +58,6 @@
   "recalculateFailed": "有給の再計算に失敗しました",
   "balanceAdjusted": "休暇残高を調整しました",
   "balanceAdjustFailed": "休暇残高の調整に失敗しました",
-  "sessionExpired": "セッションの有効期限が切れました。再ログインしてください"
+  "sessionExpired": "セッションの有効期限が切れました。再ログインしてください",
+  "stepApproved": "この段階を承認し、次へ回しました。"
 }

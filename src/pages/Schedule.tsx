@@ -44,10 +44,14 @@ const shiftMonth = (month: string, delta: number) => {
 const Schedule = () => {
   const { t } = useTranslation(["schedule", "common"]);
   const { user } = useAuth();
-  const canEdit = user?.role === "admin" || user?.role === "hr";
+  // admin／HR 可排全公司；主管只能排自己部門（後端同樣限制）
+  const isManager = user?.role === "manager";
+  const ownDepartment = user?.department ?? "";
+  const canManageShifts = user?.role === "admin" || user?.role === "hr";
 
   const [month, setMonth] = useState(currentMonthStr());
-  const [department, setDepartment] = useState("all");
+  const [department, setDepartment] = useState(isManager && ownDepartment ? ownDepartment : "all");
+  const canEdit = canManageShifts || (isManager && !!ownDepartment && department === ownDepartment);
   const [mode, setMode] = useState("all");
   const [departments, setDepartments] = useState<string[]>([]);
   const [data, setData] = useState<MonthSchedule | null>(null);
@@ -183,13 +187,14 @@ const Schedule = () => {
           <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="h-10 rounded-md border bg-white px-3 text-sm" />
           <Button size="icon" variant="outline" onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight className="h-4 w-4" /></Button>
         </div>
-        <Select value={department} onValueChange={setDepartment}>
+        <Select value={department} onValueChange={setDepartment} disabled={!!user?.restrictedManager && !!ownDepartment}>
           <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t("schedule:page.allDepartments")}</SelectItem>
             {departments.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
           </SelectContent>
         </Select>
+        {isManager && !canEdit && <span className="self-center text-sm text-muted-foreground">{t("schedule:page.ownDepartmentOnly")}</span>}
         <Select value={mode} onValueChange={setMode}>
           <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -284,7 +289,7 @@ const Schedule = () => {
         onClose={() => setActive(null)}
       />
 
-      <ShiftTypesDialog open={shiftOpen} onOpenChange={setShiftOpen} canEdit={canEdit} onChanged={load} />
+      <ShiftTypesDialog open={shiftOpen} onOpenChange={setShiftOpen} canEdit={canManageShifts} onChanged={load} />
       <ScheduleExcelDialog open={excelOpen} onOpenChange={setExcelOpen} month={month} department={department} employees={employees} onDone={load} />
       <QuickFillDialog open={fillOpen} onOpenChange={setFillOpen} month={month} employees={employees} shiftTypes={data?.shiftTypes ?? []} onDone={load} />
 

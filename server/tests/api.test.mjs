@@ -247,3 +247,158 @@ test('API 訊息依畫面語言回傳', async () => {
   const logs = await expectStatus(as('admin', 'GET', '/audit-logs?employeeId=T77', undefined, lang('en')), 200);
   assert.ok(logs.rows.some((r) => r.summary.startsWith('Edit employee')), JSON.stringify(logs.rows.map((r) => r.summary)));
 });
+
+// ---- 多層簽核 -----------------------------------------------------------------------
+const employeeBody = async (k, extra = {}) => {
+  const [[e]] = await pool.query('SELECT * FROM employees WHERE id = ?', [who[k].id]);
+  return { ...e, phone: e.phone ?? '', active: !!e.active, ...extra };
+};
+const setManagerOf = async (k, manager, status = 200) => expectStatus(as('admin', 'PUT', `/employees/${who[k].id}`, await employeeBody(k, { managerEmployeeId: manager ? who[manager].eid : '' })), status, `manager ${k}->${manager}`);
+const flow = (over) => ({ name: '長假', requestType: 'leave', minAmount: 3, steps: [{ type: 'manager' }, { type: 'hr' }], priority: 10, ...over });
+const longLeave = async (k, date, end) => (await expectStatus(as(k, 'POST', '/leave-applications', { employeeId: who[k].eid, leaveTypeId, startDate: date, endDate: end, reason: '長假' }), 200)).id;
+const statusOf = async (id) => (await pool.query('SELECT status, approver FROM leave_applications WHERE id = ?', [id]))[0][0];
+const act = (k, id, action = 'approve', kind = 'leave') => as(k, 'POST', `/approvals/${kind}/${id}`, { action, note: 'n' });
+
+test('多層簽核：設定與檢查', async () => {
+  await expectStatus(as('hr', 'POST', '/approval-flows', flow()), 403);
+  for (const bad of [{ name: '' }, { requestType: 'x' }, { steps: [] }, { steps: [{ type: 'boss' }] }, { steps: [{ type: 'person', employeeIds: ['NOPE'] }] }, { minAmount: 5, maxAmount: 3 }]) {
+    await expectStatus(as('admin', 'POST', '/approval-flows', flow(bad)), 400, JSON.stringify(bad));
+  }
+  await setManagerOf('a', 'a', 400);
+  await setManagerOf('a', 'b'); // 直屬主管可以是一般員工、跨部門
+  await setManagerOf('b', 'a', 400); // 循環
+  await expectStatus(approval(), 200);
+});
+
+test('多層簽核：依序簽核、跨部門員工當直屬主管、核准後才扣抵', async () => {
+  const flowId = (await expectStatus(as('admin', 'POST', '/approval-flows', flow()), 201)).id;
+  const preview = await expectStatus(as('admin', 'POST', '/approval-flows/preview', { employeeId: who.a.eid, requestType: 'leave', leaveTypeId, amount: 3 }), 200);
+  assert.deepEqual(preview.steps.map((s) => s.type), ['manager', 'hr']);
+  assert.equal((await expectStatus(as('admin', 'POST', '/approval-flows/preview', { employeeId: who.a.eid, requestType: 'leave', amount: 2 }), 200)).flowName, null);
+
+  mails.length = 0;
+  const id = await longLeave('a', '2027-07-05', '2027-07-07');
+  await mailTo('b');
+  const inbox = await expectStatus(as('b', 'GET', '/approvals/pending'), 200);
+  assert.ok(inbox.some((i) => i.id === id && i.stepNo === 1 && i.total === 2));
+  assert.equal((await expectStatus(as('hr', 'GET', '/approvals/pending'), 200)).filter((i) => i.id === id).length, 0, '還沒輪到 HR');
+  assert.equal((await act('hr', id)).d.code, 'NOT_YOUR_STEP');
+  assert.equal((await review('admin', id)).d.code, 'NOT_YOUR_STEP', '管理員也不能跳關');
+  assert.equal((await act('a', id)).d.code, 'REVIEW_SELF');
+  let listRow = (await expectStatus(as('hr', 'GET', '/leave-applications'), 200)).find((r) => r.id === id);
+  assert.deepEqual([listRow.reviewable, listRow.approvalProgress.stepNo, listRow.approvalProgress.total], [false, 1, 2]);
+
+  // 同時送兩次只算一次
+  const both = await Promise.all([act('b', id), act('b', id)]);
+  assert.deepEqual(both.map((r) => r.s).sort(), [200, 403]);
+  assert.equal((await statusOf(id)).status, 'pending');
+  await mailTo('boss', 'hr', 'mgrB').catch(() => {}); // HR 角色帳號收到下一關通知（人數依資料而定）
+  mails.length = 0;
+  await expectStatus(review('hr', id), 200); // 原本的審核畫面也能簽目前這一關
+  const done = await statusOf(id);
+  assert.equal(done.status, 'approved');
+  assert.equal(done.approver, '測試b、測試hr');
+  await mailTo('a');
+
+  // 完成後要改：只有管理員或最後一關
+  assert.equal((await review('mgr', id, 'rejected')).s, 403);
+  await expectStatus(review('admin', id, 'rejected'), 200);
+
+  // 退回即結束
+  const second = await longLeave('a', '2027-07-12', '2027-07-14');
+  await expectStatus(act('b', second, 'reject'), 200);
+  assert.equal((await statusOf(second)).status, 'rejected');
+  assert.equal((await expectStatus(as('hr', 'GET', '/approvals/pending'), 200)).filter((i) => i.id === second).length, 0);
+
+  // 短假不走流程
+  const short = await applyLeave('a', '2027-07-20');
+  assert.equal((await act('b', short)).s, 404);
+  await expectStatus(review('mgr', short), 200);
+
+  // 進行中的單不受流程修改影響
+  const third = await longLeave('a', '2027-08-02', '2027-08-04');
+  await expectStatus(as('admin', 'DELETE', `/approval-flows/${flowId}`), 200);
+  await expectStatus(act('b', third), 200);
+  assert.equal((await statusOf(third)).status, 'pending');
+  await expectStatus(act('hr', third), 200);
+  assert.equal((await statusOf(third)).status, 'approved');
+});
+
+test('多層簽核：找不到主管交給最終簽核者、指定人會簽、合併相鄰關卡', async () => {
+  await setManagerOf('b', null);
+  const created = await expectStatus(as('admin', 'POST', '/approval-flows', flow({
+    name: '會簽', minAmount: null, department: 'TB',
+    steps: [{ type: 'manager' }, { type: 'final' }, { type: 'person', employeeIds: [who.a.eid, who.mgr.eid], mode: 'all' }],
+  })), 201);
+  const id = await longLeave('b', '2027-09-01', '2027-09-02');
+  const [steps] = await pool.query('SELECT stepType, fallback, mode FROM approval_steps WHERE requestType = ? AND requestId = ? ORDER BY stepNo', ['leave', id]);
+  assert.deepEqual(steps.map((s) => s.stepType), ['final', 'person'], '缺主管併入最終簽核');
+  await expectStatus(act('boss', id), 200);
+  await expectStatus(act('a', id), 200);
+  assert.equal((await statusOf(id)).status, 'pending', '會簽要兩人都簽');
+  assert.equal((await act('a', id)).s, 403, '同一人不能簽兩次');
+  await expectStatus(act('mgr', id), 200);
+  assert.equal((await statusOf(id)).status, 'approved');
+  await expectStatus(as('admin', 'DELETE', `/approval-flows/${created.id}`), 200);
+});
+
+test('多層簽核：加班流程與非流程簽核人', async () => {
+  await setManagerOf('a', null);
+  await setManagerOf('b', 'a');
+  const created = await expectStatus(as('admin', 'POST', '/approval-flows', flow({ name: '加班', requestType: 'overtime', minAmount: null, steps: [{ type: 'manager' }] })), 201);
+  const ot = (await expectStatus(as('b', 'POST', '/overtime-applications', { date: '2027-10-04', startTime: '18:00', endTime: '20:00', reason: 't', compensationType: 'comp' }), 200)).id;
+  assert.equal((await act('mgrB', ot, 'approve', 'overtime')).d.code, 'NOT_YOUR_STEP');
+  await expectStatus(act('a', ot, 'approve', 'overtime'), 200);
+  const [[grant]] = await pool.query('SELECT hours FROM comp_time_grants WHERE overtimeApplicationId = ?', [ot]);
+  assert.equal(Number(grant.hours), 2, '最後一關通過才開立補休');
+  await expectStatus(as('admin', 'DELETE', `/approval-flows/${created.id}`), 200);
+});
+
+test('排班：主管只能排自己部門', async () => {
+  const shift = (await expectStatus(as('admin', 'POST', '/schedule/shift-types', { name: '早班', shortName: '早', startTime: '09:00', endTime: '18:00', breakMinutes: 60 }), 201)).id;
+  const cell = (k, date = '2027-11-01') => ({ employeeId: who[k].eid, date, kind: 'shift', shiftTypeId: shift });
+  const count = async (k) => Number((await pool.query("SELECT COUNT(*) n FROM work_schedules WHERE employeeId = ? AND date BETWEEN '2027-11-01' AND '2027-11-30'", [who[k].eid]))[0][0].n);
+  const range = { from: '2027-11-08', to: '2027-11-14' };
+
+  await expectStatus(as('mgr', 'PUT', '/schedule/cells', { cells: [cell('a')] }), 200);
+  await expectStatus(as('mgr', 'PUT', '/schedule/cells', { cells: [cell('a', '2027-11-02'), cell('b')] }), 403, '混入別部門整批拒絕');
+  assert.equal(await count('a'), 1);
+  assert.equal(await count('b'), 0);
+  const fill = (ids) => ({ employeeIds: ids, ...range, weekdays: [1, 2, 3], kind: 'shift', shiftTypeId: shift });
+  await expectStatus(as('mgr', 'POST', '/schedule/fill', fill([who.a.eid])), 200);
+  await expectStatus(as('mgr', 'POST', '/schedule/fill', fill([who.a.eid, who.b.eid])), 403);
+  await expectStatus(as('mgr', 'POST', '/schedule/pattern', { employeeIds: [who.b.eid], ...range, pattern: [{ kind: 'shift', shiftTypeId: shift }] }), 403);
+  await expectStatus(as('mgr', 'POST', '/schedule/coverage', { employeeIds: [who.b.eid], ...range, demand: [] }), 403);
+  await expectStatus(as('mgr', 'POST', '/schedule/duty', { employeeIds: [who.a.eid, who.b.eid], ...range, dutyShiftTypeId: shift }), 403);
+  await expectStatus(as('mgr', 'POST', '/schedule/duty', { employeeIds: [who.a.eid, who.mgr.eid], startEmployeeId: who.b.eid, ...range, dutyShiftTypeId: shift }), 403);
+  await expectStatus(as('mgr', 'POST', '/schedule/preview', { scenarios: [{ key: 'x', cells: [cell('b')] }] }), 403);
+  await expectStatus(as('mgr', 'POST', '/schedule/preview', { scenarios: [{ key: 'x', fill: fill([who.a.eid]) }] }), 200);
+
+  // 發布與清空只影響自己部門
+  await expectStatus(as('admin', 'PUT', '/schedule/cells', { cells: [cell('b')] }), 200);
+  await expectStatus(as('mgr', 'POST', '/schedule/publish', { month: '2027-11', department: 'TB' }), 403);
+  await expectStatus(as('mgr', 'POST', '/schedule/publish', { month: '2027-11' }), 200);
+  const published = async (k) => Number((await pool.query("SELECT COUNT(*) n FROM work_schedules WHERE employeeId = ? AND published = TRUE AND date >= '2027-11-01'", [who[k].eid]))[0][0].n);
+  assert.ok((await published('a')) > 0);
+  assert.equal(await published('b'), 0);
+  await expectStatus(as('mgr', 'PUT', '/schedule/cells', { cells: [cell('a', '2027-11-25')] }), 200);
+  await expectStatus(as('mgr', 'POST', '/schedule/clear-unpublished', { month: '2027-11' }), 200);
+  assert.equal(await count('b'), 1, '別部門的草稿不受影響');
+
+  // Excel：範本限自己部門
+  await expectStatus(as('mgr', 'GET', '/schedule/excel-template?month=2027-11&department=TB'), 403);
+  const file = await fetch('http://127.0.0.1:3001/api/schedule/excel-template?month=2027-11', { headers: { Authorization: `Bearer ${who.mgr.token}` } });
+  assert.equal(file.status, 200);
+  const all = await fetch('http://127.0.0.1:3001/api/schedule/excel-template?month=2027-11', { headers: { Authorization: `Bearer ${who.admin.token}` } });
+  const form = new FormData();
+  form.append('month', '2027-11');
+  form.append('file', new Blob([await all.arrayBuffer()]), 's.xlsx');
+  const preview = await fetch('http://127.0.0.1:3001/api/schedule/excel-preview', { method: 'POST', headers: { Authorization: `Bearer ${who.mgr.token}` }, body: form }).then((r) => r.json());
+  assert.ok(preview.cells.every((c) => c.employeeId !== who.b.eid), JSON.stringify(preview).slice(0, 300));
+  assert.ok(preview.skippedOtherDepartment >= 1);
+
+  // 班別仍由 admin／HR 管理；一般員工不能排班
+  await expectStatus(as('mgr', 'POST', '/schedule/shift-types', { name: 'x', startTime: '09:00', endTime: '18:00' }), 403);
+  await expectStatus(as('a', 'PUT', '/schedule/cells', { cells: [cell('a')] }), 403);
+  assert.equal((await expectStatus(as('mgr', 'GET', '/auth/me'), 200)).user.department, 'TA');
+});

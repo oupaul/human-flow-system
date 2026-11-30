@@ -96,7 +96,10 @@
     "workTimeHint": "Only for employees covered by the company's approved arrangement. Flexible hours: schedule checks use the flexible-hours rules (10-hour days, at least 4 days off per two weeks, etc.). Cycles repeat every 14/28/56 days (2/4/8 weeks) from the start date; use the first day of a cycle.",
     "workTimeCycleRequired": "A cycle start date is required for flexible hours",
     "workTimeFlex4w": "Four-week flexible hours",
-    "workTimeFlex8w": "Eight-week flexible hours"
+    "workTimeFlex8w": "Eight-week flexible hours",
+    "manager": "Direct manager",
+    "managerNone": "Not set",
+    "managerHint": "Used by the \"direct manager\" step of approval flows."
   },
   "addDialog": {
     "title": "Add Employee",

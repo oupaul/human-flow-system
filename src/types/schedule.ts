@@ -136,6 +136,7 @@ export interface ExcelPreview {
   matchedBy: "employeeId" | "name";
   errors: { row: number; message: string }[];
   errorTotal: number;
+  skippedOtherDepartment?: number;
   employees: number;
   from: string;
   to: string;

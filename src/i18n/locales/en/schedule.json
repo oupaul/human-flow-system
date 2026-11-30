@@ -13,7 +13,8 @@
     "rotatingTag": "Shift",
     "draftHint": "Click a cell to set that day's shift or day off. Weekends and calendar holidays are shaded. For shift schedules, rest days, mandatory days off and national holidays are all shifted — put them on the actual day off.",
     "excel": "Excel import/export",
-    "clear": "Clear drafts"
+    "clear": "Clear drafts",
+    "ownDepartmentOnly": "Managers can only edit their own department"
   },
   "weekdays": {
     "1": "Mon",
@@ -175,7 +176,8 @@
     "matchedBy": {
       "employeeId": "employee ID",
       "name": "name"
-    }
+    },
+    "skippedOtherDepartment": "Skipped {{count}} employees outside your department"
   },
   "coverage": {
     "description": "Set how many people each shift needs on each weekday (blank = 0). The system assigns the selected employees automatically and keeps worked days as even as possible.",

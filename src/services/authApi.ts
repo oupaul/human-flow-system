@@ -11,6 +11,7 @@ export interface AuthUser {
   gender: "male" | "female" | null;
   mustChangePassword?: boolean;
   restrictedManager?: boolean; // 只能處理同部門資料的主管
+  department?: string | null;
 }
 
 // 只有 admin/hr 能看到與修改薪資、折現金額（後端同樣限制，這裡只是避免畫面出現空欄位或誤導文字）

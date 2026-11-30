@@ -1,0 +1,73 @@
+{
+  "progress": "第 {{step}} 關／共 {{total}} 關，待 {{who}}",
+  "kind": {
+    "leave": "請假",
+    "overtime": "加班",
+    "correction": "補卡",
+    "outing": "公出"
+  },
+  "stepType": {
+    "manager": "直屬主管",
+    "hr": "HR",
+    "person": "指定人員",
+    "final": "最終簽核者"
+  },
+  "mode": {
+    "any": "任一人簽即可",
+    "all": "全部都要簽"
+  },
+  "unit": {
+    "days": "天",
+    "hours": "小時"
+  },
+  "inbox": {
+    "title": "待我簽核（{{count}}）",
+    "description": "簽核流程指定由您簽核的申請。",
+    "step": "第 {{step}}／{{total}} 關 · {{flow}}",
+    "approvedBy": "前面已核准：",
+    "attachment": "查看附件",
+    "approvedDays": "核准天數（補休為時數）",
+    "note": "簽核意見"
+  },
+  "card": {
+    "title": "簽核流程",
+    "description": "依申請類型與條件指定簽核關卡。由上往下（順序數字小的優先）比對，第一條符合的生效；都不符合時沿用上方簽核設定的原本規則。修改流程不影響進行中的申請。",
+    "add": "新增流程",
+    "empty": "尚未設定任何流程，目前沿用原本的簽核規則。",
+    "order": "順序 {{order}}",
+    "disabled": "已停用",
+    "delete": "刪除",
+    "deleteConfirm": "確定刪除流程「{{name}}」？進行中的申請不受影響。",
+    "exampleName": "請假 3 天以上"
+  },
+  "form": {
+    "addTitle": "新增簽核流程",
+    "editTitle": "修改簽核流程",
+    "hint": "條件留空代表不限。申請人不會簽自己的單；找不到簽核人時交給最終簽核者。",
+    "name": "流程名稱",
+    "order": "順序（數字小的優先）",
+    "requestType": "申請類型",
+    "leaveType": "假別",
+    "anyLeaveType": "不限假別",
+    "minDays": "天數 ≥",
+    "maxDays": "天數 <",
+    "minHours": "時數 ≥",
+    "maxHours": "時數 <",
+    "department": "申請人部門",
+    "anyDepartment": "不限部門",
+    "role": "申請人角色",
+    "anyRole": "不限角色",
+    "steps": "簽核關卡（依序）",
+    "stepNo": "第 {{no}} 關",
+    "addStep": "新增關卡",
+    "active": "啟用"
+  },
+  "test": {
+    "title": "試算：誰會簽這張單",
+    "amount": "天數或時數",
+    "run": "試算",
+    "none": "沒有符合的流程，沿用原本的簽核規則。",
+    "matched": "符合流程「{{name}}」：",
+    "fallback": "找不到原定簽核人，改由最終簽核者"
+  }
+}

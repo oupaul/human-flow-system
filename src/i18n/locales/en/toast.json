@@ -58,5 +58,6 @@
   "recalculateFailed": "Failed to recalculate annual leave",
   "balanceAdjusted": "Leave balance adjusted",
   "balanceAdjustFailed": "Failed to adjust leave balance",
-  "sessionExpired": "Your session has expired. Please sign in again"
+  "sessionExpired": "Your session has expired. Please sign in again",
+  "stepApproved": "Step approved; sent to the next step."
 }

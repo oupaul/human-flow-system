@@ -105,6 +105,10 @@ const CATALOG = {
 
   'PUT /settings/approval': ['settings', '修改簽核設定（最終簽核者）'],
   'PUT /settings/backup': ['settings', '修改備份設定'],
+  'POST /approval-flows': ['settings', '新增簽核流程'],
+  'PUT /approval-flows/:id': ['settings', '修改簽核流程'],
+  'DELETE /approval-flows/:id': ['settings', '刪除簽核流程'],
+  'POST /approvals/:kind/:id': ['leave', '簽核（多層流程）'],
   'POST /settings/backup/action': ['settings', '測試備份連線或立即備份'],
   'PUT /settings/notifications': ['settings', '修改通知設定'],
   'POST /settings/notifications/test': ['settings', '發送測試通知'],
@@ -120,7 +124,7 @@ const CATALOG = {
 
 // 這些雖然是 POST，但只是試算、預覽或打卡本身（已有專屬紀錄），不記錄
 const IGNORED = new Set([
-  'POST /schedule/preview', 'POST /schedule/excel-preview', 'POST /payroll/overtime-rules/template', 'POST /attendance/punch',
+  'POST /schedule/preview', 'POST /approval-flows/preview', 'POST /schedule/excel-preview', 'POST /payroll/overtime-rules/template', 'POST /attendance/punch',
 ]);
 
 const FIRST_SEGMENT_CATEGORY = {

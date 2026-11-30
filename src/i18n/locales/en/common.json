@@ -109,6 +109,7 @@
     "needs_gm": "Needs the final approver",
     "needs_admin": "Needs an administrator",
     "other_department": "Outside your department",
-    "not_staff": "Insufficient permission"
+    "not_staff": "Insufficient permission",
+    "not_your_step": "Not your approval step"
   }
 }

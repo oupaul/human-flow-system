@@ -24,6 +24,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { canViewSalary } from "@/services/authApi";
 import { Switch } from "@/components/ui/switch";
 import WorkTimeFields from "@/components/employees/WorkTimeFields";
+import ManagerField from "@/components/employees/ManagerField";
 import { departmentApi } from "@/services/departmentApi";
 
 interface AddEmployeeDialogProps {
@@ -208,6 +209,7 @@ const AddEmployeeDialog = ({
             </Select>
             <p className="text-xs text-muted-foreground">{t("employees:form.scheduleModeHint")}</p>
           </div>
+          {canSeeSalary && <ManagerField idPrefix="add" formData={formData} onSelectChange={onSelectChange} />}
           {canSeeSalary && <WorkTimeFields idPrefix="add" formData={formData} onFormChange={onFormChange} onSelectChange={onSelectChange} />}
           <div className="space-y-2">
             <Label htmlFor="attendanceSource">{t("employees:form.attendanceSource")}</Label>

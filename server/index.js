@@ -45,11 +45,12 @@ import { randomPassword } from './passwords.js';
 import { i18nMiddleware } from './i18n/translate.js';
 import { beginLoginAttempt, loginSucceeded } from './loginGuard.js';
 import {
-  AccessError, ensureApprovalSchema, getScope, assertCanReview, annotateReviewable, assertInScope, assertCanAdjust,
-  assertCanManageEmployee, companyWide, departmentFilter, reviewerName, registerApprovalRoutes,
-  scopeCondition, annotateManageable,
+  AccessError, ensureApprovalSchema, getScope, assertInScope, assertCanAdjust,
+  assertCanManageEmployee, companyWide, departmentFilter, registerApprovalRoutes,
+  scopeCondition, annotateManageable, ownScheduleOnly, assertCellsInScope,
 } from './accessControl.js';
-import { notifyPending, notifyResult, runOverdueReminders } from './approvalNotify.js';
+import { notifyPending, notifyResult, runOverdueReminders, setFlowApprovers } from './approvalNotify.js';
+import { createApprovalEngine, ensureFlowSchema } from './approvalFlow.js';
 import { microsoftConfig, verifyIdToken, emailFromClaims, SsoError } from './microsoftSso.js';
 import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
@@ -324,6 +325,25 @@ function normalizeScheduleMode(value) {
 
 // 新增一位員工：建立員工紀錄、第一期特休週年紀錄、假別餘額預設值、登入帳號。
 // 供單筆新增（POST /employees）與批次匯入（POST /employees/import）共用
+// 直屬主管：空字串代表清除；不能是自己，也不能互相指定成循環
+async function setManager(employeeId, managerEmployeeId) {
+  const value = managerEmployeeId || null;
+  if (value) {
+    const seen = new Set([employeeId]);
+    for (let current = value; current;) {
+      if (seen.has(current)) throw new ScheduleError(400, '直屬主管不能是自己，或形成循環');
+      seen.add(current);
+      const [rows] = await pool.execute('SELECT managerEmployeeId FROM employees WHERE employeeId = ?', [current]);
+      if (!rows[0]) {
+        if (current === value) throw new ScheduleError(400, '找不到指定的直屬主管');
+        break;
+      }
+      current = rows[0].managerEmployeeId;
+    }
+  }
+  await pool.execute('UPDATE employees SET managerEmployeeId = ? WHERE employeeId = ?', [value, employeeId]);
+}
+
 async function createEmployeeRecord(data, { canSetSalary = false, changedBy = null } = {}) {
   const { name, employeeId, department, position, email, phone, joinDate, active, address, notes, monthlySalary, gender, attendanceAccount, initialAnnualLeaveUsed, initialCarriedInDays, scheduleMode, attendanceSource, punchIpExempt } = data;
   if (!name || !employeeId || !department || !position || !email || !joinDate) {
@@ -348,6 +368,7 @@ async function createEmployeeRecord(data, { canSetSalary = false, changedBy = nu
   }
   await getOrCreateActivePeriod(employeeId, joinDate, Number(initialAnnualLeaveUsed) || 0, carriedInDays);
   await pool.execute('INSERT INTO leave_balances (employeeId) VALUES (?)', [employeeId]);
+  if (canSetSalary && data.managerEmployeeId) await setManager(employeeId, data.managerEmployeeId);
   const temporaryPassword = await syncEmployeeAccount(employeeId, email);
 
   const [newEmployee] = await pool.execute('SELECT * FROM employees WHERE id = ?', [result.insertId]);
@@ -711,6 +732,7 @@ app.post('/api/auth/login', async (req, res) => {
         gender: user.gender || null,
         mustChangePassword: !!user.mustChangePassword,
         restrictedManager: user.role === 'manager' && (await getScope(pool, { sub: user.id, role: user.role })).limitedManager,
+        department: (await getScope(pool, { sub: user.id, role: user.role })).department,
       },
     });
   } catch (error) {
@@ -849,7 +871,7 @@ api.use(authMiddleware);
 api.use((req, res, next) => {
   if (req.method !== 'GET' || req.headers['x-self-view'] !== '1' || req.user.role === 'employee') return next();
   if (!req.user.employeeId) return res.status(403).json({ error: '這個帳號沒有對應的員工資料' });
-  req.user = { ...req.user, role: 'employee' };
+  req.user = { ...req.user, role: 'employee', realRole: req.user.role };
   next();
 });
 api.use(auditMiddleware(pool));
@@ -870,6 +892,21 @@ api.use((req, res, next) => {
 
 // 受限主管的查詢結果只保留同部門員工
 api.use(departmentFilter(pool));
+
+// 簽核引擎：appliers 是「全部關卡通過（或退回）後」實際要做的資料處理
+const approvals = createApprovalEngine({
+  pool,
+  notifyPending: (kind, id) => notifyPending(pool, kind, id),
+  notifyResult: (kind, id, approver) => notifyResult(pool, kind, id, approver),
+  appliers: {
+    leave: applyLeaveStatus,
+    overtime: applyOvertimeStatus,
+    correction: (id, input, { user }) => reviewCorrectionRequest(pool, id, user.username, { action: input.status === 'approved' ? 'approve' : 'reject', note: input.reviewNote }),
+    outing: (id, input, { user }) => reviewOutingRequest(pool, id, user.username, { action: input.status === 'approved' ? 'approve' : 'reject', note: input.reviewNote }),
+  },
+});
+approvals.registerRoutes(api, { requireRole });
+setFlowApprovers(approvals.pendingApprovers);
 
 registerAccountRoutes(api, { pool, requireRole });
 registerApprovalRoutes(api, { pool, requireRole });
@@ -893,6 +930,7 @@ api.get('/auth/me', async (req, res) => {
     res.json({
       user: {
         restrictedManager,
+        department: (await getScope(pool, req.user)).department,
         id: user.id,
         username: user.username,
         role: user.role,
@@ -1221,6 +1259,13 @@ api.put('/employees/:id', requireRole(...STAFF_ROLES), async (req, res) => {
       await recordSalaryChange(pool, employeeId, Number(monthlySalary), today, req.user.username, '由員工編輯表單調整');
     }
 
+    if (previousEmployeeId && previousEmployeeId !== employeeId) {
+      await pool.execute('UPDATE employees SET managerEmployeeId = ? WHERE managerEmployeeId = ?', [employeeId, previousEmployeeId]);
+    }
+    if (SALARY_ROLES.includes(req.user.role) && req.body.managerEmployeeId !== undefined) {
+      await setManager(employeeId, req.body.managerEmployeeId);
+    }
+
     // 同步登入帳號：email 異動時登入帳號一併更新
     if (previousEmployeeId) {
       await pool.execute(
@@ -1510,7 +1555,7 @@ api.get('/leave-applications', async (req, res) => {
       ${conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''}
       ORDER BY la.created_at DESC
     `, params);
-    res.json(await annotateReviewable(pool, req.user, rows));
+    res.json(await approvals.annotate(req.user, 'leave', rows));
   } catch (error) {
     console.error('Error fetching leave applications:', error);
     res.status(500).json({ error: '獲取請假申請失敗', detail: error.message });
@@ -1590,6 +1635,7 @@ api.post('/leave-applications', async (req, res) => {
       `${application.employee}（${application.employeeId}）提交了一筆${application.type}申請（${application.startDate} ~ ${application.endDate}，共 ${daysLabel}），請至系統審核。`
     );
 
+    await approvals.createFor('leave', result.insertId);
     notifyPending(pool, 'leave', result.insertId);
 
     res.json(application);
@@ -1648,11 +1694,13 @@ api.get('/leave-applications/:id/attachment', async (req, res) => {
     if (!application || !application.attachment) {
       return res.status(404).json({ error: '找不到附件' });
     }
-    if (req.user.role === 'employee' && application.employeeId !== req.user.employeeId) {
+    // 流程指定的簽核人（任何角色、任何部門）可以看他要簽的單的附件
+    const approver = application.employeeId !== req.user.employeeId && await approvals.isStepApprover(req.user, 'leave', id, application.employeeId);
+    if (!approver && req.user.role === 'employee' && application.employeeId !== req.user.employeeId) {
       return res.status(403).json({ error: '無權查看他人的附件' });
     }
 
-    await assertInScope(pool, req.user, application.employeeId, { view: true });
+    if (!approver) await assertInScope(pool, req.user, application.employeeId, { view: true });
 
     const filePath = path.join(UPLOAD_DIR, application.attachment);
     if (!fs.existsSync(filePath)) {
@@ -1666,87 +1714,87 @@ api.get('/leave-applications/:id/attachment', async (req, res) => {
   }
 });
 
+// 把請假申請改成指定狀態，並同步假期扣抵。權限與簽核關卡由 approvalFlow 判斷，這裡只做資料處理
+async function applyLeaveStatus(id, { status, days, reviewNote, approver }) {
+  const [beforeRows] = await pool.execute(`
+    SELECT la.employeeId, la.days, la.status as previousStatus, la.grantId, lt.code as leaveTypeCode, e.joinDate
+    FROM leave_applications la
+    LEFT JOIN leave_types lt ON la.leaveTypeId = lt.id
+    LEFT JOIN employees e ON la.employeeId = e.employeeId
+    WHERE la.id = ?
+  `, [id]);
+  const application = beforeRows[0];
+  if (!application) throw new AccessError('找不到該筆請假申請', 404, 'NOT_FOUND');
+
+  // 核准時可由 HR/主管調整實際核准天數（例如依喪假訃聞判斷的親屬關係天數），
+  // 不一定等於員工申請當下試算的天數；未提供則沿用原本天數
+  const finalDays = (days !== undefined && days !== null && days !== '') ? Number(days) : application.days;
+
+  // 若這筆申請關聯到假別核給紀錄，核准時檢查不能超過核給剩餘天數
+  let grant = null;
+  if (application.grantId) {
+    const [grantRows] = await pool.execute('SELECT * FROM leave_grants WHERE id = ?', [application.grantId]);
+    grant = grantRows[0] || null;
+  }
+  if (grant && status === 'approved' && application.previousStatus !== 'approved') {
+    const remaining = grant.totalDays - grant.usedDays;
+    if (finalDays > remaining) {
+      throw new AccessError(`超過核給天數上限，此核給剩餘 ${remaining} 天`, 400, 'GRANT_EXCEEDED');
+    }
+  }
+
+  // 補休假別核准前先確認剩餘補休時數足夠，避免核准後才發現額度不足
+  if (application.leaveTypeCode === 'COMP' && status === 'approved' && application.previousStatus !== 'approved') {
+    const [balanceRows] = await pool.execute(
+      `SELECT IFNULL(SUM(hours - usedHours), 0) as remaining FROM comp_time_grants
+       WHERE employeeId = ? AND settledAt IS NULL AND deadline >= CURDATE()`,
+      [application.employeeId]
+    );
+    if (Number(balanceRows[0].remaining) < finalDays - 0.001) {
+      throw new AccessError(`補休餘額不足，目前可用 ${balanceRows[0].remaining} 小時`, 400, 'COMP_SHORT');
+    }
+  }
+
+  await pool.execute(
+    'UPDATE leave_applications SET status = ?, approver = ?, days = ?, reviewNote = ? WHERE id = ?',
+    [status, approver, finalDays, reviewNote || null, id]
+  );
+
+  // 特休申請核准時計入目前週年期間的已用天數（以最終核准天數計）；若從已核准改回其他狀態則退回
+  if (application.leaveTypeCode === 'AL' && application.joinDate) {
+    if (status === 'approved' && application.previousStatus !== 'approved') {
+      const period = await getOrCreateActivePeriod(application.employeeId, application.joinDate);
+      await pool.execute('UPDATE leave_periods SET usedDays = usedDays + ? WHERE id = ?', [finalDays, period.id]);
+    } else if (status !== 'approved' && application.previousStatus === 'approved') {
+      const period = await getOrCreateActivePeriod(application.employeeId, application.joinDate);
+      await pool.execute('UPDATE leave_periods SET usedDays = GREATEST(0, usedDays - ?) WHERE id = ?', [application.days, period.id]);
+    }
+  }
+
+  // 有關聯假別核給紀錄的申請，核准/取消核准時同步扣抵/退回核給的已用天數
+  if (grant) {
+    if (status === 'approved' && application.previousStatus !== 'approved') {
+      await pool.execute('UPDATE leave_grants SET usedDays = usedDays + ? WHERE id = ?', [finalDays, grant.id]);
+    } else if (status !== 'approved' && application.previousStatus === 'approved') {
+      await pool.execute('UPDATE leave_grants SET usedDays = GREATEST(0, usedDays - ?) WHERE id = ?', [application.days, grant.id]);
+    }
+  }
+
+  // 補休假別：核准時依到期日由近到遠扣抵補休額度，取消核准時歸還
+  if (application.leaveTypeCode === 'COMP') {
+    if (status === 'approved' && application.previousStatus !== 'approved') {
+      await allocateCompHours(pool, application.employeeId, finalDays, id);
+    } else if (status !== 'approved' && application.previousStatus === 'approved') {
+      await releaseCompHours(pool, id);
+    }
+  }
+}
+
 api.put('/leave-applications/:id/status', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
     const { status, days, reviewNote } = req.body; // 審核者不採用前端傳入的值
-
-    const [beforeRows] = await pool.execute(`
-      SELECT la.employeeId, la.days, la.status as previousStatus, la.grantId, lt.code as leaveTypeCode, e.joinDate
-      FROM leave_applications la
-      LEFT JOIN leave_types lt ON la.leaveTypeId = lt.id
-      LEFT JOIN employees e ON la.employeeId = e.employeeId
-      WHERE la.id = ?
-    `, [id]);
-    const application = beforeRows[0];
-    if (!application) {
-      return res.status(404).json({ error: '找不到該筆請假申請' });
-    }
-    await assertCanReview(pool, req.user, application.employeeId);
-    const approver = await reviewerName(pool, req.user);
-
-    // 核准時可由 HR/主管調整實際核准天數（例如依喪假訃聞判斷的親屬關係天數），
-    // 不一定等於員工申請當下試算的天數；未提供則沿用原本天數
-    const finalDays = (days !== undefined && days !== null && days !== '') ? Number(days) : application.days;
-
-    // 若這筆申請關聯到假別核給紀錄，核准時檢查不能超過核給剩餘天數
-    let grant = null;
-    if (application.grantId) {
-      const [grantRows] = await pool.execute('SELECT * FROM leave_grants WHERE id = ?', [application.grantId]);
-      grant = grantRows[0] || null;
-    }
-    if (grant && status === 'approved' && application.previousStatus !== 'approved') {
-      const remaining = grant.totalDays - grant.usedDays;
-      if (finalDays > remaining) {
-        return res.status(400).json({ error: `超過核給天數上限，此核給剩餘 ${remaining} 天` });
-      }
-    }
-
-    // 補休假別核准前先確認剩餘補休時數足夠，避免核准後才發現額度不足
-    if (application.leaveTypeCode === 'COMP' && status === 'approved' && application.previousStatus !== 'approved') {
-      const [balanceRows] = await pool.execute(
-        `SELECT IFNULL(SUM(hours - usedHours), 0) as remaining FROM comp_time_grants
-         WHERE employeeId = ? AND settledAt IS NULL AND deadline >= CURDATE()`,
-        [application.employeeId]
-      );
-      if (Number(balanceRows[0].remaining) < finalDays - 0.001) {
-        return res.status(400).json({ error: `補休餘額不足，目前可用 ${balanceRows[0].remaining} 小時` });
-      }
-    }
-
-    await pool.execute(
-      'UPDATE leave_applications SET status = ?, approver = ?, days = ?, reviewNote = ? WHERE id = ?',
-      [status, approver, finalDays, reviewNote || null, id]
-    );
-
-    // 特休申請核准時計入目前週年期間的已用天數（以最終核准天數計）；若從已核准改回其他狀態則退回
-    if (application.leaveTypeCode === 'AL' && application.joinDate) {
-      if (status === 'approved' && application.previousStatus !== 'approved') {
-        const period = await getOrCreateActivePeriod(application.employeeId, application.joinDate);
-        await pool.execute('UPDATE leave_periods SET usedDays = usedDays + ? WHERE id = ?', [finalDays, period.id]);
-      } else if (status !== 'approved' && application.previousStatus === 'approved') {
-        const period = await getOrCreateActivePeriod(application.employeeId, application.joinDate);
-        await pool.execute('UPDATE leave_periods SET usedDays = GREATEST(0, usedDays - ?) WHERE id = ?', [application.days, period.id]);
-      }
-    }
-
-    // 有關聯假別核給紀錄的申請，核准/取消核准時同步扣抵/退回核給的已用天數
-    if (grant) {
-      if (status === 'approved' && application.previousStatus !== 'approved') {
-        await pool.execute('UPDATE leave_grants SET usedDays = usedDays + ? WHERE id = ?', [finalDays, grant.id]);
-      } else if (status !== 'approved' && application.previousStatus === 'approved') {
-        await pool.execute('UPDATE leave_grants SET usedDays = GREATEST(0, usedDays - ?) WHERE id = ?', [application.days, grant.id]);
-      }
-    }
-
-    // 補休假別：核准時依到期日由近到遠扣抵補休額度，取消核准時歸還
-    if (application.leaveTypeCode === 'COMP') {
-      if (status === 'approved' && application.previousStatus !== 'approved') {
-        await allocateCompHours(pool, application.employeeId, finalDays, id);
-      } else if (status !== 'approved' && application.previousStatus === 'approved') {
-        await releaseCompHours(pool, id);
-      }
-    }
+    await approvals.review(req.user, 'leave', Number(id), { status, days, reviewNote });
 
     const [updatedApplication] = await pool.execute(`
       SELECT
@@ -1758,8 +1806,6 @@ api.put('/leave-applications/:id/status', requireRole(...STAFF_ROLES), async (re
       LEFT JOIN leave_types lt ON la.leaveTypeId = lt.id
       WHERE la.id = ?
     `, [id]);
-
-    if (status !== application.previousStatus) notifyResult(pool, 'leave', id, approver);
 
     res.json(updatedApplication[0]);
   } catch (error) {
@@ -2355,6 +2401,7 @@ api.put('/attendance/source', requireRole('admin', 'hr'), async (req, res) => {
 
 // 自建打卡階段 B：班表、補卡申請、公出、缺卡異常、工時警示
 function handleScheduleError(res, error, fallback) {
+  if (error instanceof AccessError) return res.status(error.status).json({ error: error.message, code: error.code });
   if (error instanceof ScheduleError) return res.status(error.status).json({ error: error.message });
   return handlePunchError(res, error, fallback);
 }
@@ -2379,7 +2426,7 @@ api.get('/schedule', requireRole(...STAFF_ROLES), async (req, res) => {
     res.json(data);
   } catch (error) { handleScheduleError(res, error, '取得班表失敗'); }
 });
-api.post('/schedule/preview', requireRole('admin', 'hr'), async (req, res) => {
+api.post('/schedule/preview', requireRole(...STAFF_ROLES), ownScheduleOnly(pool), async (req, res) => {
   try { res.json({ results: await previewScenarios(pool, req.body.scenarios) }); } catch (error) { handleScheduleError(res, error, '預覽班表警示失敗'); }
 });
 api.get('/schedule/mine', async (req, res) => {
@@ -2388,35 +2435,38 @@ api.get('/schedule/mine', async (req, res) => {
     res.json(await getMyPublishedSchedule(pool, req.user.employeeId, req.query.from, req.query.to));
   } catch (error) { handleScheduleError(res, error, '取得我的班表失敗'); }
 });
-api.put('/schedule/cells', requireRole('admin', 'hr'), async (req, res) => {
+api.put('/schedule/cells', requireRole(...STAFF_ROLES), ownScheduleOnly(pool), async (req, res) => {
   try { res.json({ message: '班表已儲存', changed: await setCells(pool, req.user.username, req.body.cells) }); } catch (error) { handleScheduleError(res, error, '儲存班表失敗'); }
 });
-api.post('/schedule/fill', requireRole('admin', 'hr'), async (req, res) => {
+api.post('/schedule/fill', requireRole(...STAFF_ROLES), ownScheduleOnly(pool), async (req, res) => {
   try { res.json({ message: '已填入班表', changed: await fillSchedule(pool, req.user.username, req.body) }); } catch (error) { handleScheduleError(res, error, '填入班表失敗'); }
 });
-api.post('/schedule/pattern', requireRole('admin', 'hr'), async (req, res) => {
+api.post('/schedule/pattern', requireRole(...STAFF_ROLES), ownScheduleOnly(pool), async (req, res) => {
   try {
     const cells = await expandPatternCells(pool, req.body);
+    assertCellsInScope(req.scheduleScope, cells);
     res.json({ message: '已依輪替樣式預排', changed: await setCells(pool, req.user.username, cells) });
   } catch (error) { handleScheduleError(res, error, '預排班表失敗'); }
 });
-api.post('/schedule/coverage', requireRole('admin', 'hr'), async (req, res) => {
+api.post('/schedule/coverage', requireRole(...STAFF_ROLES), ownScheduleOnly(pool), async (req, res) => {
   try {
     const cells = await expandCoverageCells(pool, req.body);
+    assertCellsInScope(req.scheduleScope, cells);
     let changed = 0;
     for (let i = 0; i < cells.length; i += 5000) changed += await setCells(pool, req.user.username, cells.slice(i, i + 5000));
     res.json({ message: '已依需求人數自動排班', changed });
   } catch (error) { handleScheduleError(res, error, '自動排班失敗'); }
 });
-api.post('/schedule/duty', requireRole('admin', 'hr'), async (req, res) => {
+api.post('/schedule/duty', requireRole(...STAFF_ROLES), ownScheduleOnly(pool), async (req, res) => {
   try {
     const cells = await expandDutyCells(pool, req.body);
+    assertCellsInScope(req.scheduleScope, cells);
     let changed = 0;
     for (let i = 0; i < cells.length; i += 5000) changed += await setCells(pool, req.user.username, cells.slice(i, i + 5000));
     res.json({ message: '已依值班輪替排班', changed });
   } catch (error) { handleScheduleError(res, error, '值班輪替排班失敗'); }
 });
-api.get('/schedule/excel-template', requireRole('admin', 'hr'), async (req, res) => {
+api.get('/schedule/excel-template', requireRole(...STAFF_ROLES), ownScheduleOnly(pool), async (req, res) => {
   try {
     const month = String(req.query.month || '');
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new ScheduleError(400, '月份格式不正確（需 YYYY-MM）');
@@ -2427,14 +2477,22 @@ api.get('/schedule/excel-template', requireRole('admin', 'hr'), async (req, res)
   } catch (error) { handleScheduleError(res, error, '下載班表範本失敗'); }
 });
 // 匯入只做解析、檢查與預覽，不寫入；前端確認後再呼叫 PUT /schedule/cells
-api.post('/schedule/excel-preview', requireRole('admin', 'hr'), (req, res, next) => {
+api.post('/schedule/excel-preview', requireRole(...STAFF_ROLES), ownScheduleOnly(pool), (req, res, next) => {
   uploadImportFile.single('file')(req, res, (err) => (err ? res.status(400).json({ error: err.message }) : next()));
 }, async (req, res) => {
   try {
     if (!req.file) throw new ScheduleError(400, '請選擇要匯入的 Excel 檔案');
     const parsed = await parseScheduleWorkbook(pool, req.file.buffer, String(req.body.month || ''), { blankShiftTypeId: req.body.blankShiftTypeId });
+    // 主管匯入整份班表時，只保留自己部門的列
+    let skippedOtherDepartment = 0;
+    if (req.scheduleScope) {
+      const { ids } = req.scheduleScope;
+      skippedOtherDepartment = new Set(parsed.cells.filter((c) => !ids.has(c.employeeId)).map((c) => c.employeeId)).size;
+      parsed.cells = parsed.cells.filter((c) => ids.has(c.employeeId));
+      parsed.employees = new Set(parsed.cells.map((c) => c.employeeId)).size;
+    }
     const preview = parsed.cells.length > 0 ? (await previewScenarios(pool, [{ key: 'import', cells: parsed.cells }])).import : null;
-    res.json({ ...parsed, preview });
+    res.json({ ...parsed, preview, skippedOtherDepartment });
   } catch (error) { handleScheduleError(res, error, '解析班表檔案失敗'); }
 });
 api.put('/branding/favicon', requireRole('admin'), (req, res, next) => {
@@ -2462,10 +2520,10 @@ api.put('/branding/title', requireRole('admin'), async (req, res) => {
 api.delete('/branding/favicon', requireRole('admin'), async (req, res) => {
   try { await clearFavicon(pool); res.json({ message: '已還原預設圖示', ...(await getBranding(pool)) }); } catch (error) { console.error('Error clearing favicon:', error); res.status(500).json({ error: '還原預設圖示失敗' }); }
 });
-api.post('/schedule/clear-unpublished', requireRole('admin', 'hr'), async (req, res) => {
+api.post('/schedule/clear-unpublished', requireRole(...STAFF_ROLES), ownScheduleOnly(pool), async (req, res) => {
   try { res.json({ message: '已清空未發布的班表', deleted: await clearUnpublished(pool, req.body.month, req.body.department) }); } catch (error) { handleScheduleError(res, error, '清空班表失敗'); }
 });
-api.post('/schedule/publish', requireRole('admin', 'hr'), async (req, res) => {
+api.post('/schedule/publish', requireRole(...STAFF_ROLES), ownScheduleOnly(pool), async (req, res) => {
   try { res.json({ message: '班表已發布，員工現在看得到了', published: await publishSchedule(pool, req.body.month, req.body.department) }); } catch (error) { handleScheduleError(res, error, '發布班表失敗'); }
 });
 
@@ -2473,6 +2531,7 @@ api.post('/schedule/publish', requireRole('admin', 'hr'), async (req, res) => {
 api.post('/punch-requests/correction', async (req, res) => {
   try {
     const id = await createCorrectionRequest(pool, req.user.employeeId, req.body);
+    await approvals.createFor('correction', id);
     notifyPending(pool, 'correction', id);
     res.status(201).json({ id, message: '補卡申請已送出' });
   } catch (error) { handlePunchError(res, error, '送出補卡申請失敗'); }
@@ -2481,19 +2540,21 @@ api.get('/punch-requests/correction', async (req, res) => {
   try {
     const isStaff = STAFF_ROLES.includes(req.user.role);
     const rows = await listCorrectionRequests(pool, { employeeId: isStaff && req.query.all === '1' ? undefined : req.user.employeeId, status: req.query.status });
-    res.json(await annotateReviewable(pool, req.user, rows));
+    res.json(await approvals.annotate(req.user, 'correction', rows));
   } catch (error) { handlePunchError(res, error, '取得補卡申請失敗'); }
 });
 api.post('/punch-requests/correction/:id/review', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
-    const [[target]] = await pool.execute('SELECT employeeId FROM punch_correction_requests WHERE id = ?', [req.params.id]);
-    if (target) await assertCanReview(pool, req.user, target.employeeId);
-    await reviewCorrectionRequest(pool, req.params.id, req.user.username, req.body);
-    reviewerName(pool, req.user).then((name) => notifyResult(pool, 'correction', req.params.id, name)).catch(() => {}); res.json({ message: req.body.action === 'approve' ? '已核准並補登打卡' : '已退回' }); } catch (error) { handlePunchError(res, error, '審核補卡申請失敗'); }
+    const { action, note } = req.body;
+    if (!['approve', 'reject'].includes(action)) return res.status(400).json({ error: '審核動作不正確' });
+    const result = await approvals.review(req.user, 'correction', Number(req.params.id), { status: action === 'approve' ? 'approved' : 'rejected', reviewNote: note });
+    res.json({ message: action !== 'approve' ? '已退回' : result.done ? '已核准並補登打卡' : '已核准本關，送下一關' });
+  } catch (error) { handlePunchError(res, error, '審核補卡申請失敗'); }
 });
 api.post('/punch-requests/outing', async (req, res) => {
   try {
     const id = await createOutingRequest(pool, req.user.employeeId, req.body);
+    await approvals.createFor('outing', id);
     notifyPending(pool, 'outing', id);
     res.status(201).json({ id, message: '公出申請已送出' });
   } catch (error) { handlePunchError(res, error, '送出公出申請失敗'); }
@@ -2502,15 +2563,16 @@ api.get('/punch-requests/outing', async (req, res) => {
   try {
     const isStaff = STAFF_ROLES.includes(req.user.role);
     const rows = await listOutingRequests(pool, { employeeId: isStaff && req.query.all === '1' ? undefined : req.user.employeeId, status: req.query.status });
-    res.json(await annotateReviewable(pool, req.user, rows));
+    res.json(await approvals.annotate(req.user, 'outing', rows));
   } catch (error) { handlePunchError(res, error, '取得公出申請失敗'); }
 });
 api.post('/punch-requests/outing/:id/review', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
-    const [[target]] = await pool.execute('SELECT employeeId FROM outing_applications WHERE id = ?', [req.params.id]);
-    if (target) await assertCanReview(pool, req.user, target.employeeId);
-    await reviewOutingRequest(pool, req.params.id, req.user.username, req.body);
-    reviewerName(pool, req.user).then((name) => notifyResult(pool, 'outing', req.params.id, name)).catch(() => {}); res.json({ message: req.body.action === 'approve' ? '已核准公出' : '已退回' }); } catch (error) { handlePunchError(res, error, '審核公出申請失敗'); }
+    const { action, note } = req.body;
+    if (!['approve', 'reject'].includes(action)) return res.status(400).json({ error: '審核動作不正確' });
+    const result = await approvals.review(req.user, 'outing', Number(req.params.id), { status: action === 'approve' ? 'approved' : 'rejected', reviewNote: note });
+    res.json({ message: action !== 'approve' ? '已退回' : result.done ? '已核准公出' : '已核准本關，送下一關' });
+  } catch (error) { handlePunchError(res, error, '審核公出申請失敗'); }
 });
 
 api.get('/attendance/exceptions', requireRole(...STAFF_ROLES), async (req, res) => {
@@ -2700,7 +2762,7 @@ api.get('/overtime-applications', async (req, res) => {
       ${conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''}
       ORDER BY o.created_at DESC
     `, params);
-    res.json(await annotateReviewable(pool, req.user, rows));
+    res.json(await approvals.annotate(req.user, 'overtime', rows));
   } catch (error) {
     console.error('Error fetching overtime applications:', error);
     res.status(500).json({ error: '獲取加班申請失敗', detail: error.message });
@@ -2752,6 +2814,7 @@ api.post('/overtime-applications', async (req, res) => {
       `${application.employee}（${application.employeeId}）提交了一筆加班申請（${application.date} ${application.startTime}-${application.endTime}，共 ${application.hours} 小時），請至系統審核。`
     );
 
+    await approvals.createFor('overtime', result.insertId);
     notifyPending(pool, 'overtime', result.insertId);
 
     res.json(application);
@@ -2762,47 +2825,46 @@ api.post('/overtime-applications', async (req, res) => {
   }
 });
 
+async function applyOvertimeStatus(id, { status, reviewNote, approver }) {
+  const [beforeRows] = await pool.execute(
+    'SELECT employeeId, date, compensationType, compHours, status as previousStatus FROM overtime_applications WHERE id = ?',
+    [id]
+  );
+  const application = beforeRows[0];
+  if (!application) throw new AccessError('找不到該筆加班申請', 404, 'NOT_FOUND');
+
+  // 換補休的加班一旦補休已被請假申請使用，就不能取消核准，否則額度會變成負的
+  if (application.compensationType === 'comp' && status !== 'approved' && application.previousStatus === 'approved') {
+    const [grantRows] = await pool.execute('SELECT usedHours FROM comp_time_grants WHERE overtimeApplicationId = ?', [id]);
+    if (grantRows[0] && grantRows[0].usedHours > 0) {
+      throw new AccessError('這筆加班換算的補休已被請假使用，無法取消核准', 400, 'COMP_USED');
+    }
+  }
+
+  await pool.execute(
+    'UPDATE overtime_applications SET status = ?, approver = ?, reviewNote = ? WHERE id = ?',
+    [status, approver, reviewNote || null, id]
+  );
+
+  // 選擇換補休的加班申請：核准時依工作時數 1:1 開立補休額度（6 個月內休畢），取消核准時移除
+  if (application.compensationType === 'comp') {
+    if (status === 'approved' && application.previousStatus !== 'approved') {
+      const deadline = addMonths(application.date, 6);
+      await pool.execute(
+        'INSERT INTO comp_time_grants (employeeId, overtimeApplicationId, hours, deadline) VALUES (?, ?, ?, ?)',
+        [application.employeeId, id, application.compHours, deadline]
+      );
+    } else if (status !== 'approved' && application.previousStatus === 'approved') {
+      await pool.execute('DELETE FROM comp_time_grants WHERE overtimeApplicationId = ?', [id]);
+    }
+  }
+}
+
 api.put('/overtime-applications/:id/status', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
     const { status, reviewNote } = req.body; // 審核者不採用前端傳入的值
-
-    const [beforeRows] = await pool.execute(
-      'SELECT employeeId, date, compensationType, compHours, status as previousStatus FROM overtime_applications WHERE id = ?',
-      [id]
-    );
-    const application = beforeRows[0];
-    if (!application) {
-      return res.status(404).json({ error: '找不到該筆加班申請' });
-    }
-    await assertCanReview(pool, req.user, application.employeeId);
-    const approver = await reviewerName(pool, req.user);
-
-    // 換補休的加班一旦補休已被請假申請使用，就不能取消核准，否則額度會變成負的
-    if (application.compensationType === 'comp' && status !== 'approved' && application.previousStatus === 'approved') {
-      const [grantRows] = await pool.execute('SELECT usedHours FROM comp_time_grants WHERE overtimeApplicationId = ?', [id]);
-      if (grantRows[0] && grantRows[0].usedHours > 0) {
-        return res.status(400).json({ error: '這筆加班換算的補休已被請假使用，無法取消核准' });
-      }
-    }
-
-    await pool.execute(
-      'UPDATE overtime_applications SET status = ?, approver = ?, reviewNote = ? WHERE id = ?',
-      [status, approver, reviewNote || null, id]
-    );
-
-    // 選擇換補休的加班申請：核准時依工作時數 1:1 開立補休額度（6 個月內休畢），取消核准時移除
-    if (application.compensationType === 'comp') {
-      if (status === 'approved' && application.previousStatus !== 'approved') {
-        const deadline = addMonths(application.date, 6);
-        await pool.execute(
-          'INSERT INTO comp_time_grants (employeeId, overtimeApplicationId, hours, deadline) VALUES (?, ?, ?, ?)',
-          [application.employeeId, id, application.compHours, deadline]
-        );
-      } else if (status !== 'approved' && application.previousStatus === 'approved') {
-        await pool.execute('DELETE FROM comp_time_grants WHERE overtimeApplicationId = ?', [id]);
-      }
-    }
+    await approvals.review(req.user, 'overtime', Number(id), { status, reviewNote });
 
     const [updatedApplication] = await pool.execute(`
       SELECT o.*, e.name as employee
@@ -2810,8 +2872,6 @@ api.put('/overtime-applications/:id/status', requireRole(...STAFF_ROLES), async 
       LEFT JOIN employees e ON o.employeeId = e.employeeId
       WHERE o.id = ?
     `, [id]);
-
-    if (status !== application.previousStatus) notifyResult(pool, 'overtime', id, approver);
 
     res.json(updatedApplication[0]);
   } catch (error) {
@@ -3814,6 +3874,7 @@ await runMigrations(pool, path.join(path.dirname(fileURLToPath(import.meta.url))
 await ensureBrandingSchema(pool).catch((error) => console.error('建立外觀設定資料表失敗：', error.message));
 await ensureAuditSchema(pool).catch((error) => console.error('建立系統操作紀錄資料表失敗：', error.message));
 await ensureApprovalSchema(pool).catch((error) => console.error('建立簽核設定資料表失敗：', error.message));
+await ensureFlowSchema(pool).catch((error) => console.error('建立簽核流程資料表失敗：', error.message));
 await ensureNotificationColumns(pool).catch((error) => console.error('更新通知設定資料表失敗：', error.message));
 await ensureBackupSchema(pool).catch((error) => console.error('建立備份設定資料表失敗：', error.message));
 await ensureScheduleSchema(pool).catch((error) => console.error('補上班別簡稱欄位失敗：', error.message));

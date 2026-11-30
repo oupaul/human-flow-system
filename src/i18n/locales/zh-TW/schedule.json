@@ -13,7 +13,8 @@
     "rotatingTag": "排班",
     "draftHint": "點格子可設定當天的班別或排休；週末與行事曆上的節日會標色。排班制的休息日、例假日、國定假日都是平移，請排在實際休息的那天。",
     "excel": "Excel 匯入／匯出",
-    "clear": "清空草稿"
+    "clear": "清空草稿",
+    "ownDepartmentOnly": "主管只能編輯自己部門的班表"
   },
   "weekdays": {
     "1": "一",
@@ -175,7 +176,8 @@
     "matchedBy": {
       "employeeId": "員工編號",
       "name": "姓名"
-    }
+    },
+    "skippedOtherDepartment": "已略過 {{count}} 位非本部門員工"
   },
   "coverage": {
     "description": "設定每個班別、每個星期需要幾人（空白＝0），系統從選取的員工中自動分配，並盡量讓上班天數平均。",

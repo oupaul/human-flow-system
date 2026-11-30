@@ -1,5 +1,6 @@
 
 import ReviewBlockNote from "@/components/ReviewBlockNote";
+import ApprovalProgressNote from "@/components/approvals/ApprovalProgressNote";
 import HistoryLink from "@/components/audit/HistoryLink";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -693,6 +694,7 @@ const LeaveManagement = () => {
                           <div className="flex items-center">
                             {getStatusDisplay(application.status)}
                           </div>
+                          <ApprovalProgressNote progress={application.approvalProgress} />
                           {application.reviewNote && (
                             <p className="mt-1 text-xs text-muted-foreground">{t("leaveManagement:applications.noteLine", { note: application.reviewNote })}</p>
                           )}
@@ -873,6 +875,7 @@ const LeaveManagement = () => {
                           <div className="flex items-center">
                             {getStatusDisplay(application.status)}
                           </div>
+                          <ApprovalProgressNote progress={application.approvalProgress} />
                           {application.reviewNote && (
                             <p className="mt-1 text-xs text-muted-foreground">{t("leaveManagement:overtime.noteLine", { note: application.reviewNote })}</p>
                           )}

@@ -79,7 +79,8 @@
     "notification_settings": "Notification settings",
     "backup_settings": "Backup settings",
     "attendance_settings": "Attendance settings",
-    "payroll_settings": "Payroll settings"
+    "payroll_settings": "Payroll settings",
+    "approval_flow": "Approval flow"
   },
   "fields": {
     "name": "Name",
@@ -192,6 +193,7 @@
     "cutoffDay": "Cutoff day",
     "daysPerMonth": "Days per month",
     "hoursPerDay": "Hours per day",
-    "defaultScheduleMode": "Default schedule mode"
+    "defaultScheduleMode": "Default schedule mode",
+    "managerEmployeeId": "Direct manager"
   }
 }

@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import ReviewBlockNote from "@/components/ReviewBlockNote";
+import ApprovalProgressNote from "@/components/approvals/ApprovalProgressNote";
 import { punchRequestApi } from "@/services/punchRequestApi";
 import { CorrectionRequest, OutingRequest, RequestStatus } from "@/types/punchRequests";
 
@@ -100,7 +101,7 @@ const RequestsTab = () => {
                     <TableCell>{t(`punch:types.${r.type}`)}</TableCell>
                     <TableCell>{r.requestedTime}</TableCell>
                     <TableCell className="max-w-[240px] text-xs">{r.reason}{r.reviewNote && <span className="block text-muted-foreground">{t("punch:requests.reviewNote")}：{r.reviewNote}</span>}</TableCell>
-                    <TableCell>{statusBadge(r.status)}{r.reviewer && <span className="ml-1 text-xs text-muted-foreground">{r.reviewer}</span>}</TableCell>
+                    <TableCell>{statusBadge(r.status)}{r.reviewer && <span className="ml-1 text-xs text-muted-foreground">{r.reviewer}</span>}<ApprovalProgressNote progress={r.approvalProgress} /></TableCell>
                     <TableCell>{actions({ kind: "correction", item: r }, r.status)}</TableCell>
                   </TableRow>
                 ))}
@@ -132,7 +133,7 @@ const RequestsTab = () => {
                     <TableCell className="whitespace-nowrap">{r.employeeName}（{r.employeeId}）</TableCell>
                     <TableCell className="whitespace-nowrap">{r.startDate}{r.endDate !== r.startDate ? ` ~ ${r.endDate}` : ""}</TableCell>
                     <TableCell className="max-w-[240px] text-xs">{r.destination}{r.reason && <span className="block text-muted-foreground">{r.reason}</span>}{r.reviewNote && <span className="block text-muted-foreground">{t("punch:requests.reviewNote")}：{r.reviewNote}</span>}</TableCell>
-                    <TableCell>{statusBadge(r.status)}{r.reviewer && <span className="ml-1 text-xs text-muted-foreground">{r.reviewer}</span>}</TableCell>
+                    <TableCell>{statusBadge(r.status)}{r.reviewer && <span className="ml-1 text-xs text-muted-foreground">{r.reviewer}</span>}<ApprovalProgressNote progress={r.approvalProgress} /></TableCell>
                     <TableCell>{actions({ kind: "outing", item: r }, r.status)}</TableCell>
                   </TableRow>
                 ))}

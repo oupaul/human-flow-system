@@ -96,7 +96,10 @@
     "workTimeHint": "僅限公司已向勞工局核備的員工。變形工時：排班檢查改用變形工時規則（每日 10 小時、每二週內例假＋休息日至少 4 天等）；週期從起算日起每 14／28／56 天（二／四／八週）一期，建議填週期的第一天。",
     "workTimeCycleRequired": "變形工時需要填寫週期起算日",
     "workTimeFlex4w": "四週變形工時",
-    "workTimeFlex8w": "八週變形工時"
+    "workTimeFlex8w": "八週變形工時",
+    "manager": "直屬主管",
+    "managerNone": "未指定",
+    "managerHint": "多層簽核的「直屬主管」關卡依此找人。"
   },
   "addDialog": {
     "title": "新增員工",

@@ -1,3 +1,4 @@
+import type { ApprovalProgress } from "@/types/approvalFlow";
 
 export interface LeaveType {
   id: number;
@@ -30,6 +31,7 @@ export interface LeaveApplication {
   approver?: string;
   reviewable?: boolean;
   reviewBlock?: string | null;
+  approvalProgress?: ApprovalProgress;
   reviewNote?: string | null;
   deputy?: string;
   attachment?: string;

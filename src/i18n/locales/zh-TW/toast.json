@@ -58,5 +58,6 @@
   "recalculateFailed": "重新計算特休天數失敗",
   "balanceAdjusted": "假別餘額已調整",
   "balanceAdjustFailed": "調整假別餘額失敗",
-  "sessionExpired": "登入已過期，請重新登入"
+  "sessionExpired": "登入已過期，請重新登入",
+  "stepApproved": "已核准本關，送下一關簽核。"
 }

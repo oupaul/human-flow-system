@@ -35,6 +35,7 @@ const ENTITIES = {
   backup_settings: { table: 'backup_settings', single: true },
   attendance_settings: { table: 'attendance_settings', single: true },
   payroll_settings: { table: 'payroll_settings', single: true },
+  approval_flow: { table: 'approval_flows' },
 };
 
 // [方法, 路徑, 類型, 模式]。模式：update（預設，路徑第一個參數是識別值）、create（識別值從回應取得）、delete
@@ -58,7 +59,8 @@ const ROUTES = [
   ['POST', '/holiday-benefits/records', 'holiday_benefit_record', 'create'], ['PUT', '/holiday-benefits/records/:id', 'holiday_benefit_record'], ['DELETE', '/holiday-benefits/records/:id', 'holiday_benefit_record', 'delete'],
   ['POST', '/payroll/allowance-rules', 'allowance_rule', 'create'], ['PUT', '/payroll/allowance-rules/:id', 'allowance_rule'], ['DELETE', '/payroll/allowance-rules/:id', 'allowance_rule', 'delete'],
   ['PUT', '/settings/approval', 'approval_settings'], ['PUT', '/settings/notifications', 'notification_settings'], ['PUT', '/settings/backup', 'backup_settings'],
-  ['PUT', '/attendance/settings', 'attendance_settings'], ['PUT', '/payroll/settings', 'payroll_settings'],
+  ['PUT', '/attendance/settings', 'attendance_settings'],
+  ['POST', '/approval-flows', 'approval_flow', 'create'], ['PUT', '/approval-flows/:id', 'approval_flow'], ['DELETE', '/approval-flows/:id', 'approval_flow', 'delete'], ['PUT', '/payroll/settings', 'payroll_settings'],
 ].map(([method, path, type, mode = 'update']) => ({
   method, type, mode, re: new RegExp(`^${path.replace(/:[A-Za-z]+/g, '([^/]+)')}/?$`),
 }));

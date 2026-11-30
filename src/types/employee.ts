@@ -23,6 +23,7 @@ export interface Employee {
   scheduleMode?: ScheduleMode | null;
   workTimeMode?: WorkTimeMode;
   workTimeCycleStart?: string | null;
+  managerEmployeeId?: string | null;
   attendanceSource?: "import" | "system";
   punchIpExempt?: boolean;
   attendanceAccount?: string | null;
@@ -51,6 +52,7 @@ export interface EmployeeFormData {
   // 工時制度：standard＝一般工時；flex2w／flex4w／flex8w＝二週／四週／八週變形工時（需填週期起算日，只有 admin/hr 能設定）
   workTimeMode: WorkTimeMode;
   workTimeCycleStart: string;
+  managerEmployeeId: string; // 直屬主管的員工編號（簽核流程用）
   // 出勤來源：import＝考勤由外部系統匯入；system＝使用系統打卡（匯入時略過）；punchIpExempt＝不受打卡 IP 限制（外勤）
   attendanceSource: "import" | "system";
   punchIpExempt: boolean;
@@ -86,6 +88,7 @@ export const emptyFormData: EmployeeFormData = {
   scheduleMode: "",
   workTimeMode: "standard",
   workTimeCycleStart: "",
+  managerEmployeeId: "",
   attendanceSource: "import",
   punchIpExempt: false,
   attendanceAccount: "",
@@ -113,6 +116,7 @@ export const employeeToFormData = (employee: Employee): EmployeeFormData => {
     scheduleMode: employee.scheduleMode || "",
     workTimeMode: employee.workTimeMode || "standard",
     workTimeCycleStart: employee.workTimeCycleStart || "",
+    managerEmployeeId: employee.managerEmployeeId || "",
     attendanceSource: employee.attendanceSource || "import",
     punchIpExempt: !!employee.punchIpExempt,
     attendanceAccount: employee.attendanceAccount || "",

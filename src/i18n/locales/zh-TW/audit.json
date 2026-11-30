@@ -79,7 +79,8 @@
     "notification_settings": "通知設定",
     "backup_settings": "備份設定",
     "attendance_settings": "出勤設定",
-    "payroll_settings": "薪資設定"
+    "payroll_settings": "薪資設定",
+    "approval_flow": "簽核流程"
   },
   "fields": {
     "name": "姓名／名稱",
@@ -192,6 +193,7 @@
     "cutoffDay": "計薪截止日",
     "daysPerMonth": "月計薪天數",
     "hoursPerDay": "日工時",
-    "defaultScheduleMode": "公司預設排班制度"
+    "defaultScheduleMode": "公司預設排班制度",
+    "managerEmployeeId": "直屬主管"
   }
 }

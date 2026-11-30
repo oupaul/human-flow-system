@@ -3,41 +3,10 @@
 
 import { sendPersonal, sendNotification } from './notifications.js';
 import { getApprovalConfig, loadApplicants, reviewBlock } from './accessControl.js';
-
-const KINDS = {
-  leave: {
-    label: '請假',
-    sql: `SELECT a.id, a.employeeId, a.status, a.reviewNote, e.name, e.email,
-            CONCAT(IFNULL(t.name, '請假'), '　', a.startDate, IF(a.endDate <> a.startDate, CONCAT(' ~ ', a.endDate), '')) AS summary
-          FROM leave_applications a JOIN employees e ON e.employeeId = a.employeeId LEFT JOIN leave_types t ON t.id = a.leaveTypeId`,
-  },
-  overtime: {
-    label: '加班',
-    sql: `SELECT a.id, a.employeeId, a.status, a.reviewNote, e.name, e.email,
-            CONCAT(a.date, ' ', LEFT(a.startTime, 5), '-', LEFT(a.endTime, 5), '（', a.hours, ' 小時）') AS summary
-          FROM overtime_applications a JOIN employees e ON e.employeeId = a.employeeId`,
-  },
-  correction: {
-    label: '補卡',
-    sql: `SELECT a.id, a.employeeId, a.status, a.reviewNote, e.name, e.email,
-            CONCAT(a.workDate, IF(a.type = 'in', ' 上班 ', ' 下班 '), LEFT(a.requestedTime, 5)) AS summary
-          FROM punch_correction_requests a JOIN employees e ON e.employeeId = a.employeeId`,
-  },
-  outing: {
-    label: '公出',
-    sql: `SELECT a.id, a.employeeId, a.status, a.reviewNote, e.name, e.email,
-            CONCAT(a.startDate, IF(a.endDate <> a.startDate, CONCAT(' ~ ', a.endDate), ''), '　', a.destination) AS summary
-          FROM outing_applications a JOIN employees e ON e.employeeId = a.employeeId`,
-  },
-};
+import { KINDS, findApplication } from './applications.js';
 
 const STATUS_LABEL = { approved: '已核准', rejected: '已退回', pending: '改回待審核' };
 const FOOTER = '\n\n請登入 HR 系統查看。（系統自動寄出，請勿回覆）';
-
-async function findApplication(pool, kind, id) {
-  const [rows] = await pool.execute(`${KINDS[kind].sql} WHERE a.id = ?`, [id]);
-  return rows[0];
-}
 
 // 該通知哪些簽核者：只挑「有權限審這個人」的人，並依 同部門主管 → HR → 管理員 的順序取第一組，避免全部轟炸
 export async function reviewerRecipients(pool, applicantEmployeeId) {
@@ -62,6 +31,11 @@ export async function reviewerRecipients(pool, applicantEmployeeId) {
   return [...new Set(chosen.map((a) => a.email || a.username).filter((v) => String(v).includes('@')))];
 }
 
+// 走簽核流程的單通知目前那一關的人；其他沿用原本規則
+let flowApprovers = async () => null;
+export const setFlowApprovers = (lookup) => { flowApprovers = lookup; };
+const recipientsFor = async (pool, kind, item) => (await flowApprovers(kind, item.id, item.employeeId)) ?? reviewerRecipients(pool, item.employeeId);
+
 const safely = (task) => task().catch((error) => console.error('[簽核通知] 發送失敗：', error.message));
 
 export function notifyPending(pool, kind, id) {
@@ -69,7 +43,7 @@ export function notifyPending(pool, kind, id) {
     const item = await findApplication(pool, kind, id);
     if (!item) return;
     const { label } = KINDS[kind];
-    await sendPersonal(pool, await reviewerRecipients(pool, item.employeeId), `待簽核：${item.name} 的${label}申請`,
+    await sendPersonal(pool, await recipientsFor(pool, kind, item), `待簽核：${item.name} 的${label}申請`,
       `${item.name}（${item.employeeId}）送出${label}申請：\n${item.summary}${FOOTER}`);
   });
 }
@@ -106,7 +80,7 @@ export async function runOverdueReminders(pool) {
     const line = (i) => `${i.label}　${i.name}（${i.employeeId}）${i.summary}`;
     const perReviewer = new Map();
     for (const item of overdue) {
-      for (const email of await reviewerRecipients(pool, item.employeeId)) {
+      for (const email of await recipientsFor(pool, item.kind, item)) {
         if (!perReviewer.has(email)) perReviewer.set(email, []);
         perReviewer.get(email).push(line(item));
       }

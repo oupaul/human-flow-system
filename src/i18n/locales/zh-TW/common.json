@@ -109,6 +109,7 @@
     "needs_gm": "需由最終簽核者審核",
     "needs_admin": "需由管理員審核",
     "other_department": "非本部門，無法審核",
-    "not_staff": "權限不足"
+    "not_staff": "權限不足",
+    "not_your_step": "不是本關簽核人"
   }
 }

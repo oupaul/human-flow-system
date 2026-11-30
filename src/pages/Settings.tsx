@@ -26,6 +26,7 @@ import { ApiError } from "@/lib/apiClient";
 import BrandingCard from "@/components/settings/BrandingCard";
 import ApprovalCard from "@/components/settings/ApprovalCard";
 import BackupCard from "@/components/settings/BackupCard";
+import ApprovalFlowCard from "@/components/settings/ApprovalFlowCard";
 
 const emptyForm: NotificationSettingsFormData = {
   channel: "none",
@@ -144,6 +145,8 @@ const Settings = () => {
       <BrandingCard />
 
       <ApprovalCard />
+
+      <ApprovalFlowCard />
 
       <BackupCard />
 

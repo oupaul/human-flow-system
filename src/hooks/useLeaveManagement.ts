@@ -69,10 +69,10 @@ export const useLeaveManagement = (year?: number) => {
 
   const updateApplicationStatus = async (id: number, status: 'approved' | 'rejected', approver: string, days?: number, reviewNote?: string) => {
     try {
-      await leaveApi.updateLeaveApplicationStatus(id, status, approver, days, reviewNote);
+      const updated = await leaveApi.updateLeaveApplicationStatus(id, status, approver, days, reviewNote);
       await loadAllData();
       toast.success(i18n.t("toast:reviewUpdated"), {
-        description: i18n.t(status === "approved" ? "toast:leaveApproved" : "toast:leaveRejected"),
+        description: i18n.t(updated.status === "pending" ? "toast:stepApproved" : status === "approved" ? "toast:leaveApproved" : "toast:leaveRejected"),
       });
     } catch (error) {
       console.error('Failed to update application status:', error);

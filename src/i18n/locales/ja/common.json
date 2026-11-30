@@ -109,6 +109,7 @@
     "needs_gm": "最終承認者の承認が必要",
     "needs_admin": "管理者の承認が必要",
     "other_department": "他部署のため承認できません",
-    "not_staff": "権限がありません"
+    "not_staff": "権限がありません",
+    "not_your_step": "この段階の承認者ではありません"
   }
 }

@@ -1,0 +1,73 @@
+{
+  "progress": "Step {{step}} of {{total}}, waiting for {{who}}",
+  "kind": {
+    "leave": "Leave",
+    "overtime": "Overtime",
+    "correction": "Punch correction",
+    "outing": "Outing"
+  },
+  "stepType": {
+    "manager": "Direct manager",
+    "hr": "HR",
+    "person": "Named people",
+    "final": "Final approver"
+  },
+  "mode": {
+    "any": "Any one may approve",
+    "all": "All must approve"
+  },
+  "unit": {
+    "days": "days",
+    "hours": "hours"
+  },
+  "inbox": {
+    "title": "Waiting for my approval ({{count}})",
+    "description": "Requests the approval flow assigns to you.",
+    "step": "Step {{step}} of {{total}} · {{flow}}",
+    "approvedBy": "Already approved by: ",
+    "attachment": "View attachment",
+    "approvedDays": "Approved days (hours for comp leave)",
+    "note": "Comment"
+  },
+  "card": {
+    "title": "Approval flows",
+    "description": "Assign approval steps by request type and conditions. Flows are checked from the lowest order number; the first match applies. Without a match the original rules apply. Editing a flow does not affect requests in progress.",
+    "add": "Add flow",
+    "empty": "No flows yet; the original rules apply.",
+    "order": "Order {{order}}",
+    "disabled": "Disabled",
+    "delete": "Delete",
+    "deleteConfirm": "Delete the flow \"{{name}}\"? Requests in progress are unaffected.",
+    "exampleName": "Leave of 3 days or more"
+  },
+  "form": {
+    "addTitle": "Add approval flow",
+    "editTitle": "Edit approval flow",
+    "hint": "Blank conditions mean any. Applicants never approve their own request; if no approver is found it goes to the final approver.",
+    "name": "Flow name",
+    "order": "Order (lower first)",
+    "requestType": "Request type",
+    "leaveType": "Leave type",
+    "anyLeaveType": "Any leave type",
+    "minDays": "Days ≥",
+    "maxDays": "Days <",
+    "minHours": "Hours ≥",
+    "maxHours": "Hours <",
+    "department": "Applicant department",
+    "anyDepartment": "Any department",
+    "role": "Applicant role",
+    "anyRole": "Any role",
+    "steps": "Approval steps (in order)",
+    "stepNo": "Step {{no}}",
+    "addStep": "Add step",
+    "active": "Enabled"
+  },
+  "test": {
+    "title": "Preview: who will approve",
+    "amount": "Days or hours",
+    "run": "Preview",
+    "none": "No flow matches; the original rules apply.",
+    "matched": "Matches flow \"{{name}}\":",
+    "fallback": "Intended approver unavailable; goes to the final approver"
+  }
+}

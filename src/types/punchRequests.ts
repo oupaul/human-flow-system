@@ -1,3 +1,4 @@
+import type { ApprovalProgress } from "@/types/approvalFlow";
 export type RequestStatus = "pending" | "approved" | "rejected";
 
 export interface CorrectionRequest {
@@ -12,6 +13,7 @@ export interface CorrectionRequest {
   status: RequestStatus;
   reviewable?: boolean;
   reviewBlock?: string | null;
+  approvalProgress?: ApprovalProgress;
   reviewer: string | null;
   reviewNote: string | null;
 }
@@ -28,6 +30,7 @@ export interface OutingRequest {
   status: RequestStatus;
   reviewable?: boolean;
   reviewBlock?: string | null;
+  approvalProgress?: ApprovalProgress;
   reviewer: string | null;
   reviewNote: string | null;
 }

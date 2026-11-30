@@ -29,6 +29,7 @@ export const REVIEW_BLOCK_MESSAGES = {
   needs_admin: '尚未設定最終簽核者，管理員與主管的申請需由管理員審核',
   other_department: '主管只能審核同部門員工的申請',
   not_staff: '權限不足',
+  not_your_step: '目前這一關不是由您簽核',
 };
 
 export async function ensureApprovalSchema(pool) {
@@ -228,6 +229,52 @@ export const companyWide = (pool) => async (req, res, next) => {
   }
 };
 
+// ---- 排班 ------------------------------------------------------------------------------
+// admin／HR 可排全公司；主管（含兼任最終簽核者的主管）只能排自己部門。回傳 null 表示不限
+export async function scheduleScope(pool, user) {
+  if (user.role !== 'manager') return null;
+  const { department } = await getScope(pool, user);
+  if (!department) throw new AccessError('您的員工資料沒有部門，無法排班');
+  const [rows] = await pool.execute('SELECT employeeId FROM employees WHERE department = ?', [department]);
+  return { department, ids: new Set(rows.map((r) => r.employeeId)) };
+}
+
+export function assertCellsInScope(scope, cells) {
+  if (scope && cells.some((c) => !scope.ids.has(c?.employeeId))) throw new AccessError('主管只能排自己部門的班表');
+}
+
+// 請求裡任何位置指到的員工
+function referencedEmployees(value, found = []) {
+  if (Array.isArray(value)) value.forEach((v) => referencedEmployees(v, found));
+  else if (value && typeof value === 'object') {
+    for (const [key, inner] of Object.entries(value)) {
+      if ((key === 'employeeId' || key === 'startEmployeeId') && inner !== null && inner !== undefined && inner !== '') found.push(inner);
+      else if (key === 'employeeIds' && Array.isArray(inner)) found.push(...inner);
+      else referencedEmployees(inner, found);
+    }
+  }
+  return found;
+}
+
+// 排班的寫入與匯出路由：主管指到別部門的員工或部門就拒絕；沒指定部門時一律限定自己部門
+export const ownScheduleOnly = (pool) => async (req, res, next) => {
+  try {
+    const scope = await scheduleScope(pool, req.user);
+    if (!scope) return next();
+    const asked = [req.body?.department, req.query?.department].filter(Boolean);
+    if (asked.some((d) => d !== scope.department)) throw new AccessError('主管只能排自己部門的班表');
+    assertCellsInScope(scope, referencedEmployees(req.body).map((employeeId) => ({ employeeId })));
+    if (req.method === 'GET') req.query.department = scope.department;
+    else req.body = { ...req.body, department: scope.department };
+    req.scheduleScope = scope;
+    next();
+  } catch (error) {
+    if (error instanceof AccessError) return res.status(error.status).json({ error: error.message, code: error.code });
+    console.error('檢查排班權限失敗：', error);
+    res.status(500).json({ error: '系統發生錯誤' });
+  }
+};
+
 // 清單裡帶 employeeId 的列，只保留範圍內的
 function filterRows(value, allowed) {
   if (Array.isArray(value)) {
@@ -250,6 +297,7 @@ export const departmentFilter = (pool) => async (req, res, next) => {
     if (!scope.restricted) return next();
     const originalJson = res.json.bind(res);
     res.json = (body) => {
+      if (res.locals.unscoped) return originalJson(body); // 待簽清單：簽核流程指定的人可跨部門
       // 整筆拒絕只用在查詢：寫入路由各自在執行前檢查（執行後才擋會變成「已寫入卻回報失敗」）
       if (req.method === 'GET' && res.statusCode < 400 && body && !Array.isArray(body) && typeof body.employeeId === 'string' && !scope.allowed.has(body.employeeId)) {
         res.status(403);

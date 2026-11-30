@@ -1,3 +1,4 @@
+import type { ApprovalProgress } from "@/types/approvalFlow";
 export interface OvertimeApplication {
   id: number;
   employeeId: string;
@@ -14,6 +15,7 @@ export interface OvertimeApplication {
   approver?: string;
   reviewable?: boolean;
   reviewBlock?: string | null;
+  approvalProgress?: ApprovalProgress;
   reviewNote?: string | null;
   created_at?: string;
   updated_at?: string;
