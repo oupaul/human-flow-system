@@ -18,7 +18,7 @@ import {
   CalendarRange,
   Settings as SettingsIcon,
   UserCog,
-  ScrollText
+  ScrollText, UserRound
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -52,6 +52,7 @@ const Layout = () => {
 
   const menuItems = [
     { to: "/", icon: <LayoutDashboard className="h-5 w-5" />, label: t("nav.dashboard") },
+    ...(user?.employeeId ? [{ to: "/my-portal", icon: <UserRound className="h-5 w-5" />, label: t("nav.myPortal") }] : []),
     { to: "/employees", icon: <Users className="h-5 w-5" />, label: t("nav.employees") },
     { to: "/departments", icon: <Building2 className="h-5 w-5" />, label: t("nav.departments") },
     { to: "/leave-management", icon: <Calendar className="h-5 w-5" />, label: t("nav.leaveManagement") },

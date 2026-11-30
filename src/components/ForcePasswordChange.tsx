@@ -9,8 +9,8 @@ import { authApi } from "@/services/authApi";
 import { ApiError } from "@/lib/apiClient";
 import { useAuth } from "@/contexts/AuthContext";
 
-// 首次登入（或密碼被重設為預設值）後必須先改密碼才能使用系統：這個對話框無法關閉，只能改密碼或登出。
-// 預設密碼是員工編號，不改的話別人只要知道編號就能冒用帳號（包含替人打卡）
+// 首次登入（或密碼被重設為臨時密碼）後必須先改密碼才能使用系統：這個對話框無法關閉，只能改密碼或登出。
+// 臨時密碼是別人交給本人的，改掉之後才只有本人知道
 const ForcePasswordChange = () => {
   const { t } = useTranslation(["auth", "common"]);
   const { user, markPasswordChanged, logout } = useAuth();

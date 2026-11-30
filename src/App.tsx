@@ -48,6 +48,7 @@ const App = () => (
               <Route element={<RoleRoute allow={[...STAFF_ROLES]} fallback="/my" />}>
                 <Route path="/" element={<Layout />}>
                   <Route index element={<Dashboard />} />
+                  <Route path="my-portal" element={<MyPortal />} />
                   <Route path="employees" element={<Employees />} />
                   <Route path="departments" element={<Departments />} />
                   <Route path="leave-management" element={<LeaveManagement />} />

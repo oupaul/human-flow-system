@@ -46,7 +46,6 @@
   },
   "confirmReset": {
     "title": "確認重設密碼",
-    "bodyEmployee": "將「{{username}}」的密碼重設為該員工的員工編號，下次登入時必須先修改密碼。",
     "bodyRandom": "將為「{{username}}」產生一組隨機臨時密碼，只會顯示這一次，下次登入時必須先修改密碼。"
   },
   "resetResult": {
@@ -54,7 +53,6 @@
     "description": "請把這組臨時密碼交給本人。",
     "username": "登入帳號",
     "password": "臨時密碼",
-    "employeeNote": "臨時密碼為員工編號，對方登入後會被要求先修改密碼。",
     "randomNote": "這組密碼只會顯示這一次，關閉後無法再查看；對方登入後會被要求先修改密碼。"
   },
   "audit": {
@@ -79,5 +77,14 @@
       "deactivate": "停用帳號",
       "reset_password": "重設密碼"
     }
+  },
+  "credentials": {
+    "title": "臨時密碼",
+    "description": "這些密碼只顯示這一次，關閉後無法再查看。請分別交給本人，對方登入後會被要求先修改密碼。",
+    "employeeId": "員工編號",
+    "copy": "複製",
+    "download": "下載 CSV",
+    "copied": "已複製到剪貼簿",
+    "done": "已記下，關閉"
   }
 }

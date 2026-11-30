@@ -260,6 +260,19 @@ docker compose start backend
 sudo cat backups/uploads-YYYYMMDD-HHMMSS.tar.gz | docker compose exec -T backend tar -xzf - -C /app/uploads
 ```
 
+## 真實使用者 IP 與對外埠
+
+系統只在連線來自本機轉送（主機上的 cloudflared）時採信 `CF-Connecting-IP`；區網直接連 8080 埠一律記錄連線來源。
+操作紀錄、打卡 IP 限制與登入失敗鎖定都依這個 IP。
+
+- cloudflared 在別台機器：`.env` 設 `TRUSTED_PROXIES=那台的IP`
+- 不需要區網直連：`.env` 設 `FRONTEND_BIND=127.0.0.1`，8080 只開在主機本機
+- 檢查方式：`docker compose logs frontend | grep "trusted proxies"`
+
+## 自動化測試
+
+`npm test`（需要 Docker）：另外啟動獨立的資料庫與後端執行測試，結束後刪除，不會碰到現有資料。
+
 ## 常見問題
 
 - **backend 容器一直重啟 / 連不上資料庫**：多半是 `db` 還沒 healthy 就被連線，或 `.env` 密碼與 compose 沒對上。查看記錄：`docker compose logs backend`、`docker compose logs db`。

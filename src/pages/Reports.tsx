@@ -60,6 +60,7 @@ import { AttendanceRecord } from "@/types/attendance";
 import { leaveImportApi } from "@/services/leaveImportApi";
 import { FileDown } from "lucide-react";
 import { toLocalDateStr } from "@/lib/taipeiDate";
+import { useAuth } from "@/contexts/AuthContext";
 
 type DepartmentRange = "currentMonth" | "lastMonth" | "currentQuarter" | "lastQuarter" | "currentYear" | "lastYear";
 
@@ -100,6 +101,7 @@ const downloadBlob = (blob: Blob, filename: string) => {
 
 const Reports = () => {
   const { t } = useTranslation(["reports", "common"]);
+  const { user } = useAuth();
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
 
@@ -278,6 +280,7 @@ const Reports = () => {
 
         {/* 出勤分析 Tab */}
         <TabsContent value="attendance" className="space-y-6">
+          {!user?.restrictedManager && (
           <Card>
             <CardHeader>
               <CardTitle>{t("reports:attendance.importTitle")}</CardTitle>
@@ -316,6 +319,7 @@ const Reports = () => {
               </div>
             </CardContent>
           </Card>
+          )}
 
           <Card>
             <CardHeader>
@@ -429,6 +433,7 @@ const Reports = () => {
 
         {/* 請假分析 Tab */}
         <TabsContent value="leave" className="space-y-6">
+          {!user?.restrictedManager && (
           <Card>
             <CardHeader>
               <CardTitle>{t("reports:leave.importTitle")}</CardTitle>
@@ -457,6 +462,7 @@ const Reports = () => {
               </div>
             </CardContent>
           </Card>
+          )}
 
           <Card>
             <CardHeader>

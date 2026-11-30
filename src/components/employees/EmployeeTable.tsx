@@ -144,6 +144,7 @@ const EmployeeTable = ({
                         >
                           <FileText className="h-4 w-4" />
                         </Button>
+                        {employee.canEdit !== false && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -152,6 +153,8 @@ const EmployeeTable = ({
                         >
                           <Pencil className="h-4 w-4" />
                         </Button>
+                        )}
+                        {employee.canManageAccount !== false && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -160,7 +163,8 @@ const EmployeeTable = ({
                         >
                           <KeyRound className="h-4 w-4" />
                         </Button>
-                        {employee.active && (
+                        )}
+                        {employee.active && employee.canManageAccount !== false && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -170,6 +174,7 @@ const EmployeeTable = ({
                             <UserX className="h-4 w-4 text-hrms-warning" />
                           </Button>
                         )}
+                        {employee.canManageAccount !== false && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -178,6 +183,7 @@ const EmployeeTable = ({
                         >
                           <Trash2 className="h-4 w-4 text-hrms-danger" />
                         </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

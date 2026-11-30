@@ -46,7 +46,6 @@
   },
   "confirmReset": {
     "title": "Confirm password reset",
-    "bodyEmployee": "The password of \"{{username}}\" will be reset to the employee ID, and must be changed at next sign-in.",
     "bodyRandom": "A random temporary password will be generated for \"{{username}}\". It is shown only once and must be changed at next sign-in."
   },
   "resetResult": {
@@ -54,7 +53,6 @@
     "description": "Give this temporary password to the person.",
     "username": "Account",
     "password": "Temporary password",
-    "employeeNote": "The temporary password is the employee ID; the person must change it after signing in.",
     "randomNote": "This password is shown only once and cannot be viewed again after closing; the person must change it after signing in."
   },
   "audit": {
@@ -79,5 +77,14 @@
       "deactivate": "Account disabled",
       "reset_password": "Password reset"
     }
+  },
+  "credentials": {
+    "title": "Temporary passwords",
+    "description": "These passwords are shown only once. Give each one to its owner; they must change it after signing in.",
+    "employeeId": "Employee ID",
+    "copy": "Copy",
+    "download": "Download CSV",
+    "copied": "Copied to clipboard",
+    "done": "Saved, close"
   }
 }

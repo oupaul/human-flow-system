@@ -29,6 +29,7 @@ import BackupCard from "@/components/settings/BackupCard";
 
 const emptyForm: NotificationSettingsFormData = {
   channel: "none",
+  notifyIndividuals: false,
   smtpHost: "",
   smtpPort: "587",
   smtpSecure: false,
@@ -66,6 +67,7 @@ const Settings = () => {
       const settings = await notificationSettingsApi.getSettings();
       setForm({
         channel: settings.channel,
+        notifyIndividuals: settings.notifyIndividuals,
         smtpHost: settings.smtpHost || "",
         smtpPort: settings.smtpPort ? String(settings.smtpPort) : "587",
         smtpSecure: settings.smtpSecure,
@@ -167,7 +169,15 @@ const Settings = () => {
             </Select>
           </div>
 
-          {form.channel === "smtp" && (
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Switch id="notifyIndividuals" checked={form.notifyIndividuals} onCheckedChange={(checked) => setForm({ ...form, notifyIndividuals: checked })} />
+              <Label htmlFor="notifyIndividuals">{t("settings:personal.label")}</Label>
+            </div>
+            <p className="pl-11 text-xs text-muted-foreground">{t("settings:personal.hint")}</p>
+          </div>
+
+          {(form.channel === "smtp" || form.notifyIndividuals) && (
             <div className="space-y-4 rounded-md border p-4">
               <div className="space-y-2">
                 <Label htmlFor="notificationToEmails">{t("settings:smtp.toEmails")}</Label>

@@ -70,7 +70,8 @@ function buildTransporter(settings) {
     host: settings.smtp_host,
     port: settings.smtp_port || 587,
     secure: !!settings.smtp_secure,
-    auth,
+    // 內部轉信主機常不需要帳號密碼；沒填帳號時不做登入，否則會出現 Missing credentials
+    ...(auth.user ? { auth } : {}),
     // 公司自架郵件伺服器常見自簽憑證或憑證鏈不完整，預設驗證會失敗
     // （unable to get local issuer certificate）；管理員在「系統設定」勾選
     // 「允許自簽憑證」後才會略過驗證，只建議在信任的內部網路環境使用
@@ -121,6 +122,34 @@ async function dispatch(settings, subject, message) {
   } else if (settings.channel === 'teams') {
     await sendTeams(settings, subject, message);
   }
+}
+
+export async function ensureNotificationColumns(pool) {
+  await pool.execute('ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS notify_individuals BOOLEAN NOT NULL DEFAULT FALSE');
+}
+
+// 寄給特定的人（簽核者、申請人）：需在設定中開啟「個人通知」並填好 SMTP。
+// 一人一封，收件者彼此看不到；失敗只記錄 log
+export async function sendPersonal(pool, recipients, subject, message) {
+  let sent = 0;
+  try {
+    const settings = await getNotificationSettings(pool);
+    const list = [...new Set(recipients.filter((r) => /^[^\s@,;]+@[^\s@,;]+$/.test(String(r || ''))))];
+    if (!settings.notify_individuals || !settings.smtp_host || list.length === 0) return 0;
+    const transporter = buildTransporter(settings);
+    const from = settings.smtp_from || settings.smtp_user || settings.smtp_oauth_user;
+    for (const to of list) {
+      try {
+        await transporter.sendMail({ from, to, subject, text: message });
+        sent += 1;
+      } catch (error) {
+        console.error(`[notifications] 個人通知寄送失敗（${to}）：`, error.message);
+      }
+    }
+  } catch (error) {
+    console.error('[notifications] 個人通知失敗：', error.message);
+  }
+  return sent;
 }
 
 // 供業務流程（新申請送出時）呼叫：失敗只記錄 log，絕不拋出例外

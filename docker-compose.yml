@@ -84,8 +84,13 @@ services:
   frontend:
     build: .
     restart: unless-stopped
+    environment:
+      # cloudflared 不在這台主機時，填它的 IP（逗號分隔），見 .env.example
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     ports:
-      - "${FRONTEND_PORT:-8080}:80"
+      # 只開 IPv4：IPv6 連線經 Docker 轉送後會看起來像本機來源，來源 IP 判斷會失準。
+      # cloudflared 跑在同一台主機、且不需要區網直接連線時，可在 .env 設 FRONTEND_BIND=127.0.0.1
+      - "${FRONTEND_BIND:-0.0.0.0}:${FRONTEND_PORT:-8080}:80"
     depends_on:
       - backend
 

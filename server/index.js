@@ -10,7 +10,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import * as XLSX from 'xlsx';
-import { sendNotification, getNotificationSettings, sendTestNotification } from './notifications.js';
+import { sendNotification, getNotificationSettings, sendTestNotification, ensureNotificationColumns } from './notifications.js';
 import { checkSeniorityBenefitReminders } from './seniorityBenefits.js';
 import { checkHolidayBenefitReminders } from './holidayBenefits.js';
 import { syncHolidaysFromTaipei, checkHolidayCalendar } from './holidaySync.js';
@@ -41,11 +41,14 @@ import { getCompliance } from './compliance.js';
 import { getPunchStats } from './punchStats.js';
 import { getAccountState, registerAccountRoutes } from './accounts.js';
 import { ensureBackupSchema, registerBackupRoutes } from './backupSettings.js';
+import { randomPassword } from './passwords.js';
 import { beginLoginAttempt, loginSucceeded } from './loginGuard.js';
 import {
   AccessError, ensureApprovalSchema, getScope, assertCanReview, annotateReviewable, assertInScope, assertCanAdjust,
   assertCanManageEmployee, companyWide, departmentFilter, reviewerName, registerApprovalRoutes,
+  scopeCondition, annotateManageable,
 } from './accessControl.js';
+import { notifyPending, notifyResult, runOverdueReminders } from './approvalNotify.js';
 import { microsoftConfig, verifyIdToken, emailFromClaims, SsoError } from './microsoftSso.js';
 import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
@@ -154,28 +157,31 @@ function calculateAnnualLeaveDays(joinDate, asOfDate = new Date()) {
 }
 
 // 建立或同步員工的登入帳號：登入帳號使用員工的 email，employee_id 綁定員工編號，
-// 密碼預設為員工編號。resetPassword=true 時會將既有帳號的密碼重設為預設值
+// 密碼為隨機臨時密碼。resetPassword=true 時重設既有帳號的密碼
+// 回傳這次產生的臨時密碼（新建帳號或重設時）；只是同步 Email 則回傳 null
 async function syncEmployeeAccount(employeeId, email, { resetPassword = false } = {}) {
   const [existingRows] = await pool.execute('SELECT id FROM users WHERE employee_id = ?', [employeeId]);
 
   if (existingRows.length === 0) {
-    const passwordHash = await bcrypt.hash(employeeId, 10);
+    const temporaryPassword = randomPassword();
     await pool.execute(
       `INSERT INTO users (username, password_hash, role, employee_id, active, mustChangePassword) VALUES (?, ?, 'employee', ?, TRUE, TRUE)`,
-      [email, passwordHash, employeeId]
+      [email, await bcrypt.hash(temporaryPassword, 10), employeeId]
     );
-    return;
+    return temporaryPassword;
   }
 
   if (resetPassword) {
-    const passwordHash = await bcrypt.hash(employeeId, 10);
+    const temporaryPassword = randomPassword();
     await pool.execute(
       'UPDATE users SET username = ?, password_hash = ?, active = TRUE, mustChangePassword = TRUE WHERE employee_id = ?',
-      [email, passwordHash, employeeId]
+      [email, await bcrypt.hash(temporaryPassword, 10), employeeId]
     );
-  } else {
-    await pool.execute('UPDATE users SET username = ? WHERE employee_id = ?', [email, employeeId]);
+    return temporaryPassword;
   }
+
+  await pool.execute('UPDATE users SET username = ? WHERE employee_id = ?', [email, employeeId]);
+  return null;
 }
 
 function addOneYear(dateStr) {
@@ -340,10 +346,10 @@ async function createEmployeeRecord(data, { canSetSalary = false, changedBy = nu
   }
   await getOrCreateActivePeriod(employeeId, joinDate, Number(initialAnnualLeaveUsed) || 0, carriedInDays);
   await pool.execute('INSERT INTO leave_balances (employeeId) VALUES (?)', [employeeId]);
-  await syncEmployeeAccount(employeeId, email);
+  const temporaryPassword = await syncEmployeeAccount(employeeId, email);
 
   const [newEmployee] = await pool.execute('SELECT * FROM employees WHERE id = ?', [result.insertId]);
-  return newEmployee[0];
+  return { ...newEmployee[0], temporaryPassword };
 }
 
 // 解析批次匯入員工的 CSV：欄位以標題關鍵字辨識，允許欄位順序調整、只填必要欄位
@@ -702,6 +708,7 @@ app.post('/api/auth/login', async (req, res) => {
         employeeName: user.employeeName || null,
         gender: user.gender || null,
         mustChangePassword: !!user.mustChangePassword,
+        restrictedManager: user.role === 'manager' && (await getScope(pool, { sub: user.id, role: user.role })).limitedManager,
       },
     });
   } catch (error) {
@@ -835,6 +842,14 @@ function stripSalaryFields(value) {
 // 以下路由皆須登入
 const api = express.Router();
 api.use(authMiddleware);
+// 管理端人員的「我的入口」：查詢時帶 X-Self-View，本次請求就以一般員工身分處理，
+// 沿用所有「員工只看得到自己」的規則。只會降低權限，不會增加
+api.use((req, res, next) => {
+  if (req.method !== 'GET' || req.headers['x-self-view'] !== '1' || req.user.role === 'employee') return next();
+  if (!req.user.employeeId) return res.status(403).json({ error: '這個帳號沒有對應的員工資料' });
+  req.user = { ...req.user, role: 'employee' };
+  next();
+});
 api.use(auditMiddleware(pool));
 // 帳號被標記「必須先改密碼」時，只放行查自己與改密碼
 api.use((req, res, next) => {
@@ -872,8 +887,10 @@ api.get('/auth/me', async (req, res) => {
     if (!user) {
       return res.status(401).json({ error: '帳號不存在' });
     }
+    const restrictedManager = req.user.role === 'manager' && (await getScope(pool, req.user)).limitedManager;
     res.json({
       user: {
+        restrictedManager,
         id: user.id,
         username: user.username,
         role: user.role,
@@ -908,7 +925,7 @@ api.put('/auth/change-password', async (req, res) => {
     if (!user) {
       return res.status(401).json({ error: '帳號不存在' });
     }
-    // 預設密碼是員工編號，不能再用員工編號當新密碼
+    // 員工編號很容易被別人知道，不能拿來當密碼
     if (user.employee_id && newPassword === user.employee_id) {
       return res.status(400).json({ error: '新密碼不能使用員工編號' });
     }
@@ -943,6 +960,7 @@ api.get('/settings/notifications', requireRole('admin'), async (req, res) => {
     const settings = await getNotificationSettings(pool);
     res.json({
       channel: settings.channel,
+      notifyIndividuals: !!settings.notify_individuals,
       smtpHost: settings.smtp_host,
       smtpPort: settings.smtp_port,
       smtpSecure: settings.smtp_secure,
@@ -969,13 +987,16 @@ api.put('/settings/notifications', requireRole('admin'), async (req, res) => {
     const current = await getNotificationSettings(pool);
     const body = req.body;
     const keep = (newValue, oldValue) => (newValue ? newValue : oldValue);
+    if (body.notifyIndividuals && !body.smtpHost) {
+      return res.status(400).json({ error: '寄送個人通知需要先填寫 SMTP 主機' });
+    }
 
     await pool.execute(
       `UPDATE notification_settings SET
         channel = ?, smtp_host = ?, smtp_port = ?, smtp_secure = ?, smtp_allow_self_signed_cert = ?, smtp_from = ?,
         notification_to_emails = ?, smtp_auth_method = ?, smtp_user = ?, smtp_password = ?,
         smtp_oauth_user = ?, smtp_oauth_client_id = ?, smtp_oauth_client_secret = ?,
-        smtp_oauth_refresh_token = ?, teams_webhook_url = ?
+        smtp_oauth_refresh_token = ?, teams_webhook_url = ?, notify_individuals = ?
        WHERE id = 1`,
       [
         body.channel || 'none',
@@ -993,6 +1014,7 @@ api.put('/settings/notifications', requireRole('admin'), async (req, res) => {
         keep(body.smtpOauthClientSecret, current.smtp_oauth_client_secret),
         keep(body.smtpOauthRefreshToken, current.smtp_oauth_refresh_token),
         keep(body.teamsWebhookUrl, current.teams_webhook_url),
+        !!body.notifyIndividuals,
       ]
     );
 
@@ -1098,7 +1120,7 @@ api.delete('/departments/:id', requireRole(...STAFF_ROLES), companyWide(pool), a
 api.get('/employees', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
     const [rows] = await pool.execute('SELECT * FROM employees ORDER BY id');
-    res.json(rows);
+    res.json(await annotateManageable(pool, req.user, rows));
   } catch (error) {
     console.error('Error fetching employees:', error);
     res.status(500).json({ error: '獲取員工資料失敗', detail: error.message });
@@ -1109,7 +1131,7 @@ api.post('/employees', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
     if (req.user.role === 'manager') {
       const scope = await getScope(pool, req.user);
-      if (scope.restricted && (!scope.department || req.body.department !== scope.department)) {
+      if (scope.limitedManager && (!scope.department || req.body.department !== scope.department)) {
         throw new AccessError('主管只能新增自己部門的員工');
       }
     }
@@ -1141,16 +1163,20 @@ api.post('/employees/import', requireRole(...STAFF_ROLES), companyWide(pool), as
     const canSetSalary = SALARY_ROLES.includes(req.user.role);
     let created = 0;
     const failed = [];
+    const credentials = [];
     for (const [index, row] of rows.entries()) {
       try {
-        await createEmployeeRecord(row, { canSetSalary, changedBy: req.user.username });
+        const employee = await createEmployeeRecord(row, { canSetSalary, changedBy: req.user.username });
         created += 1;
+        if (employee.temporaryPassword) {
+          credentials.push({ employeeId: employee.employeeId, name: employee.name, username: employee.email, password: employee.temporaryPassword });
+        }
       } catch (rowError) {
         failed.push({ row: index + 2, employeeId: row.employeeId || '(空白)', error: rowError.message });
       }
     }
 
-    res.json({ message: '匯入完成', created, failed });
+    res.json({ message: '匯入完成', created, failed, credentials });
   } catch (error) {
     console.error('Error importing employees:', error);
     res.status(400).json({ error: '批次匯入員工失敗', detail: error.message });
@@ -1171,7 +1197,7 @@ api.put('/employees/:id', requireRole(...STAFF_ROLES), async (req, res) => {
       const sensitive = String(email ?? '').toLowerCase() !== String(before.email ?? '').toLowerCase()
         || employeeId !== previousEmployeeId || (active !== undefined && !!active !== !!before.active);
       await assertCanManageEmployee(pool, req.user, previousEmployeeId, { sensitive });
-      if (req.user.role === 'manager' && department !== before.department && (await getScope(pool, req.user)).restricted) {
+      if (req.user.role === 'manager' && department !== before.department && (await getScope(pool, req.user)).limitedManager) {
         throw new AccessError('主管不能把員工調到其他部門');
       }
     }
@@ -1311,7 +1337,7 @@ api.put('/employees/:id/department', requireRole(...STAFF_ROLES), companyWide(po
   }
 });
 
-// 重設員工登入密碼為預設值（＝員工編號）；若尚未有登入帳號則一併建立
+// 重設員工登入密碼為隨機臨時密碼；若尚未有登入帳號則一併建立
 api.post('/employees/:id/reset-password', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
@@ -1323,9 +1349,9 @@ api.post('/employees/:id/reset-password', requireRole(...STAFF_ROLES), async (re
 
     await assertCanManageEmployee(pool, req.user, employee.employeeId);
 
-    await syncEmployeeAccount(employee.employeeId, employee.email, { resetPassword: true });
+    const temporaryPassword = await syncEmployeeAccount(employee.employeeId, employee.email, { resetPassword: true });
 
-    res.json({ message: '密碼已重設', username: employee.email, defaultPassword: employee.employeeId });
+    res.json({ message: '密碼已重設', username: employee.email, temporaryPassword });
   } catch (error) {
     if (error instanceof AccessError) return res.status(error.status).json({ error: error.message, code: error.code });
     console.error('Error resetting employee password:', error);
@@ -1562,6 +1588,8 @@ api.post('/leave-applications', async (req, res) => {
       `${application.employee}（${application.employeeId}）提交了一筆${application.type}申請（${application.startDate} ~ ${application.endDate}，共 ${daysLabel}），請至系統審核。`
     );
 
+    notifyPending(pool, 'leave', result.insertId);
+
     res.json(application);
   } catch (error) {
     if (error instanceof AccessError) return res.status(error.status).json({ error: error.message, code: error.code });
@@ -1622,7 +1650,7 @@ api.get('/leave-applications/:id/attachment', async (req, res) => {
       return res.status(403).json({ error: '無權查看他人的附件' });
     }
 
-    await assertInScope(pool, req.user, application.employeeId);
+    await assertInScope(pool, req.user, application.employeeId, { view: true });
 
     const filePath = path.join(UPLOAD_DIR, application.attachment);
     if (!fs.existsSync(filePath)) {
@@ -1728,6 +1756,8 @@ api.put('/leave-applications/:id/status', requireRole(...STAFF_ROLES), async (re
       LEFT JOIN leave_types lt ON la.leaveTypeId = lt.id
       WHERE la.id = ?
     `, [id]);
+
+    if (status !== application.previousStatus) notifyResult(pool, 'leave', id, approver);
 
     res.json(updatedApplication[0]);
   } catch (error) {
@@ -2439,7 +2469,11 @@ api.post('/schedule/publish', requireRole('admin', 'hr'), async (req, res) => {
 
 // 補卡與公出：員工提出，STAFF_ROLES（主管、HR）審核
 api.post('/punch-requests/correction', async (req, res) => {
-  try { res.status(201).json({ id: await createCorrectionRequest(pool, req.user.employeeId, req.body), message: '補卡申請已送出' }); } catch (error) { handlePunchError(res, error, '送出補卡申請失敗'); }
+  try {
+    const id = await createCorrectionRequest(pool, req.user.employeeId, req.body);
+    notifyPending(pool, 'correction', id);
+    res.status(201).json({ id, message: '補卡申請已送出' });
+  } catch (error) { handlePunchError(res, error, '送出補卡申請失敗'); }
 });
 api.get('/punch-requests/correction', async (req, res) => {
   try {
@@ -2452,10 +2486,15 @@ api.post('/punch-requests/correction/:id/review', requireRole(...STAFF_ROLES), a
   try {
     const [[target]] = await pool.execute('SELECT employeeId FROM punch_correction_requests WHERE id = ?', [req.params.id]);
     if (target) await assertCanReview(pool, req.user, target.employeeId);
-    await reviewCorrectionRequest(pool, req.params.id, req.user.username, req.body); res.json({ message: req.body.action === 'approve' ? '已核准並補登打卡' : '已退回' }); } catch (error) { handlePunchError(res, error, '審核補卡申請失敗'); }
+    await reviewCorrectionRequest(pool, req.params.id, req.user.username, req.body);
+    reviewerName(pool, req.user).then((name) => notifyResult(pool, 'correction', req.params.id, name)).catch(() => {}); res.json({ message: req.body.action === 'approve' ? '已核准並補登打卡' : '已退回' }); } catch (error) { handlePunchError(res, error, '審核補卡申請失敗'); }
 });
 api.post('/punch-requests/outing', async (req, res) => {
-  try { res.status(201).json({ id: await createOutingRequest(pool, req.user.employeeId, req.body), message: '公出申請已送出' }); } catch (error) { handlePunchError(res, error, '送出公出申請失敗'); }
+  try {
+    const id = await createOutingRequest(pool, req.user.employeeId, req.body);
+    notifyPending(pool, 'outing', id);
+    res.status(201).json({ id, message: '公出申請已送出' });
+  } catch (error) { handlePunchError(res, error, '送出公出申請失敗'); }
 });
 api.get('/punch-requests/outing', async (req, res) => {
   try {
@@ -2468,7 +2507,8 @@ api.post('/punch-requests/outing/:id/review', requireRole(...STAFF_ROLES), async
   try {
     const [[target]] = await pool.execute('SELECT employeeId FROM outing_applications WHERE id = ?', [req.params.id]);
     if (target) await assertCanReview(pool, req.user, target.employeeId);
-    await reviewOutingRequest(pool, req.params.id, req.user.username, req.body); res.json({ message: req.body.action === 'approve' ? '已核准公出' : '已退回' }); } catch (error) { handlePunchError(res, error, '審核公出申請失敗'); }
+    await reviewOutingRequest(pool, req.params.id, req.user.username, req.body);
+    reviewerName(pool, req.user).then((name) => notifyResult(pool, 'outing', req.params.id, name)).catch(() => {}); res.json({ message: req.body.action === 'approve' ? '已核准公出' : '已退回' }); } catch (error) { handlePunchError(res, error, '審核公出申請失敗'); }
 });
 
 api.get('/attendance/exceptions', requireRole(...STAFF_ROLES), async (req, res) => {
@@ -2710,6 +2750,8 @@ api.post('/overtime-applications', async (req, res) => {
       `${application.employee}（${application.employeeId}）提交了一筆加班申請（${application.date} ${application.startTime}-${application.endTime}，共 ${application.hours} 小時），請至系統審核。`
     );
 
+    notifyPending(pool, 'overtime', result.insertId);
+
     res.json(application);
   } catch (error) {
     if (error instanceof AccessError) return res.status(error.status).json({ error: error.message, code: error.code });
@@ -2766,6 +2808,8 @@ api.put('/overtime-applications/:id/status', requireRole(...STAFF_ROLES), async 
       LEFT JOIN employees e ON o.employeeId = e.employeeId
       WHERE o.id = ?
     `, [id]);
+
+    if (status !== application.previousStatus) notifyResult(pool, 'overtime', id, approver);
 
     res.json(updatedApplication[0]);
   } catch (error) {
@@ -2892,11 +2936,12 @@ api.post('/comp-time-grants/:id/settle', requireRole(...SALARY_ROLES), async (re
 
 api.get('/dashboard/stats', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
-    const [totalEmployees] = await pool.execute('SELECT COUNT(*) as count FROM employees WHERE active = true');
+    const mine = await scopeCondition(pool, req.user, 'employeeId'); // 受限主管只統計同部門
+    const [totalEmployees] = await pool.execute(`SELECT COUNT(*) as count FROM employees WHERE active = true AND ${mine.sql}`, mine.params);
     const [monthlyLeaves] = await pool.execute(`
       SELECT COUNT(*) as count FROM leave_applications
-      WHERE MONTH(startDate) = MONTH(CURRENT_DATE()) AND YEAR(startDate) = YEAR(CURRENT_DATE())
-    `);
+      WHERE MONTH(startDate) = MONTH(CURRENT_DATE()) AND YEAR(startDate) = YEAR(CURRENT_DATE()) AND ${mine.sql}
+    `, mine.params);
 
     // 出勤率 = 正常天數 ÷（正常＋缺卡天數），休息日/例假日/請假不計入分母，
     // 沒有任何考勤紀錄（尚未匯入過，或 attendance_records 表還沒建立——例如
@@ -2907,8 +2952,8 @@ api.get('/dashboard/stats', requireRole(...STAFF_ROLES), async (req, res) => {
       const [attendanceRows] = await pool.execute(`
         SELECT ROUND(100 * SUM(status = 'normal') / NULLIF(SUM(status IN ('normal', 'missing')), 0)) as avgAttendance
         FROM attendance_records
-        WHERE MONTH(date) = MONTH(CURRENT_DATE()) AND YEAR(date) = YEAR(CURRENT_DATE())
-      `);
+        WHERE MONTH(date) = MONTH(CURRENT_DATE()) AND YEAR(date) = YEAR(CURRENT_DATE()) AND ${mine.sql}
+      `, mine.params);
       averageAttendance = attendanceRows[0]?.avgAttendance ?? null;
     } catch (e) {
       console.error('attendance_records 查詢失敗（可能尚未套用 migration 008）：', e.message);
@@ -2916,8 +2961,8 @@ api.get('/dashboard/stats', requireRole(...STAFF_ROLES), async (req, res) => {
     }
 
     // 待審核申請需同時計入請假與加班申請，否則加班申請永遠不會反映在儀表板上
-    const [pendingLeave] = await pool.execute(`SELECT COUNT(*) as count FROM leave_applications WHERE status = 'pending'`);
-    const [pendingOvertime] = await pool.execute(`SELECT COUNT(*) as count FROM overtime_applications WHERE status = 'pending'`);
+    const [pendingLeave] = await pool.execute(`SELECT COUNT(*) as count FROM leave_applications WHERE status = 'pending' AND ${mine.sql}`, mine.params);
+    const [pendingOvertime] = await pool.execute(`SELECT COUNT(*) as count FROM overtime_applications WHERE status = 'pending' AND ${mine.sql}`, mine.params);
 
     res.json({
       totalEmployees: totalEmployees[0].count,
@@ -2951,7 +2996,10 @@ api.get('/dashboard/attendance', requireRole(...STAFF_ROLES), async (req, res) =
     ? 'o.date >= ? AND o.date <= ?'
     : 'MONTH(o.date) = MONTH(CURRENT_DATE()) AND YEAR(o.date) = YEAR(CURRENT_DATE())';
   const rangeParams = useRange ? [startDate, endDate] : [];
+  // 受限主管只看自己部門那一列
+  let onlyDept = null;
   try {
+    onlyDept = (await scopeCondition(pool, req.user, 'e.employeeId')).department;
     const [rows] = await pool.execute(
       `SELECT
         d.name as name,
@@ -2981,8 +3029,9 @@ api.get('/dashboard/attendance', requireRole(...STAFF_ROLES), async (req, res) =
           AND ${overtimeDateFilter}
         GROUP BY e.department
       ) overtime_stats ON overtime_stats.department = d.name
+      ${onlyDept === null ? '' : 'WHERE d.name = ?'}
       GROUP BY d.name`,
-      [...rangeParams, ...rangeParams, ...rangeParams]
+      [...rangeParams, ...rangeParams, ...rangeParams, ...(onlyDept === null ? [] : [onlyDept])]
     );
     res.json(rows);
   } catch (error) {
@@ -3009,8 +3058,9 @@ api.get('/dashboard/attendance', requireRole(...STAFF_ROLES), async (req, res) =
             AND ${overtimeDateFilter}
           GROUP BY e.department
         ) overtime_stats ON overtime_stats.department = d.name
+        ${onlyDept === null ? '' : 'WHERE d.name = ?'}
         GROUP BY d.name`,
-        [...rangeParams, ...rangeParams]
+        [...rangeParams, ...rangeParams, ...(onlyDept === null ? [] : [onlyDept])]
       );
       res.json(fallbackRows);
     } catch (fallbackError) {
@@ -3029,23 +3079,25 @@ api.get('/dashboard/leaves', requireRole(...STAFF_ROLES), async (req, res) => {
   const useRange = startDate && endDate;
   const rangeParams = useRange ? [startDate, endDate] : [];
   try {
+    const mine = await scopeCondition(pool, req.user, 'employeeId');
     let rows;
     try {
       [rows] = await pool.execute(
         `SELECT name, SUM(value) as value FROM (
-          SELECT lt.name as name, la.days as value, la.startDate as eventDate
+          SELECT lt.name as name, la.days as value, la.startDate as eventDate, la.employeeId as employeeId
           FROM leave_applications la
           LEFT JOIN leave_types lt ON la.leaveTypeId = lt.id
           UNION ALL
-          SELECT ilr.leaveType as name, IFNULL(ilr.days, IFNULL(ilr.hours, ilr.minutes / 60) / 8) as value, DATE(ilr.startDateTime) as eventDate
+          SELECT ilr.leaveType as name, IFNULL(ilr.days, IFNULL(ilr.hours, ilr.minutes / 60) / 8) as value, DATE(ilr.startDateTime) as eventDate, ilr.employeeId as employeeId
           FROM imported_leave_records ilr
           WHERE ilr.status = '已生效'
         ) combined
         WHERE ${useRange
           ? 'eventDate >= ? AND eventDate <= ?'
           : 'MONTH(eventDate) = MONTH(CURRENT_DATE()) AND YEAR(eventDate) = YEAR(CURRENT_DATE())'}
+          AND ${mine.sql}
         GROUP BY name`,
-        rangeParams
+        [...rangeParams, ...mine.params]
       );
     } catch (unionError) {
       console.error('imported_leave_records 查詢失敗，改用只含正式申請的版本（可能尚未套用 migration 009）：', unionError.message);
@@ -3056,8 +3108,9 @@ api.get('/dashboard/leaves', requireRole(...STAFF_ROLES), async (req, res) => {
          WHERE ${useRange
            ? 'la.startDate >= ? AND la.startDate <= ?'
            : 'MONTH(la.startDate) = MONTH(CURRENT_DATE()) AND YEAR(la.startDate) = YEAR(CURRENT_DATE())'}
+           AND ${mine.sql.replace('employeeId', 'la.employeeId')}
          GROUP BY la.leaveTypeId`,
-        rangeParams
+        [...rangeParams, ...mine.params]
       );
     }
     const colorList = ["#3b82f6", "#f59e0b", "#ef4444", "#10b981", "#8b5cf6", "#06b6d4", "#6b7280"];
@@ -3759,6 +3812,7 @@ await runMigrations(pool, path.join(path.dirname(fileURLToPath(import.meta.url))
 await ensureBrandingSchema(pool).catch((error) => console.error('建立外觀設定資料表失敗：', error.message));
 await ensureAuditSchema(pool).catch((error) => console.error('建立系統操作紀錄資料表失敗：', error.message));
 await ensureApprovalSchema(pool).catch((error) => console.error('建立簽核設定資料表失敗：', error.message));
+await ensureNotificationColumns(pool).catch((error) => console.error('更新通知設定資料表失敗：', error.message));
 await ensureBackupSchema(pool).catch((error) => console.error('建立備份設定資料表失敗：', error.message));
 await ensureScheduleSchema(pool).catch((error) => console.error('補上班別簡稱欄位失敗：', error.message));
 
@@ -3766,6 +3820,10 @@ app.listen(PORT, () => {
   console.log(`🚀 HRMS API Server running on http://localhost:${PORT}`);
   console.log(`📊 Health check: http://localhost:${PORT}/api/health`);
   console.log('⚠️  請確保 MariaDB 資料庫已運行並且 .env 連接設定正確');
+
+  // 逾期未簽核提醒：每 30 分鐘檢查一次，每天上午 9 點後最多寄一次
+  runOverdueReminders(pool);
+  setInterval(() => runOverdueReminders(pool), 30 * 60 * 1000);
 
   purgeOldAuditLogs(pool);
   setInterval(() => purgeOldAuditLogs(pool), 24 * 60 * 60 * 1000);

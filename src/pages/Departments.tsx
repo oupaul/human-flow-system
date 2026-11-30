@@ -13,9 +13,11 @@ import EditDepartmentDialog from "@/components/departments/EditDepartmentDialog"
 import DepartmentViewDialog from "@/components/departments/DepartmentViewDialog";
 import DepartmentConfirmDialog from "@/components/departments/DepartmentConfirmDialog";
 import { useDepartments } from "@/hooks/useDepartments";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Departments = () => {
   const { t } = useTranslation(["departments", "common"]);
+  const { user } = useAuth();
   const {
     searchTerm,
     setSearchTerm,
@@ -81,9 +83,11 @@ const Departments = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold tracking-tight">{t("common:nav.departments")}</h1>
-        <Button onClick={handleAddClick} className="bg-hrms-accent">
-          <Plus className="mr-2 h-4 w-4" /> {t("departments:page.addDepartment")}
-        </Button>
+        {!user?.restrictedManager && (
+          <Button onClick={handleAddClick} className="bg-hrms-accent">
+            <Plus className="mr-2 h-4 w-4" /> {t("departments:page.addDepartment")}
+          </Button>
+        )}
       </div>
       
       {/* 搜尋欄位 */}
@@ -118,9 +122,11 @@ const Departments = () => {
           departmentHierarchy.length === 0 ? (
             <div className="text-center py-8">
               <p className="text-gray-500 mb-4">{t("departments:page.noDepartments")}</p>
-              <Button onClick={() => setIsAddDialogOpen(true)} className="bg-hrms-accent">
-                <Plus className="mr-2 h-4 w-4" /> {t("departments:page.addFirstDepartment")}
-              </Button>
+              {!user?.restrictedManager && (
+                <Button onClick={() => setIsAddDialogOpen(true)} className="bg-hrms-accent">
+                  <Plus className="mr-2 h-4 w-4" /> {t("departments:page.addFirstDepartment")}
+                </Button>
+              )}
             </div>
           ) : (
             // 沒有子部門的部門直接放進同一個共用網格，讓沒有階層關係的部門

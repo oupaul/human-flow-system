@@ -732,3 +732,11 @@ CREATE TABLE IF NOT EXISTS backup_settings (
   updatedBy VARCHAR(100) NULL
 );
 INSERT IGNORE INTO backup_settings (id) VALUES (1);
+
+-- 代理簽核、逾期提醒、個人通知
+ALTER TABLE approval_settings ADD COLUMN IF NOT EXISTS deputyEmployeeId VARCHAR(50) NULL;
+ALTER TABLE approval_settings ADD COLUMN IF NOT EXISTS deputyFrom DATE NULL;
+ALTER TABLE approval_settings ADD COLUMN IF NOT EXISTS deputyTo DATE NULL;
+ALTER TABLE approval_settings ADD COLUMN IF NOT EXISTS reminderDays INT NOT NULL DEFAULT 3;
+ALTER TABLE approval_settings ADD COLUMN IF NOT EXISTS lastReminderDate DATE NULL;
+ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS notify_individuals BOOLEAN NOT NULL DEFAULT FALSE;

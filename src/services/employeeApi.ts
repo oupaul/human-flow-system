@@ -6,8 +6,8 @@ export const employeeApi = {
     return apiFetch<Employee[]>("/employees");
   },
 
-  async createEmployee(employeeData: EmployeeFormData): Promise<Employee> {
-    return apiFetch<Employee>("/employees", {
+  async createEmployee(employeeData: EmployeeFormData): Promise<Employee & { temporaryPassword: string | null }> {
+    return apiFetch<Employee & { temporaryPassword: string | null }>("/employees", {
       method: "POST",
       body: JSON.stringify(employeeData),
     });
@@ -40,8 +40,8 @@ export const employeeApi = {
     });
   },
 
-  async resetPassword(id: number): Promise<{ message: string; username: string; defaultPassword: string }> {
-    return apiFetch<{ message: string; username: string; defaultPassword: string }>(`/employees/${id}/reset-password`, {
+  async resetPassword(id: number): Promise<{ message: string; username: string; temporaryPassword: string }> {
+    return apiFetch<{ message: string; username: string; temporaryPassword: string }>(`/employees/${id}/reset-password`, {
       method: "POST",
     });
   },
@@ -58,4 +58,5 @@ export interface ImportEmployeesResult {
   message: string;
   created: number;
   failed: { row: number; employeeId: string; error: string }[];
+  credentials: { employeeId: string; name: string; username: string; password: string }[];
 }

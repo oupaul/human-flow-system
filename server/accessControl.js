@@ -6,6 +6,7 @@
 //   3. 最終簽核者自己的申請，由其他管理員審核
 //   4. 其他人的申請：管理員、HR、最終簽核者可審；主管只能審同部門
 //   尚未設定最終簽核者時，第 2 項改由其他管理員審核，避免申請卡住
+//   代理簽核者：在指定的代理期間內，或最終簽核者當天有已核准的請假時，可行使最終簽核者的審核權限
 //
 // 主管（manager 且不是最終簽核者）只能查看與處理同部門的資料。
 // 資料欄位與程式內的名稱沿用 generalManager／gm，指的就是最終簽核者（不一定是總經理）。
@@ -38,6 +39,9 @@ export async function ensureApprovalSchema(pool) {
       updatedBy VARCHAR(100) NULL,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     )`);
+  for (const column of ['deputyEmployeeId VARCHAR(50) NULL', 'deputyFrom DATE NULL', 'deputyTo DATE NULL', 'reminderDays INT NOT NULL DEFAULT 3', 'lastReminderDate DATE NULL']) {
+    await pool.execute(`ALTER TABLE approval_settings ADD COLUMN IF NOT EXISTS ${column}`);
+  }
 }
 
 // 可以擔任最終簽核者的人：在職、有啟用中的管理端帳號（否則進不了審核畫面）
@@ -50,20 +54,34 @@ async function listGmCandidates(pool) {
   return rows;
 }
 
-async function getStoredGmId(pool) {
-  const [rows] = await pool.execute('SELECT generalManagerEmployeeId FROM approval_settings WHERE id = 1');
-  return rows[0]?.generalManagerEmployeeId ?? null;
+async function getStoredSettings(pool) {
+  const [rows] = await pool.execute('SELECT * FROM approval_settings WHERE id = 1');
+  return rows[0] ?? {};
 }
 
-// 目前有效的最終簽核者；設定的人已離職、停用或被改成一般員工時視為未設定
-export async function getGeneralManagerId(pool) {
-  const stored = await getStoredGmId(pool);
-  if (!stored) return null;
-  const candidates = await listGmCandidates(pool);
-  return candidates.some((c) => c.employeeId === stored) ? stored : null;
+// 目前有效的最終簽核者與代理人；設定的人已離職、停用或被改成一般員工時視為未設定
+export async function getApprovalConfig(pool) {
+  const stored = await getStoredSettings(pool);
+  const candidates = stored.generalManagerEmployeeId || stored.deputyEmployeeId ? await listGmCandidates(pool) : [];
+  const valid = (id) => (id && candidates.some((c) => c.employeeId === id) ? id : null);
+  const gmId = valid(stored.generalManagerEmployeeId);
+  let deputyId = gmId ? valid(stored.deputyEmployeeId) : null;
+  if (deputyId === gmId) deputyId = null;
+  let deputyActive = false;
+  if (deputyId) {
+    const [[row]] = await pool.execute(
+      `SELECT IFNULL((SELECT CURDATE() BETWEEN deputyFrom AND deputyTo FROM approval_settings WHERE id = 1), 0) AS inPeriod,
+              EXISTS(SELECT 1 FROM leave_applications WHERE employeeId = ? AND status = 'approved' AND CURDATE() BETWEEN startDate AND endDate) AS gmOnLeave`,
+      [gmId]
+    );
+    deputyActive = !!Number(row.inPeriod) || !!Number(row.gmOnLeave);
+  }
+  return { gmId, deputyId, deputyActive };
 }
 
 // 登入者目前的權限範圍。員工編號與部門每次從資料庫讀，不用 token 裡的舊值
+//   limitedManager：只能「管理與修改」同部門資料的主管
+//   restricted：只能「查看」同部門資料（代理簽核期間的主管要看得到全公司的申請，但管理權限不變）
 export async function getScope(pool, user) {
   const [rows] = await pool.execute(
     `SELECT u.employee_id AS employeeId, e.department FROM users u
@@ -71,11 +89,13 @@ export async function getScope(pool, user) {
   );
   const employeeId = rows[0]?.employeeId ?? null;
   const department = rows[0]?.department || null;
-  const gmId = await getGeneralManagerId(pool);
+  const { gmId, deputyId, deputyActive } = await getApprovalConfig(pool);
   const isGm = !!gmId && employeeId === gmId;
-  const restricted = user.role === 'manager' && !isGm;
+  const isDeputy = deputyActive && employeeId === deputyId;
+  const limitedManager = user.role === 'manager' && !isGm;
+  const restricted = limitedManager && !isDeputy;
   let allowed = null; // 只有受限的主管需要
-  if (restricted) {
+  if (limitedManager) {
     allowed = new Set();
     if (department) {
       const [members] = await pool.execute('SELECT employeeId FROM employees WHERE department = ?', [department]);
@@ -83,7 +103,7 @@ export async function getScope(pool, user) {
     }
     if (employeeId) allowed.add(employeeId); // 沒有部門的主管至少看得到自己
   }
-  return { role: user.role, employeeId, department, gmId, isGm, restricted, allowed };
+  return { role: user.role, employeeId, department, gmId, deputyId, isGm, isDeputy, limitedManager, restricted, allowed };
 }
 
 // 回傳 null 表示可以審核，否則回傳原因代碼
@@ -92,15 +112,15 @@ export function reviewBlock(scope, applicant) {
   if (scope.employeeId && applicant.employeeId === scope.employeeId) return 'self';
   if (scope.gmId && applicant.employeeId === scope.gmId) return scope.role === 'admin' ? null : 'gm_application';
   if (applicant.role === 'admin' || applicant.role === 'manager') {
-    if (scope.gmId) return scope.isGm ? null : 'needs_gm';
+    if (scope.gmId) return scope.isGm || scope.isDeputy ? null : 'needs_gm';
     return scope.role === 'admin' ? null : 'needs_admin';
   }
-  if (scope.isGm || scope.role === 'admin' || scope.role === 'hr') return null;
+  if (scope.isGm || scope.isDeputy || scope.role === 'admin' || scope.role === 'hr') return null;
   return scope.department && applicant.department === scope.department ? null : 'other_department';
 }
 
 // employeeId -> { employeeId, department, role }；一人多個帳號時取權限最高的角色
-async function loadApplicants(pool, employeeIds) {
+export async function loadApplicants(pool, employeeIds) {
   const map = new Map(employeeIds.map((id) => [id, { employeeId: id, department: null, role: 'employee' }]));
   if (map.size === 0) return map;
   const [rows] = await pool.query(
@@ -134,18 +154,35 @@ export async function annotateReviewable(pool, user, rows) {
   });
 }
 
-// 受限主管只能處理同部門員工
-export async function assertInScope(pool, user, employeeId) {
+// 受限主管只能處理同部門員工；view＝只是查看（代理簽核期間可看全公司）
+export async function assertInScope(pool, user, employeeId, { view = false } = {}) {
   if (user.role !== 'manager') return;
   const scope = await getScope(pool, user);
-  if (scope.restricted && !scope.allowed.has(employeeId)) throw new AccessError('主管只能處理同部門員工的資料');
+  if ((view ? scope.restricted : scope.limitedManager) && !scope.allowed.has(employeeId)) throw new AccessError('主管只能處理同部門員工的資料');
 }
 
 // 調整假別額度、補登打卡這類「直接改資料」的動作：不能改自己的，受限主管限同部門
 export async function assertCanAdjust(pool, user, employeeId) {
   const scope = await getScope(pool, user);
   if (scope.employeeId && employeeId === scope.employeeId) throw new AccessError('不能調整自己的資料，請由其他管理人員處理', 403, 'SELF_ADJUST');
-  if (scope.restricted && !scope.allowed.has(employeeId)) throw new AccessError('主管只能處理同部門員工的資料');
+  if (scope.limitedManager && !scope.allowed.has(employeeId)) throw new AccessError('主管只能處理同部門員工的資料');
+}
+
+// 非管理員對某位員工做管理動作時被擋下的原因（null＝可以）
+function manageBlock(scope, target, sensitive) {
+  if (scope.role === 'admin') return null;
+  const isSelf = !!scope.employeeId && target.employeeId === scope.employeeId;
+  if (scope.limitedManager) {
+    if (isSelf) return '主管不能修改自己的員工資料，請洽 HR';
+    if (!scope.allowed.has(target.employeeId)) return '主管只能管理同部門員工';
+    if (target.role !== 'employee') return '主管不能管理具有管理權限的帳號';
+    return null;
+  }
+  // HR 與兼任最終簽核者的主管：不能透過員工功能接管管理員或最終簽核者的帳號
+  if (sensitive && !isSelf && (target.role === 'admin' || target.employeeId === scope.gmId || target.employeeId === scope.deputyId)) {
+    return '只有管理員可以對管理員、最終簽核者或代理簽核者的帳號執行這個動作';
+  }
+  return null;
 }
 
 // 對某位員工做管理動作（修改、離職、刪除、重設密碼…）的權限。
@@ -154,23 +191,34 @@ export async function assertCanManageEmployee(pool, user, employeeId, { sensitiv
   if (user.role === 'admin') return;
   const scope = await getScope(pool, user);
   const target = (await loadApplicants(pool, [employeeId])).get(employeeId);
-  const isSelf = !!scope.employeeId && employeeId === scope.employeeId;
-  if (scope.restricted) {
-    if (isSelf) throw new AccessError('主管不能修改自己的員工資料，請洽 HR');
-    if (!scope.allowed.has(employeeId)) throw new AccessError('主管只能管理同部門員工');
-    if (target.role !== 'employee') throw new AccessError('主管不能管理具有管理權限的帳號');
-    return;
-  }
-  // HR 與兼任最終簽核者的主管：不能透過員工功能接管管理員或最終簽核者的帳號
-  if (sensitive && !isSelf && (target.role === 'admin' || employeeId === scope.gmId)) {
-    throw new AccessError('只有管理員可以對管理員或最終簽核者的帳號執行這個動作');
-  }
+  const block = manageBlock(scope, target, sensitive);
+  if (block) throw new AccessError(block);
+}
+
+// 彙總查詢（儀表板）用的部門條件：受限主管只算同部門，其他人不加條件
+export async function scopeCondition(pool, user, column) {
+  const scope = user.role === 'manager' ? await getScope(pool, user) : null;
+  if (!scope?.restricted) return { sql: '1 = 1', params: [], department: null };
+  const ids = [...scope.allowed];
+  if (ids.length === 0) return { sql: '1 = 0', params: [], department: scope.department ?? '' };
+  return { sql: `${column} IN (${ids.map(() => '?').join(',')})`, params: ids, department: scope.department ?? '' };
+}
+
+// 員工清單附上目前登入者能做哪些管理動作，畫面只顯示能用的按鈕
+export async function annotateManageable(pool, user, rows) {
+  if (user.role === 'admin') return rows.map((r) => ({ ...r, canEdit: true, canManageAccount: true }));
+  const scope = await getScope(pool, user);
+  const targets = await loadApplicants(pool, rows.map((r) => r.employeeId));
+  return rows.map((row) => {
+    const target = targets.get(row.employeeId);
+    return { ...row, canEdit: !manageBlock(scope, target, false), canManageAccount: !manageBlock(scope, target, true) };
+  });
 }
 
 // 全公司層級的設定與匯入：受限主管不可執行
 export const companyWide = (pool) => async (req, res, next) => {
   try {
-    if (req.user.role === 'manager' && (await getScope(pool, req.user)).restricted) {
+    if (req.user.role === 'manager' && (await getScope(pool, req.user)).limitedManager) {
       return res.status(403).json({ error: '這是全公司層級的操作，主管權限不足' });
     }
     next();
@@ -225,13 +273,24 @@ export async function reviewerName(pool, user) {
 }
 
 export function registerApprovalRoutes(api, { pool, requireRole }) {
+  const view = async () => {
+    const stored = await getStoredSettings(pool);
+    const config = await getApprovalConfig(pool);
+    return {
+      generalManagerEmployeeId: config.gmId,
+      storedEmployeeId: stored.generalManagerEmployeeId ?? null,
+      deputyEmployeeId: config.deputyId,
+      deputyFrom: stored.deputyFrom ?? null,
+      deputyTo: stored.deputyTo ?? null,
+      deputyActive: config.deputyActive,
+      reminderDays: stored.reminderDays ?? 3,
+      candidates: await listGmCandidates(pool),
+    };
+  };
+
   api.get('/settings/approval', requireRole('admin'), async (req, res) => {
     try {
-      res.json({
-        generalManagerEmployeeId: await getGeneralManagerId(pool),
-        storedEmployeeId: await getStoredGmId(pool),
-        candidates: await listGmCandidates(pool),
-      });
+      res.json(await view());
     } catch (error) {
       console.error('Error fetching approval settings:', error);
       res.status(500).json({ error: '取得簽核設定失敗' });
@@ -241,15 +300,27 @@ export function registerApprovalRoutes(api, { pool, requireRole }) {
   api.put('/settings/approval', requireRole('admin'), async (req, res) => {
     try {
       const id = req.body.generalManagerEmployeeId || null;
-      if (id && !(await listGmCandidates(pool)).some((c) => c.employeeId === id)) {
-        return res.status(400).json({ error: '最終簽核者必須是在職、且有管理端帳號（管理員、HR 或主管）的員工' });
-      }
+      const deputy = req.body.deputyEmployeeId || null;
+      const from = req.body.deputyFrom || null;
+      const to = req.body.deputyTo || null;
+      const reminderDays = Number(req.body.reminderDays ?? 3);
+      const bad = (message) => res.status(400).json({ error: message });
+      const candidates = await listGmCandidates(pool);
+      const isCandidate = (v) => candidates.some((c) => c.employeeId === v);
+      if (id && !isCandidate(id)) return bad('最終簽核者必須是在職、且有管理端帳號（管理員、HR 或主管）的員工');
+      if (deputy && !id) return bad('請先指定最終簽核者，才能設定代理簽核者');
+      if (deputy && !isCandidate(deputy)) return bad('代理簽核者必須是在職、且有管理端帳號的員工');
+      if (deputy && deputy === id) return bad('代理簽核者不能和最終簽核者是同一人');
+      const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+      if (!!from !== !!to || (from && (!dateRe.test(from) || !dateRe.test(to) || from > to))) return bad('代理期間請同時填寫起訖日期，且起日不可晚於迄日');
+      if (!Number.isInteger(reminderDays) || reminderDays < 0 || reminderDays > 30) return bad('逾期提醒天數需為 0 到 30（0 代表不提醒）');
       await pool.execute(
-        `INSERT INTO approval_settings (id, generalManagerEmployeeId, updatedBy) VALUES (1, ?, ?)
-         ON DUPLICATE KEY UPDATE generalManagerEmployeeId = VALUES(generalManagerEmployeeId), updatedBy = VALUES(updatedBy)`,
-        [id, req.user.username]
+        `INSERT INTO approval_settings (id, generalManagerEmployeeId, deputyEmployeeId, deputyFrom, deputyTo, reminderDays, updatedBy) VALUES (1, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE generalManagerEmployeeId = VALUES(generalManagerEmployeeId), deputyEmployeeId = VALUES(deputyEmployeeId),
+           deputyFrom = VALUES(deputyFrom), deputyTo = VALUES(deputyTo), reminderDays = VALUES(reminderDays), updatedBy = VALUES(updatedBy)`,
+        [id, deputy, deputy ? from : null, deputy ? to : null, reminderDays, req.user.username]
       );
-      res.json({ message: '簽核設定已儲存', generalManagerEmployeeId: id });
+      res.json({ message: '簽核設定已儲存', ...(await view()) });
     } catch (error) {
       console.error('Error saving approval settings:', error);
       res.status(500).json({ error: '儲存簽核設定失敗' });

@@ -10,6 +10,7 @@ import {
   Employee
 } from "@/types/employee";
 import { useEmployees } from "@/hooks/useEmployees";
+import CredentialsDialog from "@/components/CredentialsDialog";
 import { useEmployeeFilters } from "@/hooks/useEmployeeFilters";
 import EmployeeFilters from "@/components/employees/EmployeeFilters";
 import EmployeeTable from "@/components/employees/EmployeeTable";
@@ -18,10 +19,12 @@ import EditEmployeeDialog from "@/components/employees/EditEmployeeDialog";
 import EmployeeDetailSheet from "@/components/employees/EmployeeDetailSheet";
 import EmployeeConfirmDialogs from "@/components/employees/EmployeeConfirmDialogs";
 import ImportEmployeesDialog from "@/components/employees/ImportEmployeesDialog";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Employees = () => {
   const { t } = useTranslation(["employees", "common"]);
-  const { employees, loading, addEmployee, updateEmployee, deleteEmployee, terminateEmployee, resetPassword, importEmployees } = useEmployees();
+  const { employees, loading, addEmployee, updateEmployee, deleteEmployee, terminateEmployee, resetPassword, importEmployees, credentials, clearCredentials } = useEmployees();
+  const { user } = useAuth();
   const {
     searchTerm,
     setSearchTerm,
@@ -159,9 +162,11 @@ const Employees = () => {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold tracking-tight">{t("common:nav.employees")}</h1>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setIsImportEmployeesOpen(true)}>
-            <Upload className="mr-2 h-4 w-4" /> {t("employees:page.bulkImport")}
-          </Button>
+          {!user?.restrictedManager && (
+            <Button variant="outline" onClick={() => setIsImportEmployeesOpen(true)}>
+              <Upload className="mr-2 h-4 w-4" /> {t("employees:page.bulkImport")}
+            </Button>
+          )}
           <Button className="bg-hrms-accent" onClick={() => {
             setFormData(emptyFormData);
             setIsAddEmployeeOpen(true);
@@ -238,6 +243,8 @@ const Employees = () => {
         onConfirmDelete={confirmDeleteEmployee}
         onConfirmTerminate={confirmTerminateEmployee}
       />
+
+      <CredentialsDialog items={credentials} onClose={clearCredentials} />
     </div>
   );
 };

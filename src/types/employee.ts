@@ -3,6 +3,8 @@ export type ScheduleMode = "fixed" | "rotating";
 export type WorkTimeMode = "standard" | "flex2w" | "flex4w" | "flex8w";
 
 export interface Employee {
+  canEdit?: boolean; // 目前登入者可否修改這位員工（後端依權限回傳）
+  canManageAccount?: boolean; // 可否重設密碼、離職、刪除
   id: number;
   name: string;
   employeeId: string;

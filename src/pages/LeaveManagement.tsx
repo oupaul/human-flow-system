@@ -966,9 +966,11 @@ const LeaveManagement = () => {
                 <Button variant="outline" size="sm" onClick={() => setAdjustLogOpen(true)}>
                   <History className="mr-2 h-4 w-4" /> {t("leaveManagement:adjustLog.button")}
                 </Button>
+                {!user?.restrictedManager && (
                 <Button variant="outline" size="sm" onClick={recalculateAnnualLeave}>
                   <RefreshCcw className="mr-2 h-4 w-4" /> {t("leaveManagement:balance.recalculate")}
                 </Button>
+                )}
               </div>
             </CardHeader>
             <CardContent>
@@ -1009,9 +1011,11 @@ const LeaveManagement = () => {
                           <Button variant="ghost" size="sm" onClick={() => setViewingCompLedgerFor(balance)}>
                             {t("leaveManagement:balance.compLedgerButton")}
                           </Button>
-                          <Button variant="ghost" size="sm" onClick={() => openAdjustDialog(balance)}>
-                            {t("leaveManagement:balance.adjustButton")}
-                          </Button>
+                          {balance.employeeId !== user?.employeeId && (
+                            <Button variant="ghost" size="sm" onClick={() => openAdjustDialog(balance)}>
+                              {t("leaveManagement:balance.adjustButton")}
+                            </Button>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -1566,6 +1570,7 @@ const LeaveManagement = () => {
 
         <TabsContent value="holidays">
           <div className="grid gap-6 md:grid-cols-3">
+            {!user?.restrictedManager && (
             <Card className="md:col-span-1">
               <CardHeader>
                 <CardTitle>{t("leaveManagement:holidays.importTitle")}</CardTitle>
@@ -1593,6 +1598,7 @@ const LeaveManagement = () => {
                 </Button>
               </CardContent>
             </Card>
+            )}
 
             <Card className="md:col-span-2">
               <CardHeader className="flex flex-row items-center justify-between space-y-0">
@@ -1685,9 +1691,11 @@ const LeaveManagement = () => {
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button variant="ghost" size="icon" onClick={() => deleteHoliday(holiday.id)}>
-                            <Trash2 className="h-4 w-4 text-red-500" />
-                          </Button>
+                          {!user?.restrictedManager && (
+                            <Button variant="ghost" size="icon" onClick={() => deleteHoliday(holiday.id)}>
+                              <Trash2 className="h-4 w-4 text-red-500" />
+                            </Button>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}

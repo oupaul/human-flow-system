@@ -4,10 +4,12 @@ import { toast } from "sonner";
 import { Employee, EmployeeFormData, employeeToFormData } from "@/types/employee";
 import { employeeApi, ImportEmployeesResult } from "@/services/employeeApi";
 import { ApiError } from "@/lib/apiClient";
+import type { Credential } from "@/components/CredentialsDialog";
 
 export const useEmployees = () => {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
+  const [credentials, setCredentials] = useState<Credential[]>([]); // 剛產生、尚未關閉的臨時密碼
 
   // 初始載入員工資料
   useEffect(() => {
@@ -45,16 +47,17 @@ export const useEmployees = () => {
       }
 
       const result = await employeeApi.createEmployee(employeeData);
-      console.log('Employee created successfully:', result);
       await loadEmployees(); // 重新載入資料
       toast.success("新增成功，已自動建立登入帳號", {
-        description: `員工 ${employeeData.name} (${employeeData.employeeId}) 已新增。登入帳號：${employeeData.email}，預設密碼：${employeeData.employeeId}，請提醒員工登入後自行修改密碼。`,
-        duration: 15000,
+        description: `員工 ${employeeData.name} (${employeeData.employeeId}) 已新增。`,
       });
+      if (result.temporaryPassword) {
+        setCredentials([{ employeeId: employeeData.employeeId, name: employeeData.name, username: employeeData.email, password: result.temporaryPassword }]);
+      }
     } catch (error) {
       console.error('Failed to create employee:', error);
       toast.error("員工新增失敗", {
-        description: "請檢查網路連線或聯繫系統管理員",
+        description: error instanceof Error ? error.message : "請檢查網路連線或聯繫系統管理員",
       });
     }
   };
@@ -69,7 +72,7 @@ export const useEmployees = () => {
     } catch (error) {
       console.error('Failed to update employee:', error);
       toast.error("員工更新失敗", {
-        description: "請檢查網路連線或聯繫系統管理員",
+        description: error instanceof Error ? error.message : "請檢查網路連線或聯繫系統管理員",
       });
     }
   };
@@ -106,7 +109,7 @@ export const useEmployees = () => {
     } catch (error) {
       console.error('Failed to terminate employee:', error);
       toast.error("員工狀態更新失敗", {
-        description: "請檢查網路連線或聯繫系統管理員",
+        description: error instanceof Error ? error.message : "請檢查網路連線或聯繫系統管理員",
       });
     }
   };
@@ -117,14 +120,11 @@ export const useEmployees = () => {
 
     try {
       const result = await employeeApi.resetPassword(employeeId);
-      toast.success("密碼已重設", {
-        description: `員工 ${employee.name}（${result.username}）的登入密碼已重設為預設密碼：${result.defaultPassword}，請提醒員工登入後自行修改密碼。`,
-        duration: 15000,
-      });
+      setCredentials([{ employeeId: employee.employeeId, name: employee.name, username: result.username, password: result.temporaryPassword }]);
     } catch (error) {
       console.error('Failed to reset employee password:', error);
       toast.error("重設密碼失敗", {
-        description: "請檢查網路連線或聯繫系統管理員",
+        description: error instanceof Error ? error.message : "請檢查網路連線或聯繫系統管理員",
       });
     }
   };
@@ -133,9 +133,10 @@ export const useEmployees = () => {
     try {
       const result = await employeeApi.importEmployees(csv);
       await loadEmployees();
+      setCredentials(result.credentials ?? []);
       if (result.failed.length === 0) {
         toast.success("批次匯入完成", {
-          description: `已成功新增 ${result.created} 位員工，皆已自動建立登入帳號（帳號＝email、預設密碼＝員工編號）。`,
+          description: `已成功新增 ${result.created} 位員工，皆已自動建立登入帳號。臨時密碼請在清單中複製或下載。`,
           duration: 15000,
         });
       } else {
@@ -164,5 +165,7 @@ export const useEmployees = () => {
     resetPassword,
     importEmployees,
     loadEmployees,
+    credentials,
+    clearCredentials: () => setCredentials([]),
   };
 };

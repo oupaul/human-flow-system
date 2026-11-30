@@ -1,5 +1,6 @@
 export interface NotificationSettings {
   channel: "none" | "smtp" | "teams";
+  notifyIndividuals: boolean;
   smtpHost: string | null;
   smtpPort: number | null;
   smtpSecure: boolean;
@@ -18,6 +19,7 @@ export interface NotificationSettings {
 
 export interface NotificationSettingsFormData {
   channel: "none" | "smtp" | "teams";
+  notifyIndividuals: boolean;
   smtpHost: string;
   smtpPort: string;
   smtpSecure: boolean;

@@ -66,7 +66,14 @@
     "none": "Not set",
     "saved": "Approval settings saved",
     "notSet": "No final approver set: administrators currently review requests from administrators and managers.",
-    "stale": "The previously selected final approver has left, been disabled, or lost their staff role. Please choose again."
+    "stale": "The previously selected final approver has left, been disabled, or lost their staff role. Please choose again.",
+    "deputy": "Deputy approver (optional)",
+    "deputyHint": "The deputy can approve during the deputy period, or on days when the final approver is on approved leave. A manager acting as deputy can view all requests during that time.",
+    "deputyFrom": "Deputy from",
+    "deputyTo": "Deputy to",
+    "deputyActive": "The deputy approver is currently active",
+    "reminderDays": "Overdue reminder (days)",
+    "reminderHint": "Requests pending longer than this are reminded each morning to approvers and the HR notification channel. 0 disables reminders."
   },
   "backup": {
     "title": "Backup",
@@ -90,5 +97,9 @@
     "lastUpload": "NAS upload",
     "never": "No record yet",
     "workerDown": "The backup service is not running. Check the backup service on the server."
+  },
+  "personal": {
+    "label": "Send personal notifications (results and pending approvals)",
+    "hint": "New requests are emailed to approvers and results to applicants (using the employee's email). Requires the SMTP settings below."
   }
 }

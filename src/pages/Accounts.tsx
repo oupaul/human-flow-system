@@ -30,7 +30,7 @@ const Accounts = () => {
   const [pendingRole, setPendingRole] = useState<{ account: Account; role: AccountRole } | null>(null);
   const [pendingActive, setPendingActive] = useState<Account | null>(null);
   const [pendingReset, setPendingReset] = useState<Account | null>(null);
-  const [resetResult, setResetResult] = useState<{ username: string; password: string; employee: boolean } | null>(null);
+  const [resetResult, setResetResult] = useState<{ username: string; password: string } | null>(null);
   const [auditOpen, setAuditOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -91,7 +91,7 @@ const Accounts = () => {
     try {
       setBusy(true);
       const result = await accountsApi.resetPassword(account.id);
-      setResetResult({ username: result.username, password: result.temporaryPassword, employee: !!account.employeeId });
+      setResetResult({ username: result.username, password: result.temporaryPassword });
       await load();
     } catch (error) {
       toast.error(t("accounts:saveFailed"), { description: error instanceof Error ? error.message : undefined });
@@ -251,7 +251,7 @@ const Accounts = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>{t("accounts:confirmReset.title")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {pendingReset && t(pendingReset.employeeId ? "accounts:confirmReset.bodyEmployee" : "accounts:confirmReset.bodyRandom", { username: pendingReset.username })}
+              {pendingReset && t("accounts:confirmReset.bodyRandom", { username: pendingReset.username })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -272,7 +272,7 @@ const Accounts = () => {
             <div className="space-y-2 rounded-md bg-muted p-4 text-sm">
               <div>{t("accounts:resetResult.username")}：<span className="font-mono">{resetResult.username}</span></div>
               <div>{t("accounts:resetResult.password")}：<span className="font-mono text-base font-semibold select-all">{resetResult.password}</span></div>
-              <div className="text-xs text-muted-foreground">{resetResult.employee ? t("accounts:resetResult.employeeNote") : t("accounts:resetResult.randomNote")}</div>
+              <div className="text-xs text-muted-foreground">{t("accounts:resetResult.randomNote")}</div>
             </div>
           )}
           <DialogFooter>

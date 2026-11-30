@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Department } from "@/types/department";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface DepartmentCardProps {
   department: Department;
@@ -28,6 +29,7 @@ const DepartmentCard = ({
   onDelete 
 }: DepartmentCardProps) => {
   const { t } = useTranslation(["departments", "common"]);
+  const { user } = useAuth();
 
   return (
     <Card className={`overflow-hidden ${isSubDepartment ? 'border-l-4 border-l-hrms-accent' : ''}`}>
@@ -61,6 +63,7 @@ const DepartmentCard = ({
           <Users className="mr-2 h-4 w-4" />
           {t("departments:card.viewDepartment")}
         </Button>
+        {!user?.restrictedManager && (
         <div className="flex gap-2">
           <Button 
             variant="ghost" 
@@ -77,6 +80,7 @@ const DepartmentCard = ({
             <Trash className="h-4 w-4 text-hrms-danger" />
           </Button>
         </div>
+        )}
       </CardFooter>
     </Card>
   );

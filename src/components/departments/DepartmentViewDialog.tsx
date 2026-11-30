@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { UserPlus } from "lucide-react";
 import { Department } from "@/types/department";
 import { Employee } from "@/types/employee";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface DepartmentViewDialogProps {
   open: boolean;
@@ -48,6 +49,7 @@ const DepartmentViewDialog = ({
   onMoveEmployee,
 }: DepartmentViewDialogProps) => {
   const { t } = useTranslation(["departments", "common"]);
+  const { user } = useAuth();
   const [addingEmployeeId, setAddingEmployeeId] = useState("");
 
   if (!department) return null;
@@ -101,6 +103,7 @@ const DepartmentViewDialog = ({
           <div className="space-y-2 border-t pt-4">
             <h4 className="text-sm font-medium">{t("departments:members.sectionTitle")}</h4>
 
+            {!user?.restrictedManager && (
             <div className="flex gap-2">
               <Select value={addingEmployeeId} onValueChange={setAddingEmployeeId}>
                 <SelectTrigger className="flex-1">
@@ -129,6 +132,7 @@ const DepartmentViewDialog = ({
                 {t("departments:members.addButton")}
               </Button>
             </div>
+            )}
 
             <div className="rounded-md border">
               <Table>

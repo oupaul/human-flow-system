@@ -2,8 +2,8 @@
 //
 // 權限即時生效：JWT 裡的角色只代表「登入當下」，所以每次請求都會再查一次帳號目前的角色與啟用狀態
 // （短暫快取，帳號一有異動就清除），被降權或停用的人不必等到 token 過期（預設 8 小時）。
-import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
+import { randomPassword } from './passwords.js';
 
 export const ROLES = ['admin', 'hr', 'manager', 'employee'];
 const CACHE_MS = 5000;
@@ -53,14 +53,6 @@ async function writeAudit(pool, { targetUserId, targetUsername, action, beforeVa
      VALUES (?, ?, ?, ?, ?, ?)`,
     [targetUserId, targetUsername, action, beforeValue, afterValue, actorUsername]
   );
-}
-
-function randomPassword() {
-  // 排除容易看錯的字元（0/O、1/l/I）
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-  let out = '';
-  for (const b of crypto.randomBytes(12)) out += chars[b % chars.length];
-  return out;
 }
 
 export function registerAccountRoutes(api, { pool, requireRole }) {
@@ -139,19 +131,18 @@ export function registerAccountRoutes(api, { pool, requireRole }) {
     }
   });
 
-  // 重設密碼：員工帳號重設為員工編號（與員工管理的「重設密碼」相同）；
-  // 沒有對應員工的帳號（如初始 admin）產生一組隨機臨時密碼，只在這次回應顯示
+  // 重設密碼：產生一組隨機臨時密碼，只在這次回應顯示（與員工管理的「重設密碼」相同）
   api.post('/accounts/:id/reset-password', adminOnly, async (req, res) => {
     try {
       const id = Number(req.params.id);
       if (id === Number(req.user.sub)) {
         return res.status(400).json({ error: '要修改自己的密碼請到「個人設定」', code: 'SELF_MODIFY' });
       }
-      const [rows] = await pool.execute('SELECT id, username, employee_id FROM users WHERE id = ?', [id]);
+      const [rows] = await pool.execute('SELECT id, username FROM users WHERE id = ?', [id]);
       const target = rows[0];
       if (!target) return res.status(404).json({ error: '找不到帳號' });
 
-      const temporaryPassword = target.employee_id || randomPassword();
+      const temporaryPassword = randomPassword();
       const hash = await bcrypt.hash(temporaryPassword, 10);
       await pool.execute('UPDATE users SET password_hash = ?, mustChangePassword = TRUE WHERE id = ?', [hash, id]);
       await writeAudit(pool, { targetUserId: id, targetUsername: target.username, action: 'reset_password', actorUsername: req.user.username });

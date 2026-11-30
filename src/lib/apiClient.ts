@@ -41,6 +41,9 @@ export function getDeviceId(): string {
   }
 }
 
+// 管理端的「我的入口」頁面：請後端只回傳自己的資料
+const isSelfView = () => window.location.pathname === "/my-portal";
+
 const needsDeviceId = (path: string) => path === "/attendance/punch" || path.startsWith("/attendance/punch/status");
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -55,6 +58,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
       ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(needsDeviceId(path) ? { "X-Device-Id": getDeviceId() } : {}),
+      ...(isSelfView() ? { "X-Self-View": "1" } : {}),
       ...options.headers,
     },
   });
