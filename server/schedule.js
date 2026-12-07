@@ -283,8 +283,10 @@ export async function publishSchedule(pool, month, department) {
 }
 
 // 清空：刪除整個月（可限定部門）「尚未發布」的草稿格子；已發布的不動
-export async function clearUnpublished(pool, month, department) {
-  const { from, to } = monthRange(month);
+export async function clearUnpublished(pool, month, department, fromDate) {
+  const range = monthRange(month);
+  const from = fromDate && fromDate > range.from ? fromDate : range.from; // 主管只能清今天以後的草稿
+  const to = range.to;
   const params = [from, to];
   let where = '';
   if (department) { where = 'AND employeeId IN (SELECT employeeId FROM employees WHERE department = ?)'; params.push(department); }

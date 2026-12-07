@@ -2485,14 +2485,17 @@ api.post('/schedule/excel-preview', requireRole(...STAFF_ROLES), ownScheduleOnly
     const parsed = await parseScheduleWorkbook(pool, req.file.buffer, String(req.body.month || ''), { blankShiftTypeId: req.body.blankShiftTypeId });
     // 主管匯入整份班表時，只保留自己部門的列
     let skippedOtherDepartment = 0;
+    let skippedPast = 0;
     if (req.scheduleScope) {
       const { ids } = req.scheduleScope;
       skippedOtherDepartment = new Set(parsed.cells.filter((c) => !ids.has(c.employeeId)).map((c) => c.employeeId)).size;
       parsed.cells = parsed.cells.filter((c) => ids.has(c.employeeId));
+      skippedPast = parsed.cells.filter((c) => c.date < req.scheduleScope.today).length;
+      parsed.cells = parsed.cells.filter((c) => c.date >= req.scheduleScope.today);
       parsed.employees = new Set(parsed.cells.map((c) => c.employeeId)).size;
     }
     const preview = parsed.cells.length > 0 ? (await previewScenarios(pool, [{ key: 'import', cells: parsed.cells }])).import : null;
-    res.json({ ...parsed, preview, skippedOtherDepartment });
+    res.json({ ...parsed, preview, skippedOtherDepartment, skippedPast });
   } catch (error) { handleScheduleError(res, error, '解析班表檔案失敗'); }
 });
 api.put('/branding/favicon', requireRole('admin'), (req, res, next) => {
@@ -2521,7 +2524,7 @@ api.delete('/branding/favicon', requireRole('admin'), async (req, res) => {
   try { await clearFavicon(pool); res.json({ message: '已還原預設圖示', ...(await getBranding(pool)) }); } catch (error) { console.error('Error clearing favicon:', error); res.status(500).json({ error: '還原預設圖示失敗' }); }
 });
 api.post('/schedule/clear-unpublished', requireRole(...STAFF_ROLES), ownScheduleOnly(pool), async (req, res) => {
-  try { res.json({ message: '已清空未發布的班表', deleted: await clearUnpublished(pool, req.body.month, req.body.department) }); } catch (error) { handleScheduleError(res, error, '清空班表失敗'); }
+  try { res.json({ message: '已清空未發布的班表', deleted: await clearUnpublished(pool, req.body.month, req.body.department, req.scheduleScope?.today) }); } catch (error) { handleScheduleError(res, error, '清空班表失敗'); }
 });
 api.post('/schedule/publish', requireRole(...STAFF_ROLES), ownScheduleOnly(pool), async (req, res) => {
   try { res.json({ message: '班表已發布，員工現在看得到了', published: await publishSchedule(pool, req.body.month, req.body.department) }); } catch (error) { handleScheduleError(res, error, '發布班表失敗'); }

@@ -177,7 +177,8 @@
       "employeeId": "employee ID",
       "name": "name"
     },
-    "skippedOtherDepartment": "Skipped {{count}} employees outside your department"
+    "skippedOtherDepartment": "Skipped {{count}} employees outside your department",
+    "skippedPast": "Skipped {{count}} cells on past dates"
   },
   "coverage": {
     "description": "Set how many people each shift needs on each weekday (blank = 0). The system assigns the selected employees automatically and keeps worked days as even as possible.",
@@ -235,7 +236,9 @@
     "unlockPast": "Unlock past dates",
     "lockedHint": "Past dates are locked. Turn on \"Unlock past dates\" to edit them",
     "selectHint": "Click a cell for options; drag one cell onto another to swap. Keys: numbers pick a brush, 0 erases, V or Esc returns to select, ⌘/Ctrl+Z undoes.",
-    "paintHint": "Click to fill a cell, or hold and sweep across cells; saved on release. Press V or Esc to return to select."
+    "paintHint": "Click to fill a cell, or hold and sweep across cells; saved on release. Press V or Esc to return to select.",
+    "lockedManager": "Past dates are locked; managers cannot change past schedules. Ask HR",
+    "pastManager": "Past dates are locked (managers)"
   },
   "stats": {
     "shift": "Working days",

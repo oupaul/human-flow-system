@@ -18,10 +18,11 @@ interface Props {
   unlockPast: boolean;
   onUnlockPast: (value: boolean) => void;
   saving: boolean;
+  pastAlwaysLocked?: boolean;
 }
 
 // 編輯工具列：選取（點開／拖曳對調）、各班別與排休畫筆、清除、復原、過去日期鎖定
-const ScheduleToolbar = ({ tool, tools, onSelect, shiftTypes, shiftIndex, canUndo, onUndo, unlockPast, onUnlockPast, saving }: Props) => {
+const ScheduleToolbar = ({ tool, tools, onSelect, shiftTypes, shiftIndex, canUndo, onUndo, unlockPast, onUnlockPast, saving, pastAlwaysLocked }: Props) => {
   const { t } = useTranslation("schedule");
   const button = (value: Tool, label: React.ReactNode, title: string, key: string, color = "") => {
     const active = sameTool(tool, value);
@@ -50,11 +51,15 @@ const ScheduleToolbar = ({ tool, tools, onSelect, shiftTypes, shiftIndex, canUnd
         <Button variant="outline" size="sm" onClick={onUndo} disabled={!canUndo}><Undo2 className="mr-1 h-4 w-4" />{t("editor.undo")}</Button>
         <div className="ml-auto flex items-center gap-3">
           {saving && <span className="flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />{t("editor.saving")}</span>}
+          {pastAlwaysLocked ? (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground"><Lock className="h-4 w-4" />{t("editor.pastManager")}</div>
+          ) : (
           <div className="flex items-center gap-2">
             {unlockPast ? <LockOpen className="h-4 w-4 text-amber-600" /> : <Lock className="h-4 w-4 text-muted-foreground" />}
             <Label htmlFor="unlockPast" className="text-sm">{t("editor.unlockPast")}</Label>
             <Switch id="unlockPast" checked={unlockPast} onCheckedChange={onUnlockPast} />
           </div>
+          )}
         </div>
       </div>
       <p className="text-xs text-muted-foreground">{tool.type === "select" ? t("editor.selectHint") : t("editor.paintHint")}</p>

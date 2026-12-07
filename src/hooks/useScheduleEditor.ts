@@ -18,10 +18,11 @@ interface Options {
   reload: () => void; // 靜默重新讀取（更新警示與發布狀態）
   invalidate: () => void; // 讓進行中的讀取作廢，避免舊資料蓋掉剛畫上去的內容
   onOpenCell: (ref: CellRef) => void;
+  pastAlwaysLocked: boolean; // 主管：過去日期不能解鎖
 }
 
 // 班表的拖曳編輯：畫筆（點或按住劃過）、拖曳對調、復原、過去日期保護、鍵盤快捷鍵
-export const useScheduleEditor = ({ data, setData, canEdit, resetKey, reload, invalidate, onOpenCell }: Options) => {
+export const useScheduleEditor = ({ data, setData, canEdit, resetKey, reload, invalidate, onOpenCell, pastAlwaysLocked }: Options) => {
   const [tool, setTool] = useState<Tool>({ type: "select" });
   const [unlockPast, setUnlockPast] = useState(false);
   const [history, setHistory] = useState<CellInput[][]>([]);
@@ -41,8 +42,8 @@ export const useScheduleEditor = ({ data, setData, canEdit, resetKey, reload, in
   const swappedRef = useRef(false);
 
   const today = todayStr();
-  const isLocked = useCallback((date: string) => !unlockPast && date < today, [unlockPast, today]);
-  const warnLocked = () => toast.info(i18n.t("schedule:editor.lockedHint"), { id: "schedule-locked" });
+  const isLocked = useCallback((date: string) => (pastAlwaysLocked || !unlockPast) && date < today, [pastAlwaysLocked, unlockPast, today]);
+  const warnLocked = () => toast.info(i18n.t(pastAlwaysLocked ? "schedule:editor.lockedManager" : "schedule:editor.lockedHint"), { id: "schedule-locked" });
 
   const tools = useMemo<Exclude<Tool, { type: "select" }>[]>(() => [
     ...(data?.shiftTypes ?? []).filter((s) => s.active).map((s) => ({ type: "shift" as const, shiftTypeId: s.id })),

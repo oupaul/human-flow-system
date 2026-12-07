@@ -137,6 +137,7 @@ export interface ExcelPreview {
   errors: { row: number; message: string }[];
   errorTotal: number;
   skippedOtherDepartment?: number;
+  skippedPast?: number;
   employees: number;
   from: string;
   to: string;

@@ -148,7 +148,7 @@ const Schedule = () => {
     setActive({ ...ref, name: data?.employees.find((e) => e.employeeId === ref.employeeId)?.name ?? ref.employeeId });
   const editor = useScheduleEditor({
     data, setData, canEdit: canEdit && !loading, resetKey: `${month}|${department}`,
-    reload: reloadQuietly, invalidate: invalidateLoads, onOpenCell: openCell,
+    reload: reloadQuietly, invalidate: invalidateLoads, onOpenCell: openCell, pastAlwaysLocked: isManager,
   });
   const apply = (cell: CellInput) => {
     editor.commit([cell]);
@@ -250,7 +250,7 @@ const Schedule = () => {
 
       {canEdit && data && (
         <ScheduleToolbar tool={editor.tool} tools={editor.tools} onSelect={editor.setTool} shiftTypes={data.shiftTypes} shiftIndex={shiftIndex}
-          canUndo={editor.canUndo} onUndo={editor.undo} unlockPast={editor.unlockPast} onUnlockPast={editor.setUnlockPast} saving={editor.saving} />
+          canUndo={editor.canUndo} onUndo={editor.undo} unlockPast={editor.unlockPast} onUnlockPast={editor.setUnlockPast} saving={editor.saving} pastAlwaysLocked={isManager} />
       )}
 
       <div className="overflow-x-auto rounded-md border bg-white" onPointerLeave={editor.leaveGrid}>

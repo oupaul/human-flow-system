@@ -236,11 +236,27 @@ export async function scheduleScope(pool, user) {
   const { department } = await getScope(pool, user);
   if (!department) throw new AccessError('您的員工資料沒有部門，無法排班');
   const [rows] = await pool.execute('SELECT employeeId FROM employees WHERE department = ?', [department]);
-  return { department, ids: new Set(rows.map((r) => r.employeeId)) };
+  // 主管不能修改過去日期的班表（今天以後才可改）；today 以台北時間為準
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+  return { department, ids: new Set(rows.map((r) => r.employeeId)), today };
 }
 
 export function assertCellsInScope(scope, cells) {
   if (scope && cells.some((c) => !scope.ids.has(c?.employeeId))) throw new AccessError('主管只能排自己部門的班表');
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// 請求裡任何位置出現的日期（格子的 date、區間的 from／to）
+function referencedDates(value, found = []) {
+  if (Array.isArray(value)) value.forEach((v) => referencedDates(v, found));
+  else if (value && typeof value === 'object') {
+    for (const [key, inner] of Object.entries(value)) {
+      if (['date', 'from', 'to'].includes(key) && typeof inner === 'string' && DATE_RE.test(inner)) found.push(inner);
+      else referencedDates(inner, found);
+    }
+  }
+  return found;
 }
 
 // 請求裡任何位置指到的員工
@@ -264,6 +280,7 @@ export const ownScheduleOnly = (pool) => async (req, res, next) => {
     const asked = [req.body?.department, req.query?.department].filter(Boolean);
     if (asked.some((d) => d !== scope.department)) throw new AccessError('主管只能排自己部門的班表');
     assertCellsInScope(scope, referencedEmployees(req.body).map((employeeId) => ({ employeeId })));
+    if (req.method !== 'GET' && referencedDates(req.body).some((d) => d < scope.today)) throw new AccessError('主管不能修改過去日期的班表', 403, 'PAST_LOCKED');
     if (req.method === 'GET') req.query.department = scope.department;
     else req.body = { ...req.body, department: scope.department };
     req.scheduleScope = scope;

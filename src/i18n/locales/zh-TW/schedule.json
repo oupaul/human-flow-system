@@ -177,7 +177,8 @@
       "employeeId": "員工編號",
       "name": "姓名"
     },
-    "skippedOtherDepartment": "已略過 {{count}} 位非本部門員工"
+    "skippedOtherDepartment": "已略過 {{count}} 位非本部門員工",
+    "skippedPast": "已略過 {{count}} 格過去日期的內容"
   },
   "coverage": {
     "description": "設定每個班別、每個星期需要幾人（空白＝0），系統從選取的員工中自動分配，並盡量讓上班天數平均。",
@@ -235,7 +236,9 @@
     "unlockPast": "解鎖過去日期",
     "lockedHint": "過去日期已鎖定，要修改請先開啟「解鎖過去日期」",
     "selectHint": "點一格開啟選項；把一格拖到另一格可以對調。快捷鍵：數字鍵選畫筆、0 清除、V 或 Esc 回到選取、⌘/Ctrl+Z 復原。",
-    "paintHint": "點一格填入，按住滑鼠劃過可連續填；放開時儲存。按 V 或 Esc 回到選取。"
+    "paintHint": "點一格填入，按住滑鼠劃過可連續填；放開時儲存。按 V 或 Esc 回到選取。",
+    "lockedManager": "過去日期已鎖定，主管不能修改過去的班表，請洽 HR",
+    "pastManager": "過去日期不能修改（主管）"
   },
   "stats": {
     "shift": "上班天數",

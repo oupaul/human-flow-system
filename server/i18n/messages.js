@@ -708,6 +708,7 @@ export const MESSAGES = [
   ['匯出系統操作紀錄', 'Export audit logs', '操作ログ出力'],
 
   ['您的員工資料沒有部門，無法排班', 'Your employee record has no department, so you cannot schedule', '部門が未設定のためシフトを作成できません'],
+  ['主管不能修改過去日期的班表', 'Managers cannot change schedules for past dates', 'マネージャーは過去日のシフトを変更できません'],
   ['主管只能排自己部門的班表', 'Managers can only schedule their own department', 'マネージャーは自部署のシフトのみ作成できます'],
 
   // ---- 多層簽核 ----

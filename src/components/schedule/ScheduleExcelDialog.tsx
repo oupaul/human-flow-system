@@ -141,6 +141,9 @@ const ScheduleExcelDialog = ({ open, onOpenChange, month, department, employees,
                 <div>{t("schedule:excel.summary", { employees: parsed.employees, cells: parsed.cells.length, from: parsed.from, to: parsed.to })}</div>
                 {parsed.cells.length === 0 && <div className="mt-1 text-amber-700">{t("schedule:excel.noCells")}</div>}
               </div>
+              {!!parsed.skippedPast && (
+                <p className="text-sm text-amber-800">{t("schedule:excel.skippedPast", { count: parsed.skippedPast })}</p>
+              )}
               {!!parsed.skippedOtherDepartment && (
                 <p className="text-sm text-amber-800">{t("schedule:excel.skippedOtherDepartment", { count: parsed.skippedOtherDepartment })}</p>
               )}

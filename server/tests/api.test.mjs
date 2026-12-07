@@ -397,6 +397,18 @@ test('排班：主管只能排自己部門', async () => {
   assert.ok(preview.cells.every((c) => c.employeeId !== who.b.eid), JSON.stringify(preview).slice(0, 300));
   assert.ok(preview.skippedOtherDepartment >= 1);
 
+  // 主管不能修改過去日期；管理員與 HR 可以
+  const past = { employeeId: who.a.eid, date: '2020-01-06', kind: 'shift', shiftTypeId: shift };
+  assert.equal((await as('mgr', 'PUT', '/schedule/cells', { cells: [past] })).d.code, 'PAST_LOCKED');
+  assert.equal((await as('mgr', 'PUT', '/schedule/cells', { cells: [cell('a', '2027-11-26'), past] })).s, 403, '混入過去日期整批拒絕');
+  await expectStatus(as('mgr', 'POST', '/schedule/fill', { ...fill([who.a.eid]), from: '2020-01-06', to: '2020-01-12' }), 403);
+  await expectStatus(as('mgr', 'POST', '/schedule/duty', { employeeIds: [who.a.eid, who.mgr.eid], from: '2020-01-06', to: '2020-01-12', dutyShiftTypeId: shift }), 403);
+  await expectStatus(as('hr', 'PUT', '/schedule/cells', { cells: [past] }), 200);
+  await expectStatus(as('mgr', 'POST', '/schedule/clear-unpublished', { month: '2020-01' }), 200);
+  assert.equal(Number((await pool.query("SELECT COUNT(*) n FROM work_schedules WHERE employeeId = ? AND date = '2020-01-06'", [who.a.eid]))[0][0].n), 1, '主管清空草稿不刪過去日期');
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+  await expectStatus(as('mgr', 'PUT', '/schedule/cells', { cells: [{ ...past, date: today }] }), 200);
+
   // 班別仍由 admin／HR 管理；一般員工不能排班
   await expectStatus(as('mgr', 'POST', '/schedule/shift-types', { name: 'x', startTime: '09:00', endTime: '18:00' }), 403);
   await expectStatus(as('a', 'PUT', '/schedule/cells', { cells: [cell('a')] }), 403);
