@@ -31,6 +31,7 @@
 - 外部系統（外勤筋斗雲）與本系統並存（第一批已做）：員工有「出勤來源」與「系統啟用日」（employees.attendanceSourceSince；改用系統時預設今天，可在員工表單指定），啟用日之前的資料仍可匯入、之後略過。請假匯入改為建立已核准的正式請假紀錄（leave_applications.source='import'），經 applyLeaveStatus 扣抵特休／補休餘額並進薪資；可勾「只納入薪資與統計，不扣餘額」（員工餘額已人工調整時用，避免重複扣抵）；匯入前先預覽（dryRun）、重複不會重複建立、有匯入紀錄（import_logs，報表頁顯示最近 5 筆）。只有 HR／管理員能匯入（主管不行，使用者決定 B）。程式：server/externalImport.js。尚未在瀏覽器實測。
 - 試算明細直接修改請假與加班（已做）：草稿明細的「加班費」「請假扣款」欄旁鉛筆開啟視窗，列出該員工計薪區間內已核准的請假與加班，可新增、修改、刪除；顯示特休、補休剩餘。後端 server/payrollRecords.js（POST/PUT/DELETE /payroll/records/leave|overtime，GET /payroll/records）：一律經 applyLeaveStatus／applyOvertimeStatus（修改＝先退回核准→更新→重新核准，失敗還原；刪除＝先退回再刪），所以餘額連動；日期須在計薪區間、鎖定月份不可改、換補休的加班補休被用掉後不能改刪；來源標記 source='payroll'；視窗關閉後若有變更會自動重新計算試算。元件 src/components/payroll/InlineRecordsDialog.tsx。尚未在瀏覽器實測。
 - 外勤筋斗雲實際匯出檔（使用者 2026-12-08 提供）已支援：請假（狀態「已生效」＝已核准、「審核中」略過；以小時計的換算成天，3 小時＝0.375 天，天數與已用天數欄位已加寬為三位小數，migration 042）、加班（員工加班查詢，採「認定」時間與時數，補償方式「補休」會開立補休額度）、考勤紀錄明細（一次打卡一列，同日多筆合併，不需年度；舊的逐日總表仍支援）。三種匯入都有預覽。解析在 server/externalParsers.js，匯入在 server/externalImport.js。自動遲到會略過當天有已核准請假的日子。外部系統遲到規則：上班打卡晚於班別開始 1 分鐘就標「遲到」（寬限 0）；系統的遲到寬限分鐘請依公司實際規定設定。尚未在瀏覽器實測。
+- 匯入入口：獨立頁「資料匯入」（側邊選單，admin／hr；路由 /imports，src/pages/Imports.tsx），依序放請假、考勤、加班三張卡與匯入紀錄；報表分析頁原本的匯入卡片已移除，改成連結。原因：使用者找不到放在報表分頁裡的匯入功能。
 - 並存還沒做：(3) 舊的 imported_leave_records 資料沒有轉成正式紀錄（會扣到現在的特休期間，風險高），新匯入同一筆時會刪除舊表對應列避免重複統計。
 - 薪資 P1 還沒做：簽核列印與覆核流程。使用者要「照建議做完後拿實際月份比對」。
 - 規劃文件：`docs/plans/`（payroll.md、approval-flow.md、other-modules.md）

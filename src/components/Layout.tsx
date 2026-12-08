@@ -18,8 +18,7 @@ import {
   CalendarRange,
   Settings as SettingsIcon,
   UserCog,
-  ScrollText, UserRound
-} from "lucide-react";
+  ScrollText, UserRound, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -61,6 +60,7 @@ const Layout = () => {
     { to: "/reports", icon: <BarChart3 className="h-5 w-5" />, label: t("nav.reports") },
     ...(user?.role === "admin" || user?.role === "hr"
       ? [{ to: "/seniority-benefits", icon: <Gift className="h-5 w-5" />, label: t("nav.seniorityBenefits") },
+         { to: "/imports", icon: <Upload className="h-5 w-5" />, label: t("nav.imports") },
          { to: "/payroll", icon: <Calculator className="h-5 w-5" />, label: t("nav.payroll") }]
       : []),
     ...(user?.role === "admin"

@@ -13,7 +13,8 @@
     "payroll": "Payroll Cost",
     "punch": "Attendance & Punch",
     "schedule": "Schedule",
-    "auditLogs": "Audit log"
+    "auditLogs": "Audit log",
+    "imports": "Data import"
   },
   "actions": {
     "save": "Save",

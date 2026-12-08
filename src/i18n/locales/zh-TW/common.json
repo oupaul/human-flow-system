@@ -13,7 +13,8 @@
     "payroll": "人事成本",
     "punch": "出勤打卡",
     "schedule": "班表管理",
-    "auditLogs": "操作紀錄"
+    "auditLogs": "操作紀錄",
+    "imports": "資料匯入"
   },
   "actions": {
     "save": "儲存",

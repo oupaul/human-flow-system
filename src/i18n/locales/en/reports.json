@@ -133,5 +133,19 @@
   "overtime": {
     "importTitle": "Import overtime",
     "importDescription": "Upload the overtime export (account, start/end time, recognized hours, status, compensation type). Rows are matched by attendance account; preview before confirming. Overtime with status 'In effect' becomes a regular overtime record: pay goes into the payroll estimate, and comp-time overtime creates comp-time balance (you can choose not to). Employees already on this system are imported only before their start date; duplicates are not created."
+  },
+  "imports": {
+    "title": "Data import",
+    "description": "Import leave, attendance and overtime from the external punch system. Each import is previewed first and written only after you confirm, and is logged. Import in the order 1 → 2 → 3 so lateness and leave line up.",
+    "step1": "1.",
+    "step2": "2.",
+    "step3": "3.",
+    "moved": "Importing has moved to",
+    "logTime": "Time",
+    "logActor": "By",
+    "logKind": "Type",
+    "logFile": "File",
+    "logImported": "Imported",
+    "logSkipped": "Skipped"
   }
 }

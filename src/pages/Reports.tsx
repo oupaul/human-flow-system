@@ -1,6 +1,4 @@
-import { AttendanceImportResult } from "@/types/attendance";
-import { ImportLog, LeaveImportResult } from "@/types/leaveImport";
-import LeaveImportPreviewDialog from "@/components/LeaveImportPreviewDialog";
+import { Link } from "react-router-dom";
 import { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -54,14 +52,11 @@ import {
   Pie,
   Cell,
 } from "recharts";
-import { Download, Calendar, Upload } from "lucide-react";
+import { Download, Calendar } from "lucide-react";
 import { dashboardApi, LeaveDistributionDetailRow } from "@/services/dashboardApi";
 import { useAttendance } from "@/hooks/useAttendance";
-import { useLeaveImport } from "@/hooks/useLeaveImport";
 import { attendanceApi } from "@/services/attendanceApi";
 import { AttendanceRecord } from "@/types/attendance";
-import { leaveImportApi } from "@/services/leaveImportApi";
-import { FileDown } from "lucide-react";
 import { toLocalDateStr } from "@/lib/taipeiDate";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -111,10 +106,7 @@ const Reports = () => {
   const currentDate = new Date();
   const [attendanceYear, setAttendanceYear] = useState(currentDate.getFullYear());
   const [attendanceMonth, setAttendanceMonth] = useState(currentDate.getMonth() + 1);
-  const [importYear, setImportYear] = useState(currentDate.getFullYear());
-  const [importFile, setImportFile] = useState<File | null>(null);
-  const { summary, loading: loadingAttendance, isImporting, importFile: doImport, preview: previewAttendance } = useAttendance(attendanceYear, attendanceMonth);
-  const [attendancePreview, setAttendancePreview] = useState<AttendanceImportResult | null>(null);
+  const { summary, loading: loadingAttendance } = useAttendance(attendanceYear, attendanceMonth);
 
   const [attendanceException, setAttendanceException] = useState<{ employeeId: string; employeeName: string; type: "late" | "early" } | null>(null);
   const [attendanceExceptionRecords, setAttendanceExceptionRecords] = useState<AttendanceRecord[]>([]);
@@ -132,25 +124,6 @@ const Reports = () => {
     } finally {
       setLoadingAttendanceException(false);
     }
-  };
-
-  const handleImport = async () => {
-    if (!importFile) return;
-    setAttendancePreview(await previewAttendance(importFile, importYear)); // 先預覽，確認後才匯入
-  };
-  const confirmImportAttendance = async () => {
-    if (!importFile) return;
-    const result = await doImport(importFile, importYear);
-    if (result) {
-      setAttendancePreview(null);
-      setImportFile(null);
-      loadImportLogs();
-    }
-  };
-
-  const handleDownloadAttendanceTemplate = async () => {
-    const blob = await attendanceApi.downloadImportTemplate();
-    downloadBlob(blob, "attendance-import-template.xlsx");
   };
 
   const handleExportAttendanceSummary = () => {
@@ -226,51 +199,6 @@ const Reports = () => {
     fetchLeaveDistribution();
   }, [fetchLeaveDistribution]);
 
-  const { isImporting: isImportingLeave, importFile: doImportLeave, preview: previewLeave } = useLeaveImport(fetchLeaveDistribution);
-  const [importLeaveFile, setImportLeaveFile] = useState<File | null>(null);
-  const [leavePreview, setLeavePreview] = useState<LeaveImportResult | null>(null);
-  const [leaveBalanceMode, setLeaveBalanceMode] = useState<"apply" | "none">("apply");
-  const { isImporting: isImportingOvertime, importFile: doImportOvertime, preview: previewOvertime } = useLeaveImport(undefined, "overtime");
-  const [importOvertimeFile, setImportOvertimeFile] = useState<File | null>(null);
-  const [overtimePreview, setOvertimePreview] = useState<LeaveImportResult | null>(null);
-  const [overtimeBalanceMode, setOvertimeBalanceMode] = useState<"apply" | "none">("apply");
-  const [importLogs, setImportLogs] = useState<ImportLog[]>([]);
-  const loadImportLogs = useCallback(() => { leaveImportApi.logs().then(setImportLogs).catch(() => setImportLogs([])); }, []);
-  useEffect(() => { loadImportLogs(); }, [loadImportLogs]);
-
-  // 先預覽（不寫入），確認後才匯入
-  const handleImportLeave = async () => {
-    if (!importLeaveFile) return;
-    setLeavePreview(await previewLeave(importLeaveFile, leaveBalanceMode));
-  };
-  const handleImportOvertime = async () => {
-    if (!importOvertimeFile) return;
-    setOvertimePreview(await previewOvertime(importOvertimeFile, overtimeBalanceMode));
-  };
-  const confirmImportOvertime = async () => {
-    if (!importOvertimeFile) return;
-    const result = await doImportOvertime(importOvertimeFile, overtimeBalanceMode);
-    if (result) {
-      setOvertimePreview(null);
-      setImportOvertimeFile(null);
-      loadImportLogs();
-    }
-  };
-  const confirmImportLeave = async () => {
-    if (!importLeaveFile) return;
-    const result = await doImportLeave(importLeaveFile, leaveBalanceMode);
-    if (result) {
-      setLeavePreview(null);
-      setImportLeaveFile(null);
-      loadImportLogs();
-    }
-  };
-
-  const handleDownloadLeaveTemplate = async () => {
-    const blob = await leaveImportApi.downloadImportTemplate();
-    downloadBlob(blob, "leave-import-template.xlsx");
-  };
-
   const handleExportLeaveDistribution = () => {
     const header = `${t("reports:leave.title")},${t("reports:leave.seriesName")}`;
     const rows = leaveDistribution.map((row) => `${row.name},${row.value}`);
@@ -320,45 +248,7 @@ const Reports = () => {
         {/* 出勤分析 Tab */}
         <TabsContent value="attendance" className="space-y-6">
           {!user?.restrictedManager && (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("reports:attendance.importTitle")}</CardTitle>
-              <CardDescription>{t("reports:attendance.importDescription")}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap items-end gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="attendanceImportYear">{t("reports:attendance.yearLabel")}</Label>
-                  <Input
-                    id="attendanceImportYear"
-                    type="number"
-                    className="w-28"
-                    value={importYear}
-                    onChange={(e) => setImportYear(Number(e.target.value))}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="attendanceImportFile">{t("reports:attendance.fileLabel")}</Label>
-                  <Input
-                    id="attendanceImportFile"
-                    type="file"
-                    accept=".xls,.xlsx"
-                    className="w-64"
-                    onChange={(e) => setImportFile(e.target.files?.[0] || null)}
-                  />
-                </div>
-                <Button onClick={handleImport} disabled={!importFile || isImporting}>
-                  <Upload className="mr-2 h-4 w-4" />
-                  {isImporting ? t("reports:attendance.importing") : t("reports:leave.previewButton")}
-                </Button>
-                <Button variant="outline" onClick={handleDownloadAttendanceTemplate}>
-                  <FileDown className="mr-2 h-4 w-4" />
-                  {t("reports:attendance.downloadTemplate")}
-                </Button>
-              </div>
-              <LeaveImportPreviewDialog kind="attendance" result={attendancePreview as LeaveImportResult | null} balanceMode="apply" busy={isImporting} onBalanceModeChange={() => undefined} onConfirm={confirmImportAttendance} onClose={() => setAttendancePreview(null)} />
-            </CardContent>
-          </Card>
+            <p className="text-sm text-muted-foreground">{t("reports:imports.moved")} <Link className="text-primary underline" to="/imports">{t("reports:imports.title")}</Link></p>
           )}
 
           <Card>
@@ -474,67 +364,7 @@ const Reports = () => {
         {/* 請假分析 Tab */}
         <TabsContent value="leave" className="space-y-6">
           {!user?.restrictedManager && (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("reports:leave.importTitle")}</CardTitle>
-              <CardDescription>{t("reports:leave.importDescription")}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap items-end gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="leaveImportFile">{t("reports:leave.fileLabel")}</Label>
-                  <Input
-                    id="leaveImportFile"
-                    type="file"
-                    accept=".xls,.xlsx"
-                    className="w-64"
-                    onChange={(e) => setImportLeaveFile(e.target.files?.[0] || null)}
-                  />
-                </div>
-                <Button onClick={handleImportLeave} disabled={!importLeaveFile || isImportingLeave}>
-                  <Upload className="mr-2 h-4 w-4" />
-                  {isImportingLeave ? t("reports:leave.importing") : t("reports:leave.previewButton")}
-                </Button>
-                <Button variant="outline" onClick={handleDownloadLeaveTemplate}>
-                  <FileDown className="mr-2 h-4 w-4" />
-                  {t("reports:leave.downloadTemplate")}
-                </Button>
-              </div>
-              <LeaveImportPreviewDialog result={leavePreview} balanceMode={leaveBalanceMode} busy={isImportingLeave} onBalanceModeChange={setLeaveBalanceMode} onConfirm={confirmImportLeave} onClose={() => setLeavePreview(null)} />
-              {importLogs.length > 0 && (
-                <div className="mt-4 space-y-1">
-                  <p className="text-sm font-medium">{t("reports:leave.logs.title")}</p>
-                  <ul className="space-y-0.5 text-xs text-muted-foreground">
-                    {importLogs.slice(0, 5).map((l) => (
-                      <li key={l.id}>{String(l.created_at).slice(0, 16).replace("T", " ")} · {l.actor ?? "—"} · {t(`reports:leave.logs.kind.${l.kind}`, { defaultValue: l.kind })} · {l.fileName ?? ""} · {t("reports:leave.logs.counts", { imported: l.imported, skipped: l.skipped })}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-          )}
-
-          {!user?.restrictedManager && (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("reports:overtime.importTitle")}</CardTitle>
-              <CardDescription>{t("reports:overtime.importDescription")}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap items-end gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="overtimeImportFile">{t("reports:leave.fileLabel")}</Label>
-                  <Input id="overtimeImportFile" type="file" accept=".xls,.xlsx" className="w-64" onChange={(e) => setImportOvertimeFile(e.target.files?.[0] || null)} />
-                </div>
-                <Button onClick={handleImportOvertime} disabled={!importOvertimeFile || isImportingOvertime}>
-                  <Upload className="mr-2 h-4 w-4" />
-                  {isImportingOvertime ? t("reports:leave.importing") : t("reports:leave.previewButton")}
-                </Button>
-              </div>
-              <LeaveImportPreviewDialog kind="overtime" result={overtimePreview} balanceMode={overtimeBalanceMode} busy={isImportingOvertime} onBalanceModeChange={setOvertimeBalanceMode} onConfirm={confirmImportOvertime} onClose={() => setOvertimePreview(null)} />
-            </CardContent>
-          </Card>
+            <p className="text-sm text-muted-foreground">{t("reports:imports.moved")} <Link className="text-primary underline" to="/imports">{t("reports:imports.title")}</Link></p>
           )}
 
           <Card>
