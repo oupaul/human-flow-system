@@ -23,7 +23,8 @@ import OfficialBracketsDialog from "@/components/OfficialBracketsDialog";
 import OfficialRatesDialog from "@/components/OfficialRatesDialog";
 import GenerateSnapshotDialog from "@/components/payroll/GenerateSnapshotDialog";
 import DetailHover from "@/components/payroll/DetailHover";
-import { AllowanceDetailLine, FixedDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
+import AdjustmentsDialog from "@/components/payroll/AdjustmentsDialog";
+import { AllowanceDetailLine, FixedDetailLine, LateDetail, AdjustDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 const RATE_KEYS = [
   "laborRate", "laborEmployeeShare", "laborEmployerShare", "laborEmployerOnlyRate",
@@ -63,6 +64,7 @@ const Payroll = () => {
   const [officialOpen, setOfficialOpen] = useState(false);
   const [officialRatesOpen, setOfficialRatesOpen] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
+  const [adjustOpen, setAdjustOpen] = useState(false);
 
   const loadSnapshots = useCallback(async () => {
     try {
@@ -184,6 +186,7 @@ const Payroll = () => {
         </TabsList>
 
         <TabsContent value="snapshots" className="space-y-6">
+          <AdjustmentsDialog open={adjustOpen} month={month} onOpenChange={setAdjustOpen} onChanged={() => undefined} />
           <GenerateSnapshotDialog open={pickOpen} month={month} busy={busy} onOpenChange={setPickOpen} onConfirm={(ids) => generate(month, ids)} />
           <Card>
             <CardHeader>
@@ -195,6 +198,7 @@ const Payroll = () => {
               <Button onClick={handleGenerateClick} disabled={busy || !month} className="bg-hrms-accent">
                 <RefreshCw className="mr-2 h-4 w-4" /> {t("payroll:snapshots.generate")}
               </Button>
+              <Button variant="outline" onClick={() => setAdjustOpen(true)} disabled={!month}>{t("payroll:adjust.open")}</Button>
             </CardContent>
           </Card>
 
@@ -273,7 +277,7 @@ const Payroll = () => {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-                  {([["salary", detail.totals.salary], ["fixedAllowance", detail.totals.fixedAllowance], ["overtimePay", detail.totals.overtimePay], ["allowancePay", detail.totals.allowancePay], ["leaveDeduction", detail.totals.leaveDeduction], ["gross", detail.totals.gross],
+                  {([["salary", detail.totals.salary], ["fixedAllowance", detail.totals.fixedAllowance], ["overtimePay", detail.totals.overtimePay], ["allowancePay", detail.totals.allowancePay], ["leaveDeduction", detail.totals.leaveDeduction], ["lateDeduction", detail.totals.lateDeduction], ["adjustmentAdd", detail.totals.adjustmentAdd], ["adjustmentDeduct", detail.totals.adjustmentDeduct], ["gross", detail.totals.gross],
                     ["employee", detail.totals.employee], ["net", detail.totals.net], ["employer", detail.totals.employer], ["totalCost", detail.totals.totalCost]] as const).map(([k, v]) => (
                     <div key={k} className="rounded-md border p-3">
                       <p className="text-xs text-muted-foreground">{t(`payroll:snapshots.${k}`)}</p>
@@ -291,6 +295,8 @@ const Payroll = () => {
                         <TableHead>{t("payroll:detail.overtime")}</TableHead>
                         <TableHead>{t("payroll:detail.allowance")}</TableHead>
                         <TableHead>{t("payroll:detail.leave")}</TableHead>
+                        <TableHead>{t("payroll:detail.late")}</TableHead>
+                        <TableHead>{t("payroll:detail.adjust")}</TableHead>
                         <TableHead>{t("payroll:snapshots.gross")}</TableHead>
                         <TableHead>{t("payroll:detail.labor")}</TableHead>
                         <TableHead>{t("payroll:detail.health")}</TableHead>
@@ -316,6 +322,12 @@ const Payroll = () => {
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {i.leaveDeduction === null ? "—" : <DetailHover item={i} kind="leave" onOpen={() => setDetailItem(i)}>{i.leaveDeduction > 0 ? "-" : ""}{money(i.leaveDeduction)}<span className="text-muted-foreground"> ({i.leaveDays}{t("common:table.days")})</span></DetailHover>}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-xs">
+                            {i.lateDeduction === null ? "—" : <DetailHover item={i} kind="late" onOpen={() => setDetailItem(i)}>-{money(i.lateDeduction)}<span className="text-muted-foreground"> ({i.lateHours}h)</span></DetailHover>}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-xs">
+                            {i.adjustmentAdd === null && i.adjustmentDeduct === null ? "—" : <DetailHover item={i} kind="adjust" onOpen={() => setDetailItem(i)}>{`+${money(i.adjustmentAdd ?? 0)} / -${money(i.adjustmentDeduct ?? 0)}`}</DetailHover>}
                           </TableCell>
                           <TableCell className="font-medium">{money(i.grossPay)}</TableCell>
                           <TableCell className="whitespace-nowrap text-xs"><DetailHover item={i} kind="labor" onOpen={() => setDetailItem(i)}>{money(i.laborEmployee)} / {money(i.laborEmployer)}</DetailHover></TableCell>
@@ -433,13 +445,49 @@ const Payroll = () => {
             </DialogDescription>
           </DialogHeader>
           {detailItem?.variableDetail && (() => {
-            const lines = JSON.parse(detailItem.variableDetail) as { overtime?: OvertimeDetailLine[]; leave?: LeaveDetailLine[]; allowance?: AllowanceDetailLine[]; fixed?: FixedDetailLine[] };
+            const lines = JSON.parse(detailItem.variableDetail) as { overtime?: OvertimeDetailLine[]; leave?: LeaveDetailLine[]; allowance?: AllowanceDetailLine[]; fixed?: FixedDetailLine[]; late?: LateDetail; adjust?: AdjustDetailLine[] };
             const overtimeLines = lines.overtime ?? [];
             const leaveLines = lines.leave ?? [];
             const allowanceLines = lines.allowance ?? [];
             const fixedLines = lines.fixed ?? [];
+            const lateDetail = lines.late;
+            const adjustLines = lines.adjust ?? [];
             return (
               <div className="space-y-4">
+                {lateDetail && (
+                  <div>
+                    <h4 className="mb-1 text-sm font-semibold">{t("payroll:detail.lateLines")}（{t(`payroll:detail.lateSource.${lateDetail.source}`)}，{lateDetail.hours}h）</h4>
+                    <div className="rounded-md border">
+                      <Table>
+                        <TableBody>
+                          {lateDetail.days.length === 0 ? (
+                            <TableRow><TableCell className="text-muted-foreground">{lateDetail.source === "manual" ? t("payroll:detail.lateManualNote", { auto: lateDetail.autoHours }) : t("common:common.none")}</TableCell></TableRow>
+                          ) : lateDetail.days.map((d) => (
+                            <TableRow key={d.date}><TableCell>{d.date}</TableCell><TableCell className="text-right">{d.minutes} {t("payroll:detail.lateMinutes")}</TableCell></TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                )}
+                {adjustLines.length > 0 && (
+                  <div>
+                    <h4 className="mb-1 text-sm font-semibold">{t("payroll:detail.adjustLines")}</h4>
+                    <div className="rounded-md border">
+                      <Table>
+                        <TableBody>
+                          {adjustLines.map((a, idx) => (
+                            <TableRow key={idx}>
+                              <TableCell>{a.name}{a.note ? <span className="text-xs text-muted-foreground">（{a.note}）</span> : null}</TableCell>
+                              <TableCell>{t(`payroll:detail.adjustSources.${a.source}`)}</TableCell>
+                              <TableCell className="text-right">{a.kind === "deduct" ? "-" : "+"}{money(a.amount)}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                )}
                 {fixedLines.length > 0 && (
                   <div>
                     <h4 className="mb-1 text-sm font-semibold">{t("payroll:detail.fixedLines")}</h4>

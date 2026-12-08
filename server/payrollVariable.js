@@ -164,8 +164,9 @@ export function calculateLeaveDeduction(applications, ratioByType, dailyWage, pe
 // ---- 規則維護 -------------------------------------------------------------------------
 
 export async function getSettings(pool) {
-  const [rows] = await pool.execute('SELECT cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode FROM payroll_settings WHERE id = 1');
-  return rows[0] || { cutoffDay: 25, daysPerMonth: 30, hoursPerDay: 8, defaultScheduleMode: 'fixed' };
+  const [rows] = await pool.execute('SELECT cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode, lateEnabled, lateGraceMinutes FROM payroll_settings WHERE id = 1');
+  const s = rows[0] || { cutoffDay: 25, daysPerMonth: 30, hoursPerDay: 8, defaultScheduleMode: 'fixed', lateEnabled: 0, lateGraceMinutes: 0 };
+  return { ...s, lateEnabled: !!s.lateEnabled, lateGraceMinutes: Number(s.lateGraceMinutes) };
 }
 
 export async function saveSettings(pool, body) {
@@ -176,11 +177,14 @@ export async function saveSettings(pool, body) {
   if (!Number.isInteger(cutoffDay) || cutoffDay < 1 || cutoffDay > 28) throw new Error('截止日必須是 1 到 28 的整數');
   if (!Number.isInteger(daysPerMonth) || daysPerMonth < 20 || daysPerMonth > 31) throw new Error('每月天數必須是 20 到 31 的整數');
   if (!Number.isInteger(hoursPerDay) || hoursPerDay < 1 || hoursPerDay > 12) throw new Error('每日工時必須是 1 到 12 的整數');
+  const lateGraceMinutes = Number(body.lateGraceMinutes ?? 0);
+  if (!Number.isInteger(lateGraceMinutes) || lateGraceMinutes < 0 || lateGraceMinutes > 120) throw new Error('遲到寬限分鐘必須是 0 到 120 的整數');
   await pool.execute(
-    `INSERT INTO payroll_settings (id, cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode) VALUES (1, ?, ?, ?, ?)
+    `INSERT INTO payroll_settings (id, cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode, lateEnabled, lateGraceMinutes) VALUES (1, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE cutoffDay = VALUES(cutoffDay), daysPerMonth = VALUES(daysPerMonth),
-       hoursPerDay = VALUES(hoursPerDay), defaultScheduleMode = VALUES(defaultScheduleMode)`,
-    [cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode]
+       hoursPerDay = VALUES(hoursPerDay), defaultScheduleMode = VALUES(defaultScheduleMode),
+       lateEnabled = VALUES(lateEnabled), lateGraceMinutes = VALUES(lateGraceMinutes)`,
+    [cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode, body.lateEnabled ? 1 : 0, lateGraceMinutes]
   );
 }
 

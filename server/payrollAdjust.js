@@ -1,0 +1,123 @@
+// 每月一次性加扣項、遲到時數（自動依打卡計算，可人工覆寫）。
+// 每月固定的加扣項放在員工薪資紀錄的固定項目（有生效日），這裡只放「當月才有」的。
+const isValidMonth = (month) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(month));
+
+export class AdjustError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+const hhmmToMinutes = (t) => {
+  const [h, m] = String(t).split(':').map(Number);
+  return h * 60 + m;
+};
+
+// 計薪區間內每位員工的遲到：上班打卡晚於班別開始時間且超過寬限分鐘，整段分鐘數都算
+export async function loadAutoLateness(pool, period, employeeIds, graceMinutes) {
+  const result = new Map();
+  if (employeeIds.length === 0) return result;
+  const [rows] = await pool.query(
+    `SELECT employeeId, date, shiftStart, clockIn FROM attendance_records
+     WHERE employeeId IN (?) AND date BETWEEN ? AND ? AND status = 'normal' AND shiftStart IS NOT NULL AND clockIn IS NOT NULL
+     ORDER BY date`,
+    [employeeIds, period.start, period.end]
+  );
+  for (const r of rows) {
+    const minutes = hhmmToMinutes(r.clockIn) - hhmmToMinutes(r.shiftStart);
+    if (minutes <= graceMinutes || minutes <= 0) continue;
+    const entry = result.get(r.employeeId) ?? { minutes: 0, days: [] };
+    entry.minutes += minutes;
+    entry.days.push({ date: String(r.date).slice(0, 10), minutes });
+    result.set(r.employeeId, entry);
+  }
+  return result;
+}
+
+export async function loadLateOverrides(pool, month) {
+  const [rows] = await pool.execute('SELECT employeeId, hours, note FROM payroll_late_overrides WHERE month = ?', [month]);
+  return new Map(rows.map((r) => [r.employeeId, { hours: Number(r.hours), note: r.note }]));
+}
+
+export async function loadAdjustments(pool, month) {
+  const [rows] = await pool.execute('SELECT * FROM payroll_adjustments WHERE month = ? ORDER BY employeeId, id', [month]);
+  const byEmployee = new Map();
+  for (const r of rows) {
+    const list = byEmployee.get(r.employeeId) ?? [];
+    list.push({ id: r.id, kind: r.kind, name: r.name, amount: Number(r.amount), note: r.note });
+    byEmployee.set(r.employeeId, list);
+  }
+  return byEmployee;
+}
+
+async function assertEditable(pool, month) {
+  if (!isValidMonth(month)) throw new AdjustError(400, '月份格式不正確（需 YYYY-MM）');
+  const [rows] = await pool.execute("SELECT status FROM payroll_snapshots WHERE month = ?", [month]);
+  if (rows[0]?.status === 'locked') throw new AdjustError(409, `${month} 已鎖定，如需修改請先由管理者解除鎖定`);
+}
+
+function parseAdjustment(body) {
+  const name = String(body.name ?? '').trim();
+  const amount = Number(body.amount);
+  if (!name || name.length > 100) throw new AdjustError(400, '請輸入項目名稱（100 字內）');
+  if (!['add', 'deduct'].includes(body.kind)) throw new AdjustError(400, '請選擇加項或扣項');
+  if (!Number.isInteger(amount) || amount <= 0) throw new AdjustError(400, '金額必須是大於 0 的整數');
+  return { name, amount, kind: body.kind, note: body.note ? String(body.note).slice(0, 255) : null };
+}
+
+// 某月份的所有加扣項、遲到覆寫，以及（啟用時）自動計算的遲到時數，供編輯畫面使用
+export async function listMonthInputs(pool, month, period, employeeIds, settings) {
+  if (!isValidMonth(month)) throw new AdjustError(400, '月份格式不正確（需 YYYY-MM）');
+  const [rows] = await pool.execute('SELECT * FROM payroll_adjustments WHERE month = ? ORDER BY employeeId, id', [month]);
+  const overrides = await loadLateOverrides(pool, month);
+  const auto = settings.lateEnabled ? await loadAutoLateness(pool, period, employeeIds, settings.lateGraceMinutes) : new Map();
+  return {
+    adjustments: rows.map((r) => ({ id: r.id, month: r.month, employeeId: r.employeeId, kind: r.kind, name: r.name, amount: Number(r.amount), note: r.note })),
+    lateOverrides: [...overrides].map(([employeeId, v]) => ({ employeeId, hours: v.hours, note: v.note })),
+    lateAuto: Object.fromEntries([...auto].map(([id, v]) => [id, Math.round(v.minutes / 60 * 100) / 100])),
+    lateEnabled: settings.lateEnabled,
+  };
+}
+
+export async function createAdjustment(pool, month, employeeId, body, username) {
+  await assertEditable(pool, month);
+  const [emp] = await pool.execute('SELECT employeeId FROM employees WHERE employeeId = ?', [employeeId]);
+  if (!emp[0]) throw new AdjustError(404, '找不到該員工');
+  const v = parseAdjustment(body);
+  const [result] = await pool.execute(
+    'INSERT INTO payroll_adjustments (month, employeeId, kind, name, amount, note, createdBy) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [month, employeeId, v.kind, v.name, v.amount, v.note, username]
+  );
+  return result.insertId;
+}
+
+export async function updateAdjustment(pool, id, body) {
+  const [rows] = await pool.execute('SELECT month FROM payroll_adjustments WHERE id = ?', [id]);
+  if (!rows[0]) throw new AdjustError(404, '找不到該筆加扣項');
+  await assertEditable(pool, rows[0].month);
+  const v = parseAdjustment(body);
+  await pool.execute('UPDATE payroll_adjustments SET kind = ?, name = ?, amount = ?, note = ? WHERE id = ?', [v.kind, v.name, v.amount, v.note, id]);
+}
+
+export async function deleteAdjustment(pool, id) {
+  const [rows] = await pool.execute('SELECT month FROM payroll_adjustments WHERE id = ?', [id]);
+  if (!rows[0]) throw new AdjustError(404, '找不到該筆加扣項');
+  await assertEditable(pool, rows[0].month);
+  await pool.execute('DELETE FROM payroll_adjustments WHERE id = ?', [id]);
+}
+
+// hours 為 null 代表清除覆寫、回到自動計算
+export async function setLateOverride(pool, month, employeeId, hours, note, username) {
+  await assertEditable(pool, month);
+  const [emp] = await pool.execute('SELECT employeeId FROM employees WHERE employeeId = ?', [employeeId]);
+  if (!emp[0]) throw new AdjustError(404, '找不到該員工');
+  if (hours === null || hours === undefined || hours === '') {
+    await pool.execute('DELETE FROM payroll_late_overrides WHERE month = ? AND employeeId = ?', [month, employeeId]);
+    return;
+  }
+  const h = Number(hours);
+  if (!Number.isFinite(h) || h < 0 || h > 300) throw new AdjustError(400, '遲到時數必須介於 0 到 300');
+  await pool.execute(
+    `INSERT INTO payroll_late_overrides (month, employeeId, hours, note, updatedBy) VALUES (?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE hours = VALUES(hours), note = VALUES(note), updatedBy = VALUES(updatedBy)`,
+    [month, employeeId, Math.round(h * 100) / 100, note ? String(note).slice(0, 255) : null, username]
+  );
+}

@@ -1,4 +1,4 @@
-export interface FixedItem { name: string; amount: number; includeInInsured: boolean }
+export interface FixedItem { name: string; amount: number; kind: "add" | "deduct"; includeInInsured: boolean; includeInHourly: boolean; taxable: boolean }
 export interface InsuredSuggestion { base: number; fixedTotal: number; fixedInsured: number; labor: number | null; health: number | null; pension: number | null }
 
 export interface Compensation {

@@ -7,6 +7,7 @@ import { parseCsv } from './csv.js';
 import { taipeiNow } from './punch.js';
 import { RATE_KEYS, BRACKET_TYPES, calculateItem, suggestBracket } from './insuranceCalc.js';
 import { fixedTotals } from './compensation.js';
+import { loadAutoLateness, loadLateOverrides, loadAdjustments } from './payrollAdjust.js';
 import {
   getSettings, payPeriodFor, classifyOvertimeDay, classifyScheduledDay, calculateOvertimePay, calculateLeaveDeduction,
   calculateAllowance, listAllowanceRules, ruleAppliesTo,
@@ -162,7 +163,8 @@ export async function suggestInsured(pool, monthlySalary, fixedItems, date) {
 
 const ITEM_COLUMNS = ['monthlySalary', 'laborInsured', 'healthInsured', 'pensionWage', 'voluntaryPensionRate', 'healthDependents',
   'laborEmployee', 'laborEmployer', 'healthEmployee', 'healthEmployer', 'pensionEmployer', 'pensionEmployee',
-  'fixedAllowance', 'overtimeHours', 'overtimePay', 'leaveDays', 'leaveDeduction', 'allowanceDays', 'allowancePay'];
+  'fixedAllowance', 'overtimeHours', 'overtimePay', 'leaveDays', 'leaveDeduction', 'allowanceDays', 'allowancePay',
+  'lateHours', 'lateDeduction', 'adjustmentAdd', 'adjustmentDeduct'];
 
 export class PayrollError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -369,6 +371,10 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
   const settings = await getSettings(pool);
   const period = payPeriodFor(month, settings.cutoffDay);
   const variable = await loadVariableInputs(pool, period, employees, settings);
+  const employeeIdList = employees.map((e) => e.employeeId);
+  const autoLate = settings.lateEnabled ? await loadAutoLateness(pool, period, employeeIdList, settings.lateGraceMinutes) : new Map();
+  const lateOverrides = await loadLateOverrides(pool, month);
+  const adjustments = await loadAdjustments(pool, month);
 
   const items = employees.map((e) => {
     const comp = compByEmployee.get(e.employeeId) ?? null;
@@ -381,6 +387,7 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
     const rotating = variable.rotatingIds.has(e.employeeId);
     item.overtimeHours = null; item.overtimePay = null; item.leaveDays = null; item.leaveDeduction = null;
     item.allowanceDays = null; item.allowancePay = null;
+    item.lateHours = null; item.lateDeduction = null; item.adjustmentAdd = null; item.adjustmentDeduct = null;
     const detailParts = {};
 
     // 津貼依個人排班（排定在指定日別上班，規則要求時還要有出勤）計算，不需要薪資紀錄。
@@ -394,7 +401,8 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
       detailParts.allowance = al.lines;
     }
     if (comp && (ot.length > 0 || lv.length > 0)) {
-      const daily = comp.monthlySalary / settings.daysPerMonth;
+      // 時薪基礎＝月薪＋勾選「計入時薪基礎」的固定津貼（例如伙食費、職務加給；電腦補助不計入）
+      const daily = item.hourlyBase / settings.daysPerMonth;
       const hourly = daily / settings.hoursPerDay;
       const o = calculateOvertimePay(ot, variable.tiersByDay, hourly, rotating ? variable.scheduleDay(e.employeeId) : undefined);
       const l = calculateLeaveDeduction(lv, variable.ratioByType, daily, period);
@@ -404,8 +412,33 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
     } else if (!comp && (ot.length > 0 || lv.length > 0)) {
       item.warnings.push('計薪區間內有加班或請假，但找不到薪資紀錄，加班費與請假扣薪未計算');
     }
+    // 遲到：自動依打卡計算（需在計薪設定啟用），HR 可為某月某人人工覆寫時數
+    const manualLate = lateOverrides.get(e.employeeId);
+    const auto = autoLate.get(e.employeeId);
+    const autoHours = auto ? Math.round(auto.minutes / 60 * 100) / 100 : 0;
+    const lateHours = manualLate ? manualLate.hours : autoHours;
+    if (lateHours > 0) {
+      if (comp) {
+        const hourlyWage = item.hourlyBase / settings.daysPerMonth / settings.hoursPerDay;
+        item.lateHours = lateHours; item.lateDeduction = Math.round(lateHours * hourlyWage);
+        detailParts.late = { hours: lateHours, source: manualLate ? 'manual' : 'auto', autoHours, note: manualLate?.note ?? null, days: auto?.days ?? [] };
+      } else item.warnings.push('有遲到時數，但找不到薪資紀錄，遲到扣薪未計算');
+    }
+    // 加扣項：當月一次性（payroll_adjustments）＋薪資紀錄裡每月固定的扣項
+    const once = adjustments.get(e.employeeId) ?? [];
+    const adjustLines = [
+      ...once.map((a) => ({ name: a.name, kind: a.kind, amount: a.amount, source: 'once', note: a.note })),
+      ...item.fixedLines.filter((f) => f.kind === 'deduct').map((f) => ({ name: f.name, kind: 'deduct', amount: f.amount, source: 'recurring', note: null })),
+    ];
+    if (adjustLines.length > 0) {
+      if (comp) {
+        item.adjustmentAdd = adjustLines.filter((a) => a.kind === 'add').reduce((t, a) => t + a.amount, 0);
+        item.adjustmentDeduct = adjustLines.filter((a) => a.kind === 'deduct').reduce((t, a) => t + a.amount, 0);
+        detailParts.adjust = adjustLines;
+      } else item.warnings.push('有加扣項，但找不到薪資紀錄，加扣項未計算');
+    }
     if (rotating) item.warnings.unshift('排班制：日別與津貼依個人排班判斷');
-    if (item.fixedLines?.length > 0) detailParts.fixed = item.fixedLines;
+    if (item.fixedLines?.some((f) => f.kind === 'add')) detailParts.fixed = item.fixedLines.filter((f) => f.kind === 'add');
     const detail = Object.keys(detailParts).length > 0 ? JSON.stringify(detailParts) : null;
     return { employeeId: e.employeeId, employeeName: e.name, department: e.department, ...item, variableDetail: detail };
   });
@@ -446,15 +479,15 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
 
 const num = (v) => (v === null || v === undefined ? 0 : Number(v));
 
-// 每位員工：員工自付勞健退、公司負擔勞健退、應發薪資（月薪＋固定津貼＋加班費＋津貼－請假扣薪）、實領（應發－員工自付）。
+// 每位員工：員工自付勞健退、公司負擔勞健退、應發薪資（月薪＋固定津貼＋加班費＋津貼＋其他加項－請假扣薪－遲到扣款）、實領（應發－員工自付－其他扣項）。
 // 實領只扣勞健退（自提），不含所得稅等其他扣項。沒有月薪（沒有薪資紀錄）的員工，應發與實領為 null
 function decorateItem(i) {
   const sumOrNull = (parts) => (parts.every((p) => p === null || p === undefined) ? null : parts.reduce((t, p) => t + num(p), 0));
   const employeeInsurance = sumOrNull([i.laborEmployee, i.healthEmployee, i.pensionEmployee]);
   const employerInsurance = sumOrNull([i.laborEmployer, i.healthEmployer, i.pensionEmployer]);
   const hasSalary = i.monthlySalary !== null && i.monthlySalary !== undefined;
-  const grossPay = hasSalary ? num(i.monthlySalary) + num(i.fixedAllowance) + num(i.overtimePay) + num(i.allowancePay) - num(i.leaveDeduction) : null;
-  return { ...i, employeeInsurance, employerInsurance, grossPay, netPay: grossPay === null ? null : grossPay - num(employeeInsurance) };
+  const grossPay = hasSalary ? num(i.monthlySalary) + num(i.fixedAllowance) + num(i.overtimePay) + num(i.allowancePay) + num(i.adjustmentAdd) - num(i.leaveDeduction) - num(i.lateDeduction) : null;
+  return { ...i, employeeInsurance, employerInsurance, grossPay, netPay: grossPay === null ? null : grossPay - num(employeeInsurance) - num(i.adjustmentDeduct) };
 }
 
 function computeTotals(items) {
@@ -464,10 +497,13 @@ function computeTotals(items) {
   const overtimePay = sum('overtimePay');
   const allowancePay = sum('allowancePay');
   const leaveDeduction = sum('leaveDeduction');
+  const lateDeduction = sum('lateDeduction');
+  const adjustmentAdd = sum('adjustmentAdd');
+  const adjustmentDeduct = sum('adjustmentDeduct');
   const employee = sum('employeeInsurance');
   const employer = sum('employerInsurance');
-  const gross = salary + fixedAllowance + overtimePay + allowancePay - leaveDeduction;
-  return { salary, fixedAllowance, overtimePay, allowancePay, leaveDeduction, gross, employee, employer, net: gross - employee, totalCost: gross + employer };
+  const gross = salary + fixedAllowance + overtimePay + allowancePay + adjustmentAdd - leaveDeduction - lateDeduction;
+  return { salary, fixedAllowance, overtimePay, allowancePay, leaveDeduction, lateDeduction, adjustmentAdd, adjustmentDeduct, gross, employee, employer, net: gross - employee - adjustmentDeduct, totalCost: gross + employer };
 }
 
 export async function listSnapshots(pool) {
@@ -514,13 +550,13 @@ export async function deleteDraftSnapshot(pool, month) {
 
 // 匯出 Excel：明細、合計與費率、加班請假明細（逐筆，供核對）
 export function snapshotToXlsx(snapshot) {
-  const header = ['員工編號', '姓名', '部門', '月薪', '固定津貼', '加班時數', '加班費', '津貼天數', '津貼', '請假扣薪天數', '請假扣款', '應發薪資',
+  const header = ['員工編號', '姓名', '部門', '月薪', '固定津貼', '加班時數', '加班費', '津貼天數', '津貼', '請假扣薪天數', '請假扣款', '遲到時數', '遲到扣款', '其他加項', '其他扣項', '應發薪資',
     '勞保投保薪資', '健保投保薪資', '勞退提繳工資', '自提率(%)', '健保眷屬',
     '勞保-員工', '勞保-公司', '健保-員工', '健保-公司', '勞退-公司', '勞退-員工自提',
     '員工自付合計', '實領(扣勞健退後)', '公司負擔合計', '公司總成本', '警告'];
   const n = (v) => (v === null || v === undefined ? '' : Number(v));
   const rows = snapshot.items.map((i) => [
-    i.employeeId, i.employeeName, i.department, n(i.monthlySalary), n(i.fixedAllowance), n(i.overtimeHours), n(i.overtimePay), n(i.allowanceDays), n(i.allowancePay), n(i.leaveDays), n(i.leaveDeduction), n(i.grossPay),
+    i.employeeId, i.employeeName, i.department, n(i.monthlySalary), n(i.fixedAllowance), n(i.overtimeHours), n(i.overtimePay), n(i.allowanceDays), n(i.allowancePay), n(i.leaveDays), n(i.leaveDeduction), n(i.lateHours), n(i.lateDeduction), n(i.adjustmentAdd), n(i.adjustmentDeduct), n(i.grossPay),
     n(i.laborInsured), n(i.healthInsured), n(i.pensionWage), n(i.voluntaryPensionRate), n(i.healthDependents),
     n(i.laborEmployee), n(i.laborEmployer), n(i.healthEmployee), n(i.healthEmployer), n(i.pensionEmployer), n(i.pensionEmployee),
     n(i.employeeInsurance), n(i.netPay), n(i.employerInsurance), i.grossPay === null ? '' : i.grossPay + num(i.employerInsurance), i.warnings || '',
@@ -531,7 +567,7 @@ export function snapshotToXlsx(snapshot) {
   const summary = [
     ['月份', snapshot.month], ['狀態', snapshot.status === 'locked' ? '已鎖定' : '草稿'], ['人數', snapshot.eligibleCount && snapshot.headcount < snapshot.eligibleCount ? `${snapshot.headcount}（部分人員試算，符合條件共 ${snapshot.eligibleCount} 人）` : snapshot.headcount],
     ['請假、加班計薪區間', snapshot.periodStart && snapshot.periodEnd ? `${snapshot.periodStart} ~ ${snapshot.periodEnd}` : ''],
-    ['月薪合計', t.salary], ['固定津貼合計', t.fixedAllowance], ['加班費合計', t.overtimePay], ['津貼合計', t.allowancePay], ['請假扣款合計', t.leaveDeduction], ['應發薪資合計', t.gross],
+    ['月薪合計', t.salary], ['固定津貼合計', t.fixedAllowance], ['加班費合計', t.overtimePay], ['津貼合計', t.allowancePay], ['請假扣款合計', t.leaveDeduction], ['遲到扣款合計', t.lateDeduction], ['其他加項合計', t.adjustmentAdd], ['其他扣項合計', t.adjustmentDeduct], ['應發薪資合計', t.gross],
     ['員工自付(勞健退)合計', t.employee], ['實領合計(扣勞健退後)', t.net], ['公司負擔(勞健退)合計', t.employer], ['公司總成本', t.totalCost], [],
     ['使用的費率（產生當下）'],
     ...Object.entries(used.rates || {}).map(([k, v]) => [RATE_KEYS[k] || k, v]), [],

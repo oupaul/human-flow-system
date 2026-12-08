@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -30,6 +31,8 @@ const emptyForm = {
   pensionWage: "", voluntaryPensionRate: "", healthDependents: "", notes: "",
 };
 
+type ItemRow = { name: string; amount: string; kind: "add" | "deduct"; includeInInsured: boolean; includeInHourly: boolean; taxable: boolean };
+const toRow = (i: FixedItem): ItemRow => ({ name: i.name, amount: String(i.amount), kind: i.kind, includeInInsured: i.includeInInsured, includeInHourly: i.includeInHourly, taxable: i.taxable });
 const INSURED_KEYS = ["laborInsuredSalary", "healthInsuredSalary", "pensionWage"] as const;
 const num = (v: string) => (v === "" ? null : Number(v));
 const money = (v: number | null) => (v === null ? "—" : v.toLocaleString());
@@ -43,7 +46,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
   const [editingId, setEditingId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Compensation | null>(null);
   const [saving, setSaving] = useState(false);
-  const [items, setItems] = useState<{ name: string; amount: string; includeInInsured: boolean }[]>([]);
+  const [items, setItems] = useState<ItemRow[]>([]);
   const [suggestion, setSuggestion] = useState<InsuredSuggestion | null>(null);
   const touched = useRef(new Set<string>()); // 使用者手動改過的投保欄位，自動帶入不再覆蓋
 
@@ -72,7 +75,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
   const openAdd = () => {
     const latest = records[0];
     // 預設帶入最新一筆的內容，只改有變動的欄位即可
-    setItems((latest?.fixedItems ?? []).map((i) => ({ name: i.name, amount: String(i.amount), includeInInsured: i.includeInInsured })));
+    setItems((latest?.fixedItems ?? []).map(toRow));
     setSuggestion(null);
     touched.current.clear();
     setForm(latest ? {
@@ -87,7 +90,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
   };
 
   const openEdit = (r: Compensation) => {
-    setItems(r.fixedItems.map((i) => ({ name: i.name, amount: String(i.amount), includeInInsured: i.includeInInsured })));
+    setItems(r.fixedItems.map(toRow));
     setSuggestion(null);
     touched.current = new Set(INSURED_KEYS); // 編輯既有紀錄時，已存的金額視為人工確認過，不自動覆蓋
     setForm({
@@ -102,7 +105,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
   };
 
   const cleanItems = (): FixedItem[] =>
-    items.filter((i) => i.name.trim() || i.amount).map((i) => ({ name: i.name.trim(), amount: Number(i.amount), includeInInsured: i.includeInInsured }));
+    items.filter((i) => i.name.trim() || i.amount).map((i) => ({ name: i.name.trim(), amount: Number(i.amount), kind: i.kind, includeInInsured: i.includeInInsured, includeInHourly: i.includeInHourly, taxable: i.taxable }));
 
   const updateItem = (index: number, patch: Partial<(typeof items)[number]>) => {
     setItems((list) => list.map((item, i) => (i === index ? { ...item, ...patch } : item)));
@@ -221,19 +224,29 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
             <div className="space-y-2 rounded-md border bg-muted/30 p-3">
               <div className="flex items-center justify-between">
                 <Label>{t("employees:compensation.fixedItems")}</Label>
-                <Button type="button" size="sm" variant="outline" onClick={() => setItems((l) => [...l, { name: "", amount: "", includeInInsured: true }])}>
+                <Button type="button" size="sm" variant="outline" onClick={() => setItems((l) => [...l, { name: "", amount: "", kind: "add", includeInInsured: true, includeInHourly: false, taxable: true }])}>
                   <Plus className="mr-1 h-3 w-3" /> {t("employees:compensation.addFixedItem")}
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">{t("employees:compensation.fixedItemsHint")}</p>
               {items.map((item, index) => (
                 <div key={index} className="flex flex-wrap items-center gap-2">
-                  <Input className="w-48" placeholder={t("employees:compensation.fixedItemName")} value={item.name} onChange={(e) => updateItem(index, { name: e.target.value })} />
-                  <Input className="w-32" type="number" min={1} step={1} placeholder={t("employees:compensation.fixedItemAmount")} value={item.amount} onChange={(e) => updateItem(index, { amount: e.target.value })} />
-                  <label className="flex items-center gap-1 text-xs">
-                    <Checkbox checked={item.includeInInsured} onCheckedChange={(v) => updateItem(index, { includeInInsured: v === true })} />
-                    {t("employees:compensation.includeInInsured")}
-                  </label>
+                  <Select value={item.kind} onValueChange={(v) => updateItem(index, { kind: v as "add" | "deduct" })}>
+                    <SelectTrigger className="w-24"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="add">{t("employees:compensation.kindAdd")}</SelectItem>
+                      <SelectItem value="deduct">{t("employees:compensation.kindDeduct")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Input className="w-44" placeholder={t("employees:compensation.fixedItemName")} value={item.name} onChange={(e) => updateItem(index, { name: e.target.value })} />
+                  <Input className="w-28" type="number" min={1} step={1} placeholder={t("employees:compensation.fixedItemAmount")} value={item.amount} onChange={(e) => updateItem(index, { amount: e.target.value })} />
+                  {item.kind === "add" && (
+                    <>
+                      <label className="flex items-center gap-1 text-xs"><Checkbox checked={item.includeInInsured} onCheckedChange={(v) => updateItem(index, { includeInInsured: v === true })} />{t("employees:compensation.includeInInsured")}</label>
+                      <label className="flex items-center gap-1 text-xs"><Checkbox checked={item.includeInHourly} onCheckedChange={(v) => updateItem(index, { includeInHourly: v === true })} />{t("employees:compensation.includeInHourly")}</label>
+                      <label className="flex items-center gap-1 text-xs"><Checkbox checked={item.taxable} onCheckedChange={(v) => updateItem(index, { taxable: v === true })} />{t("employees:compensation.taxable")}</label>
+                    </>
+                  )}
                   <Button type="button" size="icon" variant="ghost" onClick={() => { setItems((l) => l.filter((_, i) => i !== index)); setSuggestion(null); }}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -286,7 +299,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
                   </TableCell>
                   <TableCell className="font-medium">{money(r.monthlySalary)}</TableCell>
                   <TableCell className="whitespace-nowrap text-xs">
-                    {r.fixedItems.length === 0 ? "—" : r.fixedItems.map((i) => `${i.name} ${i.amount.toLocaleString()}${i.includeInInsured ? "" : t("employees:compensation.notInsuredMark")}`).join("、")}
+                    {r.fixedItems.length === 0 ? "—" : r.fixedItems.map((i) => `${i.name} ${i.amount.toLocaleString()}${i.kind === "deduct" ? t("employees:compensation.deductMark") : i.includeInInsured ? "" : t("employees:compensation.notInsuredMark")}`).join("、")}
                   </TableCell>
                   <TableCell>{money(r.laborInsuredSalary)}</TableCell>
                   <TableCell>{money(r.healthInsuredSalary)}</TableCell>

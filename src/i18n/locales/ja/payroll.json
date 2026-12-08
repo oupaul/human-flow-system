@@ -30,7 +30,10 @@
     "gross": "総支給額",
     "net": "手取り（保険控除後）",
     "allowancePay": "手当",
-    "fixedAllowance": "固定手当合計"
+    "fixedAllowance": "固定手当合計",
+    "lateDeduction": "遅刻控除",
+    "adjustmentAdd": "その他加算",
+    "adjustmentDeduct": "その他控除"
   },
   "detail": {
     "title": "{{month}} 明細",
@@ -60,7 +63,22 @@
     "fixed": "固定手当",
     "fixedLines": "固定手当の明細",
     "fixedName": "項目",
-    "fixedInsured": "標準報酬に算入"
+    "fixedInsured": "標準報酬に算入",
+    "late": "遅刻控除",
+    "adjust": "その他加減",
+    "lateLines": "遅刻の明細",
+    "lateMinutes": "分",
+    "lateSource": {
+      "auto": "打刻から自動",
+      "manual": "手入力"
+    },
+    "lateManualNote": "手入力（自動計算：{{auto}} 時間）",
+    "adjustLines": "その他の加減項目",
+    "adjustSource": "区分",
+    "adjustSources": {
+      "once": "当月のみ",
+      "recurring": "毎月固定"
+    }
   },
   "confirm": {
     "lockTitle": "{{month}} をロックしますか？",
@@ -162,7 +180,10 @@
       "all": "全従業員（シフトがあれば）",
       "rotating": "シフト制のみ",
       "fixed": "固定制のみ"
-    }
+    },
+    "lateEnabled": "遅刻控除を有効にする（打刻時刻から自動計算）",
+    "lateGrace": "猶予（分）",
+    "lateHint": "出勤打刻がシフト開始より猶予分を超えて遅い場合、遅刻時間全体を対象にします。遅刻時間 × 時給（月給＋時給基準に含める手当 ÷ 月日数 ÷ 1日の時間）。月ごと・人ごとに時間を上書きできます。"
   },
   "weekdays": {
     "1": "月",
@@ -250,5 +271,28 @@
     "dependents": "計算対象の扶養人数",
     "employee": "従業員負担",
     "employer": "事業主負担"
+  },
+  "adjust": {
+    "open": "当月の加減項目と遅刻",
+    "title": "{{month}} 加減項目と遅刻",
+    "hint": "当月だけの賞与・立替・訂正と遅刻時間を入力します。毎月固定のものは従業員の固定手当／固定控除に入れてください。変更後は試算を再生成してください。",
+    "onceTitle": "当月のみの加減項目",
+    "pickEmployee": "従業員を選択",
+    "kind": "区分",
+    "add": "加算",
+    "deduct": "控除",
+    "itemName": "項目",
+    "itemPlaceholder": "例：永年勤続賞与",
+    "lateTitle": "遅刻時間",
+    "lateHintOn": "自動時間は打刻から計算します。右で時間を入力すると当月を上書き、空で保存すると自動に戻ります。",
+    "lateHintOff": "自動の遅刻控除は無効です（ルールで有効化）。従業員ごとの遅刻時間は入力できます。",
+    "lateAuto": "自動（時間）",
+    "lateManual": "上書き（時間）",
+    "lateNone": "遅刻データなし",
+    "useAuto": "自動を使う",
+    "overridden": "上書き済み",
+    "lateHours": "遅刻時間",
+    "addLate": "遅刻時間を追加",
+    "regenerate": "保存後に「試算を作成」を押して再計算してください。ロック済みの月は編集できません。"
   }
 }

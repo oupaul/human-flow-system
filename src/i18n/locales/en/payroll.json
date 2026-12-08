@@ -30,7 +30,10 @@
     "gross": "Gross pay",
     "net": "Net pay (after insurance)",
     "allowancePay": "Allowance",
-    "fixedAllowance": "Fixed allowances"
+    "fixedAllowance": "Fixed allowances",
+    "lateDeduction": "Late deductions",
+    "adjustmentAdd": "Other additions",
+    "adjustmentDeduct": "Other deductions"
   },
   "detail": {
     "title": "{{month}} Details",
@@ -60,7 +63,22 @@
     "fixed": "Fixed allowance",
     "fixedLines": "Fixed allowance details",
     "fixedName": "Item",
-    "fixedInsured": "Insured"
+    "fixedInsured": "Insured",
+    "late": "Late deduction",
+    "adjust": "Other add/deduct",
+    "lateLines": "Late details",
+    "lateMinutes": "min",
+    "lateSource": {
+      "auto": "from punches",
+      "manual": "entered manually"
+    },
+    "lateManualNote": "Entered manually (auto-calculated: {{auto}} h)",
+    "adjustLines": "Other adjustments",
+    "adjustSource": "Source",
+    "adjustSources": {
+      "once": "this month only",
+      "recurring": "every month"
+    }
   },
   "confirm": {
     "lockTitle": "Lock {{month}}?",
@@ -162,7 +180,10 @@
       "all": "All employees (if scheduled)",
       "rotating": "Shift-based only",
       "fixed": "Fixed schedule only"
-    }
+    },
+    "lateEnabled": "Deduct pay for lateness (calculated from punch times)",
+    "lateGrace": "Grace minutes",
+    "lateHint": "When the clock-in is later than the shift start by more than the grace minutes, the whole late time counts. Late hours × hourly rate (salary plus allowances marked as hourly basis ÷ days per month ÷ hours per day). Hours can be overridden per person per month."
   },
   "weekdays": {
     "1": "Mon",
@@ -250,5 +271,28 @@
     "dependents": "Dependants charged",
     "employee": "Employee share",
     "employer": "Employer share"
+  },
+  "adjust": {
+    "open": "Adjustments & lateness",
+    "title": "{{month}} adjustments and lateness",
+    "hint": "One-off bonuses, advances and corrections for this month, plus late hours. Put things paid every month in the employee's fixed allowances/deductions. Regenerate the estimate to apply changes.",
+    "onceTitle": "This month's one-off items",
+    "pickEmployee": "Select employee",
+    "kind": "Type",
+    "add": "Addition",
+    "deduct": "Deduction",
+    "itemName": "Item",
+    "itemPlaceholder": "e.g. long-service bonus",
+    "lateTitle": "Late hours",
+    "lateHintOn": "Auto hours come from punch times; enter hours on the right to override this month, save empty to go back to auto.",
+    "lateHintOff": "Automatic late deduction is off (enable it in Rules); you can still enter late hours per employee.",
+    "lateAuto": "Auto (h)",
+    "lateManual": "Override (h)",
+    "lateNone": "No late records",
+    "useAuto": "Use auto",
+    "overridden": "Overridden",
+    "lateHours": "Late hours",
+    "addLate": "Add late hours",
+    "regenerate": "Press Generate afterwards to recalculate. Locked months cannot be edited."
   }
 }

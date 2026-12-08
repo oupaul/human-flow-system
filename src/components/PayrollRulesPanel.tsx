@@ -5,6 +5,7 @@ import { Download, Upload, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -25,7 +26,7 @@ const emptyAllowance = { name: "", weekdays: [6, 7] as number[], includeNational
 
 const PayrollRulesPanel = () => {
   const { t } = useTranslation(["payroll", "common"]);
-  const [settings, setSettings] = useState<PayrollSettings>({ cutoffDay: 25, daysPerMonth: 30, hoursPerDay: 8, defaultScheduleMode: "fixed" });
+  const [settings, setSettings] = useState<PayrollSettings>({ cutoffDay: 25, daysPerMonth: 30, hoursPerDay: 8, defaultScheduleMode: "fixed", lateEnabled: false, lateGraceMinutes: 0 });
   const [rules, setRules] = useState<OvertimeRule[]>([]);
   const [deductions, setDeductions] = useState<LeaveDeduction[]>([]);
   const [ratioInputs, setRatioInputs] = useState<Record<number, string>>({});
@@ -145,6 +146,17 @@ const PayrollRulesPanel = () => {
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">{t("payroll:rules.scheduleModeHint")}</p>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-4 border-t pt-3">
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={settings.lateEnabled} onCheckedChange={(v) => setSettings({ ...settings, lateEnabled: v === true })} />
+              {t("payroll:rules.lateEnabled")}
+            </label>
+            <div className="flex items-center gap-2 text-sm">
+              <Label>{t("payroll:rules.lateGrace")}</Label>
+              <Input className="w-24" type="number" min={0} max={120} value={settings.lateGraceMinutes} onChange={(e) => setSettings({ ...settings, lateGraceMinutes: Number(e.target.value) })} />
+            </div>
+            <p className="w-full text-xs text-muted-foreground">{t("payroll:rules.lateHint")}</p>
           </div>
           <Button disabled={busy} onClick={() => run(() => payrollApi.saveSettings(settings), t("common:common.saveFailed"))}>{t("common:actions.save")}</Button>
         </CardContent>

@@ -163,16 +163,21 @@
     "deleteHint": "適用開始日 {{date}} の記録を削除します。最低1件は残す必要があります。",
     "fixedItems": "固定手当",
     "addFixedItem": "手当を追加",
-    "fixedItemName": "名称（例：PC持ち込み補助）",
+    "fixedItemName": "名称（例：食事手当）",
     "fixedItemAmount": "月額",
     "includeInInsured": "標準報酬に算入",
     "notInsuredMark": "（算入しない）",
-    "fixedItemsHint": "毎月固定で支給する手当です。総支給額と経常的給与に加算され、残業代・欠勤控除の基準には含まれません。定額の補助は通常、経常的賃金にあたるため、会計士などに確認してから選択してください。",
+    "fixedItemsHint": "毎月支給する加算（食事手当・役職手当・PC補助など）または固定控除（会社立替など）。「時給基準に含める」を選ぶと残業・欠勤・遅刻控除の時給に加算されます（PC補助は通常含めません）。「課税」は申告給与用です。標準報酬への算入は会計士に確認してください。",
     "suggest": "月給＋手当から標準報酬を提案",
     "suggestResult": "算入する給与 {{base}} → 提案：労保 {{labor}}、健保 {{health}}、年金 {{pension}}",
     "applySuggestion": "下の欄に反映",
     "autoFilled": "「月給＋算入する手当」{{base}} を等級表に当てはめて自動入力しました。手動で修正でき、修正した欄は上書きされません。",
     "autoFillOff": "等級表が未取込、または月給が未入力のため、手動で入力してください。",
-    "refill": "すべて再入力"
+    "refill": "すべて再入力",
+    "kindAdd": "加算",
+    "kindDeduct": "控除",
+    "includeInHourly": "時給基準に含める",
+    "taxable": "課税",
+    "deductMark": "（毎月控除）"
   }
 }

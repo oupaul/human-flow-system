@@ -575,7 +575,8 @@ test('固定津貼項目：存在薪資紀錄、算進應發、建議投保金�
 
   const created = await expectStatus(as('hr', 'POST', `/employees/${eid}/compensation`, { effectiveDate: '2024-01-01', monthlySalary: 40000, laborInsuredSalary: 41100, healthInsuredSalary: 42000, pensionWage: 42000, fixedItems: items }), 201);
   const listed = await expectStatus(as('hr', 'GET', `/employees/${eid}/compensation`), 200);
-  assert.deepEqual(listed[0].fixedItems, items);
+  assert.deepEqual(listed[0].fixedItems.map(({ name, amount, includeInInsured }) => ({ name, amount, includeInInsured })), items);
+  assert.deepEqual(listed[0].fixedItems.map((i) => [i.kind, i.includeInHourly, i.taxable]), [['add', false, true], ['add', false, true]], '未指定的屬性有預設值');
 
   await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [eid] }), 201);
   const snapshot = await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200);
@@ -642,4 +643,96 @@ test('薪資權限：員工與主管看不到任何人的薪資，薪資路由�
 
   await pool.query('DELETE FROM employee_compensation WHERE employeeId = ?', [who.b.eid]);
   await pool.query('UPDATE employees SET monthlySalary = NULL WHERE employeeId IN (?, ?)', [who.a.eid, who.b.eid]);
+});
+
+test('薪資項目屬性、遲到扣薪（自動＋人工覆寫）、當月加扣項', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const [y, m] = month.split('-').map(Number);
+  const rates = { laborRate: 12.5, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
+  const eid = who.mgrB.eid;
+  // 月薪 45,000＋伙食費 3,000（計入時薪基礎、免稅）＋電腦補助 1,500（不計入時薪基礎）－公司代付款 2,000（每月固定扣項）
+  const items = [
+    { name: '伙食費', amount: 3000, includeInInsured: true, includeInHourly: true, taxable: false },
+    { name: '電腦補助', amount: 1500, includeInInsured: true, includeInHourly: false, taxable: true },
+    { name: '公司代付款', amount: 2000, kind: 'deduct' },
+  ];
+  await expectStatus(as('hr', 'POST', `/employees/${eid}/compensation`, { effectiveDate: '2024-01-01', monthlySalary: 45000, laborInsuredSalary: 45800, healthInsuredSalary: 48200, pensionWage: 48200, fixedItems: items }), 201);
+  const stored = (await expectStatus(as('hr', 'GET', `/employees/${eid}/compensation`), 200))[0].fixedItems;
+  assert.deepEqual(stored.map((i) => [i.kind, i.includeInHourly, i.includeInInsured, i.taxable]), [['add', true, true, false], ['add', false, true, true], ['deduct', false, false, true]]);
+
+  // 時薪基礎＝45,000＋3,000＝48,000；時薪＝48,000÷30÷8＝200
+  const lateDay = new Date(Date.UTC(y, m - 1, 5)).toISOString().slice(0, 10);
+  await pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status) VALUES (?, ?, '09:00', '18:00', '10:30', '18:00', 'normal')", [eid, lateDay]);
+  const settings = await expectStatus(as('hr', 'GET', '/payroll/rules'), 200);
+  const original = settings.settings;
+  const save = (patch) => expectStatus(as('hr', 'PUT', '/payroll/settings', { ...original, ...patch }), 200);
+  const generate = async () => {
+    await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [eid] }), 201);
+    return (await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200)).items.find((i) => i.employeeId === eid);
+  };
+  const detail = async () => (await expectStatus(as('hr', 'GET', `/payroll/adjustments?month=${month}`), 200));
+
+  // 沒啟用遲到扣薪時不扣
+  await save({ lateEnabled: false });
+  let item = await generate();
+  assert.equal(item.lateDeduction, null);
+
+  // 啟用：遲到 90 分鐘＝1.5 小時 × 200＝300；寬限 120 分鐘以上就不算
+  await save({ lateEnabled: true, lateGraceMinutes: 0 });
+  assert.equal((await detail()).lateAuto[eid], 1.5);
+  item = await generate();
+  assert.deepEqual([Number(item.lateHours), Number(item.lateDeduction)], [1.5, 300]);
+  await save({ lateEnabled: true, lateGraceMinutes: 120 });
+  assert.equal((await generate()).lateDeduction, null, '超過寬限才算，沒超過就不扣');
+  await save({ lateEnabled: true, lateGraceMinutes: 0 });
+
+  // 人工覆寫時數：2 小時 × 200＝400；清除後回到自動
+  await expectStatus(as('mgr', 'PUT', '/payroll/late-overrides', { month, employeeId: eid, hours: 2 }), 403);
+  await expectStatus(as('hr', 'PUT', '/payroll/late-overrides', { month, employeeId: eid, hours: -1 }), 400);
+  await expectStatus(as('hr', 'PUT', '/payroll/late-overrides', { month, employeeId: eid, hours: 2, note: '核對打卡' }), 200);
+  item = await generate();
+  assert.deepEqual([Number(item.lateHours), Number(item.lateDeduction)], [2, 400]);
+  assert.equal(JSON.parse(item.variableDetail).late.source, 'manual');
+  await expectStatus(as('hr', 'PUT', '/payroll/late-overrides', { month, employeeId: eid, hours: null }), 200);
+  assert.equal(Number((await generate()).lateDeduction), 300);
+
+  // 加班費倍率（三種日別都 1.34）；放在這裡是為了讓後面的加班費計算可用
+  await pool.query("INSERT INTO overtime_pay_rules (dayType, fromHours, toHours, multiplier) VALUES ('weekday', 0, NULL, 1.34), ('rest_day', 0, NULL, 1.34), ('holiday', 0, NULL, 1.34)");
+
+  // 當月一次性加扣項
+  const bad = (body) => expectStatus(as('hr', 'POST', '/payroll/adjustments', { month, employeeId: eid, ...body }), 400);
+  await bad({ kind: 'add', name: '', amount: 100 });
+  await bad({ kind: 'oops', name: 'x', amount: 100 });
+  await bad({ kind: 'add', name: 'x', amount: 0 });
+  await expectStatus(as('mgr', 'POST', '/payroll/adjustments', { month, employeeId: eid, kind: 'add', name: 'x', amount: 1 }), 403);
+  const bonus = await expectStatus(as('hr', 'POST', '/payroll/adjustments', { month, employeeId: eid, kind: 'add', name: '久任獎金', amount: 1000 }), 201);
+  await expectStatus(as('hr', 'POST', '/payroll/adjustments', { month, employeeId: eid, kind: 'deduct', name: '借支', amount: 500 }), 201);
+  item = await generate();
+  assert.deepEqual([Number(item.adjustmentAdd), Number(item.adjustmentDeduct)], [1000, 2500], '一次性借支 500＋每月固定的公司代付款 2,000');
+  // 應發＝45,000＋4,500＋1,000－300（遲到）；實領＝應發－勞健退自付－其他扣項 2,500
+  assert.equal(Number(item.grossPay), 45000 + 4500 + 1000 - 300);
+  assert.equal(Number(item.netPay), Number(item.grossPay) - Number(item.employeeInsurance) - 2500);
+  assert.deepEqual(JSON.parse(item.variableDetail).adjust.map((a) => [a.name, a.kind, a.source]).sort(), [['久任獎金', 'add', 'once'], ['借支', 'deduct', 'once'], ['公司代付款', 'deduct', 'recurring']].sort());
+
+  // 鎖定後不能改加扣項
+  await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/lock`), 200);
+  await expectStatus(as('hr', 'PUT', `/payroll/adjustments/${bonus.id}`, { kind: 'add', name: '久任獎金', amount: 2000 }), 409);
+  await expectStatus(as('hr', 'DELETE', `/payroll/adjustments/${bonus.id}`), 409);
+  await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/unlock`), 200);
+  await expectStatus(as('hr', 'DELETE', `/payroll/adjustments/${bonus.id}`), 200);
+
+  // 時薪基礎用在加班費：平日加班 1 小時＝200（不是用月薪 45,000 的 187.5）
+  const ot = await pool.query("INSERT INTO overtime_applications (employeeId, date, startTime, endTime, hours, reason, onHoliday, compensationType, status) VALUES (?, ?, '18:00', '19:00', 1, 't', 0, 'pay', 'approved')", [eid, lateDay]);
+  item = await generate();
+  const lines = JSON.parse(item.variableDetail).overtime;
+  assert.deepEqual(lines.map((l) => l.amount), [268], `加班費＝1 小時 × 時薪 200 × 1.34：${JSON.stringify(lines)}`);
+
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+  await save({ lateEnabled: original.lateEnabled, lateGraceMinutes: original.lateGraceMinutes });
+  await pool.query('DELETE FROM overtime_applications WHERE id = ?', [ot[0].insertId]);
+  await pool.query('DELETE FROM overtime_pay_rules');
+  await pool.query('DELETE FROM attendance_records WHERE employeeId = ?', [eid]);
+  await pool.query('DELETE FROM payroll_adjustments WHERE employeeId = ?', [eid]);
+  await pool.query('DELETE FROM employee_compensation WHERE employeeId = ?', [eid]);
 });

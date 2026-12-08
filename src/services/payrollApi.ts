@@ -1,5 +1,5 @@
 import { apiFetch, apiFetchBlob } from "@/lib/apiClient";
-import { AllowanceRuleFormData, BracketSet, OfficialBracketPreview, OfficialBracketType, OfficialRateGroup, OfficialRatesPreview, PayrollEmployeeList, InsuranceRate, PayrollRules, PayrollSettings, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
+import { MonthInputs, AllowanceRuleFormData, BracketSet, OfficialBracketPreview, OfficialBracketType, OfficialRateGroup, OfficialRatesPreview, PayrollEmployeeList, InsuranceRate, PayrollRules, PayrollSettings, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 export const payrollApi = {
   getRates(): Promise<{ rates: InsuranceRate[]; brackets: BracketSet[] }> {
@@ -64,6 +64,18 @@ export const payrollApi = {
   },
   generate(month: string, employeeIds?: string[]): Promise<{ message: string; month: string; headcount: number; eligibleCount: number; warnings: number }> {
     return apiFetch("/payroll/snapshots", { method: "POST", body: JSON.stringify({ month, employeeIds }) });
+  },
+  monthInputs(month: string): Promise<MonthInputs> {
+    return apiFetch(`/payroll/adjustments?month=${encodeURIComponent(month)}`);
+  },
+  createAdjustment(data: { month: string; employeeId: string; kind: "add" | "deduct"; name: string; amount: number; note: string | null }): Promise<{ id: number }> {
+    return apiFetch("/payroll/adjustments", { method: "POST", body: JSON.stringify(data) });
+  },
+  deleteAdjustment(id: number): Promise<{ message: string }> {
+    return apiFetch(`/payroll/adjustments/${id}`, { method: "DELETE" });
+  },
+  setLateOverride(month: string, employeeId: string, hours: number | null): Promise<{ message: string }> {
+    return apiFetch("/payroll/late-overrides", { method: "PUT", body: JSON.stringify({ month, employeeId, hours }) });
   },
   lock(month: string): Promise<{ message: string }> {
     return apiFetch(`/payroll/snapshots/${month}/lock`, { method: "POST" });

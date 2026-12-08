@@ -57,8 +57,9 @@ import { microsoftConfig, verifyIdToken, emailFromClaims, SsoError } from './mic
 import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
+import { AdjustError, listMonthInputs, createAdjustment, updateAdjustment, deleteAdjustment, setLateOverride } from './payrollAdjust.js';
 import {
-  getSettings as getPayrollSettings, saveSettings as savePayrollSettings, listOvertimeRules, importOvertimeRulesCsv, loadOvertimeTemplate,
+  getSettings as getPayrollSettings, payPeriodFor, saveSettings as savePayrollSettings, listOvertimeRules, importOvertimeRulesCsv, loadOvertimeTemplate,
   listLeaveDeductions, saveLeaveDeductions, prefillLeaveDeductions,
   listAllowanceRules, createAllowanceRule, updateAllowanceRule, deleteAllowanceRule,
 } from './payrollVariable.js';
@@ -3675,6 +3676,40 @@ api.get('/payroll/rules', requireRole(...SALARY_ROLES), async (req, res) => {
   } catch (error) {
     handlePayrollError(res, error, '獲取計薪規則失敗');
   }
+});
+
+// 每月一次性加扣項與遲到時數（可人工覆寫自動計算的結果）
+const adjustError = (res, error, fallback) => {
+  if (error instanceof AdjustError) return res.status(error.status).json({ error: error.message });
+  console.error(fallback, error);
+  return res.status(500).json({ error: fallback, detail: error.message });
+};
+api.get('/payroll/adjustments', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    const month = String(req.query.month || '');
+    const settings = await getPayrollSettings(pool);
+    const period = payPeriodFor(month, settings.cutoffDay);
+    const employees = await listPayrollEmployees(pool, month);
+    res.json(await listMonthInputs(pool, month, period, employees.employees.map((e) => e.employeeId), settings));
+  } catch (error) { adjustError(res, error, '讀取加扣項失敗'); }
+});
+api.post('/payroll/adjustments', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    const id = await createAdjustment(pool, String(req.body.month || ''), String(req.body.employeeId || ''), req.body, req.user.username);
+    res.status(201).json({ id, message: '加扣項已新增' });
+  } catch (error) { adjustError(res, error, '新增加扣項失敗'); }
+});
+api.put('/payroll/adjustments/:id', requireRole(...SALARY_ROLES), async (req, res) => {
+  try { await updateAdjustment(pool, req.params.id, req.body); res.json({ message: '加扣項已更新' }); } catch (error) { adjustError(res, error, '更新加扣項失敗'); }
+});
+api.delete('/payroll/adjustments/:id', requireRole(...SALARY_ROLES), async (req, res) => {
+  try { await deleteAdjustment(pool, req.params.id); res.json({ message: '加扣項已刪除' }); } catch (error) { adjustError(res, error, '刪除加扣項失敗'); }
+});
+api.put('/payroll/late-overrides', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    await setLateOverride(pool, String(req.body.month || ''), String(req.body.employeeId || ''), req.body.hours, req.body.note, req.user.username);
+    res.json({ message: '遲到時數已更新' });
+  } catch (error) { adjustError(res, error, '更新遲到時數失敗'); }
 });
 
 api.put('/payroll/settings', requireRole(...SALARY_ROLES), async (req, res) => {

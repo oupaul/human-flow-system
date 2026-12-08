@@ -29,6 +29,10 @@ export interface PayrollItem {
   department: string | null;
   monthlySalary: number | null;
   fixedAllowance: number | null;
+  lateHours: number | null;
+  lateDeduction: number | null;
+  adjustmentAdd: number | null;
+  adjustmentDeduct: number | null;
   laborInsured: number | null;
   healthInsured: number | null;
   pensionWage: number | null;
@@ -59,10 +63,10 @@ export interface LeaveDetailLine { id: number; date: string; endDate: string; da
 
 export interface PayrollSnapshotDetail extends Omit<PayrollSnapshotSummary, "salary" | "overtimePay" | "allowancePay" | "leaveDeduction" | "employeeTotal" | "employerTotal" | "netTotal" | "totalCost"> {
   items: PayrollItem[];
-  totals: { salary: number; fixedAllowance: number; overtimePay: number; allowancePay: number; leaveDeduction: number; gross: number; employee: number; employer: number; net: number; totalCost: number };
+  totals: { salary: number; fixedAllowance: number; overtimePay: number; allowancePay: number; leaveDeduction: number; lateDeduction: number; adjustmentAdd: number; adjustmentDeduct: number; gross: number; employee: number; employer: number; net: number; totalCost: number };
 }
 
-export interface PayrollSettings { cutoffDay: number; daysPerMonth: number; hoursPerDay: number; defaultScheduleMode: "fixed" | "rotating" }
+export interface PayrollSettings { cutoffDay: number; daysPerMonth: number; hoursPerDay: number; defaultScheduleMode: "fixed" | "rotating"; lateEnabled: boolean; lateGraceMinutes: number }
 export interface OvertimeRule { dayType: "weekday" | "rest_day" | "holiday"; fromHours: number; toHours: number | null; multiplier: number }
 export interface LeaveDeduction { leaveTypeId: number; name: string; isPaid: boolean; deductRatio: number | null }
 export interface AllowanceRule {
@@ -77,7 +81,11 @@ export interface AllowanceRule {
   appliesTo: "rotating" | "fixed" | "all";
 }
 export type AllowanceRuleFormData = Omit<AllowanceRule, "id">;
-export interface FixedDetailLine { name: string; amount: number; includeInInsured: boolean }
+export interface FixedDetailLine { name: string; amount: number; includeInInsured: boolean; includeInHourly?: boolean; taxable?: boolean }
+export interface AdjustDetailLine { name: string; kind: "add" | "deduct"; amount: number; source: "once" | "recurring"; note: string | null }
+export interface LateDetail { hours: number; source: "auto" | "manual"; autoHours: number; note: string | null; days: { date: string; minutes: number }[] }
+export interface MonthAdjustment { id: number; month: string; employeeId: string; kind: "add" | "deduct"; name: string; amount: number; note: string | null }
+export interface MonthInputs { adjustments: MonthAdjustment[]; lateOverrides: { employeeId: string; hours: number; note: string | null }[]; lateAuto: Record<string, number>; lateEnabled: boolean }
 export interface AllowanceDetailLine { date: string; rule: string; amount: number }
 
 export interface PayrollRules { settings: PayrollSettings; overtimeRules: OvertimeRule[]; leaveDeductions: LeaveDeduction[]; allowanceRules: AllowanceRule[] }

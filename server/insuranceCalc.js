@@ -34,8 +34,10 @@ export function calculateItem(comp, rates, brackets = {}) {
   const fixed = fixedTotals(comp?.fixedItems);
   const item = {
     monthlySalary: comp?.monthlySalary ?? null,
-    fixedAllowance: fixed.items.length > 0 ? fixed.total : null,
-    fixedLines: fixed.items.map((i) => ({ name: i.name, amount: i.amount, includeInInsured: i.includeInInsured })),
+    fixedAllowance: fixed.items.some((i) => i.kind === 'add') ? fixed.total : null,
+    fixedLines: fixed.items,
+    hourlyBase: comp ? comp.monthlySalary + fixed.hourly : null,
+    recurringDeduct: fixed.deduct,
     laborInsured: comp?.laborInsuredSalary ?? null,
     healthInsured: comp?.healthInsuredSalary ?? null,
     pensionWage: comp?.pensionWage ?? null,

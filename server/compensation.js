@@ -2,22 +2,32 @@
 // 特休／補休折現等既有功能直接讀它；真正的資料來源是 employee_compensation，
 // 每次異動後（以及每天一次，處理「未來生效」的調薪）重新同步快取。
 
-// 固定津貼項目（存在薪資紀錄的 fixedItems，JSON）：[{ name, amount, includeInInsured }]
+// 固定項目（存在薪資紀錄的 fixedItems，JSON）：
+// kind＝add（加項）或 deduct（每月固定扣項，例如公司代付款）；includeInInsured＝計入投保薪資；
+// includeInHourly＝計入時薪基礎（加班費、請假與遲到扣薪的「全薪」）；taxable＝應稅（免稅項目例如伙食費，供申報薪資用）
+const normalizeItem = (i) => {
+  const deduct = i.kind === 'deduct';
+  return {
+    name: String(i.name), amount: Number(i.amount), kind: deduct ? 'deduct' : 'add',
+    includeInInsured: !deduct && i.includeInInsured !== false, includeInHourly: !deduct && i.includeInHourly === true, taxable: i.taxable !== false,
+  };
+};
 export function parseFixedItems(raw) {
   if (!raw) return [];
   try {
     const list = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    return Array.isArray(list) ? list.map((i) => ({ name: String(i.name), amount: Number(i.amount), includeInInsured: i.includeInInsured !== false })) : [];
+    return Array.isArray(list) ? list.map(normalizeItem) : [];
   } catch { return []; }
 }
 
-// 固定津貼合計，以及其中計入投保薪資的部分
+// 加項合計，以及其中計入投保薪資、計入時薪基礎的部分；每月固定扣項另計
 export function fixedTotals(raw) {
   const items = parseFixedItems(raw);
+  const adds = items.filter((i) => i.kind === 'add');
+  const sum = (list) => list.reduce((t, i) => t + i.amount, 0);
   return {
-    items,
-    total: items.reduce((t, i) => t + i.amount, 0),
-    insured: items.filter((i) => i.includeInInsured).reduce((t, i) => t + i.amount, 0),
+    items, total: sum(adds), insured: sum(adds.filter((i) => i.includeInInsured)),
+    hourly: sum(adds.filter((i) => i.includeInHourly)), deduct: sum(items.filter((i) => i.kind === 'deduct')),
   };
 }
 
@@ -96,7 +106,7 @@ export function parseCompensation(body) {
     const amount = Number(i?.amount);
     if (!name || name.length > 50) return { error: '固定津貼項目要填名稱（50 字內）' };
     if (!Number.isInteger(amount) || amount <= 0) return { error: '固定津貼的金額必須是大於 0 的整數' };
-    items.push({ name, amount, includeInInsured: i.includeInInsured !== false });
+    items.push(normalizeItem({ ...i, name, amount }));
   }
   return {
     values: {

@@ -30,7 +30,10 @@
     "gross": "應發薪資",
     "net": "實領（扣勞健退）",
     "allowancePay": "津貼",
-    "fixedAllowance": "固定津貼合計"
+    "fixedAllowance": "固定津貼合計",
+    "lateDeduction": "遲到扣款",
+    "adjustmentAdd": "其他加項",
+    "adjustmentDeduct": "其他扣項"
   },
   "detail": {
     "title": "{{month}} 試算明細",
@@ -60,7 +63,22 @@
     "fixed": "固定津貼",
     "fixedLines": "固定津貼明細",
     "fixedName": "項目",
-    "fixedInsured": "計入投保"
+    "fixedInsured": "計入投保",
+    "late": "遲到扣款",
+    "adjust": "其他加／扣",
+    "lateLines": "遲到明細",
+    "lateMinutes": "分鐘",
+    "lateSource": {
+      "auto": "依打卡自動",
+      "manual": "人工填寫"
+    },
+    "lateManualNote": "人工填寫時數（自動計算為 {{auto}} 小時）",
+    "adjustLines": "其他加扣項明細",
+    "adjustSource": "來源",
+    "adjustSources": {
+      "once": "當月一次性",
+      "recurring": "每月固定"
+    }
   },
   "confirm": {
     "lockTitle": "鎖定 {{month}}？",
@@ -162,7 +180,10 @@
       "all": "全部員工（有排班就算）",
       "rotating": "只有排班制",
       "fixed": "只有固定制"
-    }
+    },
+    "lateEnabled": "啟用遲到扣薪（依打卡時間自動計算）",
+    "lateGrace": "寬限分鐘",
+    "lateHint": "上班打卡晚於班別開始時間、且超過寬限分鐘時，整段遲到時間都算；遲到時數 × 時薪（月薪加「計入時薪基礎」的津貼 ÷ 每月天數 ÷ 每日工時）扣薪。每月每人可人工覆寫時數。"
   },
   "weekdays": {
     "1": "週一",
@@ -250,5 +271,28 @@
     "dependents": "計費眷屬人數",
     "employee": "員工負擔",
     "employer": "雇主負擔"
+  },
+  "adjust": {
+    "open": "本月加扣項與遲到",
+    "title": "{{month}} 加扣項與遲到",
+    "hint": "當月才有的獎金、借支、更正補發等一次性項目，以及遲到時數。每月固定的項目請放在員工薪資紀錄的固定津貼／固定扣項。變更後要重新產生試算才會反映。",
+    "onceTitle": "當月一次性加扣項",
+    "pickEmployee": "選擇員工",
+    "kind": "類型",
+    "add": "加項",
+    "deduct": "扣項",
+    "itemName": "項目",
+    "itemPlaceholder": "例如：久任獎金",
+    "lateTitle": "遲到時數",
+    "lateHintOn": "自動時數依打卡時間計算；在右側填寫時數可人工覆寫該月，留空儲存即還原為自動。",
+    "lateHintOff": "尚未啟用自動遲到扣薪（到「計薪規則」啟用），仍可直接為員工填寫遲到時數。",
+    "lateAuto": "自動（小時）",
+    "lateManual": "人工覆寫（小時）",
+    "lateNone": "尚無遲到資料",
+    "useAuto": "用自動",
+    "overridden": "已人工覆寫",
+    "lateHours": "遲到時數",
+    "addLate": "新增遲到時數",
+    "regenerate": "儲存後請按「產生試算」重新計算。已鎖定的月份不能修改。"
   }
 }

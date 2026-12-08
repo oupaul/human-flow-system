@@ -1,9 +1,9 @@
 import { Fragment, ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
-import { AllowanceDetailLine, FixedDetailLine, LeaveDetailLine, OvertimeDetailLine, PayrollItem } from "@/types/payroll";
+import { AdjustDetailLine, AllowanceDetailLine, FixedDetailLine, LateDetail, LeaveDetailLine, OvertimeDetailLine, PayrollItem } from "@/types/payroll";
 
-export type HoverKind = "fixed" | "overtime" | "allowance" | "leave" | "labor" | "health" | "pension";
+export type HoverKind = "late" | "adjust" | "fixed" | "overtime" | "allowance" | "leave" | "labor" | "health" | "pension";
 
 interface Props {
   item: PayrollItem;
@@ -14,14 +14,14 @@ interface Props {
 
 const money = (n: number | null | undefined) => (n === null || n === undefined ? "—" : Number(n).toLocaleString());
 
-interface Lines { fixed: FixedDetailLine[]; overtime: OvertimeDetailLine[]; leave: LeaveDetailLine[]; allowance: AllowanceDetailLine[] }
+interface Lines { late: LateDetail | null; adjust: AdjustDetailLine[]; fixed: FixedDetailLine[]; overtime: OvertimeDetailLine[]; leave: LeaveDetailLine[]; allowance: AllowanceDetailLine[] }
 
 const parse = (raw: string | null): Lines => {
   try {
     const data = raw ? JSON.parse(raw) : {};
-    return { fixed: data.fixed ?? [], overtime: data.overtime ?? [], leave: data.leave ?? [], allowance: data.allowance ?? [] };
+    return { late: data.late ?? null, adjust: data.adjust ?? [], fixed: data.fixed ?? [], overtime: data.overtime ?? [], leave: data.leave ?? [], allowance: data.allowance ?? [] };
   } catch {
-    return { fixed: [], overtime: [], leave: [], allowance: [] };
+    return { late: null, adjust: [], fixed: [], overtime: [], leave: [], allowance: [] };
   }
 };
 
@@ -39,7 +39,19 @@ const DetailHover = ({ item, kind, children, onOpen }: Props) => {
   );
 
   let body: ReactNode = null;
-  if (kind === "fixed" && lines.fixed.length > 0) {
+  if (kind === "late" && lines.late) {
+    const late = lines.late;
+    body = (
+      <Rows heading={`${t("payroll:detail.lateLines")}（${t(`payroll:detail.lateSource.${late.source}`)}，${late.hours}h）`} head={[t("common:table.date"), t("payroll:detail.lateMinutes")]}
+        rows={(late.days.length > 0 ? late.days : []).map((d) => [dateCell(d.date), d.minutes])} total={`${late.hours}h`} />
+    );
+  } else if (kind === "adjust" && lines.adjust.length > 0) {
+    const net = lines.adjust.reduce((s, l) => s + (l.kind === "add" ? l.amount : -l.amount), 0);
+    body = (
+      <Rows heading={t("payroll:detail.adjustLines")} head={[t("payroll:detail.fixedName"), t("payroll:detail.adjustSource"), t("payroll:detail.amount")]}
+        rows={lines.adjust.map((l) => [l.name, t(`payroll:detail.adjustSources.${l.source}`), `${l.kind === "deduct" ? "-" : "+"}${money(l.amount)}`])} total={`${net < 0 ? "-" : "+"}${money(Math.abs(net))}`} />
+    );
+  } else if (kind === "fixed" && lines.fixed.length > 0) {
     body = (
       <Rows heading={t("payroll:detail.fixedLines")} head={[t("payroll:detail.fixedName"), t("payroll:detail.fixedInsured"), t("payroll:detail.amount")]}
         rows={lines.fixed.map((l) => [l.name, l.includeInInsured ? t("common:common.yes") : t("common:common.no"), money(l.amount)])} total={money(lines.fixed.reduce((s, l) => s + l.amount, 0))} />
