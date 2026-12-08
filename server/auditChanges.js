@@ -58,6 +58,7 @@ const ROUTES = [
   ['POST', '/seniority-benefits/rules', 'seniority_rule', 'create'], ['PUT', '/seniority-benefits/rules/:id', 'seniority_rule'], ['DELETE', '/seniority-benefits/rules/:id', 'seniority_rule', 'delete'],
   ['POST', '/holiday-benefits/rules', 'holiday_benefit_rule', 'create'], ['PUT', '/holiday-benefits/rules/:id', 'holiday_benefit_rule'], ['DELETE', '/holiday-benefits/rules/:id', 'holiday_benefit_rule', 'delete'],
   ['POST', '/holiday-benefits/records', 'holiday_benefit_record', 'create'], ['PUT', '/holiday-benefits/records/:id', 'holiday_benefit_record'], ['DELETE', '/holiday-benefits/records/:id', 'holiday_benefit_record', 'delete'],
+  ['PUT', '/payroll/records/leave/:id', 'leave_application'], ['DELETE', '/payroll/records/leave/:id', 'leave_application', 'delete'], ['PUT', '/payroll/records/overtime/:id', 'overtime_application'], ['DELETE', '/payroll/records/overtime/:id', 'overtime_application', 'delete'],
   ['POST', '/payroll/adjustments', 'payroll_adjustment', 'create'], ['PUT', '/payroll/adjustments/:id', 'payroll_adjustment'], ['DELETE', '/payroll/adjustments/:id', 'payroll_adjustment', 'delete'],
   ['POST', '/payroll/allowance-rules', 'allowance_rule', 'create'], ['PUT', '/payroll/allowance-rules/:id', 'allowance_rule'], ['DELETE', '/payroll/allowance-rules/:id', 'allowance_rule', 'delete'],
   ['PUT', '/settings/approval', 'approval_settings'], ['PUT', '/settings/notifications', 'notification_settings'], ['PUT', '/settings/backup', 'backup_settings'],

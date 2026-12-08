@@ -965,3 +965,76 @@ test('外部系統匯入：請假轉正式紀錄、預覽、系統啟用日、�
   await pool.query("DELETE FROM import_logs");
   await pool.query("UPDATE employees SET attendanceAccount = NULL, attendanceSource = 'system', attendanceSourceSince = NULL WHERE employeeId IN (?, ?)", [who.a.eid, who.b.eid]);
 });
+
+test('試算明細直接修改請假與加班：連動特休、補休餘額，日期與鎖定限制', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const [[annual]] = await pool.query("SELECT id FROM leave_types WHERE code = 'AL' LIMIT 1");
+  const [[comp]] = await pool.query("SELECT id FROM leave_types WHERE code = 'COMP' LIMIT 1");
+  const eid = who.a.eid;
+  const list = () => expectStatus(as('hr', 'GET', `/payroll/records?month=${month}&employeeId=${eid}`), 200);
+  const used = async () => Number((await pool.query('SELECT COALESCE(SUM(usedDays), 0) AS n FROM leave_periods WHERE employeeId = ?', [eid]))[0][0].n);
+  const grants = async () => (await pool.query('SELECT hours FROM comp_time_grants WHERE employeeId = ? ORDER BY id', [eid]))[0].map((g) => Number(g.hours));
+
+  await expectStatus(as('mgr', 'GET', `/payroll/records?month=${month}&employeeId=${eid}`), 403);
+  const start = (await list()).period.start;
+  const beforeUsed = await used();
+  const leave = (body) => ({ month, employeeId: eid, leaveTypeId: annual.id, startDate: start, endDate: start, days: 1, ...body });
+
+  // 新增：已核准、來源標示為試算明細，特休已用天數連動
+  await expectStatus(as('mgr', 'POST', '/payroll/records/leave', leave({})), 403);
+  const created = await expectStatus(as('hr', 'POST', '/payroll/records/leave', leave({})), 200);
+  let records = await list();
+  assert.deepEqual(records.leaves.map((l) => [l.id, l.days, l.source]), [[created.id, 1, 'payroll']]);
+  assert.equal(await used(), beforeUsed + 1);
+  assert.ok(records.balance, '回傳餘額供畫面顯示');
+
+  // 修改：先退回再重新扣抵
+  await expectStatus(as('hr', 'PUT', `/payroll/records/leave/${created.id}`, leave({ days: 2 })), 200);
+  assert.equal(await used(), beforeUsed + 2);
+  await expectStatus(as('hr', 'PUT', `/payroll/records/leave/${created.id}`, leave({ startDate: '2000-01-03', endDate: '2000-01-03' })), 400);
+  assert.equal(await used(), beforeUsed + 2, '失敗不改變餘額');
+  await expectStatus(as('hr', 'POST', '/payroll/records/leave', leave({ days: 0 })), 400);
+  await expectStatus(as('hr', 'POST', '/payroll/records/leave', leave({ leaveTypeId: 0 })), 400);
+
+  // 刪除：退回餘額
+  await expectStatus(as('hr', 'DELETE', `/payroll/records/leave/${created.id}`, { month, employeeId: eid }), 200);
+  assert.equal(await used(), beforeUsed);
+  assert.equal((await list()).leaves.length, 0);
+  await expectStatus(as('hr', 'DELETE', `/payroll/records/leave/${created.id}`, { month, employeeId: eid }), 404);
+
+  // 補休額度不足：新增失敗且不留下紀錄
+  const short = await as('hr', 'POST', '/payroll/records/leave', leave({ leaveTypeId: comp.id, days: 4 }));
+  assert.equal(short.s, 400, JSON.stringify(short.d));
+  assert.equal((await list()).leaves.length, 0);
+
+  // 加班換補休：新增開立補休額度，修改時數跟著變，刪除移除額度
+  const ot = (body) => ({ month, employeeId: eid, date: start, startTime: '18:00', endTime: '20:00', compensationType: 'comp', ...body });
+  const baseGrants = await grants();
+  const overtime = await expectStatus(as('hr', 'POST', '/payroll/records/overtime', ot({})), 200);
+  assert.deepEqual((await grants()).slice(baseGrants.length), [2]);
+  assert.equal((await list()).overtime[0].source, 'payroll');
+  await expectStatus(as('hr', 'PUT', `/payroll/records/overtime/${overtime.id}`, ot({ endTime: '21:00' })), 200);
+  assert.deepEqual((await grants()).slice(baseGrants.length), [3]);
+  await expectStatus(as('hr', 'POST', '/payroll/records/overtime', ot({ startTime: '20:00', endTime: '18:00' })), 400);
+
+  // 補休已被請假使用後，不能再改或刪該筆加班
+  const useComp = await expectStatus(as('hr', 'POST', '/payroll/records/leave', leave({ leaveTypeId: comp.id, days: 1 })), 200);
+  const blocked = await as('hr', 'DELETE', `/payroll/records/overtime/${overtime.id}`, { month, employeeId: eid });
+  assert.deepEqual([blocked.s, blocked.d.code], [400, 'COMP_USED']);
+  await expectStatus(as('hr', 'PUT', `/payroll/records/overtime/${overtime.id}`, ot({ endTime: '19:00' })), 400);
+  assert.equal((await list()).overtime.length, 1, '失敗時保留原本的加班');
+  assert.deepEqual((await grants()).slice(baseGrants.length), [3], '失敗時補休額度不變');
+  await expectStatus(as('hr', 'DELETE', `/payroll/records/leave/${useComp.id}`, { month, employeeId: eid }), 200);
+  await expectStatus(as('hr', 'DELETE', `/payroll/records/overtime/${overtime.id}`, { month, employeeId: eid }), 200);
+  assert.equal((await list()).overtime.length, 0);
+
+  // 鎖定的月份不能改
+  await pool.query("INSERT INTO payroll_snapshots (month, status) VALUES (?, 'locked') ON DUPLICATE KEY UPDATE status = 'locked'", [month]);
+  await expectStatus(as('hr', 'POST', '/payroll/records/leave', leave({})), 409);
+  await pool.query('DELETE FROM payroll_snapshots WHERE month = ?', [month]);
+
+  await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
+  await pool.query('DELETE FROM comp_time_grants WHERE employeeId = ?', [eid]);
+  await pool.query('DELETE FROM overtime_applications WHERE employeeId = ?', [eid]);
+  await pool.query('UPDATE leave_periods SET usedDays = 0 WHERE employeeId = ?', [eid]);
+});

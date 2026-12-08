@@ -57,6 +57,7 @@ import { microsoftConfig, verifyIdToken, emailFromClaims, SsoError } from './mic
 import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
+import { RecordError, listRecords, createRecordService } from './payrollRecords.js';
 import { importAllowed, writeImportLog, importLeaves } from './externalImport.js';
 import { AdjustError, listMonthInputs, createAdjustment, updateAdjustment, deleteAdjustment, setLateOverride, setWorkHours, addColumn, removeColumn, copyColumns, setAdjustmentCells } from './payrollAdjust.js';
 import {
@@ -3685,6 +3686,33 @@ api.get('/payroll/rules', requireRole(...SALARY_ROLES), async (req, res) => {
     handlePayrollError(res, error, '獲取計薪規則失敗');
   }
 });
+
+// 試算明細直接修改某人的請假與加班：經原本的核准邏輯，餘額與薪資自動連動
+const recordService = createRecordService(pool, {
+  applyLeave: applyLeaveStatus, applyOvertime: applyOvertimeStatus, calculateWorkingHours, calculateCompHours,
+});
+const recordError = (res, error, fallback) => {
+  if (error instanceof RecordError || error instanceof AccessError) return res.status(error.status).json({ error: error.message, ...(error.code ? { code: error.code } : {}) });
+  console.error(fallback, error);
+  return res.status(500).json({ error: fallback, detail: error.message });
+};
+api.get('/payroll/records', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    const employeeId = String(req.query.employeeId || '');
+    const records = await listRecords(pool, String(req.query.month || ''), employeeId);
+    const [balances] = await pool.execute(`${LEAVE_BALANCE_SELECT} WHERE lb.employeeId = ?`, [employeeId]);
+    res.json({ ...records, balance: balances[0] ?? null });
+  } catch (error) { recordError(res, error, '讀取請假加班紀錄失敗'); }
+});
+const recordRoute = (method, path, handler, fallback) => api[method](path, requireRole(...SALARY_ROLES), async (req, res) => {
+  try { res.json(await handler(req)); } catch (error) { recordError(res, error, fallback); }
+});
+recordRoute('post', '/payroll/records/leave', async (req) => ({ id: await recordService.createLeave(String(req.body.month || ''), String(req.body.employeeId || ''), req.body, req.user.username), message: '請假已新增' }), '新增請假失敗');
+recordRoute('put', '/payroll/records/leave/:id', async (req) => { await recordService.updateLeave(String(req.body.month || ''), String(req.body.employeeId || ''), Number(req.params.id), req.body, req.user.username); return { message: '請假已更新' }; }, '修改請假失敗');
+recordRoute('delete', '/payroll/records/leave/:id', async (req) => { await recordService.deleteLeave(String(req.body.month || ''), String(req.body.employeeId || ''), Number(req.params.id)); return { message: '請假已刪除' }; }, '刪除請假失敗');
+recordRoute('post', '/payroll/records/overtime', async (req) => ({ id: await recordService.createOvertime(String(req.body.month || ''), String(req.body.employeeId || ''), req.body, req.user.username), message: '加班已新增' }), '新增加班失敗');
+recordRoute('put', '/payroll/records/overtime/:id', async (req) => { await recordService.updateOvertime(String(req.body.month || ''), String(req.body.employeeId || ''), Number(req.params.id), req.body, req.user.username); return { message: '加班已更新' }; }, '修改加班失敗');
+recordRoute('delete', '/payroll/records/overtime/:id', async (req) => { await recordService.deleteOvertime(String(req.body.month || ''), String(req.body.employeeId || ''), Number(req.params.id)); return { message: '加班已刪除' }; }, '刪除加班失敗');
 
 // 每月一次性加扣項與遲到時數（可人工覆寫自動計算的結果）
 const adjustError = (res, error, fallback) => {

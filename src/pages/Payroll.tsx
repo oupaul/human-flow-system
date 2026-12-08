@@ -25,6 +25,7 @@ import GenerateSnapshotDialog from "@/components/payroll/GenerateSnapshotDialog"
 import DetailHover from "@/components/payroll/DetailHover";
 import MonthInputsGrid from "@/components/payroll/MonthInputsGrid";
 import InlineInputsPopover from "@/components/payroll/InlineInputsPopover";
+import InlineRecordsDialog from "@/components/payroll/InlineRecordsDialog";
 import { AllowanceDetailLine, FixedDetailLine, LateDetail, AdjustDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 const RATE_KEYS = [
@@ -328,12 +329,14 @@ const Payroll = () => {
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {i.overtimePay === null ? "—" : <DetailHover item={i} kind="overtime" onOpen={() => setDetailItem(i)}>{money(i.overtimePay)}<span className="text-muted-foreground"> ({i.overtimeHours}h)</span></DetailHover>}
+                            {detail.status === "draft" && <InlineRecordsDialog month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {i.allowancePay === null ? "—" : <DetailHover item={i} kind="allowance" onOpen={() => setDetailItem(i)}>{money(i.allowancePay)}<span className="text-muted-foreground"> ({i.allowanceDays}{t("common:table.days")})</span></DetailHover>}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {i.leaveDeduction === null ? "—" : <DetailHover item={i} kind="leave" onOpen={() => setDetailItem(i)}>{i.leaveDeduction > 0 ? "-" : ""}{money(i.leaveDeduction)}<span className="text-muted-foreground"> ({i.leaveDays}{t("common:table.days")})</span></DetailHover>}
+                            {detail.status === "draft" && <InlineRecordsDialog month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {i.lateDeduction === null ? "—" : <DetailHover item={i} kind="late" onOpen={() => setDetailItem(i)}>-{money(i.lateDeduction)}<span className="text-muted-foreground"> ({i.lateHours}h)</span></DetailHover>}

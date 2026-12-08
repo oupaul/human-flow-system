@@ -339,5 +339,30 @@
     "noItems": "No adjustments yet.",
     "hint": "The month's estimate is recalculated after saving.",
     "saveRecalc": "Save & recalculate"
+  },
+  "records": {
+    "edit": "Edit this person's leave and overtime",
+    "title": "{{month}} leave and overtime",
+    "hint": "Leave and overtime added, changed or removed here follow the normal approval logic: annual and comp-time balances update automatically, and the estimate recalculates when you close this window.",
+    "period": "Pay period {{start}} – {{end}}",
+    "annualLeft": "Annual leave left {{days}} d",
+    "compLeft": "Comp time left {{hours}} h",
+    "leaveTitle": "Leave",
+    "overtimeTitle": "Overtime",
+    "hours": "h",
+    "pickType": "Leave type",
+    "start": "Start",
+    "end": "End (multi-day only)",
+    "daysOrHours": "Days (hours for comp)",
+    "time": "Time",
+    "compType": "Compensation",
+    "pay": "Overtime pay",
+    "comp": "Comp time {{hours}} h",
+    "compOption": "Comp time",
+    "source": {
+      "import": "Imported",
+      "payroll": "Added in estimate"
+    },
+    "footer": "Dates must be inside the pay period; locked months cannot be edited. Overtime converted to comp time cannot be changed or deleted once that comp time has been used."
   }
 }
