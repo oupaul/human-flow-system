@@ -594,3 +594,52 @@ test('固定津貼項目：存在薪資紀錄、算進應發、建議投保金�
   await pool.query('DELETE FROM employee_compensation WHERE employeeId = ?', [eid]);
   await pool.query('DELETE FROM insurance_brackets WHERE effectiveDate = ?', ['2020-01-01']);
 });
+
+test('薪資權限：員工與主管看不到任何人的薪資，薪資路由一律 403', async () => {
+  const SALARY = 83457;
+  await pool.query('UPDATE employees SET monthlySalary = ? WHERE employeeId IN (?, ?)', [SALARY, who.a.eid, who.b.eid]);
+  await pool.query('INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage, fixedItems) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [who.b.eid, '2024-01-01', SALARY, 83457, 83457, 83457, JSON.stringify([{ name: '筆電補助', amount: 1500, includeInInsured: true }])]);
+
+  // 對照組：HR 與管理員確實讀得到，確認下面的「沒看到」不是因為測試資料不存在
+  for (const k of ['hr', 'admin']) {
+    assert.match(JSON.stringify(await expectStatus(as(k, 'GET', '/employees'), 200)), new RegExp(`"monthlySalary":"?${SALARY}`), `${k} 看得到月薪`);
+  }
+  const comp = await expectStatus(as('hr', 'GET', `/employees/${who.b.eid}/compensation`), 200);
+  assert.equal(comp[0].fixedItems[0].name, '筆電補助');
+
+  const readable = ['/employees', `/employees/${who.a.eid}`, '/leave-periods', '/leave-periods/pending-settlement', '/comp-time-grants',
+    '/comp-time-grants/pending-settlement', '/auth/me', '/leave-applications', '/overtime-applications'];
+  for (const k of ['a', 'b', 'mgr', 'mgrB']) {
+    for (const path of readable) {
+      const r = await as(k, 'GET', path);
+      assert.ok([200, 403, 404].includes(r.s), `${k} ${path} → ${r.s}`);
+      const text = JSON.stringify(r.d);
+      assert.ok(!text.includes('monthlySalary') && !text.includes(String(SALARY)) && !text.includes('cashOutAmount'), `${k} 讀 ${path} 不應含薪資`);
+    }
+  }
+  // 管理員改用「我的入口」（X-Self-View）時，等同一般員工
+  const selfView = await as('admin', 'GET', '/employees', null, { 'X-Self-View': '1' });
+  assert.equal(selfView.s, 403);
+
+  // 薪資、投保與人事成本的路由：員工與主管一律 403（包含看自己）
+  const salaryRoutes = [
+    ['GET', `/employees/${who.a.eid}/compensation`], ['GET', `/employees/${who.b.eid}/compensation`],
+    ['POST', `/employees/${who.a.eid}/compensation`, { effectiveDate: '2024-01-01', monthlySalary: 1 }],
+    ['PUT', '/compensation/1', { effectiveDate: '2024-01-01', monthlySalary: 1 }], ['DELETE', '/compensation/1'],
+    ['POST', '/compensation/suggest', { monthlySalary: 40000 }],
+    ['GET', '/payroll/rules'], ['GET', '/payroll/rates'], ['GET', '/payroll/snapshots'], ['GET', '/payroll/snapshots/2026-01'],
+    ['POST', '/payroll/snapshots', { month: '2026-01' }], ['GET', '/payroll/employees?month=2026-01'],
+    ['POST', '/payroll/allowance-rules', { name: 'x', weekdays: [6], amount: 1 }], ['GET', '/payroll/snapshots/2026-01/export'],
+  ];
+  for (const k of ['a', 'b', 'mgr', 'mgrB']) {
+    for (const [method, path, body] of salaryRoutes) {
+      const r = await as(k, method, path, body);
+      assert.ok(r.s === 403 || r.s === 404, `${k} ${method} ${path} → ${r.s}`);
+      assert.ok(!JSON.stringify(r.d).includes(String(SALARY)), `${k} ${method} ${path} 不應含薪資`);
+    }
+  }
+
+  await pool.query('DELETE FROM employee_compensation WHERE employeeId = ?', [who.b.eid]);
+  await pool.query('UPDATE employees SET monthlySalary = NULL WHERE employeeId IN (?, ?)', [who.a.eid, who.b.eid]);
+});
