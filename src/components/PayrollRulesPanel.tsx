@@ -21,7 +21,7 @@ import { AllowanceRule, LeaveDeduction, OvertimeRule, PayrollSettings } from "@/
 const errorDescription = (error: unknown) => (error instanceof Error ? error.message : undefined);
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
-const emptyAllowance = { name: "", weekdays: [6, 7] as number[], includeNationalHolidays: true, amount: "", requireAttendance: true, active: true, notes: "" };
+const emptyAllowance = { name: "", weekdays: [6, 7] as number[], includeNationalHolidays: true, amount: "", requireAttendance: true, active: true, notes: "", appliesTo: "all" as AllowanceRule["appliesTo"] };
 
 const PayrollRulesPanel = () => {
   const { t } = useTranslation(["payroll", "common"]);
@@ -85,7 +85,7 @@ const PayrollRulesPanel = () => {
     setEditingAllowance(rule);
     setAllowanceForm(rule ? {
       name: rule.name, weekdays: rule.weekdays, includeNationalHolidays: rule.includeNationalHolidays,
-      amount: String(rule.amount), requireAttendance: rule.requireAttendance, active: rule.active, notes: rule.notes ?? "",
+      amount: String(rule.amount), requireAttendance: rule.requireAttendance, active: rule.active, notes: rule.notes ?? "", appliesTo: rule.appliesTo ?? "rotating",
     } : emptyAllowance);
     setAllowanceOpen(true);
   };
@@ -95,7 +95,7 @@ const PayrollRulesPanel = () => {
     const data = {
       name: allowanceForm.name.trim(), weekdays: allowanceForm.weekdays, includeNationalHolidays: allowanceForm.includeNationalHolidays,
       amount: Number(allowanceForm.amount), requireAttendance: allowanceForm.requireAttendance, active: allowanceForm.active,
-      notes: allowanceForm.notes.trim() || null,
+      notes: allowanceForm.notes.trim() || null, appliesTo: allowanceForm.appliesTo,
     };
     run(() => (editingAllowance ? payrollApi.updateAllowanceRule(editingAllowance.id, data) : payrollApi.createAllowanceRule(data)),
       t("common:common.saveFailed"), () => setAllowanceOpen(false));
@@ -257,6 +257,7 @@ const PayrollRulesPanel = () => {
                 <TableRow>
                   <TableHead>{t("payroll:rules.allowanceName")}</TableHead>
                   <TableHead>{t("payroll:rules.allowanceDays")}</TableHead>
+                  <TableHead>{t("payroll:rules.appliesTo")}</TableHead>
                   <TableHead>{t("payroll:rules.amountPerDay")}</TableHead>
                   <TableHead>{t("payroll:rules.requireAttendance")}</TableHead>
                   <TableHead>{t("payroll:rules.active")}</TableHead>
@@ -265,11 +266,12 @@ const PayrollRulesPanel = () => {
               </TableHeader>
               <TableBody>
                 {allowances.length === 0 ? (
-                  <TableRow><TableCell colSpan={6} className="py-6 text-center text-muted-foreground">{t("payroll:rules.noAllowance")}</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={7} className="py-6 text-center text-muted-foreground">{t("payroll:rules.noAllowance")}</TableCell></TableRow>
                 ) : allowances.map((r) => (
                   <TableRow key={r.id}>
                     <TableCell className="font-medium">{r.name}</TableCell>
                     <TableCell>{weekdayLabel(r)}</TableCell>
+                    <TableCell>{t(`payroll:rules.appliesToOptions.${r.appliesTo ?? "rotating"}`)}</TableCell>
                     <TableCell>{r.amount.toLocaleString()}</TableCell>
                     <TableCell>{r.requireAttendance ? t("common:common.yes") : t("common:common.no")}</TableCell>
                     <TableCell>{r.active ? t("common:common.yes") : t("common:common.no")}</TableCell>
@@ -292,6 +294,16 @@ const PayrollRulesPanel = () => {
             <div className="space-y-1">
               <Label>{t("payroll:rules.allowanceName")}</Label>
               <Input required value={allowanceForm.name} onChange={(e) => setAllowanceForm({ ...allowanceForm, name: e.target.value })} placeholder={t("payroll:rules.allowanceNamePlaceholder")} />
+            </div>
+            <div className="space-y-1">
+              <Label>{t("payroll:rules.appliesTo")}</Label>
+              <Select value={allowanceForm.appliesTo} onValueChange={(v) => setAllowanceForm({ ...allowanceForm, appliesTo: v as AllowanceRule["appliesTo"] })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {(["all", "rotating", "fixed"] as const).map((k) => <SelectItem key={k} value={k}>{t(`payroll:rules.appliesToOptions.${k}`)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">{t("payroll:rules.appliesToHint")}</p>
             </div>
             <div className="space-y-2">
               <Label>{t("payroll:rules.allowanceDays")}</Label>

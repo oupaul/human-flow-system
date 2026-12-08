@@ -150,7 +150,14 @@
     "requireAttendanceHint": "When on, days on leave or with a missed punch are not paid; when off, any scheduled work day (not on leave) is paid.",
     "active": "Active",
     "nationalHoliday": "National holidays",
-    "deleteAllowanceHint": "Allowance rule \"{{name}}\" will be deleted and no longer counted in future payroll. Locked snapshots are unaffected."
+    "deleteAllowanceHint": "Allowance rule \"{{name}}\" will be deleted and no longer counted in future payroll. Locked snapshots are unaffected.",
+    "appliesTo": "Applies to",
+    "appliesToHint": "A fixed-schedule employee (e.g. on duty) who is scheduled on a weekend or holiday only gets this allowance if you choose All or Fixed. Overtime for fixed-schedule staff is still filed separately. Only scheduled days count.",
+    "appliesToOptions": {
+      "all": "All employees (if scheduled)",
+      "rotating": "Shift-based only",
+      "fixed": "Fixed schedule only"
+    }
   },
   "weekdays": {
     "1": "Mon",

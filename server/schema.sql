@@ -785,3 +785,6 @@ CREATE TABLE IF NOT EXISTS approval_steps (
 
 -- 試算可選擇人員：記錄當時符合條件的人數
 ALTER TABLE payroll_snapshots ADD COLUMN IF NOT EXISTS eligibleCount INT NULL;
+
+-- 津貼規則的適用對象（既有規則維持只給排班制）
+ALTER TABLE shift_allowance_rules ADD COLUMN IF NOT EXISTS appliesTo VARCHAR(10) NOT NULL DEFAULT 'rotating';

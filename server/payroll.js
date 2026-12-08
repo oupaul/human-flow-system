@@ -8,7 +8,7 @@ import { taipeiNow } from './punch.js';
 import { RATE_KEYS, BRACKET_TYPES, calculateItem } from './insuranceCalc.js';
 import {
   getSettings, payPeriodFor, classifyOvertimeDay, classifyScheduledDay, calculateOvertimePay, calculateLeaveDeduction,
-  calculateAllowance, listAllowanceRules,
+  calculateAllowance, listAllowanceRules, ruleAppliesTo,
 } from './payrollVariable.js';
 import { getScheduleMap, OFF_LABELS } from './schedule.js';
 
@@ -189,10 +189,14 @@ async function loadVariableInputs(pool, period, employeeList, settings) {
   // 沒有班表的日子退回外部匯入的考勤。合併後再疊上已核准的請假、公出。
   // 區間內完全沒有班表也沒有任何考勤的排班制員工，代表資料還沒建立，直接報錯指出是誰
   const attendanceByEmployee = new Map();
-  let allowanceRules = [];
+  const allowanceRules = (await listAllowanceRules(pool)).filter((r) => r.active);
   const holidayNames = {};
-  if (rotatingIds.size > 0) {
-    const ids = [...rotatingIds];
+  // 要整理每日班表與出勤的員工：排班制，以及（有規則適用固定制時）固定制員工。
+  // 固定制只看班表（排了班才算），不用匯入的考勤補洞，免得一般平日出勤被當成排班
+  const fixedCovered = allowanceRules.some((r) => r.appliesTo !== 'rotating');
+  const dailyIds = [...employeeIds].filter((id) => rotatingIds.has(id) || fixedCovered);
+  if (dailyIds.length > 0) {
+    const ids = dailyIds;
     const [attendance] = await pool.query(
       `SELECT employeeId, date, shiftStart, status, note FROM attendance_records
        WHERE employeeId IN (?) AND date BETWEEN ? AND ? ORDER BY date`,
@@ -216,6 +220,7 @@ async function loadVariableInputs(pool, period, employeeList, settings) {
     for (const key of [...dates].sort()) {
       const [employeeId, date] = key.split('|');
       const sched = schedules.get(employeeId)?.get(date);
+      if (!sched && !rotatingIds.has(employeeId)) continue; // 固定制沒有班表的日子不處理
       const att = attByKey.get(key);
       let row;
       if (sched?.kind === 'off') {
@@ -235,7 +240,6 @@ async function loadVariableInputs(pool, period, employeeList, settings) {
     if (noData.length > 0) {
       throw new PayrollError(400, `排班制員工在計薪區間 ${period.start} ~ ${period.end} 內沒有任何班表或考勤資料，請先建立班表或匯入該期間的考勤：${noData.map((e) => `${e.name}（${e.employeeId}）`).join('、')}`);
     }
-    allowanceRules = (await listAllowanceRules(pool)).filter((r) => r.active);
     const [holidays] = await pool.execute(
       `SELECT date, name FROM holidays WHERE isHoliday = TRUE AND name IS NOT NULL AND name <> '' AND date BETWEEN ? AND ?`,
       [period.start, period.end]
@@ -367,14 +371,15 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
     item.allowanceDays = null; item.allowancePay = null;
     const detailParts = {};
 
-    if (rotating) {
-      // 排班制：假日津貼依個人排班（排定在指定日別上班且有出勤）計算，不需要薪資紀錄
-      const al = calculateAllowance(variable.attendanceByEmployee.get(e.employeeId) ?? [], variable.allowanceRules, variable.holidayNames);
-      if (variable.allowanceRules.length > 0) {
-        item.allowanceDays = al.days; item.allowancePay = al.pay;
-        item.warnings.push(...al.warnings);
-        detailParts.allowance = al.lines;
-      }
+    // 津貼依個人排班（排定在指定日別上班，規則要求時還要有出勤）計算，不需要薪資紀錄。
+    // 每條規則可選適用排班制、固定制或全部（固定制的值班人員就是這樣算津貼）
+    const allowanceRows = variable.attendanceByEmployee.get(e.employeeId) ?? [];
+    const myRules = variable.allowanceRules.filter((r) => ruleAppliesTo(r, rotating));
+    if (myRules.length > 0 && (rotating || allowanceRows.length > 0)) {
+      const al = calculateAllowance(allowanceRows, myRules, variable.holidayNames);
+      item.allowanceDays = al.days; item.allowancePay = al.pay;
+      item.warnings.push(...al.warnings);
+      detailParts.allowance = al.lines;
     }
     if (comp && (ot.length > 0 || lv.length > 0)) {
       const daily = comp.monthlySalary / settings.daysPerMonth;

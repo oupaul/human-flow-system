@@ -113,6 +113,9 @@ export function isoWeekday(dateStr) {
 
 // 排班制假日津貼：排定上班的日子落在規則指定的星期（或行事曆上有節日名稱的日子）就額外給固定金額。
 //   請假日、排定休息日不給；規則要求實際出勤時，缺卡或排班了卻沒有打卡紀錄（scheduled）也不給並提示。同一天符合多條規則則各自計算
+// 這條津貼規則是否適用於這位員工（排班制或固定制）
+export const ruleAppliesTo = (rule, rotating) => rule.appliesTo === 'all' || (rule.appliesTo === 'rotating') === rotating;
+
 export function calculateAllowance(attendanceRows, rules, holidayNames) {
   const lines = [];
   const warnings = [];
@@ -299,7 +302,9 @@ function parseAllowanceRule(body) {
   if (weekdays.some((w) => !Number.isInteger(w) || w < 1 || w > 7)) throw new Error('適用星期必須是 1（週一）到 7（週日）');
   if (weekdays.length === 0 && !body.includeNationalHolidays) throw new Error('請至少選擇一個適用的星期，或勾選國定假日');
   if (!Number.isInteger(amount) || amount <= 0) throw new Error('每天金額必須是大於 0 的整數');
-  return [name, weekdays.sort((a, b) => a - b).join(','), !!body.includeNationalHolidays, amount, body.requireAttendance !== false, body.active !== false, body.notes || null];
+  // 適用對象：排班制、固定制或全部；沒帶時維持舊行為（只給排班制）
+  const appliesTo = ['rotating', 'fixed', 'all'].includes(body.appliesTo) ? body.appliesTo : 'rotating';
+  return [name, weekdays.sort((a, b) => a - b).join(','), !!body.includeNationalHolidays, amount, body.requireAttendance !== false, body.active !== false, body.notes || null, appliesTo];
 }
 
 const toRule = (r) => ({ ...r, weekdays: r.weekdays ? r.weekdays.split(',').map(Number) : [], includeNationalHolidays: !!r.includeNationalHolidays, requireAttendance: !!r.requireAttendance, active: !!r.active, amount: Number(r.amount) });
@@ -312,14 +317,14 @@ export async function listAllowanceRules(pool) {
 export async function createAllowanceRule(pool, body) {
   const values = parseAllowanceRule(body);
   const [result] = await pool.execute(
-    `INSERT INTO shift_allowance_rules (name, weekdays, includeNationalHolidays, amount, requireAttendance, active, notes) VALUES (?, ?, ?, ?, ?, ?, ?)`, values);
+    `INSERT INTO shift_allowance_rules (name, weekdays, includeNationalHolidays, amount, requireAttendance, active, notes, appliesTo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, values);
   return result.insertId;
 }
 
 export async function updateAllowanceRule(pool, id, body) {
   const values = parseAllowanceRule(body);
   const [result] = await pool.execute(
-    `UPDATE shift_allowance_rules SET name = ?, weekdays = ?, includeNationalHolidays = ?, amount = ?, requireAttendance = ?, active = ?, notes = ? WHERE id = ?`, [...values, id]);
+    `UPDATE shift_allowance_rules SET name = ?, weekdays = ?, includeNationalHolidays = ?, amount = ?, requireAttendance = ?, active = ?, notes = ?, appliesTo = ? WHERE id = ?`, [...values, id]);
   return result.affectedRows;
 }
 

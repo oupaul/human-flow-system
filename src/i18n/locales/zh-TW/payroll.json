@@ -150,7 +150,14 @@
     "requireAttendanceHint": "開啟時，請假與缺卡的日子不給；關閉時，只要排定上班（非請假）就給。",
     "active": "啟用",
     "nationalHoliday": "國定假日",
-    "deleteAllowanceHint": "將刪除津貼規則「{{name}}」，之後產生的薪資不再計入。已鎖定的快照不受影響。"
+    "deleteAllowanceHint": "將刪除津貼規則「{{name}}」，之後產生的薪資不再計入。已鎖定的快照不受影響。",
+    "appliesTo": "適用對象",
+    "appliesToHint": "固定制員工（例如值班人員）排了週末或假日的班，要選「全部員工」或「只有固定制」才會算津貼；固定制假日上班另外要走加班申請。只看班表有排班的日子。",
+    "appliesToOptions": {
+      "all": "全部員工（有排班就算）",
+      "rotating": "只有排班制",
+      "fixed": "只有固定制"
+    }
   },
   "weekdays": {
     "1": "週一",

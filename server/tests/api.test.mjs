@@ -517,3 +517,39 @@ test('每月試算：可選擇要試算的人員', async () => {
   await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/unlock`), 200);
   await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
 });
+
+test('津貼：規則可選適用對象，固定制值班也能算', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const [y, m] = month.split('-').map(Number);
+  const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  const start = addDays(new Date(Date.UTC(y, m - 2, 25)).toISOString().slice(0, 10), 1); // 計薪區間起日：上月 26 日
+  let saturday = start;
+  while (new Date(`${saturday}T00:00:00Z`).getUTCDay() !== 6) saturday = addDays(saturday, 1);
+  const sunday = addDays(saturday, 1);
+  const [shiftRow] = await pool.query("INSERT INTO shift_types (name, shortName, startTime, endTime, breakMinutes) VALUES ('值班測試','Z','09:00','18:00',60)");
+  const shiftId = shiftRow.insertId;
+  const cell = (k, date) => pool.query("INSERT INTO work_schedules (employeeId, date, kind, shiftTypeId) VALUES (?, ?, 'shift', ?)", [who[k].eid, date, shiftId]);
+  await cell('a', saturday); await cell('a', sunday); await cell('b', saturday);
+  await pool.query("UPDATE employees SET scheduleMode = 'rotating' WHERE employeeId = ?", [who.b.eid]);
+
+  const rule = (name, amount, appliesTo) => expectStatus(as('hr', 'POST', '/payroll/allowance-rules', { name, weekdays: [6, 7], includeNationalHolidays: false, amount, requireAttendance: false, active: true, appliesTo }), 201);
+  const ids = [(await rule('排班制津貼', 1000, 'rotating')).id, (await rule('固定制津貼', 500, 'fixed')).id, (await rule('全部津貼', 100, 'all')).id];
+  const listed = (await expectStatus(as('hr', 'GET', '/payroll/rules'), 200)).allowanceRules;
+  assert.deepEqual(listed.filter((r) => ids.includes(r.id)).map((r) => r.appliesTo), ['rotating', 'fixed', 'all']);
+  const legacy = await expectStatus(as('hr', 'POST', '/payroll/allowance-rules', { name: '舊格式', weekdays: [6], amount: 1 }), 201);
+  assert.equal((await expectStatus(as('hr', 'GET', '/payroll/rules'), 200)).allowanceRules.find((r) => r.id === legacy.id).appliesTo, 'rotating', '沒帶適用對象維持舊行為');
+  await expectStatus(as('hr', 'DELETE', `/payroll/allowance-rules/${legacy.id}`), 200);
+
+  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [who.a.eid, who.b.eid, who.mgr.eid] }), 201);
+  const items = Object.fromEntries((await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200)).items.map((i) => [i.employeeId, i]));
+  assert.deepEqual([items[who.a.eid].allowanceDays, Number(items[who.a.eid].allowancePay)], [2, 1200], '固定制：固定制津貼＋全部津貼，各 2 天');
+  assert.deepEqual([items[who.b.eid].allowanceDays, Number(items[who.b.eid].allowancePay)], [1, 1100], '排班制：排班制津貼＋全部津貼，1 天');
+  assert.equal(items[who.mgr.eid].allowancePay, null, '沒有排班的固定制員工不顯示津貼');
+  const detail = JSON.parse(items[who.a.eid].variableDetail).allowance;
+  assert.deepEqual(detail.map((l) => [l.date, l.rule, l.amount]).sort(), [[saturday, '全部津貼', 100], [saturday, '固定制津貼', 500], [sunday, '全部津貼', 100], [sunday, '固定制津貼', 500]].sort());
+
+  for (const id of ids) await expectStatus(as('hr', 'DELETE', `/payroll/allowance-rules/${id}`), 200);
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+  await pool.query("UPDATE employees SET scheduleMode = NULL WHERE employeeId = ?", [who.b.eid]);
+  await pool.query('DELETE FROM work_schedules WHERE shiftTypeId = ?', [shiftId]);
+});

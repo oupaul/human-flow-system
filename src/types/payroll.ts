@@ -73,6 +73,7 @@ export interface AllowanceRule {
   requireAttendance: boolean;
   active: boolean;
   notes: string | null;
+  appliesTo: "rotating" | "fixed" | "all";
 }
 export type AllowanceRuleFormData = Omit<AllowanceRule, "id">;
 export interface AllowanceDetailLine { date: string; rule: string; amount: number }
