@@ -434,3 +434,27 @@ test('投保級距官方資料：權限、預覽格式、指紋不符不寫入',
     assert.equal(again.status, 'imported');
   }
 });
+
+test('保險費率官方資料：權限、預覽格式、指紋不符不寫入', async () => {
+  await expectStatus(as('mgr', 'POST', '/payroll/rates/official-preview'), 403);
+  await expectStatus(as('a', 'POST', '/payroll/rates/official-import', { selections: [] }), 403);
+  const count = async () => Number((await pool.query('SELECT COUNT(*) n FROM insurance_rates'))[0][0].n);
+  const before = await count();
+  const preview = await expectStatus(as('hr', 'POST', '/payroll/rates/official-preview'), 200);
+  assert.deepEqual(preview.groups.map((g) => g.group), ['labor', 'health']);
+  assert.deepEqual(preview.manual.map((m) => m.key), ['pensionEmployerRate', 'laborEmployerOnlyRate']);
+  for (const g of preview.groups) {
+    assert.ok(g.ok ? g.items.length >= 3 && g.hash && g.items.every((i) => ['direct', 'derived'].includes(i.basis) && Number.isFinite(i.value)) : typeof g.error === 'string', JSON.stringify(g));
+  }
+  await expectStatus(as('hr', 'POST', '/payroll/rates/official-import', { selections: [] }), 400);
+  assert.notEqual((await as('hr', 'POST', '/payroll/rates/official-import', { selections: [{ group: 'labor', hash: 'wrong', keys: ['laborRate'] }] })).s, 200);
+  assert.equal(await count(), before, '指紋不符不寫入');
+  const labor = preview.groups.find((g) => g.group === 'labor' && g.ok);
+  if (labor) {
+    await expectStatus(as('hr', 'POST', '/payroll/rates/official-import', { selections: [{ group: 'labor', hash: labor.hash, keys: ['laborRate'] }] }), 200);
+    assert.equal(await count(), before + 1, '只匯入勾選的項目');
+    const again = (await expectStatus(as('hr', 'POST', '/payroll/rates/official-preview'), 200)).groups.find((g) => g.group === 'labor');
+    assert.equal(again.items.find((i) => i.key === 'laborRate').status, 'imported');
+    assert.equal(again.items.find((i) => i.key === 'laborEmployeeShare').status, 'new');
+  }
+});

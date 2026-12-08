@@ -20,6 +20,7 @@ import { currentMonthStr } from "@/lib/taipeiDate";
 import PayrollRulesPanel from "@/components/PayrollRulesPanel";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import OfficialBracketsDialog from "@/components/OfficialBracketsDialog";
+import OfficialRatesDialog from "@/components/OfficialRatesDialog";
 import { AllowanceDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 const RATE_KEYS = [
@@ -58,6 +59,7 @@ const Payroll = () => {
   const [ratesCsv, setRatesCsv] = useState("");
   const [bracketsCsv, setBracketsCsv] = useState("");
   const [officialOpen, setOfficialOpen] = useState(false);
+  const [officialRatesOpen, setOfficialRatesOpen] = useState(false);
 
   const loadSnapshots = useCallback(async () => {
     try {
@@ -328,6 +330,7 @@ const Payroll = () => {
 
         <TabsContent value="rates" className="space-y-6">
           <OfficialBracketsDialog open={officialOpen} onOpenChange={setOfficialOpen} onImported={loadRates} />
+          <OfficialRatesDialog open={officialRatesOpen} onOpenChange={setOfficialRatesOpen} onImported={loadRates} />
           <div className="grid gap-6 md:grid-cols-2">
             <Card>
               <CardHeader>
@@ -336,9 +339,10 @@ const Payroll = () => {
               </CardHeader>
               <CardContent className="space-y-3">
                 <Textarea rows={8} value={ratesCsv} onChange={(e) => setRatesCsv(e.target.value)} placeholder="effectiveDate,key,value,note&#10;2026-01-01,laborRate,..." />
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button onClick={() => importCsv("rates")} disabled={busy || !ratesCsv.trim()}><Upload className="mr-2 h-4 w-4" />{t("payroll:rates.import")}</Button>
                   <Button variant="outline" onClick={rateTemplate}><Download className="mr-2 h-4 w-4" />{t("payroll:rates.template")}</Button>
+                  <Button variant="outline" className="ml-auto" onClick={() => setOfficialRatesOpen(true)}><CloudDownload className="mr-2 h-4 w-4" />{t("payroll:official.button")}</Button>
                 </div>
               </CardContent>
             </Card>

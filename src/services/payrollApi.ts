@@ -1,5 +1,5 @@
 import { apiFetch, apiFetchBlob } from "@/lib/apiClient";
-import { AllowanceRuleFormData, BracketSet, OfficialBracketPreview, OfficialBracketType, InsuranceRate, PayrollRules, PayrollSettings, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
+import { AllowanceRuleFormData, BracketSet, OfficialBracketPreview, OfficialBracketType, OfficialRateGroup, OfficialRatesPreview, InsuranceRate, PayrollRules, PayrollSettings, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 export const payrollApi = {
   getRates(): Promise<{ rates: InsuranceRate[]; brackets: BracketSet[] }> {
@@ -16,6 +16,12 @@ export const payrollApi = {
   },
   importOfficialBrackets(selections: { type: OfficialBracketType; hash: string }[]): Promise<{ message: string; imported: number; sets: number }> {
     return apiFetch("/payroll/brackets/official-import", { method: "POST", body: JSON.stringify({ selections }) });
+  },
+  previewOfficialRates(): Promise<OfficialRatesPreview> {
+    return apiFetch("/payroll/rates/official-preview", { method: "POST" });
+  },
+  importOfficialRates(selections: { group: OfficialRateGroup; hash: string; keys: string[] }[]): Promise<{ message: string; imported: number }> {
+    return apiFetch("/payroll/rates/official-import", { method: "POST", body: JSON.stringify({ selections }) });
   },
   getRules(): Promise<PayrollRules> {
     return apiFetch("/payroll/rules");

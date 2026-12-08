@@ -40,6 +40,7 @@ import { detectPunchExceptions, listPunchExceptions } from './punchExceptions.js
 import { getCompliance } from './compliance.js';
 import { getPunchStats } from './punchStats.js';
 import { getAccountState, registerAccountRoutes } from './accounts.js';
+import { previewRates, importRates, checkOfficialRates } from './rateSync.js';
 import { previewOfficial, importOfficial, ensureSyncStateTable, checkOfficialBrackets } from './bracketSync.js';
 import { ensureBackupSchema, registerBackupRoutes } from './backupSettings.js';
 import { randomPassword } from './passwords.js';
@@ -3777,6 +3778,23 @@ api.post('/payroll/brackets/official-import', requireRole(...SALARY_ROLES), asyn
   }
 });
 
+// 費率：同樣先預覽、確認後才匯入（開放資料沒有的項目維持手動輸入）
+api.post('/payroll/rates/official-preview', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    res.json(await previewRates(pool));
+  } catch (error) {
+    handlePayrollError(res, error, '取得官方資料失敗');
+  }
+});
+
+api.post('/payroll/rates/official-import', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    res.json({ message: '官方資料匯入成功', ...(await importRates(pool, req.body.selections)) });
+  } catch (error) {
+    handlePayrollError(res, error, '匯入官方資料失敗');
+  }
+});
+
 api.get('/payroll/snapshots', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
     res.json(await listSnapshots(pool));
@@ -3907,8 +3925,9 @@ app.listen(PORT, () => {
   console.log('⚠️  請確保 MariaDB 資料庫已運行並且 .env 連接設定正確');
 
   // 投保級距有新版本時通知 HR（每天一次；不會自動匯入）
-  setTimeout(() => checkOfficialBrackets(pool), 60 * 1000);
-  setInterval(() => checkOfficialBrackets(pool), 24 * 60 * 60 * 1000);
+  const checkOfficial = () => checkOfficialBrackets(pool).then(() => checkOfficialRates(pool));
+  setTimeout(checkOfficial, 60 * 1000);
+  setInterval(checkOfficial, 24 * 60 * 60 * 1000);
 
   // 逾期未簽核提醒：每 30 分鐘檢查一次，每天上午 9 點後最多寄一次
   runOverdueReminders(pool);

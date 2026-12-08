@@ -187,5 +187,22 @@
       "differs": "Differs",
       "older": "Older version"
     }
+  },
+  "officialRates": {
+    "title": "Update insurance rates from official open data",
+    "description": "There is no standalone rate table, so this uses the premium burden tables. Values that appear in the data are taken as they are; the rest (burden ratios, health rate, average dependants) are derived from every amount in the table and only offered if all rows match exactly. Nothing is written until you tick items and press Import.",
+    "effective": "Effective {{date}}",
+    "basis": {
+      "direct": "Taken directly",
+      "derived": "Derived (verified)"
+    },
+    "previous": "Current {{value}} (since {{date}})",
+    "noPrevious": "Not set yet",
+    "manualTitle": "Not in the open data; enter these manually",
+    "manualHint": "Employer pension contribution rate (legally at least 6%) and the employer-only labor insurance rate (occupational accident insurance by industry, wage arrears fund, etc.) depend on your company.",
+    "currentValue": "Current {{value}} (since {{date}})",
+    "notSet": "Not set",
+    "note": "Derived values were verified against every amount in the official table, but please still cross-check with the Bureau of Labor Insurance and NHIA announcements.",
+    "done": "Imported {{count}} rates"
   }
 }

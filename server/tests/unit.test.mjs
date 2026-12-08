@@ -144,3 +144,62 @@ test('官方級距：金額檢查', () => {
   assert.throws(() => validate('labor', [...levels(10), 1.5]), /正整數/);
   assert.throws(() => validate('health', levels(40, 200)), /金額範圍/);
 });
+
+// ---- 官方保險費率的解析與反推 -------------------------------------------------------------
+import { roundHalfUp, parseLaborShare, parseHealthShare, fitLaborShare, fitHealthRate, fitAverageDependents, effectiveFromNotice } from '../rateSync.js';
+
+const laborCsv = (rate = 11.5, worker = 0.2, employer = 0.7) => {
+  const lines = ['序號,勞保普通費率,就保費率,投保薪資,勞工應負擔保費金額,單位應負擔保費金額'];
+  [11100, 12540, 13500, 15840, 16500, 17280, 29500, 45800].forEach((salary, i) => {
+    const part = (s) => roundHalfUp(salary * rate / 100 * s) + roundHalfUp(salary * 0.01 * s);
+    lines.push(`${i + 1},${rate}%,1%,${salary},${part(worker)},${part(employer)}`);
+  });
+  return lines.join('\n');
+};
+const healthCsv = (rate = 5.17, avg = 0.56) => {
+  const lines = ['投保金額等級,月投保金額,本人負擔金額（負擔比率30%）,本人+1眷口負擔金額,本人+2眷口負擔金額,本人+3眷口負擔金額,投保單位負擔金額（負擔比率60%）,政府補助金額（補助比率10%）'];
+  for (let i = 0; i < 25; i++) {
+    const salary = 29500 + i * 1700;
+    const self = roundHalfUp(salary * rate / 100 * 0.3);
+    lines.push(`${i + 1},${salary},${self},${self * 2},${self * 3},${self * 4},${roundHalfUp(salary * rate / 100 * 0.6 * (1 + avg))},${roundHalfUp(salary * rate / 100 * 0.1)}`);
+  }
+  return lines.join('\n');
+};
+
+test('官方費率：十進位四捨五入不受浮點誤差影響', () => {
+  assert.equal(roundHalfUp(678.4999999999), 679);
+  assert.equal(roundHalfUp(0.285 * 100 / 100), 0);
+  assert.equal(roundHalfUp(457.545), 458);
+});
+
+test('官方費率：日期取自說明文字', () => {
+  assert.equal(effectiveFromNotice('勞工保險…保險費分擔金額表(自115年1月1日起適用)'), '2026-01-01');
+  assert.equal(effectiveFromNotice('沒有日期'), null);
+});
+
+test('官方費率：勞保直接取費率、反推負擔比例', () => {
+  const { items } = parseLaborShare(laborCsv(), '2026-01-01');
+  assert.deepEqual(items.map((i) => [i.key, i.value, i.basis]), [['laborRate', 12.5, 'direct'], ['laborEmployeeShare', 20, 'derived'], ['laborEmployerShare', 70, 'derived']]);
+  // 116 年版：普通事故 12%、就業保險 1%
+  assert.equal(parseLaborShare(laborCsv(12), '2027-01-01').items[0].value, 13);
+});
+
+test('官方費率：健保反推費率與平均眷口數，比率取自標題', () => {
+  const { items } = parseHealthShare(healthCsv(), '2026-01-01');
+  assert.deepEqual(items.map((i) => [i.key, i.value, i.basis]), [
+    ['healthRate', 5.17, 'derived'], ['healthEmployeeShare', 30, 'direct'], ['healthEmployerShare', 60, 'direct'],
+    ['healthAvgDependents', 0.56, 'derived'], ['healthDependentCap', 3, 'direct'],
+  ]);
+  assert.equal(parseHealthShare(healthCsv(4.69, 0.58), '2020-01-01').items[0].value, 4.69);
+});
+
+test('官方費率：金額無法完全吻合就拒絕，不給猜測值', () => {
+  const tampered = healthCsv().replace(/^(1,29500,)\d+/m, '$1999');
+  assert.throws(() => parseHealthShare(tampered, '2026-01-01'), /無法用金額驗證健保費率/);
+  const laborBad = laborCsv().replace(/^(3,11\.5%,1%,13500,)\d+/m, '$11');
+  assert.throws(() => parseLaborShare(laborBad, '2026-01-01'), /無法用金額驗證勞保/);
+  assert.throws(() => parseLaborShare(laborCsv().replace('11.5%', '12%').split('\n').map((l, i) => (i === 2 ? l.replace('12%', '11.5%') : l)).join('\n'), '2026-01-01'), /不同的費率/);
+  assert.equal(fitHealthRate([{ salary: 30000, self: 1, employer: 1 }], 30), null);
+  assert.equal(fitAverageDependents([{ salary: 30000, self: 0, employer: 7 }], 5.17, 60), null);
+  assert.equal(fitLaborShare([{ salary: 30000, normalRate: 11.5, employmentRate: 1, worker: 1, employer: 1 }], 'worker'), null);
+});

@@ -117,3 +117,25 @@ export type OfficialBracketPreview =
       added: number[];
       removed: number[];
     };
+
+// 官方開放資料的保險費率預覽（直接取用，或用金額反推並全數驗證）
+export type OfficialRateGroup = "labor" | "health";
+
+export interface OfficialRateItem {
+  key: string;
+  label: string;
+  value: number;
+  basis: "direct" | "derived";
+  evidence: string;
+  status: OfficialBracketStatus;
+  previous: { effectiveDate: string; value: number } | null;
+}
+
+export type OfficialRateGroupPreview =
+  | { ok: false; group: OfficialRateGroup; label: string; error: string }
+  | { ok: true; group: OfficialRateGroup; label: string; provider: string; effectiveDate: string; hash: string; page: string; sourceUrl: string; items: OfficialRateItem[] };
+
+export interface OfficialRatesPreview {
+  groups: OfficialRateGroupPreview[];
+  manual: { key: string; label: string; current: { effectiveDate: string; value: number } | null }[];
+}
