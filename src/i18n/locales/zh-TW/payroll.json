@@ -82,7 +82,8 @@
     },
     "reported": "申報薪資",
     "mealIncluded": "含伙食費 {{amount}}",
-    "serviceDays": "在職 {{days}}／{{base}} 天"
+    "serviceDays": "在職 {{days}}／{{base}} 天",
+    "hourlyCalc": "時薪 {{rate}} × {{hours}} 小時"
   },
   "confirm": {
     "lockTitle": "鎖定 {{month}}？",
@@ -302,6 +303,12 @@
     "overridden": "已人工覆寫",
     "lateHours": "遲到時數",
     "addLate": "新增遲到時數",
-    "regenerate": "儲存後請按「產生試算」重新計算。已鎖定的月份不能修改。"
+    "regenerate": "儲存後請按「產生試算」重新計算。已鎖定的月份不能修改。",
+    "hourlyTitle": "時薪人員工時",
+    "hourlyHint": "時薪人員的月薪＝時薪 × 這裡填寫的工時（請填一般工時，加班另走加班申請；請假與遲到不另扣）。打卡累計僅供參考，未扣除休息時間。",
+    "hourlyRate": "時薪",
+    "punchHours": "打卡累計（小時）",
+    "workHours": "工時（小時）",
+    "notEntered": "尚未填寫"
   }
 }

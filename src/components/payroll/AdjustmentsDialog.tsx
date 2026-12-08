@@ -29,6 +29,7 @@ const AdjustmentsDialog = ({ open, month, onOpenChange, onChanged }: Props) => {
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ employeeId: "", kind: "add" as "add" | "deduct", name: "", amount: "", note: "" });
   const [lateDraft, setLateDraft] = useState<Record<string, string>>({});
+  const [hoursDraft, setHoursDraft] = useState<Record<string, string>>({});
 
   const nameOf = useMemo(() => new Map(people.map((p) => [p.employeeId, p.name])), [people]);
 
@@ -39,6 +40,7 @@ const AdjustmentsDialog = ({ open, month, onOpenChange, onChanged }: Props) => {
       setInputs(data);
       setPeople(list.employees);
       setLateDraft({});
+      setHoursDraft({});
     } catch (error) {
       toast.error(t("common:common.loadFailed"), { description: errorText(error) });
     } finally {
@@ -82,6 +84,37 @@ const AdjustmentsDialog = ({ open, month, onOpenChange, onChanged }: Props) => {
         </DialogHeader>
         {loading && !inputs ? <Loader2 className="mx-auto h-6 w-6 animate-spin" /> : (
           <div className="space-y-6">
+            {(inputs?.hourly ?? []).length > 0 && (
+              <section className="space-y-2">
+                <h4 className="text-sm font-semibold">{t("payroll:adjust.hourlyTitle")}</h4>
+                <p className="text-xs text-muted-foreground">{t("payroll:adjust.hourlyHint")}</p>
+                <div className="rounded-md border">
+                  <Table>
+                    <TableHeader><TableRow>
+                      <TableHead>{t("common:table.name")}</TableHead><TableHead className="text-right">{t("payroll:adjust.hourlyRate")}</TableHead>
+                      <TableHead className="text-right">{t("payroll:adjust.punchHours")}</TableHead><TableHead>{t("payroll:adjust.workHours")}</TableHead><TableHead />
+                    </TableRow></TableHeader>
+                    <TableBody>
+                      {inputs!.hourly.map((h) => {
+                        const draft = hoursDraft[h.employeeId] ?? (h.hours === null ? "" : String(h.hours));
+                        return (
+                          <TableRow key={h.employeeId}>
+                            <TableCell>{nameOf.get(h.employeeId) ?? h.employeeId}</TableCell>
+                            <TableCell className="text-right tabular-nums">{h.hourlyRate}</TableCell>
+                            <TableCell className="text-right tabular-nums">{h.autoHours}</TableCell>
+                            <TableCell className="space-x-2">
+                              <Input className="inline-block w-28" type="number" min={0} step={0.001} value={draft} placeholder={t("payroll:adjust.notEntered")} onChange={(e) => setHoursDraft({ ...hoursDraft, [h.employeeId]: e.target.value })} />
+                              <Button size="sm" variant="outline" onClick={() => run(() => payrollApi.setWorkHours(month, h.employeeId, draft === "" ? null : Number(draft)))}>{t("common:actions.save")}</Button>
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">{draft !== "" ? `= ${Math.round(h.hourlyRate * Number(draft)).toLocaleString()}` : ""}</TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              </section>
+            )}
             <section className="space-y-2">
               <h4 className="text-sm font-semibold">{t("payroll:adjust.onceTitle")}</h4>
               <form onSubmit={add} className="flex flex-wrap items-end gap-2">

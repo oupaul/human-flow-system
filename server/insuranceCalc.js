@@ -87,6 +87,7 @@ export function calculateItem(comp, rates, brackets = {}) {
   for (const [label, value, amounts] of checks) {
     if (!value || !amounts || amounts.length === 0) continue;
     if (!amounts.includes(value)) warnings.push(`${label} ${value} 不在級距表內`);
+    if (comp.payType === 'hourly') continue; // 時薪人員的投保金額由 HR 依實際約定填寫，不與參考月薪比較
     const base = comp.monthlySalary + fixed.insured; // 月薪＋計入投保的固定津貼
     const suggested = suggestBracket(base, amounts);
     if (suggested && value < suggested) warnings.push(`${label} ${value} 低於${fixed.insured > 0 ? '月薪加固定津貼' : '月薪'} ${base} 對應的級距 ${suggested}`);

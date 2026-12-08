@@ -29,6 +29,7 @@ interface Props {
 const emptyForm = {
   effectiveDate: "", monthlySalary: "", laborInsuredSalary: "", healthInsuredSalary: "",
   pensionWage: "", voluntaryPensionRate: "", healthDependents: "", mealExempt: "", notes: "",
+  payType: "monthly" as "monthly" | "hourly", hourlyRate: "",
 };
 
 type ItemRow = { name: string; amount: string; kind: "add" | "deduct"; includeInInsured: boolean; includeInHourly: boolean; taxable: boolean };
@@ -86,6 +87,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
       voluntaryPensionRate: latest.voluntaryPensionRate === null ? "" : String(latest.voluntaryPensionRate),
       healthDependents: latest.healthDependents === null ? "" : String(latest.healthDependents),
       mealExempt: latest.mealExempt === null ? "" : String(latest.mealExempt), notes: "",
+      payType: latest.payType ?? "monthly", hourlyRate: latest.hourlyRate === null ? "" : String(latest.hourlyRate),
     } : { ...emptyForm, effectiveDate: today });
     setEditingId(null);
   };
@@ -102,6 +104,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
       voluntaryPensionRate: r.voluntaryPensionRate === null ? "" : String(r.voluntaryPensionRate),
       healthDependents: r.healthDependents === null ? "" : String(r.healthDependents),
       mealExempt: r.mealExempt === null ? "" : String(r.mealExempt), notes: r.notes ?? "",
+      payType: r.payType ?? "monthly", hourlyRate: r.hourlyRate === null ? "" : String(r.hourlyRate),
     });
     setEditingId(r.id);
   };
@@ -119,9 +122,10 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
   const salaryKey = form?.monthlySalary ?? "";
   const dateKey = form?.effectiveDate ?? "";
   const open = form !== null;
+  const hourlyMode = form?.payType === "hourly";
   useEffect(() => {
     const salary = Number(salaryKey);
-    if (!open || !Number.isInteger(salary) || salary <= 0) { setSuggestion(null); return; }
+    if (!open || hourlyMode || !Number.isInteger(salary) || salary <= 0) { setSuggestion(null); return; }
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
@@ -136,7 +140,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
       } catch { /* 沒有級距表時維持手動填寫 */ }
     }, 400);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [open, salaryKey, itemsKey, dateKey]);
+  }, [open, hourlyMode, salaryKey, itemsKey, dateKey]);
 
   // 手動改過的欄位不再自動覆蓋；按「重新帶入」可恢復自動
   const resetToSuggestion = () => {
@@ -154,7 +158,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
     e.preventDefault();
     if (!form || !employeeId) return;
     const data = {
-      effectiveDate: form.effectiveDate, monthlySalary: Number(form.monthlySalary),
+      effectiveDate: form.effectiveDate, monthlySalary: Number(form.monthlySalary), payType: form.payType, hourlyRate: form.payType === "hourly" ? Number(form.hourlyRate) : null,
       laborInsuredSalary: num(form.laborInsuredSalary), healthInsuredSalary: num(form.healthInsuredSalary),
       pensionWage: num(form.pensionWage), voluntaryPensionRate: num(form.voluntaryPensionRate),
       healthDependents: num(form.healthDependents), mealExempt: num(form.mealExempt), notes: form.notes.trim() || null,
@@ -216,15 +220,29 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
             <h4 className="font-semibold">{editingId ? t("employees:compensation.editTitle") : t("employees:compensation.addTitle")}</h4>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
               {field("effectiveDate", t("employees:compensation.effectiveDate"), { type: "date", required: true })}
-              {field("monthlySalary", t("employees:compensation.monthlySalary"), { type: "number", min: 1, step: 1, required: true })}
-              {field("mealExempt", t("employees:compensation.mealExempt"), { type: "number", min: 0, step: 1 })}
+              <div className="space-y-1">
+                <Label>{t("employees:compensation.payType")}</Label>
+                <Select value={form.payType} onValueChange={(v) => setForm({ ...form, payType: v as "monthly" | "hourly" })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="monthly">{t("employees:compensation.payMonthly")}</SelectItem>
+                    <SelectItem value="hourly">{t("employees:compensation.payHourly")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {form.payType === "hourly"
+                ? field("hourlyRate", t("employees:compensation.hourlyRate"), { type: "number", min: 0.01, step: 0.01, required: true })
+                : field("monthlySalary", t("employees:compensation.monthlySalary"), { type: "number", min: 1, step: 1, required: true })}
+              {form.payType !== "hourly" && field("mealExempt", t("employees:compensation.mealExempt"), { type: "number", min: 0, step: 1 })}
               {field("healthDependents", t("employees:compensation.healthDependents"), { type: "number", min: 0, step: 1 })}
               {field("laborInsuredSalary", t("employees:compensation.laborInsuredSalary"), { type: "number", min: 0, step: 1 })}
               {field("healthInsuredSalary", t("employees:compensation.healthInsuredSalary"), { type: "number", min: 0, step: 1 })}
               {field("pensionWage", t("employees:compensation.pensionWage"), { type: "number", min: 0, step: 1 })}
               {field("voluntaryPensionRate", t("employees:compensation.voluntaryPensionRate"), { type: "number", min: 0, max: 6, step: 0.5 })}
             </div>
-            <p className="text-xs text-muted-foreground">{t("employees:compensation.mealExemptHint")}</p>
+            {form.payType === "hourly"
+              ? <p className="text-xs text-amber-700">{t("employees:compensation.hourlyHint")}</p>
+              : <p className="text-xs text-muted-foreground">{t("employees:compensation.mealExemptHint")}</p>}
             <div className="space-y-2 rounded-md border bg-muted/30 p-3">
               <div className="flex items-center justify-between">
                 <Label>{t("employees:compensation.fixedItems")}</Label>
@@ -302,7 +320,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
                     {r.effectiveDate > today && <Badge variant="outline" className="ml-2">{t("employees:compensation.scheduled")}</Badge>}
                   </TableCell>
                   <TableCell className="font-medium">
-                    {money(r.monthlySalary)}
+                    {r.payType === "hourly" ? t("employees:compensation.hourlyShort", { rate: r.hourlyRate }) : money(r.monthlySalary)}
                     {r.mealExempt ? <span className="block text-xs font-normal text-muted-foreground">{t("employees:compensation.mealIncluded", { amount: r.mealExempt.toLocaleString() })}</span> : null}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs">

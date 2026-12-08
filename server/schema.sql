@@ -838,3 +838,22 @@ ALTER TABLE payroll_settings ADD COLUMN IF NOT EXISTS prorateLabor BOOLEAN NOT N
 ALTER TABLE payroll_settings ADD COLUMN IF NOT EXISTS prorateHealth BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE payroll_settings ADD COLUMN IF NOT EXISTS prorateRetirement BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS serviceDays INT NULL;
+
+-- 時薪制員工
+ALTER TABLE employee_compensation ADD COLUMN IF NOT EXISTS payType VARCHAR(10) NOT NULL DEFAULT 'monthly';
+ALTER TABLE employee_compensation ADD COLUMN IF NOT EXISTS hourlyRate DECIMAL(8,2) NULL;
+
+CREATE TABLE IF NOT EXISTS payroll_work_hours (
+  month CHAR(7) NOT NULL,
+  employeeId VARCHAR(50) NOT NULL,
+  hours DECIMAL(7,3) NOT NULL,
+  note VARCHAR(255) NULL,
+  updatedBy VARCHAR(100) NULL,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (month, employeeId),
+  FOREIGN KEY (employeeId) REFERENCES employees(employeeId) ON DELETE CASCADE
+);
+
+ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS payType VARCHAR(10) NULL;
+ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS workHours DECIMAL(7,3) NULL;
+ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS hourlyRate DECIMAL(8,2) NULL;

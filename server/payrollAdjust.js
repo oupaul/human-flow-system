@@ -37,6 +37,11 @@ export async function loadLateOverrides(pool, month) {
   return new Map(rows.map((r) => [r.employeeId, { hours: Number(r.hours), note: r.note }]));
 }
 
+export async function loadWorkHours(pool, month) {
+  const [rows] = await pool.execute('SELECT employeeId, hours, note FROM payroll_work_hours WHERE month = ?', [month]);
+  return new Map(rows.map((r) => [r.employeeId, { hours: Number(r.hours), note: r.note }]));
+}
+
 export async function loadAdjustments(pool, month) {
   const [rows] = await pool.execute('SELECT * FROM payroll_adjustments WHERE month = ? ORDER BY employeeId, id', [month]);
   const byEmployee = new Map();
@@ -69,7 +74,25 @@ export async function listMonthInputs(pool, month, period, employeeIds, settings
   const [rows] = await pool.execute('SELECT * FROM payroll_adjustments WHERE month = ? ORDER BY employeeId, id', [month]);
   const overrides = await loadLateOverrides(pool, month);
   const auto = settings.lateEnabled ? await loadAutoLateness(pool, period, employeeIds, settings.lateGraceMinutes) : new Map();
+  // 時薪人員：該月仍有效的薪資紀錄為時薪者，附上人工工時與打卡累計（供參考，不扣休息時間）
+  const [first, last] = [`${month}-01`, new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).toISOString().slice(0, 10)];
+  const [hourlyRows] = await pool.execute(
+    `SELECT c.employeeId, c.hourlyRate FROM employee_compensation c
+     WHERE c.payType = 'hourly' AND c.effectiveDate = (SELECT MAX(c2.effectiveDate) FROM employee_compensation c2 WHERE c2.employeeId = c.employeeId AND c2.effectiveDate <= ?)`,
+    [last]
+  );
+  const manualHours = await loadWorkHours(pool, month);
+  const hourly = [];
+  for (const h of hourlyRows) {
+    const [[punch]] = await pool.execute(
+      `SELECT COALESCE(SUM(TIME_TO_SEC(TIMEDIFF(clockOut, clockIn))), 0) AS seconds FROM attendance_records
+       WHERE employeeId = ? AND date BETWEEN ? AND ? AND status = 'normal' AND clockIn IS NOT NULL AND clockOut IS NOT NULL AND clockOut > clockIn`,
+      [h.employeeId, first, last]
+    );
+    hourly.push({ employeeId: h.employeeId, hourlyRate: Number(h.hourlyRate), autoHours: Math.round(Number(punch.seconds) / 3600 * 1000) / 1000, hours: manualHours.get(h.employeeId)?.hours ?? null, note: manualHours.get(h.employeeId)?.note ?? null });
+  }
   return {
+    hourly,
     adjustments: rows.map((r) => ({ id: r.id, month: r.month, employeeId: r.employeeId, kind: r.kind, name: r.name, amount: Number(r.amount), note: r.note })),
     lateOverrides: [...overrides].map(([employeeId, v]) => ({ employeeId, hours: v.hours, note: v.note })),
     lateAuto: Object.fromEntries([...auto].map(([id, v]) => [id, Math.round(v.minutes / 60 * 100) / 100])),
@@ -119,5 +142,23 @@ export async function setLateOverride(pool, month, employeeId, hours, note, user
     `INSERT INTO payroll_late_overrides (month, employeeId, hours, note, updatedBy) VALUES (?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE hours = VALUES(hours), note = VALUES(note), updatedBy = VALUES(updatedBy)`,
     [month, employeeId, Math.round(h * 100) / 100, note ? String(note).slice(0, 255) : null, username]
+  );
+}
+
+// 時薪人員的當月工時（小時，最多三位小數）；hours 為 null 代表清除
+export async function setWorkHours(pool, month, employeeId, hours, note, username) {
+  await assertEditable(pool, month);
+  const [emp] = await pool.execute('SELECT employeeId FROM employees WHERE employeeId = ?', [employeeId]);
+  if (!emp[0]) throw new AdjustError(404, '找不到該員工');
+  if (hours === null || hours === undefined || hours === '') {
+    await pool.execute('DELETE FROM payroll_work_hours WHERE month = ? AND employeeId = ?', [month, employeeId]);
+    return;
+  }
+  const h = Number(hours);
+  if (!Number.isFinite(h) || h < 0 || h > 744) throw new AdjustError(400, '工時必須介於 0 到 744 小時');
+  await pool.execute(
+    `INSERT INTO payroll_work_hours (month, employeeId, hours, note, updatedBy) VALUES (?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE hours = VALUES(hours), note = VALUES(note), updatedBy = VALUES(updatedBy)`,
+    [month, employeeId, Math.round(h * 1000) / 1000, note ? String(note).slice(0, 255) : null, username]
   );
 }

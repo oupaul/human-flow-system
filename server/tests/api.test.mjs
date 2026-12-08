@@ -791,3 +791,48 @@ test('當月到職與離職：月薪、固定項目、勞健退按在職天數�
   await pool.query('UPDATE employees SET joinDate = ?, terminationDate = NULL WHERE employeeId IN (?, ?)', ['2024-01-01', joiner, leaver]);
   await pool.query('DELETE FROM employee_compensation WHERE effectiveDate = ? AND employeeId IN (?, ?, ?)', ['2025-01-01', joiner, leaver, full]);
 });
+
+test('時薪制員工：時薪 × 當月工時，請假與遲到不另扣，勞健退手動投保金額', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const rates = { laborRate: 12.5, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
+  const eid = who.mgrB.eid;
+  const post = (body) => as('hr', 'POST', `/employees/${eid}/compensation`, { effectiveDate: '2025-01-01', ...body });
+  await expectStatus(post({ payType: 'hourly' }), 400);
+  await expectStatus(post({ payType: 'hourly', hourlyRate: 0 }), 400);
+  await expectStatus(post({ payType: 'hourly', hourlyRate: 600.123 }), 400);
+  await expectStatus(post({ payType: 'hourly', hourlyRate: 600, laborInsuredSalary: 12540, healthInsuredSalary: 0, pensionWage: 12540 }), 201);
+  const stored = (await expectStatus(as('hr', 'GET', `/employees/${eid}/compensation`), 200)).find((c) => c.effectiveDate === '2025-01-01');
+  assert.deepEqual([stored.payType, Number(stored.hourlyRate), Number(stored.monthlySalary)], ['hourly', 600, 144000], '參考月薪＝時薪 × 30 × 8');
+
+  const generate = async () => {
+    await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [eid] }), 201);
+    return (await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200)).items.find((i) => i.employeeId === eid);
+  };
+  let item = await generate();
+  assert.equal(Number(item.monthlySalary), 0);
+  assert.match(item.warnings, /尚未填寫當月工時/);
+
+  const inputs = await expectStatus(as('hr', 'GET', `/payroll/adjustments?month=${month}`), 200);
+  assert.deepEqual(inputs.hourly.map((h) => [h.employeeId, h.hourlyRate, h.hours]), [[eid, 600, null]]);
+  await expectStatus(as('mgr', 'PUT', '/payroll/work-hours', { month, employeeId: eid, hours: 10 }), 403);
+  await expectStatus(as('hr', 'PUT', '/payroll/work-hours', { month, employeeId: eid, hours: -1 }), 400);
+  await expectStatus(as('hr', 'PUT', '/payroll/work-hours', { month, employeeId: eid, hours: 31.075 }), 200);
+  item = await generate();
+  assert.deepEqual([item.payType, Number(item.hourlyRate), Number(item.workHours), Number(item.monthlySalary), Number(item.grossPay)], ['hourly', 600, 31.075, 18645, 18645]);
+  assert.equal(Number(item.laborEmployee), 314, '12,540 × 12.5% × 20%＝313.5，四捨五入');
+  assert.equal(item.healthEmployee, null, '健保投保金額填 0 或未填時不計');
+
+  // 請假不另扣（假別設為全扣，月薪人員會扣；時薪人員依工時不另扣）
+  await pool.query('INSERT INTO leave_type_deductions (leaveTypeId, deductRatio) VALUES (?, 1) ON DUPLICATE KEY UPDATE deductRatio = 1', [leaveTypeId]);
+  await pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, days, reason, status) VALUES (?, ?, ?, ?, 1, 't', 'approved')", [eid, leaveTypeId, `${month}-02`, `${month}-02`]);
+  item = await generate();
+  assert.equal(Number(item.leaveDeduction ?? 0), 0);
+  assert.match(item.warnings, /請假不另扣款/);
+  await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
+  await pool.query('DELETE FROM leave_type_deductions WHERE leaveTypeId = ?', [leaveTypeId]);
+
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+  await pool.query('DELETE FROM payroll_work_hours WHERE employeeId = ?', [eid]);
+  await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate = '2025-01-01'", [eid]);
+});

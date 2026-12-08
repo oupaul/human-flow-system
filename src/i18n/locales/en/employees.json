@@ -181,6 +181,12 @@
     "deductMark": " (monthly deduction)",
     "mealExempt": "Tax-exempt meal allowance (part of salary)",
     "mealIncluded": "incl. meals {{amount}}",
-    "mealExemptHint": "The meal allowance is a tax-exempt portion carved out of the monthly salary, not paid on top. It does not change gross pay, insured salary or the hourly basis; it only reduces the reporting salary. Tax-exempt meal allowance has a legal cap; confirm with your accountant."
+    "mealExemptHint": "The meal allowance is a tax-exempt portion carved out of the monthly salary, not paid on top. It does not change gross pay, insured salary or the hourly basis; it only reduces the reporting salary. Tax-exempt meal allowance has a legal cap; confirm with your accountant.",
+    "payType": "Pay type",
+    "payMonthly": "Monthly salary",
+    "payHourly": "Hourly",
+    "hourlyRate": "Hourly rate",
+    "hourlyShort": "hourly {{rate}}",
+    "hourlyHint": "Hourly: monthly pay = rate × hours worked; enter the hours under Payroll → Adjustments & lateness. Enter the labor / health / pension insured amounts manually."
   }
 }

@@ -13,6 +13,8 @@ export interface Compensation {
   healthDependents: number | null;
   fixedItems: FixedItem[];
   mealExempt: number | null;
+  payType: "monthly" | "hourly";
+  hourlyRate: number | null;
   notes: string | null;
   changedBy: string | null;
   updated_at?: string;

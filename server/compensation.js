@@ -62,7 +62,7 @@ export async function recordSalaryChange(pool, employeeId, monthlySalary, effect
     );
   } else {
     const [prev] = await pool.execute(
-      `SELECT laborInsuredSalary, healthInsuredSalary, pensionWage, voluntaryPensionRate, healthDependents, fixedItems, mealExempt
+      `SELECT laborInsuredSalary, healthInsuredSalary, pensionWage, voluntaryPensionRate, healthDependents, fixedItems, mealExempt, payType, hourlyRate
        FROM employee_compensation WHERE employeeId = ? AND effectiveDate < ? ORDER BY effectiveDate DESC LIMIT 1`,
       [employeeId, effectiveDate]
     );
@@ -70,10 +70,10 @@ export async function recordSalaryChange(pool, employeeId, monthlySalary, effect
     await pool.execute(
       `INSERT INTO employee_compensation
         (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage,
-         voluntaryPensionRate, healthDependents, fixedItems, mealExempt, notes, changedBy)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         voluntaryPensionRate, healthDependents, fixedItems, mealExempt, payType, hourlyRate, notes, changedBy)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [employeeId, effectiveDate, monthlySalary, p.laborInsuredSalary ?? null, p.healthInsuredSalary ?? null,
-        p.pensionWage ?? null, p.voluntaryPensionRate ?? null, p.healthDependents ?? null, p.fixedItems ?? null, p.mealExempt ?? null, note || null, changedBy]
+        p.pensionWage ?? null, p.voluntaryPensionRate ?? null, p.healthDependents ?? null, p.fixedItems ?? null, p.mealExempt ?? null, p.payType ?? 'monthly', p.hourlyRate ?? null, note || null, changedBy]
     );
   }
   await syncCurrentSalary(pool, employeeId);
@@ -81,11 +81,18 @@ export async function recordSalaryChange(pool, employeeId, monthlySalary, effect
 
 const toNumberOrNull = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
 
-// 驗證並整理表單欄位；回傳 { error } 或 { values }
-export function parseCompensation(body) {
+// 驗證並整理表單欄位；回傳 { error } 或 { values }。
+// 時薪制：monthlySalary 存「時薪 × 每月天數 × 每日工時」當參考值（特休折現等舊功能讀它），實際月薪由每月工時決定
+export function parseCompensation(body, settings = { daysPerMonth: 30, hoursPerDay: 8 }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.effectiveDate || ''))) return { error: '請填寫生效日（YYYY-MM-DD）' };
-  const monthlySalary = Number(body.monthlySalary);
-  if (!Number.isInteger(monthlySalary) || monthlySalary <= 0) return { error: '月薪必須是大於 0 的整數' };
+  const hourly = body.payType === 'hourly';
+  let hourlyRate = null;
+  let monthlySalary = Number(body.monthlySalary);
+  if (hourly) {
+    hourlyRate = Number(body.hourlyRate);
+    if (!Number.isFinite(hourlyRate) || hourlyRate <= 0 || hourlyRate > 100000 || Math.round(hourlyRate * 100) !== hourlyRate * 100) return { error: '時薪必須是大於 0 的數字（最多兩位小數）' };
+    monthlySalary = Math.round(hourlyRate * settings.daysPerMonth * settings.hoursPerDay);
+  } else if (!Number.isInteger(monthlySalary) || monthlySalary <= 0) return { error: '月薪必須是大於 0 的整數' };
 
   const fields = {};
   for (const key of ['laborInsuredSalary', 'healthInsuredSalary', 'pensionWage']) {
@@ -98,7 +105,7 @@ export function parseCompensation(body) {
   const dependents = toNumberOrNull(body.healthDependents);
   if (dependents !== null && (!Number.isInteger(dependents) || dependents < 0 || dependents > 20)) return { error: '健保眷屬人數必須是 0 以上的整數' };
 
-  const mealExempt = toNumberOrNull(body.mealExempt);
+  const mealExempt = hourly ? null : toNumberOrNull(body.mealExempt);
   if (mealExempt !== null && (!Number.isInteger(mealExempt) || mealExempt < 0)) return { error: '免稅伙食費必須是 0 以上的整數' };
   if (mealExempt !== null && mealExempt > monthlySalary) return { error: '免稅伙食費不能大於月薪' };
   const rawItems = body.fixedItems ?? [];
@@ -116,6 +123,7 @@ export function parseCompensation(body) {
       effectiveDate: body.effectiveDate, monthlySalary, ...fields,
       voluntaryPensionRate: rate, healthDependents: dependents, notes: body.notes || null,
       fixedItems: items.length > 0 ? JSON.stringify(items) : null, mealExempt,
+      payType: hourly ? 'hourly' : 'monthly', hourlyRate,
     },
   };
 }

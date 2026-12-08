@@ -74,6 +74,9 @@ export const payrollApi = {
   deleteAdjustment(id: number): Promise<{ message: string }> {
     return apiFetch(`/payroll/adjustments/${id}`, { method: "DELETE" });
   },
+  setWorkHours(month: string, employeeId: string, hours: number | null): Promise<{ message: string }> {
+    return apiFetch("/payroll/work-hours", { method: "PUT", body: JSON.stringify({ month, employeeId, hours }) });
+  },
   setLateOverride(month: string, employeeId: string, hours: number | null): Promise<{ message: string }> {
     return apiFetch("/payroll/late-overrides", { method: "PUT", body: JSON.stringify({ month, employeeId, hours }) });
   },

@@ -57,7 +57,7 @@ import { microsoftConfig, verifyIdToken, emailFromClaims, SsoError } from './mic
 import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
-import { AdjustError, listMonthInputs, createAdjustment, updateAdjustment, deleteAdjustment, setLateOverride } from './payrollAdjust.js';
+import { AdjustError, listMonthInputs, createAdjustment, updateAdjustment, deleteAdjustment, setLateOverride, setWorkHours } from './payrollAdjust.js';
 import {
   getSettings as getPayrollSettings, payPeriodFor, saveSettings as savePayrollSettings, listOvertimeRules, importOvertimeRulesCsv, loadOvertimeTemplate,
   listLeaveDeductions, saveLeaveDeductions, prefillLeaveDeductions,
@@ -3586,17 +3586,17 @@ api.post('/compensation/suggest', requireRole(...SALARY_ROLES), async (req, res)
 api.post('/employees/:employeeId/compensation', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
     if (!(await findEmployeeByEmployeeId(req.params.employeeId))) return res.status(404).json({ error: '找不到該員工' });
-    const parsed = parseCompensation(req.body);
+    const parsed = parseCompensation(req.body, await getPayrollSettings(pool));
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     const v = parsed.values;
     try {
       const [result] = await pool.execute(
         `INSERT INTO employee_compensation
           (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage,
-           voluntaryPensionRate, healthDependents, fixedItems, mealExempt, notes, changedBy)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           voluntaryPensionRate, healthDependents, fixedItems, mealExempt, payType, hourlyRate, notes, changedBy)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [req.params.employeeId, v.effectiveDate, v.monthlySalary, v.laborInsuredSalary, v.healthInsuredSalary,
-          v.pensionWage, v.voluntaryPensionRate, v.healthDependents, v.fixedItems, v.mealExempt, v.notes, req.user.username]
+          v.pensionWage, v.voluntaryPensionRate, v.healthDependents, v.fixedItems, v.mealExempt, v.payType, v.hourlyRate, v.notes, req.user.username]
       );
       await syncCurrentSalary(pool, req.params.employeeId);
       res.status(201).json({ id: result.insertId, message: '薪資異動紀錄已新增' });
@@ -3616,15 +3616,15 @@ api.put('/compensation/:id', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
     const [rows] = await pool.execute('SELECT employeeId FROM employee_compensation WHERE id = ?', [req.params.id]);
     if (!rows[0]) return res.status(404).json({ error: '找不到該筆紀錄' });
-    const parsed = parseCompensation(req.body);
+    const parsed = parseCompensation(req.body, await getPayrollSettings(pool));
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     const v = parsed.values;
     try {
       await pool.execute(
         `UPDATE employee_compensation SET effectiveDate = ?, monthlySalary = ?, laborInsuredSalary = ?, healthInsuredSalary = ?,
-          pensionWage = ?, voluntaryPensionRate = ?, healthDependents = ?, fixedItems = ?, mealExempt = ?, notes = ?, changedBy = ? WHERE id = ?`,
+          pensionWage = ?, voluntaryPensionRate = ?, healthDependents = ?, fixedItems = ?, mealExempt = ?, payType = ?, hourlyRate = ?, notes = ?, changedBy = ? WHERE id = ?`,
         [v.effectiveDate, v.monthlySalary, v.laborInsuredSalary, v.healthInsuredSalary, v.pensionWage,
-          v.voluntaryPensionRate, v.healthDependents, v.fixedItems, v.mealExempt, v.notes, req.user.username, req.params.id]
+          v.voluntaryPensionRate, v.healthDependents, v.fixedItems, v.mealExempt, v.payType, v.hourlyRate, v.notes, req.user.username, req.params.id]
       );
     } catch (error) {
       if (error.code === 'ER_DUP_ENTRY') {
@@ -3704,6 +3704,12 @@ api.put('/payroll/adjustments/:id', requireRole(...SALARY_ROLES), async (req, re
 });
 api.delete('/payroll/adjustments/:id', requireRole(...SALARY_ROLES), async (req, res) => {
   try { await deleteAdjustment(pool, req.params.id); res.json({ message: '加扣項已刪除' }); } catch (error) { adjustError(res, error, '刪除加扣項失敗'); }
+});
+api.put('/payroll/work-hours', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    await setWorkHours(pool, String(req.body.month || ''), String(req.body.employeeId || ''), req.body.hours, req.body.note, req.user.username);
+    res.json({ message: '工時已更新' });
+  } catch (error) { adjustError(res, error, '更新工時失敗'); }
 });
 api.put('/payroll/late-overrides', requireRole(...SALARY_ROLES), async (req, res) => {
   try {

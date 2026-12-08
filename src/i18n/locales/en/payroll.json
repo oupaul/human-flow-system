@@ -82,7 +82,8 @@
     },
     "reported": "Reporting salary",
     "mealIncluded": "incl. meals {{amount}}",
-    "serviceDays": "{{days}}/{{base}} days in service"
+    "serviceDays": "{{days}}/{{base}} days in service",
+    "hourlyCalc": "{{rate}}/h × {{hours}} h"
   },
   "confirm": {
     "lockTitle": "Lock {{month}}?",
@@ -302,6 +303,12 @@
     "overridden": "Overridden",
     "lateHours": "Late hours",
     "addLate": "Add late hours",
-    "regenerate": "Press Generate afterwards to recalculate. Locked months cannot be edited."
+    "regenerate": "Press Generate afterwards to recalculate. Locked months cannot be edited.",
+    "hourlyTitle": "Hourly employees' hours",
+    "hourlyHint": "Pay = hourly rate × the hours entered here (enter regular hours; overtime goes through overtime requests; leave and lateness are not deducted separately). Punch total is for reference and does not deduct breaks.",
+    "hourlyRate": "Rate",
+    "punchHours": "Punched (h)",
+    "workHours": "Hours worked",
+    "notEntered": "Not entered"
   }
 }

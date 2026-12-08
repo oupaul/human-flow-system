@@ -7,7 +7,7 @@ import { parseCsv } from './csv.js';
 import { taipeiNow } from './punch.js';
 import { RATE_KEYS, BRACKET_TYPES, calculateItem, suggestBracket } from './insuranceCalc.js';
 import { fixedTotals } from './compensation.js';
-import { loadAutoLateness, loadLateOverrides, loadAdjustments } from './payrollAdjust.js';
+import { loadAutoLateness, loadLateOverrides, loadAdjustments, loadWorkHours } from './payrollAdjust.js';
 import {
   getSettings, payPeriodFor, classifyOvertimeDay, classifyScheduledDay, calculateOvertimePay, calculateLeaveDeduction,
   calculateAllowance, listAllowanceRules, ruleAppliesTo,
@@ -174,7 +174,8 @@ export function serviceProration(employee, start, end, daysPerMonth) {
 // 把月薪、固定項目、勞健退乘上折算比例（時薪基礎與投保金額不動；每月固定扣項不折算）
 function applyProration(item, factor, settings) {
   const scale = (key) => { if (item[key] !== null && item[key] !== undefined) item[key] = Math.round(item[key] * factor); };
-  ['monthlySalary', 'fixedAllowance', 'fixedTaxable', 'mealExempt'].forEach(scale);
+  // 時薪人員的薪資由工時決定，不再依在職天數折算；固定項目與保險照常折算
+  (item.payType === 'hourly' ? ['fixedAllowance', 'fixedTaxable'] : ['monthlySalary', 'fixedAllowance', 'fixedTaxable', 'mealExempt']).forEach(scale);
   if (settings.prorateLabor) ['laborEmployee', 'laborEmployer'].forEach(scale);
   if (settings.prorateHealth) ['healthEmployee', 'healthEmployer'].forEach(scale);
   if (settings.prorateRetirement) ['pensionEmployee', 'pensionEmployer'].forEach(scale);
@@ -184,7 +185,7 @@ function applyProration(item, factor, settings) {
 
 const ITEM_COLUMNS = ['monthlySalary', 'laborInsured', 'healthInsured', 'pensionWage', 'voluntaryPensionRate', 'healthDependents',
   'laborEmployee', 'laborEmployer', 'healthEmployee', 'healthEmployer', 'pensionEmployer', 'pensionEmployee',
-  'fixedAllowance', 'mealExempt', 'fixedTaxable', 'serviceDays', 'overtimeHours', 'overtimePay', 'leaveDays', 'leaveDeduction', 'allowanceDays', 'allowancePay',
+  'fixedAllowance', 'mealExempt', 'fixedTaxable', 'serviceDays', 'payType', 'workHours', 'hourlyRate', 'overtimeHours', 'overtimePay', 'leaveDays', 'leaveDeduction', 'allowanceDays', 'allowancePay',
   'lateHours', 'lateDeduction', 'adjustmentAdd', 'adjustmentDeduct'];
 
 export class PayrollError extends Error {
@@ -396,10 +397,23 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
   const autoLate = settings.lateEnabled ? await loadAutoLateness(pool, period, employeeIdList, settings.lateGraceMinutes) : new Map();
   const lateOverrides = await loadLateOverrides(pool, month);
   const adjustments = await loadAdjustments(pool, month);
+  const workHours = await loadWorkHours(pool, month);
 
   const items = employees.map((e) => {
     const comp = compByEmployee.get(e.employeeId) ?? null;
     const item = calculateItem(comp, rates, brackets);
+    // 時薪人員：月薪＝時薪×當月工時（工時由 HR 在「本月加扣項與遲到」填寫）；時薪基礎直接用時薪
+    const hourlyPay = comp?.payType === 'hourly';
+    item.payType = comp ? (hourlyPay ? 'hourly' : 'monthly') : null; item.workHours = null; item.hourlyRate = null;
+    if (hourlyPay) {
+      const rate = Number(comp.hourlyRate);
+      const entered = workHours.get(e.employeeId);
+      item.hourlyRate = rate; item.workHours = entered ? entered.hours : null;
+      item.monthlySalary = Math.round(rate * (entered?.hours ?? 0));
+      item.hourlyBase += rate * settings.daysPerMonth * settings.hoursPerDay - comp.monthlySalary;
+      item.mealExempt = null;
+      item.warnings.unshift(entered ? `時薪人員：時薪 ${rate} × 工時 ${entered.hours} 小時` : '時薪人員尚未填寫當月工時，月薪以 0 計算');
+    }
     const service = serviceProration(e, start, end, settings.daysPerMonth);
     item.serviceDays = null;
     if (service.partial) {
@@ -437,7 +451,8 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
       const daily = item.hourlyBase / settings.daysPerMonth;
       const hourly = daily / settings.hoursPerDay;
       const o = calculateOvertimePay(ot, variable.tiersByDay, hourly, rotating ? variable.scheduleDay(e.employeeId) : undefined);
-      const l = calculateLeaveDeduction(lv, variable.ratioByType, daily, period);
+      // 時薪人員依工時計薪，請假的時數本來就不在工時內，不另扣款
+      const l = hourlyPay ? { days: 0, deduction: 0, lines: [], warnings: lv.length > 0 ? ['時薪人員依工時計薪，請假不另扣款'] : [] } : calculateLeaveDeduction(lv, variable.ratioByType, daily, period);
       item.overtimeHours = o.hours; item.overtimePay = o.pay; item.leaveDays = l.days; item.leaveDeduction = l.deduction;
       item.warnings.push(...o.warnings, ...l.warnings);
       detailParts.overtime = o.lines; detailParts.leave = l.lines;
@@ -449,7 +464,9 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
     const auto = autoLate.get(e.employeeId);
     const autoHours = auto ? Math.round(auto.minutes / 60 * 100) / 100 : 0;
     const lateHours = manualLate ? manualLate.hours : autoHours;
-    if (lateHours > 0) {
+    if (lateHours > 0 && hourlyPay) {
+      item.warnings.push('時薪人員依工時計薪，遲到不另扣款');
+    } else if (lateHours > 0) {
       if (comp) {
         const hourlyWage = item.hourlyBase / settings.daysPerMonth / settings.hoursPerDay;
         item.lateHours = lateHours; item.lateDeduction = Math.round(lateHours * hourlyWage);
@@ -588,13 +605,13 @@ export async function deleteDraftSnapshot(pool, month) {
 
 // 匯出 Excel：明細、合計與費率、加班請假明細（逐筆，供核對）
 export function snapshotToXlsx(snapshot) {
-  const header = ['員工編號', '姓名', '部門', '在職天數', '月薪', '其中免稅伙食費', '固定津貼', '加班時數', '加班費', '津貼天數', '津貼', '請假扣薪天數', '請假扣款', '遲到時數', '遲到扣款', '其他加項', '其他扣項', '申報薪資', '應發薪資',
+  const header = ['員工編號', '姓名', '部門', '計薪方式', '時薪', '工時', '在職天數', '月薪', '其中免稅伙食費', '固定津貼', '加班時數', '加班費', '津貼天數', '津貼', '請假扣薪天數', '請假扣款', '遲到時數', '遲到扣款', '其他加項', '其他扣項', '申報薪資', '應發薪資',
     '勞保投保薪資', '健保投保薪資', '勞退提繳工資', '自提率(%)', '健保眷屬',
     '勞保-員工', '勞保-公司', '健保-員工', '健保-公司', '勞退-公司', '勞退-員工自提',
     '員工自付合計', '實領(扣勞健退後)', '公司負擔合計', '公司總成本', '警告'];
   const n = (v) => (v === null || v === undefined ? '' : Number(v));
   const rows = snapshot.items.map((i) => [
-    i.employeeId, i.employeeName, i.department, n(i.serviceDays), n(i.monthlySalary), n(i.mealExempt), n(i.fixedAllowance), n(i.overtimeHours), n(i.overtimePay), n(i.allowanceDays), n(i.allowancePay), n(i.leaveDays), n(i.leaveDeduction), n(i.lateHours), n(i.lateDeduction), n(i.adjustmentAdd), n(i.adjustmentDeduct), n(i.reportedSalary), n(i.grossPay),
+    i.employeeId, i.employeeName, i.department, i.payType === 'hourly' ? '時薪' : i.payType === 'monthly' ? '月薪' : '', n(i.hourlyRate), n(i.workHours), n(i.serviceDays), n(i.monthlySalary), n(i.mealExempt), n(i.fixedAllowance), n(i.overtimeHours), n(i.overtimePay), n(i.allowanceDays), n(i.allowancePay), n(i.leaveDays), n(i.leaveDeduction), n(i.lateHours), n(i.lateDeduction), n(i.adjustmentAdd), n(i.adjustmentDeduct), n(i.reportedSalary), n(i.grossPay),
     n(i.laborInsured), n(i.healthInsured), n(i.pensionWage), n(i.voluntaryPensionRate), n(i.healthDependents),
     n(i.laborEmployee), n(i.laborEmployer), n(i.healthEmployee), n(i.healthEmployer), n(i.pensionEmployer), n(i.pensionEmployee),
     n(i.employeeInsurance), n(i.netPay), n(i.employerInsurance), i.grossPay === null ? '' : i.grossPay + num(i.employerInsurance), i.warnings || '',

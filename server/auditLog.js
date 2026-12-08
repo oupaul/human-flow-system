@@ -93,6 +93,7 @@ const CATALOG = {
   'PUT /payroll/adjustments/:id': ['payroll', '修改薪資加扣項'],
   'DELETE /payroll/adjustments/:id': ['payroll', '刪除薪資加扣項'],
   'PUT /payroll/late-overrides': ['payroll', '修改遲到時數'],
+  'PUT /payroll/work-hours': ['payroll', '修改時薪人員工時'],
   'POST /payroll/allowance-rules': ['payroll', '新增津貼規則'],
   'PUT /payroll/allowance-rules/:id': ['payroll', '修改津貼規則'],
   'DELETE /payroll/allowance-rules/:id': ['payroll', '刪除津貼規則'],
