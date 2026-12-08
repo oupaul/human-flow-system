@@ -232,5 +232,18 @@
     "partial": "部分／{{total}}",
     "partialHint": "只試算部分人員；符合條件共 {{count}} 人",
     "partialDetail": "部分人員試算：{{count}} ／ {{total}} 人"
+  },
+  "hover": {
+    "total": "合計（{{count}} 筆）",
+    "clickHint": "點一下可開啟完整明細",
+    "labor": "勞保計算基準",
+    "health": "健保計算基準",
+    "pension": "勞退計算基準",
+    "insuredSalary": "投保薪資",
+    "pensionWage": "月提繳工資",
+    "voluntary": "員工自提率",
+    "dependents": "計費眷屬人數",
+    "employee": "員工負擔",
+    "employer": "雇主負擔"
   }
 }

@@ -232,5 +232,18 @@
     "partial": "一部／{{total}}",
     "partialHint": "一部の従業員のみ試算。対象は全 {{count}} 名",
     "partialDetail": "一部のみ試算：{{count}} ／ {{total}} 名"
+  },
+  "hover": {
+    "total": "合計（{{count}} 件）",
+    "clickHint": "クリックで詳細を開く",
+    "labor": "労保の計算基準",
+    "health": "健保の計算基準",
+    "pension": "年金の計算基準",
+    "insuredSalary": "標準報酬",
+    "pensionWage": "月拠出賃金",
+    "voluntary": "任意拠出率",
+    "dependents": "計算対象の扶養人数",
+    "employee": "従業員負担",
+    "employer": "事業主負担"
   }
 }

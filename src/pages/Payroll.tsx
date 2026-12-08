@@ -22,6 +22,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import OfficialBracketsDialog from "@/components/OfficialBracketsDialog";
 import OfficialRatesDialog from "@/components/OfficialRatesDialog";
 import GenerateSnapshotDialog from "@/components/payroll/GenerateSnapshotDialog";
+import DetailHover from "@/components/payroll/DetailHover";
 import { AllowanceDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 const RATE_KEYS = [
@@ -304,18 +305,18 @@ const Payroll = () => {
                           <TableCell className="whitespace-nowrap">{i.employeeName}（{i.employeeId}）</TableCell>
                           <TableCell>{money(i.monthlySalary)}</TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
-                            {i.overtimePay === null ? "—" : <>{money(i.overtimePay)}<span className="text-muted-foreground"> ({i.overtimeHours}h)</span></>}
+                            {i.overtimePay === null ? "—" : <DetailHover item={i} kind="overtime" onOpen={() => setDetailItem(i)}>{money(i.overtimePay)}<span className="text-muted-foreground"> ({i.overtimeHours}h)</span></DetailHover>}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
-                            {i.allowancePay === null ? "—" : <>{money(i.allowancePay)}<span className="text-muted-foreground"> ({i.allowanceDays}{t("common:table.days")})</span></>}
+                            {i.allowancePay === null ? "—" : <DetailHover item={i} kind="allowance" onOpen={() => setDetailItem(i)}>{money(i.allowancePay)}<span className="text-muted-foreground"> ({i.allowanceDays}{t("common:table.days")})</span></DetailHover>}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
-                            {i.leaveDeduction === null ? "—" : <>{i.leaveDeduction > 0 ? "-" : ""}{money(i.leaveDeduction)}<span className="text-muted-foreground"> ({i.leaveDays}{t("common:table.days")})</span></>}
+                            {i.leaveDeduction === null ? "—" : <DetailHover item={i} kind="leave" onOpen={() => setDetailItem(i)}>{i.leaveDeduction > 0 ? "-" : ""}{money(i.leaveDeduction)}<span className="text-muted-foreground"> ({i.leaveDays}{t("common:table.days")})</span></DetailHover>}
                           </TableCell>
                           <TableCell className="font-medium">{money(i.grossPay)}</TableCell>
-                          <TableCell className="whitespace-nowrap text-xs">{money(i.laborEmployee)} / {money(i.laborEmployer)}</TableCell>
-                          <TableCell className="whitespace-nowrap text-xs">{money(i.healthEmployee)} / {money(i.healthEmployer)}</TableCell>
-                          <TableCell className="whitespace-nowrap text-xs">{money(i.pensionEmployee)} / {money(i.pensionEmployer)}</TableCell>
+                          <TableCell className="whitespace-nowrap text-xs"><DetailHover item={i} kind="labor" onOpen={() => setDetailItem(i)}>{money(i.laborEmployee)} / {money(i.laborEmployer)}</DetailHover></TableCell>
+                          <TableCell className="whitespace-nowrap text-xs"><DetailHover item={i} kind="health" onOpen={() => setDetailItem(i)}>{money(i.healthEmployee)} / {money(i.healthEmployer)}</DetailHover></TableCell>
+                          <TableCell className="whitespace-nowrap text-xs"><DetailHover item={i} kind="pension" onOpen={() => setDetailItem(i)}>{money(i.pensionEmployee)} / {money(i.pensionEmployer)}</DetailHover></TableCell>
                           <TableCell className="font-medium">{money(i.netPay)}</TableCell>
                           <TableCell>{money(i.employerInsurance)}</TableCell>
                           <TableCell className="min-w-[220px] text-xs text-amber-700">

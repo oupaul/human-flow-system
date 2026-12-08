@@ -1,0 +1,113 @@
+import { Fragment, ReactNode, useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { AllowanceDetailLine, LeaveDetailLine, OvertimeDetailLine, PayrollItem } from "@/types/payroll";
+
+export type HoverKind = "overtime" | "allowance" | "leave" | "labor" | "health" | "pension";
+
+interface Props {
+  item: PayrollItem;
+  kind: HoverKind;
+  children: ReactNode;
+  onOpen: () => void; // 點一下（或觸控）開啟完整明細視窗
+}
+
+const money = (n: number | null | undefined) => (n === null || n === undefined ? "—" : Number(n).toLocaleString());
+
+interface Lines { overtime: OvertimeDetailLine[]; leave: LeaveDetailLine[]; allowance: AllowanceDetailLine[] }
+
+const parse = (raw: string | null): Lines => {
+  try {
+    const data = raw ? JSON.parse(raw) : {};
+    return { overtime: data.overtime ?? [], leave: data.leave ?? [], allowance: data.allowance ?? [] };
+  } catch {
+    return { overtime: [], leave: [], allowance: [] };
+  }
+};
+
+// 試算明細表的數字：滑鼠移上去，彈出是哪幾天的加班、請假、津貼，或勞健退的計算基準
+const DetailHover = ({ item, kind, children, onOpen }: Props) => {
+  const { t } = useTranslation(["payroll", "common"]);
+  const lines = useMemo(() => parse(item.variableDetail), [item.variableDetail]);
+
+  const weekday = (date: string) => {
+    const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+    return t(`payroll:weekdays.${day === 0 ? 7 : day}`);
+  };
+  const dateCell = (date: string, end?: string) => (
+    <>{date.slice(5)}（{weekday(date).replace("週", "")}）{end && end !== date ? ` ~ ${end.slice(5)}` : ""}</>
+  );
+
+  let body: ReactNode = null;
+  if (kind === "overtime" && lines.overtime.length > 0) {
+    const total = lines.overtime.reduce((s, l) => s + l.amount, 0);
+    body = (
+      <Rows heading={t("payroll:detail.overtimeLines")} head={[t("common:table.date"), t("payroll:detail.dayType"), t("common:table.hours"), t("payroll:detail.factor"), t("payroll:detail.amount")]}
+        rows={lines.overtime.map((l) => [dateCell(l.date), t(`payroll:dayTypes.${l.dayType}`), l.hours, l.factor, money(l.amount)])} total={money(total)} />
+    );
+  } else if (kind === "allowance" && lines.allowance.length > 0) {
+    const total = lines.allowance.reduce((s, l) => s + l.amount, 0);
+    body = (
+      <Rows heading={t("payroll:detail.allowanceLines")} head={[t("common:table.date"), t("payroll:detail.allowanceRule"), t("payroll:detail.amount")]}
+        rows={lines.allowance.map((l) => [dateCell(l.date), l.rule, money(l.amount)])} total={money(total)} />
+    );
+  } else if (kind === "leave" && lines.leave.length > 0) {
+    const total = lines.leave.reduce((s, l) => s + l.amount, 0);
+    body = (
+      <Rows heading={t("payroll:detail.leaveLines")} head={[t("common:table.date"), t("payroll:detail.leaveType"), t("common:table.days"), t("payroll:detail.ratio"), t("payroll:detail.amount")]}
+        rows={lines.leave.map((l) => [dateCell(l.date, l.endDate), l.leaveType, l.days, l.ratio, `-${money(l.amount)}`])} total={`-${money(total)}`} />
+    );
+  } else if (kind === "labor") {
+    body = <Facts heading={t("payroll:hover.labor")} rows={[[t("payroll:hover.insuredSalary"), money(item.laborInsured)], [t("payroll:hover.employee"), money(item.laborEmployee)], [t("payroll:hover.employer"), money(item.laborEmployer)]]} />;
+  } else if (kind === "health") {
+    body = <Facts heading={t("payroll:hover.health")} rows={[[t("payroll:hover.insuredSalary"), money(item.healthInsured)], [t("payroll:hover.dependents"), item.healthDependents ?? 0], [t("payroll:hover.employee"), money(item.healthEmployee)], [t("payroll:hover.employer"), money(item.healthEmployer)]]} />;
+  } else if (kind === "pension") {
+    body = <Facts heading={t("payroll:hover.pension")} rows={[[t("payroll:hover.pensionWage"), money(item.pensionWage)], [t("payroll:hover.voluntary"), `${item.voluntaryPensionRate ?? 0}%`], [t("payroll:hover.employee"), money(item.pensionEmployee)], [t("payroll:hover.employer"), money(item.pensionEmployer)]]} />;
+  }
+
+  if (!body) return <>{children}</>;
+  return (
+    <HoverCard openDelay={120} closeDelay={80}>
+      <HoverCardTrigger asChild>
+        <button type="button" onClick={onOpen} className="cursor-help whitespace-nowrap border-b border-dotted border-muted-foreground text-left">{children}</button>
+      </HoverCardTrigger>
+      <HoverCardContent align="start" className="w-[26rem] max-h-80 overflow-auto text-xs">{body}</HoverCardContent>
+    </HoverCard>
+  );
+};
+
+const Rows = ({ heading, head, rows, total }: { heading: string; head: string[]; rows: ReactNode[][]; total: string }) => {
+  const { t } = useTranslation("payroll");
+  return (
+    <div className="space-y-1">
+      <div className="font-semibold">{heading}</div>
+      <table className="w-full">
+        <thead>
+          <tr className="text-left text-muted-foreground">{head.map((h, i) => <th key={i} className={`py-0.5 font-medium ${i === head.length - 1 ? "text-right" : ""}`}>{h}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((cells, r) => (
+            <tr key={r} className="border-t">
+              {cells.map((c, i) => <td key={i} className={`py-0.5 tabular-nums ${i === cells.length - 1 ? "text-right" : ""}`}>{c}</td>)}
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="border-t font-semibold"><td colSpan={head.length - 1} className="py-0.5">{t("hover.total", { count: rows.length })}</td><td className="py-0.5 text-right tabular-nums">{total}</td></tr>
+        </tfoot>
+      </table>
+      <div className="text-muted-foreground">{t("hover.clickHint")}</div>
+    </div>
+  );
+};
+
+const Facts = ({ heading, rows }: { heading: string; rows: [string, ReactNode][] }) => (
+  <div className="space-y-1">
+    <div className="font-semibold">{heading}</div>
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5">
+      {rows.map(([k, v]) => (<Fragment key={k}><dt className="text-muted-foreground">{k}</dt><dd className="text-right tabular-nums">{v}</dd></Fragment>))}
+    </dl>
+  </div>
+);
+
+export default DetailHover;

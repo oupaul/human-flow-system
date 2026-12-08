@@ -232,5 +232,18 @@
     "partial": "Partial / {{total}}",
     "partialHint": "Only part of the staff is included; {{count}} are eligible",
     "partialDetail": "Partial estimate: {{count}} of {{total}} people"
+  },
+  "hover": {
+    "total": "Total ({{count}})",
+    "clickHint": "Click to open the full breakdown",
+    "labor": "Labor insurance basis",
+    "health": "Health insurance basis",
+    "pension": "Pension basis",
+    "insuredSalary": "Insured salary",
+    "pensionWage": "Monthly contribution wage",
+    "voluntary": "Voluntary rate",
+    "dependents": "Dependants charged",
+    "employee": "Employee share",
+    "employer": "Employer share"
   }
 }
