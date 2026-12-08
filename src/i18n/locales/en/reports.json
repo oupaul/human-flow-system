@@ -147,5 +147,30 @@
     "logFile": "File",
     "logImported": "Imported",
     "logSkipped": "Skipped"
+  },
+  "accountMap": {
+    "title": "Prepare: map attendance accounts",
+    "description": "Before importing, each employee needs an attendance account (the external system's account). Upload an export from the external system (leave, attendance or overtime) and employees are matched by the account+name in the file, or paste two columns of text. You see a preview and nothing is written until you confirm.",
+    "fromFile": "Match from an external export",
+    "fileHint": "The file needs an account column (人員帳號/員工帳號) and a name column (人員姓名/員工姓名).",
+    "fromText": "Match pasted text",
+    "textPlaceholder": "One person per line: name (or employee ID / email) and attendance account, separated by Tab, comma or space",
+    "match": "Preview match",
+    "previewFailed": "Matching failed",
+    "input": "Input / name",
+    "account": "Attendance account",
+    "employee": "Employee",
+    "current": "Current",
+    "summary": "{{ok}} can be set, {{same}} already the same, {{changed}} will replace the current one, {{problem}} have problems",
+    "apply": "Apply {{count}} selected",
+    "done": "Attendance accounts set for {{count}} employees",
+    "status": {
+      "ok": "Can set",
+      "same": "Same",
+      "changed": "Replaces current",
+      "unmatched": "No employee found",
+      "ambiguous": "Several with this name",
+      "conflict": "Account in use"
+    }
   }
 }

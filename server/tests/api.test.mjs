@@ -1122,3 +1122,46 @@ test('自動遲到：當天有已核准請假（半天）不算遲到', async ()
   await pool.query('DELETE FROM attendance_records WHERE employeeId = ?', [eid]);
   await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
 });
+
+test('批次設定考勤帳號：貼上文字、外部匯出檔、衝突與全有全無', async () => {
+  const sheet = (rows) => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Sheet1'); return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }); };
+  const preview = async (k, { text, rows } = {}) => {
+    const form = new FormData();
+    if (text !== undefined) form.append('text', text);
+    if (rows) form.append('file', new Blob([sheet(rows)]), 'x.xlsx');
+    const res = await fetch('http://127.0.0.1:3001/api/attendance-accounts/preview', { method: 'POST', headers: { Authorization: `Bearer ${who[k].token}` }, body: form });
+    return { s: res.status, d: await res.json() };
+  };
+  const apply = (k, assignments) => as(k, 'POST', '/attendance-accounts/apply', { assignments });
+  const account = async (k) => (await pool.query('SELECT attendanceAccount a FROM employees WHERE employeeId = ?', [who[k].eid]))[0][0].a;
+  await pool.query('UPDATE employees SET attendanceAccount = NULL WHERE employeeId IN (?, ?, ?)', [who.a.eid, who.b.eid, who.mgr.eid]);
+
+  assert.equal((await preview('mgr', { text: '測試a\tX1' })).s, 403, '受限主管不能批次設定');
+  // 貼上：姓名、員工編號、Email 都能比對；找不到的標示出來
+  const text = `測試a\tBATCH-A\n${who.b.eid},BATCH-B\n${who.mgr.email}  BATCH-M\n查無此人\tNOBODY`;
+  const p = (await preview('hr', { text })).d.rows;
+  assert.deepEqual(p.map((r) => [r.account, r.status, r.employeeId ?? null]), [['BATCH-A', 'ok', who.a.eid], ['BATCH-B', 'ok', who.b.eid], ['BATCH-M', 'ok', who.mgr.eid], ['NOBODY', 'unmatched', null]]);
+
+  // 套用
+  await expectStatus(apply('mgr', [{ employeeId: who.a.eid, account: 'BATCH-A' }]), 403);
+  await expectStatus(apply('hr', p.filter((r) => r.status === 'ok').map((r) => ({ employeeId: r.employeeId, account: r.account }))), 200);
+  assert.deepEqual([await account('a'), await account('b'), await account('mgr')], ['BATCH-A', 'BATCH-B', 'BATCH-M']);
+
+  // 再預覽：相同＝same、不同＝changed、被別人用＝conflict
+  const again = (await preview('hr', { text: `測試a\tBATCH-A\n測試b\tNEW-B\n測試mgr\tBATCH-A` })).d.rows;
+  assert.deepEqual(again.map((r) => r.status), ['same', 'changed', 'conflict']);
+  assert.equal(again[1].current, 'BATCH-B');
+
+  // 全有全無：有一筆被其他員工使用就整批不寫入
+  await expectStatus(apply('hr', [{ employeeId: who.b.eid, account: 'NEW-B' }, { employeeId: who.a.eid, account: 'BATCH-M' }]), 409);
+  assert.equal(await account('b'), 'BATCH-B');
+  await expectStatus(apply('hr', [{ employeeId: who.a.eid, account: 'DUP' }, { employeeId: who.b.eid, account: 'DUP' }]), 400);
+  await expectStatus(apply('hr', []), 400);
+
+  // 外部匯出檔：自動取出帳號與姓名，同一組只出現一次
+  const file = (await preview('hr', { rows: [['部門名稱', '人員帳號', '人員姓名', '假別'], ['x', 'FILE-A', '測試a', '特休'], ['x', 'FILE-A', '測試a', '病假'], ['x', 'FILE-NEW', '測試c', '特休']] })).d.rows;
+  assert.deepEqual(file.map((r) => [r.account, r.status]), [['FILE-A', 'changed'], ['FILE-NEW', 'unmatched']]);
+  assert.equal((await preview('hr', { rows: [['a', 'b'], ['1', '2']] })).s, 400);
+
+  await pool.query('UPDATE employees SET attendanceAccount = NULL WHERE employeeId IN (?, ?, ?)', [who.a.eid, who.b.eid, who.mgr.eid]);
+});

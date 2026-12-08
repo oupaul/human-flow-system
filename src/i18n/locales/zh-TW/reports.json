@@ -147,5 +147,30 @@
     "logFile": "檔名",
     "logImported": "匯入",
     "logSkipped": "略過"
+  },
+  "accountMap": {
+    "title": "準備：對應考勤帳號",
+    "description": "匯入前，每位員工要有「考勤帳號」（外部系統的帳號）才能對應。可以直接上傳外部系統的匯出檔（請假、考勤或加班都行），系統用檔案裡的「帳號＋姓名」依姓名比對員工；也可以貼上兩欄文字。先預覽，確認後才寫入。",
+    "fromFile": "從外部匯出檔比對",
+    "fileHint": "檔案需有「人員帳號（或員工帳號）」和「人員姓名（或員工姓名）」欄位。",
+    "fromText": "貼上文字比對",
+    "textPlaceholder": "每行一位：姓名（或員工編號、Email）與考勤帳號，用 Tab、逗號或空白分隔",
+    "match": "預覽比對",
+    "previewFailed": "比對失敗",
+    "input": "輸入／姓名",
+    "account": "考勤帳號",
+    "employee": "對應員工",
+    "current": "目前帳號",
+    "summary": "可設定 {{ok}} 位、已相同 {{same}} 位、會取代原帳號 {{changed}} 位、有問題 {{problem}} 位",
+    "apply": "套用選取的 {{count}} 位",
+    "done": "已設定 {{count}} 位員工的考勤帳號",
+    "status": {
+      "ok": "可設定",
+      "same": "已相同",
+      "changed": "取代原帳號",
+      "unmatched": "找不到員工",
+      "ambiguous": "同名多人",
+      "conflict": "帳號已被使用"
+    }
   }
 }

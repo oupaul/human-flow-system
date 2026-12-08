@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import LeaveImportPreviewDialog from "@/components/LeaveImportPreviewDialog";
+import AttendanceAccountMapper from "@/components/AttendanceAccountMapper";
 import { useLeaveImport } from "@/hooks/useLeaveImport";
 import { attendanceApi } from "@/services/attendanceApi";
 import { leaveImportApi } from "@/services/leaveImportApi";
@@ -87,6 +88,8 @@ const Imports = () => {
         <h1 className="text-2xl font-bold">{t("reports:imports.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("reports:imports.description")}</p>
       </div>
+
+      <AttendanceAccountMapper />
 
       <Card>
         <CardHeader>

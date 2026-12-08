@@ -57,6 +57,7 @@ import { microsoftConfig, verifyIdToken, emailFromClaims, SsoError } from './mic
 import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
+import { AccountMapError, parseAccountPairs, parsePastedPairs, previewMapping, applyMapping } from './attendanceAccounts.js';
 import { RecordError, listRecords, createRecordService } from './payrollRecords.js';
 import { importAllowed, writeImportLog, importLeaves, importOvertime } from './externalImport.js';
 import { parseOvertimeXls, isAttendanceDetail, parseAttendanceDetail } from './externalParsers.js';
@@ -2238,6 +2239,27 @@ api.post('/overtime/import', requireRole(...STAFF_ROLES), companyWide(pool), (re
     console.error('Error importing overtime:', error);
     res.status(500).json({ error: '匯入加班紀錄失敗', detail: error.message });
   }
+});
+
+// 批次設定考勤帳號：貼上兩欄文字或上傳外部系統匯出檔，先預覽比對再確認
+const accountMapError = (res, error, fallback) => {
+  if (error instanceof AccountMapError) return res.status(error.status).json({ error: error.message });
+  console.error(fallback, error);
+  return res.status(500).json({ error: fallback, detail: error.message });
+};
+api.post('/attendance-accounts/preview', requireRole(...STAFF_ROLES), companyWide(pool), (req, res, next) => {
+  uploadImportFile.single('file')(req, res, (err) => (err ? res.status(400).json({ error: err.message }) : next()));
+}, async (req, res) => {
+  try {
+    const entries = req.file ? parseAccountPairs(req.file.buffer) : parsePastedPairs(req.body.text);
+    res.json({ rows: await previewMapping(pool, entries) });
+  } catch (error) { accountMapError(res, error, '比對考勤帳號失敗'); }
+});
+api.post('/attendance-accounts/apply', requireRole(...STAFF_ROLES), companyWide(pool), async (req, res) => {
+  try {
+    const count = await applyMapping(pool, req.body.assignments);
+    res.json({ message: '考勤帳號已設定', count });
+  } catch (error) { accountMapError(res, error, '設定考勤帳號失敗'); }
 });
 
 api.get('/import-logs', requireRole(...STAFF_ROLES), companyWide(pool), async (req, res) => {
