@@ -520,9 +520,9 @@ function decorateItem(i) {
   const employerInsurance = sumOrNull([i.laborEmployer, i.healthEmployer, i.pensionEmployer]);
   const hasSalary = i.monthlySalary !== null && i.monthlySalary !== undefined;
   const grossPay = hasSalary ? num(i.monthlySalary) + num(i.fixedAllowance) + num(i.overtimePay) + num(i.allowancePay) + num(i.adjustmentAdd) - num(i.leaveDeduction) - num(i.lateDeduction) : null;
-  // 申報薪資＝月薪－免稅伙食費＋應稅固定項目＋津貼＋其他加項－請假扣薪－遲到扣款（不含加班費，與現行薪資表一致）
+  // 申報薪資＝月薪－免稅伙食費＋應稅固定項目＋津貼＋其他加項－請假扣薪－遲到扣款－員工自提勞退（不含加班費，與現行薪資表一致）
   const reportedSalary = hasSalary
-    ? num(i.monthlySalary) - num(i.mealExempt) + num(i.fixedTaxable) + num(i.allowancePay) + num(i.adjustmentAdd) - num(i.leaveDeduction) - num(i.lateDeduction)
+    ? num(i.monthlySalary) - num(i.mealExempt) + num(i.fixedTaxable) + num(i.allowancePay) + num(i.adjustmentAdd) - num(i.leaveDeduction) - num(i.lateDeduction) - num(i.pensionEmployee)
     : null;
   return { ...i, employeeInsurance, employerInsurance, grossPay, reportedSalary, netPay: grossPay === null ? null : grossPay - num(employeeInsurance) - num(i.adjustmentDeduct) };
 }

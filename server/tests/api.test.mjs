@@ -657,7 +657,7 @@ test('薪資項目屬性、遲到扣薪（自動＋人工覆寫）、當月加�
     { name: '電腦補助', amount: 1500, includeInInsured: true, includeInHourly: false, taxable: true },
     { name: '公司代付款', amount: 2000, kind: 'deduct' },
   ];
-  await expectStatus(as('hr', 'POST', `/employees/${eid}/compensation`, { effectiveDate: '2024-01-01', monthlySalary: 45000, laborInsuredSalary: 45800, healthInsuredSalary: 48200, pensionWage: 48200, fixedItems: items, mealExempt: 3000 }), 201);
+  await expectStatus(as('hr', 'POST', `/employees/${eid}/compensation`, { effectiveDate: '2024-01-01', monthlySalary: 45000, laborInsuredSalary: 45800, healthInsuredSalary: 48200, pensionWage: 48200, voluntaryPensionRate: 6, fixedItems: items, mealExempt: 3000 }), 201);
   await expectStatus(as('hr', 'POST', `/employees/${who.mgr.eid}/compensation`, { effectiveDate: '2024-01-01', monthlySalary: 40000, mealExempt: 50000 }), 400);
   const stored = (await expectStatus(as('hr', 'GET', `/employees/${eid}/compensation`), 200))[0].fixedItems;
   assert.deepEqual(stored.map((i) => [i.kind, i.includeInHourly, i.includeInInsured, i.taxable]), [['add', true, true, true], ['add', false, true, true], ['deduct', false, false, true]]);
@@ -715,7 +715,8 @@ test('薪資項目屬性、遲到扣薪（自動＋人工覆寫）、當月加�
   assert.equal(Number(item.grossPay), 45000 + 4500 + 1000 - 300);
   assert.equal(Number(item.netPay), Number(item.grossPay) - Number(item.employeeInsurance) - 2500);
   assert.equal(Number(item.mealExempt), 3000);
-  assert.equal(Number(item.reportedSalary), 45000 - 3000 + 4500 + 1000 - 300, '申報薪資＝月薪－免稅伙食費＋應稅固定項目＋其他加項－遲到，不含加班費');
+  assert.equal(Number(item.pensionEmployee), 2892, '自提勞退 48,200 × 6%');
+  assert.equal(Number(item.reportedSalary), 45000 - 3000 + 4500 + 1000 - 300 - 2892, '申報薪資＝月薪－免稅伙食費＋應稅固定項目＋其他加項－遲到－自提勞退，不含加班費');
   assert.equal(Number(item.grossPay), 45000 + 4500 + 1000 - 300, '伙食費是月薪的拆分，不影響應發');
   assert.deepEqual(JSON.parse(item.variableDetail).adjust.map((a) => [a.name, a.kind, a.source]).sort(), [['久任獎金', 'add', 'once'], ['借支', 'deduct', 'once'], ['公司代付款', 'deduct', 'recurring']].sort());
 
