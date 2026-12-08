@@ -24,6 +24,7 @@ import OfficialRatesDialog from "@/components/OfficialRatesDialog";
 import GenerateSnapshotDialog from "@/components/payroll/GenerateSnapshotDialog";
 import DetailHover from "@/components/payroll/DetailHover";
 import MonthInputsGrid from "@/components/payroll/MonthInputsGrid";
+import InlineInputsPopover from "@/components/payroll/InlineInputsPopover";
 import { AllowanceDetailLine, FixedDetailLine, LateDetail, AdjustDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 const RATE_KEYS = [
@@ -64,6 +65,7 @@ const Payroll = () => {
   const [officialOpen, setOfficialOpen] = useState(false);
   const [officialRatesOpen, setOfficialRatesOpen] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
+  const [gridOpen, setGridOpen] = useState(false);
   const daysPerMonth = useMemo(() => {
     try { return Number(JSON.parse(detail?.ratesUsed ?? "{}")?.variable?.settings?.daysPerMonth) || 30; } catch { return 30; }
   }, [detail?.ratesUsed]);
@@ -91,6 +93,7 @@ const Payroll = () => {
   const openDetail = async (m: string) => {
     try {
       setDetail(await payrollApi.getSnapshot(m));
+      setMonth(m); // 輸入表與重新計算跟著正在看的月份，不再停在本月
     } catch (error) {
       toast.error(t("common:common.loadFailed"), { description: errorDescription(error) });
     }
@@ -199,10 +202,11 @@ const Payroll = () => {
               <Button onClick={handleGenerateClick} disabled={busy || !month} className="bg-hrms-accent">
                 <RefreshCw className="mr-2 h-4 w-4" /> {t("payroll:snapshots.generate")}
               </Button>
+              <Button variant="outline" onClick={() => setGridOpen((v) => !v)} disabled={!month}>{gridOpen ? t("payroll:grid.hide") : t("payroll:grid.show")}</Button>
             </CardContent>
           </Card>
 
-          {month && <MonthInputsGrid month={month} busy={busy} onRecalculate={(ids) => generate(month, ids)} />}
+          {month && gridOpen && <MonthInputsGrid month={month} busy={busy} onRecalculate={(ids) => generate(month, ids)} />}
 
           <div className="rounded-md border bg-white">
             <Table>
@@ -333,9 +337,11 @@ const Payroll = () => {
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {i.lateDeduction === null ? "—" : <DetailHover item={i} kind="late" onOpen={() => setDetailItem(i)}>-{money(i.lateDeduction)}<span className="text-muted-foreground"> ({i.lateHours}h)</span></DetailHover>}
+                            {detail.status === "draft" && <InlineInputsPopover month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {i.adjustmentAdd === null && i.adjustmentDeduct === null ? "—" : <DetailHover item={i} kind="adjust" onOpen={() => setDetailItem(i)}>{`+${money(i.adjustmentAdd ?? 0)} / -${money(i.adjustmentDeduct ?? 0)}`}</DetailHover>}
+                            {detail.status === "draft" && <InlineInputsPopover month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
                           </TableCell>
                           <TableCell className="font-medium">{money(i.grossPay)}</TableCell>
                           <TableCell className="whitespace-nowrap text-xs">{money(i.reportedSalary)}</TableCell>
