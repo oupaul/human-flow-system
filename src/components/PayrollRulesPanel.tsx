@@ -26,7 +26,7 @@ const emptyAllowance = { name: "", weekdays: [6, 7] as number[], includeNational
 
 const PayrollRulesPanel = () => {
   const { t } = useTranslation(["payroll", "common"]);
-  const [settings, setSettings] = useState<PayrollSettings>({ cutoffDay: 25, daysPerMonth: 30, hoursPerDay: 8, defaultScheduleMode: "fixed", lateEnabled: false, lateGraceMinutes: 0 });
+  const [settings, setSettings] = useState<PayrollSettings>({ cutoffDay: 25, daysPerMonth: 30, hoursPerDay: 8, defaultScheduleMode: "fixed", lateEnabled: false, lateGraceMinutes: 0, prorateLabor: true, prorateHealth: true, prorateRetirement: true });
   const [rules, setRules] = useState<OvertimeRule[]>([]);
   const [deductions, setDeductions] = useState<LeaveDeduction[]>([]);
   const [ratioInputs, setRatioInputs] = useState<Record<number, string>>({});
@@ -157,6 +157,16 @@ const PayrollRulesPanel = () => {
               <Input className="w-24" type="number" min={0} max={120} value={settings.lateGraceMinutes} onChange={(e) => setSettings({ ...settings, lateGraceMinutes: Number(e.target.value) })} />
             </div>
             <p className="w-full text-xs text-muted-foreground">{t("payroll:rules.lateHint")}</p>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-4 border-t pt-3">
+            <span className="text-sm font-medium">{t("payroll:rules.prorateTitle")}</span>
+            {(["prorateLabor", "prorateHealth", "prorateRetirement"] as const).map((key) => (
+              <label key={key} className="flex items-center gap-2 text-sm">
+                <Checkbox checked={settings[key]} onCheckedChange={(v) => setSettings({ ...settings, [key]: v === true })} />
+                {t(`payroll:rules.${key}`)}
+              </label>
+            ))}
+            <p className="w-full text-xs text-muted-foreground">{t("payroll:rules.prorateHint")}</p>
           </div>
           <Button disabled={busy} onClick={() => run(() => payrollApi.saveSettings(settings), t("common:common.saveFailed"))}>{t("common:actions.save")}</Button>
         </CardContent>

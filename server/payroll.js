@@ -1,6 +1,6 @@
 // 人事成本：保險費率／級距表（CSV 匯入）與每月勞健退試算快照。
 // 快照有兩種狀態：draft（草稿，可重新產生）與 locked（鎖定，凍結；只有 admin 能解除）。
-// 試算使用「該月最後一天仍有效」的最新薪資紀錄，並且不處理當月到職／離職的按日折算（會在警告中提示）。
+// 試算使用「該月最後一天仍有效」的最新薪資紀錄；當月到職／離職的月薪、固定項目與勞健退依在職天數折算。
 
 import * as XLSX from 'xlsx';
 import { parseCsv } from './csv.js';
@@ -159,11 +159,32 @@ export async function suggestInsured(pool, monthlySalary, fixedItems, date) {
   };
 }
 
+// 當月到職／離職的折算：未在職天數＝到職日之前、離職日之後的天數，在職天數＝每月天數（固定 30）－未在職天數
+const dayDiff = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+export function serviceProration(employee, start, end, daysPerMonth) {
+  const join = String(employee.joinDate).slice(0, 10);
+  const term = employee.terminationDate ? String(employee.terminationDate).slice(0, 10) : null;
+  const before = join > start ? dayDiff(start, join) : 0;
+  const after = term && term >= start && term < end ? dayDiff(term, end) : 0;
+  if (before === 0 && after === 0) return { partial: false, days: daysPerMonth, factor: 1 };
+  const days = Math.max(0, daysPerMonth - before - after);
+  return { partial: true, days, factor: days / daysPerMonth, joined: before > 0, left: after > 0 };
+}
+
+// 把月薪、固定項目、勞健退乘上折算比例（時薪基礎與投保金額不動；每月固定扣項不折算）
+function applyProration(item, factor, settings) {
+  const scale = (key) => { if (item[key] !== null && item[key] !== undefined) item[key] = Math.round(item[key] * factor); };
+  ['monthlySalary', 'fixedAllowance', 'fixedTaxable', 'mealExempt'].forEach(scale);
+  if (settings.prorateLabor) ['laborEmployee', 'laborEmployer'].forEach(scale);
+  if (settings.prorateHealth) ['healthEmployee', 'healthEmployer'].forEach(scale);
+  if (settings.prorateRetirement) ['pensionEmployee', 'pensionEmployer'].forEach(scale);
+}
+
 // ---- 快照 ---------------------------------------------------------------------------
 
 const ITEM_COLUMNS = ['monthlySalary', 'laborInsured', 'healthInsured', 'pensionWage', 'voluntaryPensionRate', 'healthDependents',
   'laborEmployee', 'laborEmployer', 'healthEmployee', 'healthEmployer', 'pensionEmployer', 'pensionEmployee',
-  'fixedAllowance', 'mealExempt', 'fixedTaxable', 'overtimeHours', 'overtimePay', 'leaveDays', 'leaveDeduction', 'allowanceDays', 'allowancePay',
+  'fixedAllowance', 'mealExempt', 'fixedTaxable', 'serviceDays', 'overtimeHours', 'overtimePay', 'leaveDays', 'leaveDeduction', 'allowanceDays', 'allowancePay',
   'lateHours', 'lateDeduction', 'adjustmentAdd', 'adjustmentDeduct'];
 
 export class PayrollError extends Error {
@@ -379,8 +400,19 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
   const items = employees.map((e) => {
     const comp = compByEmployee.get(e.employeeId) ?? null;
     const item = calculateItem(comp, rates, brackets);
-    if (e.joinDate > start) item.warnings.push('當月到職，未依天數折算');
-    if (e.terminationDate && e.terminationDate >= start && e.terminationDate < end) item.warnings.push('當月離職，未依天數折算');
+    const service = serviceProration(e, start, end, settings.daysPerMonth);
+    item.serviceDays = null;
+    if (service.partial) {
+      if (comp) {
+        item.proration = { days: service.days, base: settings.daysPerMonth, fullSalary: item.monthlySalary };
+        applyProration(item, service.factor, settings);
+        item.serviceDays = service.days;
+      }
+      const days = service.days; const base = settings.daysPerMonth;
+      item.warnings.push(service.joined && service.left ? `當月到職並離職，在職 ${days}／${base} 天，已按天數折算`
+        : service.joined ? `當月到職，在職 ${days}／${base} 天，月薪、固定項目與勞健退已按天數折算`
+          : `當月離職，在職 ${days}／${base} 天，月薪、固定項目與勞健退已按天數折算`);
+    }
 
     const ot = variable.overtimeByEmployee.get(e.employeeId) ?? [];
     const lv = variable.leaveByEmployee.get(e.employeeId) ?? [];
@@ -438,6 +470,7 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
       } else item.warnings.push('有加扣項，但找不到薪資紀錄，加扣項未計算');
     }
     if (rotating) item.warnings.unshift('排班制：日別與津貼依個人排班判斷');
+    if (item.proration) detailParts.proration = item.proration;
     if (item.fixedLines?.some((f) => f.kind === 'add')) detailParts.fixed = item.fixedLines.filter((f) => f.kind === 'add');
     const detail = Object.keys(detailParts).length > 0 ? JSON.stringify(detailParts) : null;
     return { employeeId: e.employeeId, employeeName: e.name, department: e.department, ...item, variableDetail: detail };
@@ -555,13 +588,13 @@ export async function deleteDraftSnapshot(pool, month) {
 
 // 匯出 Excel：明細、合計與費率、加班請假明細（逐筆，供核對）
 export function snapshotToXlsx(snapshot) {
-  const header = ['員工編號', '姓名', '部門', '月薪', '其中免稅伙食費', '固定津貼', '加班時數', '加班費', '津貼天數', '津貼', '請假扣薪天數', '請假扣款', '遲到時數', '遲到扣款', '其他加項', '其他扣項', '申報薪資', '應發薪資',
+  const header = ['員工編號', '姓名', '部門', '在職天數', '月薪', '其中免稅伙食費', '固定津貼', '加班時數', '加班費', '津貼天數', '津貼', '請假扣薪天數', '請假扣款', '遲到時數', '遲到扣款', '其他加項', '其他扣項', '申報薪資', '應發薪資',
     '勞保投保薪資', '健保投保薪資', '勞退提繳工資', '自提率(%)', '健保眷屬',
     '勞保-員工', '勞保-公司', '健保-員工', '健保-公司', '勞退-公司', '勞退-員工自提',
     '員工自付合計', '實領(扣勞健退後)', '公司負擔合計', '公司總成本', '警告'];
   const n = (v) => (v === null || v === undefined ? '' : Number(v));
   const rows = snapshot.items.map((i) => [
-    i.employeeId, i.employeeName, i.department, n(i.monthlySalary), n(i.mealExempt), n(i.fixedAllowance), n(i.overtimeHours), n(i.overtimePay), n(i.allowanceDays), n(i.allowancePay), n(i.leaveDays), n(i.leaveDeduction), n(i.lateHours), n(i.lateDeduction), n(i.adjustmentAdd), n(i.adjustmentDeduct), n(i.reportedSalary), n(i.grossPay),
+    i.employeeId, i.employeeName, i.department, n(i.serviceDays), n(i.monthlySalary), n(i.mealExempt), n(i.fixedAllowance), n(i.overtimeHours), n(i.overtimePay), n(i.allowanceDays), n(i.allowancePay), n(i.leaveDays), n(i.leaveDeduction), n(i.lateHours), n(i.lateDeduction), n(i.adjustmentAdd), n(i.adjustmentDeduct), n(i.reportedSalary), n(i.grossPay),
     n(i.laborInsured), n(i.healthInsured), n(i.pensionWage), n(i.voluntaryPensionRate), n(i.healthDependents),
     n(i.laborEmployee), n(i.laborEmployer), n(i.healthEmployee), n(i.healthEmployer), n(i.pensionEmployer), n(i.pensionEmployee),
     n(i.employeeInsurance), n(i.netPay), n(i.employerInsurance), i.grossPay === null ? '' : i.grossPay + num(i.employerInsurance), i.warnings || '',
@@ -576,7 +609,7 @@ export function snapshotToXlsx(snapshot) {
     ['員工自付(勞健退)合計', t.employee], ['實領合計(扣勞健退後)', t.net], ['公司負擔(勞健退)合計', t.employer], ['公司總成本', t.totalCost], [],
     ['使用的費率（產生當下）'],
     ...Object.entries(used.rates || {}).map(([k, v]) => [RATE_KEYS[k] || k, v]), [],
-    ['注意：試算值僅供參考；實領只扣勞健退，未含所得稅等其他扣項；底薪與勞健退按整個日曆月，當月到職／離職未按天數折算。'],
+    ['注意：試算值僅供參考；實領只扣勞健退，未含所得稅等其他扣項；月薪、固定項目與勞健退按整個日曆月計算，當月到職／離職依在職天數（每月以固定天數）折算；請假、加班、遲到取計薪區間。'],
   ];
   const detailHeader = ['員工編號', '姓名', '類別', '日期', '時數／天數', '日別／假別', '倍率／扣薪比例', '金額'];
   const detailRows = [];

@@ -832,3 +832,9 @@ ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS adjustmentDeduct DEC
 ALTER TABLE employee_compensation ADD COLUMN IF NOT EXISTS mealExempt DECIMAL(10,0) NULL;
 ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS mealExempt DECIMAL(10,0) NULL;
 ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS fixedTaxable DECIMAL(10,0) NULL;
+
+-- 到職／離職月份按天折算
+ALTER TABLE payroll_settings ADD COLUMN IF NOT EXISTS prorateLabor BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE payroll_settings ADD COLUMN IF NOT EXISTS prorateHealth BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE payroll_settings ADD COLUMN IF NOT EXISTS prorateRetirement BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS serviceDays INT NULL;

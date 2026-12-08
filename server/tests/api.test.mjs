@@ -740,3 +740,53 @@ test('薪資項目屬性、遲到扣薪（自動＋人工覆寫）、當月加�
   await pool.query('DELETE FROM payroll_adjustments WHERE employeeId = ?', [eid]);
   await pool.query('DELETE FROM employee_compensation WHERE employeeId = ?', [eid]);
 });
+
+test('當月到職與離職：月薪、固定項目、勞健退按在職天數折算', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const [y, m] = month.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const rates = { laborRate: 12.5, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
+  const [joiner, leaver, full] = [who.a.eid, who.b.eid, who.mgr.eid];
+  const comp = (eid) => pool.query('INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage, fixedItems, mealExempt) VALUES (?, ?, 30000, 30000, 30000, 30000, ?, 3000)',
+    [eid, '2025-01-01', JSON.stringify([{ name: '職務加給', amount: 3000, includeInHourly: true }, { name: '公司代付款', amount: 600, kind: 'deduct' }])]);
+  for (const eid of [joiner, leaver, full]) await comp(eid);
+  // 當月 2 日到職：未在職 1 天，在職 29/30；當月 20 日離職：未在職（月底－20）天
+  await pool.query('UPDATE employees SET joinDate = ? WHERE employeeId = ?', [`${month}-02`, joiner]);
+  const notEmployed = lastDay - 20;
+  await pool.query('UPDATE employees SET terminationDate = ? WHERE employeeId = ?', [`${month}-20`, leaver]);
+
+  const generate = async () => {
+    await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [joiner, leaver, full] }), 201);
+    return Object.fromEntries((await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200)).items.map((i) => [i.employeeId, i]));
+  };
+  let items = await generate();
+  const n = (v) => Number(v);
+  // 全月對照：月薪 30,000；固定加項 3,000；免稅伙食費 3,000；勞保員工 30,000×12.5%×20%＝750
+  assert.deepEqual([items[full].serviceDays, n(items[full].monthlySalary), n(items[full].fixedAllowance), n(items[full].laborEmployee)], [null, 30000, 3000, 750]);
+  assert.equal(n(items[full].adjustmentDeduct), 600);
+  // 到職：29/30
+  assert.equal(items[joiner].serviceDays, 29);
+  assert.deepEqual([n(items[joiner].monthlySalary), n(items[joiner].fixedAllowance), n(items[joiner].mealExempt), n(items[joiner].laborEmployee)], [29000, 2900, 2900, 725]);
+  assert.equal(n(items[joiner].adjustmentDeduct), 600, '每月固定扣項不折算');
+  assert.equal(JSON.parse(items[joiner].variableDetail).proration.fullSalary, 30000);
+  assert.match(items[joiner].warnings, /當月到職，在職 29／30 天/);
+  // 離職
+  const days = 30 - notEmployed;
+  assert.equal(items[leaver].serviceDays, days);
+  assert.equal(n(items[leaver].monthlySalary), Math.round(30000 * days / 30));
+  assert.match(items[leaver].warnings, /當月離職/);
+
+  // 健保不折算的設定
+  const rules = (await expectStatus(as('hr', 'GET', '/payroll/rules'), 200)).settings;
+  assert.deepEqual([rules.prorateLabor, rules.prorateHealth, rules.prorateRetirement], [true, true, true]);
+  await expectStatus(as('hr', 'PUT', '/payroll/settings', { ...rules, prorateHealth: false }), 200);
+  const health = (await generate())[joiner].healthEmployee;
+  assert.equal(n(health), n(items[full].healthEmployee), '健保設為不折算時維持整月');
+  assert.equal(n((await generate())[joiner].laborEmployee), 725);
+  await expectStatus(as('hr', 'PUT', '/payroll/settings', { ...rules, prorateHealth: true }), 200);
+
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+  await pool.query('UPDATE employees SET joinDate = ?, terminationDate = NULL WHERE employeeId IN (?, ?)', ['2024-01-01', joiner, leaver]);
+  await pool.query('DELETE FROM employee_compensation WHERE effectiveDate = ? AND employeeId IN (?, ?, ?)', ['2025-01-01', joiner, leaver, full]);
+});

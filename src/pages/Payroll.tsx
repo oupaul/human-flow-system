@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -65,6 +65,9 @@ const Payroll = () => {
   const [officialRatesOpen, setOfficialRatesOpen] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
+  const daysPerMonth = useMemo(() => {
+    try { return Number(JSON.parse(detail?.ratesUsed ?? "{}")?.variable?.settings?.daysPerMonth) || 30; } catch { return 30; }
+  }, [detail?.ratesUsed]);
 
   const loadSnapshots = useCallback(async () => {
     try {
@@ -313,6 +316,7 @@ const Payroll = () => {
                           <TableCell className="whitespace-nowrap">{i.employeeName}（{i.employeeId}）</TableCell>
                           <TableCell className="whitespace-nowrap">
                             {money(i.monthlySalary)}
+                            {i.serviceDays !== null && i.serviceDays !== undefined ? <span className="block text-xs text-amber-700">{t("payroll:detail.serviceDays", { days: i.serviceDays, base: daysPerMonth })}</span> : null}
                             {i.mealExempt ? <span className="block text-xs text-muted-foreground">{t("payroll:detail.mealIncluded", { amount: money(i.mealExempt) })}</span> : null}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">

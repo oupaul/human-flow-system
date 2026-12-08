@@ -1,5 +1,5 @@
 {
-  "disclaimer": "Payroll figures are estimates: base salary and labor/health/pension use the full calendar month (mid-month joiners/leavers are not prorated); overtime pay and leave deductions use approved records within the pay period. Net pay only deducts labor/health/pension and excludes income tax and other deductions. Visible to HR and admin only.",
+  "disclaimer": "Payroll figures are estimates: base salary and labor/health/pension use the full calendar month (salary and insurance are pro-rated by days in service for mid-month joiners/leavers); overtime pay and leave deductions use approved records within the pay period. Net pay only deducts labor/health/pension and excludes income tax and other deductions. Visible to HR and admin only.",
   "tabs": {
     "snapshots": "Monthly Estimates",
     "rates": "Rates & Brackets",
@@ -81,7 +81,8 @@
       "recurring": "every month"
     },
     "reported": "Reporting salary",
-    "mealIncluded": "incl. meals {{amount}}"
+    "mealIncluded": "incl. meals {{amount}}",
+    "serviceDays": "{{days}}/{{base}} days in service"
   },
   "confirm": {
     "lockTitle": "Lock {{month}}?",
@@ -186,7 +187,12 @@
     },
     "lateEnabled": "Deduct pay for lateness (calculated from punch times)",
     "lateGrace": "Grace minutes",
-    "lateHint": "When the clock-in is later than the shift start by more than the grace minutes, the whole late time counts. Late hours × hourly rate (salary plus allowances marked as hourly basis ÷ days per month ÷ hours per day). Hours can be overridden per person per month."
+    "lateHint": "When the clock-in is later than the shift start by more than the grace minutes, the whole late time counts. Late hours × hourly rate (salary plus allowances marked as hourly basis ÷ days per month ÷ hours per day). Hours can be overridden per person per month.",
+    "prorateTitle": "Pro-rate in the join / leave month",
+    "prorateLabor": "Labor insurance",
+    "prorateHealth": "Health insurance",
+    "prorateRetirement": "Pension",
+    "prorateHint": "Monthly salary, fixed additions and the meal allowance are always pro-rated by days in service (days per month above, default 30); fixed monthly deductions are not. Labor insurance, health insurance and pension can each be pro-rated or not; confirm the rules with your accountant."
   },
   "weekdays": {
     "1": "Mon",

@@ -5,6 +5,7 @@ export interface PayrollSnapshotSummary {
   month: string;
   status: SnapshotStatus;
   headcount: number;
+  ratesUsed?: string | null; // 產生當下使用的規則（JSON）
   eligibleCount?: number | null; // 試算當時符合條件的人數；headcount 較少代表只試算部分人員
   generatedAt: string | null;
   generatedBy: string | null;
@@ -30,6 +31,7 @@ export interface PayrollItem {
   monthlySalary: number | null;
   fixedAllowance: number | null;
   mealExempt: number | null;
+  serviceDays: number | null;
   reportedSalary: number | null;
   lateHours: number | null;
   lateDeduction: number | null;
@@ -68,7 +70,7 @@ export interface PayrollSnapshotDetail extends Omit<PayrollSnapshotSummary, "sal
   totals: { salary: number; fixedAllowance: number; overtimePay: number; allowancePay: number; leaveDeduction: number; lateDeduction: number; adjustmentAdd: number; adjustmentDeduct: number; reportedSalary: number; gross: number; employee: number; employer: number; net: number; totalCost: number };
 }
 
-export interface PayrollSettings { cutoffDay: number; daysPerMonth: number; hoursPerDay: number; defaultScheduleMode: "fixed" | "rotating"; lateEnabled: boolean; lateGraceMinutes: number }
+export interface PayrollSettings { cutoffDay: number; daysPerMonth: number; hoursPerDay: number; defaultScheduleMode: "fixed" | "rotating"; lateEnabled: boolean; lateGraceMinutes: number; prorateLabor: boolean; prorateHealth: boolean; prorateRetirement: boolean }
 export interface OvertimeRule { dayType: "weekday" | "rest_day" | "holiday"; fromHours: number; toHours: number | null; multiplier: number }
 export interface LeaveDeduction { leaveTypeId: number; name: string; isPaid: boolean; deductRatio: number | null }
 export interface AllowanceRule {
