@@ -857,3 +857,12 @@ CREATE TABLE IF NOT EXISTS payroll_work_hours (
 ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS payType VARCHAR(10) NULL;
 ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS workHours DECIMAL(7,3) NULL;
 ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS hourlyRate DECIMAL(8,2) NULL;
+
+-- 本月輸入表的欄位
+CREATE TABLE IF NOT EXISTS payroll_adjustment_columns (
+  month CHAR(7) NOT NULL,
+  kind ENUM('add', 'deduct') NOT NULL,
+  name VARCHAR(100) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (month, kind, name)
+);

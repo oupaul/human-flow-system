@@ -93,7 +93,7 @@ export interface AdjustDetailLine { name: string; kind: "add" | "deduct"; amount
 export interface LateDetail { hours: number; source: "auto" | "manual"; autoHours: number; note: string | null; days: { date: string; minutes: number }[] }
 export interface MonthAdjustment { id: number; month: string; employeeId: string; kind: "add" | "deduct"; name: string; amount: number; note: string | null }
 export interface HourlyInput { employeeId: string; hourlyRate: number; autoHours: number; hours: number | null; note: string | null }
-export interface MonthInputs { hourly: HourlyInput[]; adjustments: MonthAdjustment[]; lateOverrides: { employeeId: string; hours: number; note: string | null }[]; lateAuto: Record<string, number>; lateEnabled: boolean }
+export interface MonthInputs { hourly: HourlyInput[]; columns: { kind: "add" | "deduct"; name: string }[]; adjustments: MonthAdjustment[]; lateOverrides: { employeeId: string; hours: number; note: string | null }[]; lateAuto: Record<string, number>; lateEnabled: boolean }
 export interface AllowanceDetailLine { date: string; rule: string; amount: number }
 
 export interface PayrollRules { settings: PayrollSettings; overtimeRules: OvertimeRule[]; leaveDeductions: LeaveDeduction[]; allowanceRules: AllowanceRule[] }

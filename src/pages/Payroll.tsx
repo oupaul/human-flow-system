@@ -23,7 +23,7 @@ import OfficialBracketsDialog from "@/components/OfficialBracketsDialog";
 import OfficialRatesDialog from "@/components/OfficialRatesDialog";
 import GenerateSnapshotDialog from "@/components/payroll/GenerateSnapshotDialog";
 import DetailHover from "@/components/payroll/DetailHover";
-import AdjustmentsDialog from "@/components/payroll/AdjustmentsDialog";
+import MonthInputsGrid from "@/components/payroll/MonthInputsGrid";
 import { AllowanceDetailLine, FixedDetailLine, LateDetail, AdjustDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 const RATE_KEYS = [
@@ -64,7 +64,6 @@ const Payroll = () => {
   const [officialOpen, setOfficialOpen] = useState(false);
   const [officialRatesOpen, setOfficialRatesOpen] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
-  const [adjustOpen, setAdjustOpen] = useState(false);
   const daysPerMonth = useMemo(() => {
     try { return Number(JSON.parse(detail?.ratesUsed ?? "{}")?.variable?.settings?.daysPerMonth) || 30; } catch { return 30; }
   }, [detail?.ratesUsed]);
@@ -189,7 +188,6 @@ const Payroll = () => {
         </TabsList>
 
         <TabsContent value="snapshots" className="space-y-6">
-          <AdjustmentsDialog open={adjustOpen} month={month} onOpenChange={setAdjustOpen} onChanged={() => undefined} />
           <GenerateSnapshotDialog open={pickOpen} month={month} busy={busy} onOpenChange={setPickOpen} onConfirm={(ids) => generate(month, ids)} />
           <Card>
             <CardHeader>
@@ -201,9 +199,10 @@ const Payroll = () => {
               <Button onClick={handleGenerateClick} disabled={busy || !month} className="bg-hrms-accent">
                 <RefreshCw className="mr-2 h-4 w-4" /> {t("payroll:snapshots.generate")}
               </Button>
-              <Button variant="outline" onClick={() => setAdjustOpen(true)} disabled={!month}>{t("payroll:adjust.open")}</Button>
             </CardContent>
           </Card>
+
+          {month && <MonthInputsGrid month={month} busy={busy} onRecalculate={(ids) => generate(month, ids)} />}
 
           <div className="rounded-md border bg-white">
             <Table>

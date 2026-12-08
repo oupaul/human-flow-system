@@ -836,3 +836,70 @@ test('時薪制員工：時薪 × 當月工時，請假與遲到不另扣，勞�
   await pool.query('DELETE FROM payroll_work_hours WHERE employeeId = ?', [eid]);
   await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate = '2025-01-01'", [eid]);
 });
+
+test('本月輸入表：欄位、儲存格批次寫入、沿用上月欄位、鎖定', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const [y, m] = month.split('-').map(Number);
+  const prev = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+  const rates = { laborRate: 12.5, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
+  const [e1, e2] = [who.a.eid, who.b.eid];
+  await pool.query('INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary) VALUES (?, ?, 30000), (?, ?, 30000)', [e1, '2025-02-01', e2, '2025-02-01']);
+  const cell = (employeeId, kind, name, amount) => ({ employeeId, kind, name, amount });
+  const put = (body) => as('hr', 'PUT', '/payroll/adjustment-cells', { month, ...body });
+
+  // 權限與驗證
+  await expectStatus(as('mgr', 'PUT', '/payroll/adjustment-cells', { month, cells: [cell(e1, 'add', '獎金', 1)] }), 403);
+  await expectStatus(as('mgr', 'POST', '/payroll/adjustment-columns', { month, kind: 'add', name: 'x' }), 403);
+  await expectStatus(as('hr', 'POST', '/payroll/adjustment-columns', { month, kind: 'oops', name: 'x' }), 400);
+  await expectStatus(as('hr', 'POST', '/payroll/adjustment-columns', { month, kind: 'add', name: '' }), 400);
+
+  // 新增欄位（沒有人填值也會保留），再批次寫入
+  await expectStatus(as('hr', 'POST', '/payroll/adjustment-columns', { month, kind: 'add', name: '久任獎金' }), 201);
+  await expectStatus(as('hr', 'POST', '/payroll/adjustment-columns', { month, kind: 'add', name: '久任獎金' }), 201);
+  let inputs = await expectStatus(as('hr', 'GET', `/payroll/adjustments?month=${month}`), 200);
+  assert.deepEqual(inputs.columns, [{ kind: 'add', name: '久任獎金' }]);
+
+  // 整批全有或全無：有一格金額不合法，其他格也不能寫入
+  await expectStatus(put({ cells: [cell(e1, 'add', '久任獎金', 1000), cell(e2, 'add', '久任獎金', -5)] }), 400);
+  assert.equal((await expectStatus(as('hr', 'GET', `/payroll/adjustments?month=${month}`), 200)).adjustments.length, 0);
+  await expectStatus(put({ cells: [cell(e1, 'add', '久任獎金', 1000), cell(e2, 'add', '久任獎金', 2000), cell(e2, 'deduct', '借支', 500)] }), 200);
+  inputs = await expectStatus(as('hr', 'GET', `/payroll/adjustments?month=${month}`), 200);
+  assert.deepEqual(inputs.adjustments.map((a) => [a.employeeId, a.kind, a.name, a.amount]).sort(), [[e1, 'add', '久任獎金', 1000], [e2, 'add', '久任獎金', 2000], [e2, 'deduct', '借支', 500]].sort());
+  assert.deepEqual(inputs.columns.map((c) => c.name).sort(), ['久任獎金', '借支'], '寫入儲存格時欄位自動建立');
+
+  // 覆寫與清除（空白或 0 即清除）
+  await expectStatus(put({ cells: [cell(e1, 'add', '久任獎金', 1500), cell(e2, 'add', '久任獎金', ''), cell(e2, 'deduct', '借支', 0)] }), 200);
+  inputs = await expectStatus(as('hr', 'GET', `/payroll/adjustments?month=${month}`), 200);
+  assert.deepEqual(inputs.adjustments.map((a) => [a.employeeId, a.amount]), [[e1, 1500]]);
+
+  // 試算帶入輸入表的金額
+  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [e1, e2] }), 201);
+  const items = Object.fromEntries((await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200)).items.map((i) => [i.employeeId, i]));
+  assert.deepEqual([Number(items[e1].adjustmentAdd), items[e2].adjustmentAdd], [1500, null]);
+
+  // 沿用上月欄位：只複製欄位名稱，不複製金額
+  await pool.query("INSERT INTO payroll_adjustment_columns (month, kind, name) VALUES (?, 'deduct', '代墊款')", [prev]);
+  const copied = await expectStatus(as('hr', 'POST', '/payroll/adjustment-columns/copy', { month }), 200);
+  assert.equal(copied.previous, prev);
+  inputs = await expectStatus(as('hr', 'GET', `/payroll/adjustments?month=${month}`), 200);
+  assert.ok(inputs.columns.some((c) => c.name === '代墊款' && c.kind === 'deduct'));
+  assert.equal(inputs.adjustments.some((a) => a.name === '代墊款'), false);
+
+  // 刪除欄位會一併刪除該欄的金額
+  await expectStatus(as('hr', 'DELETE', '/payroll/adjustment-columns', { month, kind: 'add', name: '久任獎金' }), 200);
+  inputs = await expectStatus(as('hr', 'GET', `/payroll/adjustments?month=${month}`), 200);
+  assert.equal(inputs.columns.some((c) => c.name === '久任獎金'), false);
+  assert.equal(inputs.adjustments.length, 0);
+
+  // 鎖定後不能改
+  await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/lock`), 200);
+  await expectStatus(put({ cells: [cell(e1, 'add', '獎金', 1)] }), 409);
+  await expectStatus(as('hr', 'POST', '/payroll/adjustment-columns', { month, kind: 'add', name: 'x' }), 409);
+  await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/unlock`), 200);
+
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+  await pool.query('DELETE FROM payroll_adjustment_columns WHERE month IN (?, ?)', [month, prev]);
+  await pool.query('DELETE FROM payroll_adjustments WHERE employeeId IN (?, ?)', [e1, e2]);
+  await pool.query("DELETE FROM employee_compensation WHERE effectiveDate = '2025-02-01' AND employeeId IN (?, ?)", [e1, e2]);
+});

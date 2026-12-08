@@ -91,8 +91,12 @@ export async function listMonthInputs(pool, month, period, employeeIds, settings
     );
     hourly.push({ employeeId: h.employeeId, hourlyRate: Number(h.hourlyRate), autoHours: Math.round(Number(punch.seconds) / 3600 * 1000) / 1000, hours: manualHours.get(h.employeeId)?.hours ?? null, note: manualHours.get(h.employeeId)?.note ?? null });
   }
+  const [colRows] = await pool.execute('SELECT kind, name FROM payroll_adjustment_columns WHERE month = ? ORDER BY created_at, name', [month]);
+  const seen = new Set(colRows.map((c) => `${c.kind}|${c.name}`));
+  const columns = colRows.map((c) => ({ kind: c.kind, name: c.name }));
+  for (const r of rows) if (!seen.has(`${r.kind}|${r.name}`)) { seen.add(`${r.kind}|${r.name}`); columns.push({ kind: r.kind, name: r.name }); }
   return {
-    hourly,
+    hourly, columns,
     adjustments: rows.map((r) => ({ id: r.id, month: r.month, employeeId: r.employeeId, kind: r.kind, name: r.name, amount: Number(r.amount), note: r.note })),
     lateOverrides: [...overrides].map(([employeeId, v]) => ({ employeeId, hours: v.hours, note: v.note })),
     lateAuto: Object.fromEntries([...auto].map(([id, v]) => [id, Math.round(v.minutes / 60 * 100) / 100])),
@@ -161,4 +165,73 @@ export async function setWorkHours(pool, month, employeeId, hours, note, usernam
      ON DUPLICATE KEY UPDATE hours = VALUES(hours), note = VALUES(note), updatedBy = VALUES(updatedBy)`,
     [month, employeeId, Math.round(h * 1000) / 1000, note ? String(note).slice(0, 255) : null, username]
   );
+}
+
+// ---- 本月輸入表：欄位與儲存格 --------------------------------------------------------
+
+const parseColumn = (kind, name) => {
+  const n = String(name ?? '').trim();
+  if (!n || n.length > 100) throw new AdjustError(400, '請輸入項目名稱（100 字內）');
+  if (!['add', 'deduct'].includes(kind)) throw new AdjustError(400, '請選擇加項或扣項');
+  return { kind, name: n };
+};
+
+export async function addColumn(pool, month, kind, name) {
+  await assertEditable(pool, month);
+  const c = parseColumn(kind, name);
+  await pool.execute('INSERT IGNORE INTO payroll_adjustment_columns (month, kind, name) VALUES (?, ?, ?)', [month, c.kind, c.name]);
+}
+
+// 刪除欄位，同時刪除該欄所有人的金額
+export async function removeColumn(pool, month, kind, name) {
+  await assertEditable(pool, month);
+  const c = parseColumn(kind, name);
+  await pool.execute('DELETE FROM payroll_adjustment_columns WHERE month = ? AND kind = ? AND name = ?', [month, c.kind, c.name]);
+  await pool.execute('DELETE FROM payroll_adjustments WHERE month = ? AND kind = ? AND name = ?', [month, c.kind, c.name]);
+}
+
+// 沿用上個月的欄位名稱（只複製欄位，不複製金額）
+export async function copyColumns(pool, month) {
+  await assertEditable(pool, month);
+  const [y, m] = month.split('-').map(Number);
+  const previous = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+  const [rows] = await pool.execute(
+    `SELECT kind, name FROM payroll_adjustment_columns WHERE month = ?
+     UNION SELECT kind, name FROM payroll_adjustments WHERE month = ?`, [previous, previous]);
+  for (const r of rows) await pool.execute('INSERT IGNORE INTO payroll_adjustment_columns (month, kind, name) VALUES (?, ?, ?)', [month, r.kind, r.name]);
+  return { previous, copied: rows.length };
+}
+
+// 一次寫入多個儲存格（點格子輸入或從 Excel 貼上）：金額留空或 0 代表清除；全部成功或全部不寫入
+export async function setAdjustmentCells(pool, month, cells, username) {
+  await assertEditable(pool, month);
+  if (!Array.isArray(cells) || cells.length === 0 || cells.length > 2000) throw new AdjustError(400, '儲存格資料格式不正確');
+  const parsed = cells.map((cell) => {
+    const col = parseColumn(cell.kind, cell.name);
+    const raw = cell.amount;
+    const empty = raw === null || raw === undefined || raw === '';
+    const amount = empty ? 0 : Number(raw);
+    if (!Number.isInteger(amount) || amount < 0) throw new AdjustError(400, '金額必須是 0 以上的整數');
+    return { employeeId: String(cell.employeeId ?? ''), ...col, amount };
+  });
+  const ids = [...new Set(parsed.map((c) => c.employeeId))];
+  const [known] = await pool.query('SELECT employeeId FROM employees WHERE employeeId IN (?)', [ids]);
+  if (known.length !== ids.length) throw new AdjustError(404, '找不到該員工');
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    for (const c of parsed) {
+      await connection.execute('DELETE FROM payroll_adjustments WHERE month = ? AND employeeId = ? AND kind = ? AND name = ?', [month, c.employeeId, c.kind, c.name]);
+      if (c.amount > 0) {
+        await connection.execute('INSERT INTO payroll_adjustments (month, employeeId, kind, name, amount, createdBy) VALUES (?, ?, ?, ?, ?, ?)', [month, c.employeeId, c.kind, c.name, c.amount, username]);
+      }
+      await connection.execute('INSERT IGNORE INTO payroll_adjustment_columns (month, kind, name) VALUES (?, ?, ?)', [month, c.kind, c.name]);
+    }
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 }

@@ -310,5 +310,22 @@
     "punchHours": "Punched (h)",
     "workHours": "Hours worked",
     "notEntered": "Not entered"
+  },
+  "grid": {
+    "title": "{{month}} inputs for this month",
+    "hint": "One row per person; click a cell to type, it saves when you leave the cell. You can paste a block from Excel. Press 'Recalculate' to refresh the results below.",
+    "columnPlaceholder": "New column name, e.g. long-service bonus",
+    "addColumn": "Add column",
+    "copyPrevious": "Copy last month's columns",
+    "copied": "Previous month's columns copied",
+    "recalculate": "Recalculate",
+    "locked": "This month is locked and cannot be edited",
+    "total": "Total",
+    "pasted": "Pasted",
+    "removeTitle": "Delete column “{{name}}”?",
+    "removeBody": "Everyone's amounts in this column are deleted too. This cannot be undone.",
+    "lateOn": "Grey late hours are calculated from punches; typing a number overrides them (yellow), clearing restores auto.",
+    "lateOff": "Automatic lateness is off; enter late hours by hand.",
+    "tips": "Enter moves down, Esc reverts; the hours column is for hourly staff only, grey shows punched hours (breaks not deducted)."
   }
 }

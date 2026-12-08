@@ -74,6 +74,18 @@ export const payrollApi = {
   deleteAdjustment(id: number): Promise<{ message: string }> {
     return apiFetch(`/payroll/adjustments/${id}`, { method: "DELETE" });
   },
+  addAdjustmentColumn(month: string, kind: "add" | "deduct", name: string): Promise<{ message: string }> {
+    return apiFetch("/payroll/adjustment-columns", { method: "POST", body: JSON.stringify({ month, kind, name }) });
+  },
+  removeAdjustmentColumn(month: string, kind: "add" | "deduct", name: string): Promise<{ message: string }> {
+    return apiFetch("/payroll/adjustment-columns", { method: "DELETE", body: JSON.stringify({ month, kind, name }) });
+  },
+  copyAdjustmentColumns(month: string): Promise<{ message: string; previous: string; copied: number }> {
+    return apiFetch("/payroll/adjustment-columns/copy", { method: "POST", body: JSON.stringify({ month }) });
+  },
+  setAdjustmentCells(month: string, cells: { employeeId: string; kind: "add" | "deduct"; name: string; amount: number | null }[]): Promise<{ message: string }> {
+    return apiFetch("/payroll/adjustment-cells", { method: "PUT", body: JSON.stringify({ month, cells }) });
+  },
   setWorkHours(month: string, employeeId: string, hours: number | null): Promise<{ message: string }> {
     return apiFetch("/payroll/work-hours", { method: "PUT", body: JSON.stringify({ month, employeeId, hours }) });
   },

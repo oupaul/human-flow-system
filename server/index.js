@@ -57,7 +57,7 @@ import { microsoftConfig, verifyIdToken, emailFromClaims, SsoError } from './mic
 import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
-import { AdjustError, listMonthInputs, createAdjustment, updateAdjustment, deleteAdjustment, setLateOverride, setWorkHours } from './payrollAdjust.js';
+import { AdjustError, listMonthInputs, createAdjustment, updateAdjustment, deleteAdjustment, setLateOverride, setWorkHours, addColumn, removeColumn, copyColumns, setAdjustmentCells } from './payrollAdjust.js';
 import {
   getSettings as getPayrollSettings, payPeriodFor, saveSettings as savePayrollSettings, listOvertimeRules, importOvertimeRulesCsv, loadOvertimeTemplate,
   listLeaveDeductions, saveLeaveDeductions, prefillLeaveDeductions,
@@ -3704,6 +3704,18 @@ api.put('/payroll/adjustments/:id', requireRole(...SALARY_ROLES), async (req, re
 });
 api.delete('/payroll/adjustments/:id', requireRole(...SALARY_ROLES), async (req, res) => {
   try { await deleteAdjustment(pool, req.params.id); res.json({ message: '加扣項已刪除' }); } catch (error) { adjustError(res, error, '刪除加扣項失敗'); }
+});
+api.post('/payroll/adjustment-columns', requireRole(...SALARY_ROLES), async (req, res) => {
+  try { await addColumn(pool, String(req.body.month || ''), req.body.kind, req.body.name); res.status(201).json({ message: '欄位已新增' }); } catch (error) { adjustError(res, error, '新增欄位失敗'); }
+});
+api.post('/payroll/adjustment-columns/copy', requireRole(...SALARY_ROLES), async (req, res) => {
+  try { res.json({ message: '已沿用上月欄位', ...(await copyColumns(pool, String(req.body.month || ''))) }); } catch (error) { adjustError(res, error, '沿用上月欄位失敗'); }
+});
+api.delete('/payroll/adjustment-columns', requireRole(...SALARY_ROLES), async (req, res) => {
+  try { await removeColumn(pool, String(req.body.month || ''), req.body.kind, req.body.name); res.json({ message: '欄位已刪除' }); } catch (error) { adjustError(res, error, '刪除欄位失敗'); }
+});
+api.put('/payroll/adjustment-cells', requireRole(...SALARY_ROLES), async (req, res) => {
+  try { await setAdjustmentCells(pool, String(req.body.month || ''), req.body.cells, req.user.username); res.json({ message: '已儲存' }); } catch (error) { adjustError(res, error, '儲存失敗'); }
 });
 api.put('/payroll/work-hours', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
