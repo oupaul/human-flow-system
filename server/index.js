@@ -58,7 +58,8 @@ import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
 import { RecordError, listRecords, createRecordService } from './payrollRecords.js';
-import { importAllowed, writeImportLog, importLeaves } from './externalImport.js';
+import { importAllowed, writeImportLog, importLeaves, importOvertime } from './externalImport.js';
+import { parseOvertimeXls, isAttendanceDetail, parseAttendanceDetail } from './externalParsers.js';
 import { AdjustError, listMonthInputs, createAdjustment, updateAdjustment, deleteAdjustment, setLateOverride, setWorkHours, addColumn, removeColumn, copyColumns, setAdjustmentCells } from './payrollAdjust.js';
 import {
   getSettings as getPayrollSettings, payPeriodFor, saveSettings as savePayrollSettings, listOvertimeRules, importOvertimeRulesCsv, loadOvertimeTemplate,
@@ -2217,6 +2218,28 @@ api.delete('/holidays/:id', requireRole(...STAFF_ROLES), companyWide(pool), asyn
 
 // 考勤匯入範例檔：示範 parseAttendanceXls 預期的欄位格式（標題列＋日期欄位、
 // 缺卡／休息日／請假／正常簽到退等各種儲存格內容範例），供 HR 依此格式整理資料
+api.post('/overtime/import', requireRole(...STAFF_ROLES), companyWide(pool), (req, res, next) => {
+  uploadImportFile.single('file')(req, res, (err) => (err ? res.status(400).json({ error: err.message }) : next()));
+}, async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: '請選擇要匯入的加班檔案' });
+    let records;
+    try { records = parseOvertimeXls(req.file.buffer); } catch (parseError) { return res.status(400).json({ error: parseError.message }); }
+    if (records.length === 0) return res.status(400).json({ error: '檔案中沒有可匯入的加班紀錄' });
+    const dryRun = req.body.dryRun === '1' || req.body.dryRun === 'true';
+    const balanceMode = req.body.balanceMode === 'none' ? 'none' : 'apply';
+    const result = await importOvertime(pool, records, { dryRun, balanceMode, actor: req.user.username, applyOvertime: applyOvertimeStatus, calculateCompHours });
+    if (!dryRun) {
+      await writeImportLog(pool, { kind: 'overtime', fileName: req.file.originalname, actor: req.user.username, total: result.total, imported: result.imported,
+        skipped: result.total - result.imported, summary: { existing: result.existing, balanceMode, failed: result.failed.length } });
+    }
+    res.json({ message: dryRun ? '預覽完成（尚未寫入）' : '匯入完成', ...result });
+  } catch (error) {
+    console.error('Error importing overtime:', error);
+    res.status(500).json({ error: '匯入加班紀錄失敗', detail: error.message });
+  }
+});
+
 api.get('/import-logs', requireRole(...STAFF_ROLES), companyWide(pool), async (req, res) => {
   try {
     const [rows] = await pool.execute('SELECT id, kind, fileName, actor, total, imported, skipped, summary, created_at FROM import_logs ORDER BY id DESC LIMIT 20');
@@ -2254,14 +2277,16 @@ api.post('/attendance/import', requireRole(...STAFF_ROLES), companyWide(pool), (
     if (!req.file) {
       return res.status(400).json({ error: '請選擇要匯入的考勤檔案' });
     }
+    // 「考勤紀錄明細」（一次打卡一列、含完整日期）不需要年度；舊的逐日總表（欄位是 07-01 這種）才要指定西元年
+    const detail = isAttendanceDetail(req.file.buffer);
     const year = Number(req.body.year);
-    if (!year || year < 2000 || year > 2100) {
+    if (!detail && (!year || year < 2000 || year > 2100)) {
       return res.status(400).json({ error: '請提供正確的西元年' });
     }
 
     let records;
     try {
-      records = parseAttendanceXls(req.file.buffer, year);
+      records = detail ? parseAttendanceDetail(req.file.buffer) : parseAttendanceXls(req.file.buffer, year);
     } catch (parseError) {
       return res.status(400).json({ error: parseError.message });
     }

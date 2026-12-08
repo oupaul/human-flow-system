@@ -8,6 +8,7 @@ export interface LeaveImportResult {
   unmatchedAccounts: string[];
   unmatchedTypes?: string[];
   skippedSystem?: string[];
+  skippedSystemEmployees?: string[]; // 考勤匯入的欄位名稱
   skippedStatus?: Record<string, number>;
   failed?: { account: string; date: string; reason: string }[];
 }

@@ -9,7 +9,7 @@
     "title": "Attendance Analysis",
     "description": "Import records from the external time-clock system and view monthly attendance statistics per employee",
     "importTitle": "Import Attendance Data",
-    "importDescription": "Upload the .xls file exported from the external time-clock system (must include department / account / name / shift, and daily clock-in/out). The system matches each row to an employee using the \"Attendance Account\" set in Employee Management. Since the date headers (e.g. \"07-01\") don't include a year, specify the year below.",
+    "importDescription": "Upload the .xls exported from the external punch system. Two formats are supported: (1) the 'attendance detail' export (one punch per row with full date; no year needed); (2) the daily summary (headers like '07-01' without a year; set the year below). Rows are matched by attendance account; you see a preview first. Employees already on this system are imported only before their start date.",
     "yearLabel": "Year",
     "fileLabel": "Choose File",
     "importButton": "Start Import",
@@ -102,7 +102,8 @@
       "counts": "imported {{imported}}, skipped {{skipped}}",
       "kind": {
         "leave": "leave",
-        "attendance": "attendance"
+        "attendance": "attendance",
+        "overtime": "overtime"
       }
     }
   },
@@ -128,5 +129,9 @@
       "overtime": "Average Overtime Hours"
     },
     "noData": "No department comparison data"
+  },
+  "overtime": {
+    "importTitle": "Import overtime",
+    "importDescription": "Upload the overtime export (account, start/end time, recognized hours, status, compensation type). Rows are matched by attendance account; preview before confirming. Overtime with status 'In effect' becomes a regular overtime record: pay goes into the payroll estimate, and comp-time overtime creates comp-time balance (you can choose not to). Employees already on this system are imported only before their start date; duplicates are not created."
   }
 }

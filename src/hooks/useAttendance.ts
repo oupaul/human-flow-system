@@ -29,6 +29,18 @@ export const useAttendance = (year: number, month: number) => {
     loadSummary();
   }, [loadSummary]);
 
+  const preview = async (file: File, importYear: number): Promise<AttendanceImportResult | null> => {
+    setIsImporting(true);
+    try {
+      return await attendanceApi.importAttendance(file, importYear, true);
+    } catch (error) {
+      toast.error(t("reports:attendance.toasts.importFailed"), { description: error instanceof Error ? error.message : t("common:common.networkErrorHint") });
+      return null;
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
   const importFile = async (file: File, importYear: number): Promise<AttendanceImportResult | null> => {
     setIsImporting(true);
     try {
@@ -59,6 +71,7 @@ export const useAttendance = (year: number, month: number) => {
     loading,
     isImporting,
     importFile,
+    preview,
     reload: loadSummary,
   };
 };

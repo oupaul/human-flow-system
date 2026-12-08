@@ -1,3 +1,4 @@
+import { AttendanceImportResult } from "@/types/attendance";
 import { ImportLog, LeaveImportResult } from "@/types/leaveImport";
 import LeaveImportPreviewDialog from "@/components/LeaveImportPreviewDialog";
 import { useState, useEffect, useCallback } from "react";
@@ -112,7 +113,8 @@ const Reports = () => {
   const [attendanceMonth, setAttendanceMonth] = useState(currentDate.getMonth() + 1);
   const [importYear, setImportYear] = useState(currentDate.getFullYear());
   const [importFile, setImportFile] = useState<File | null>(null);
-  const { summary, loading: loadingAttendance, isImporting, importFile: doImport } = useAttendance(attendanceYear, attendanceMonth);
+  const { summary, loading: loadingAttendance, isImporting, importFile: doImport, preview: previewAttendance } = useAttendance(attendanceYear, attendanceMonth);
+  const [attendancePreview, setAttendancePreview] = useState<AttendanceImportResult | null>(null);
 
   const [attendanceException, setAttendanceException] = useState<{ employeeId: string; employeeName: string; type: "late" | "early" } | null>(null);
   const [attendanceExceptionRecords, setAttendanceExceptionRecords] = useState<AttendanceRecord[]>([]);
@@ -134,9 +136,15 @@ const Reports = () => {
 
   const handleImport = async () => {
     if (!importFile) return;
+    setAttendancePreview(await previewAttendance(importFile, importYear)); // 先預覽，確認後才匯入
+  };
+  const confirmImportAttendance = async () => {
+    if (!importFile) return;
     const result = await doImport(importFile, importYear);
     if (result) {
+      setAttendancePreview(null);
       setImportFile(null);
+      loadImportLogs();
     }
   };
 
@@ -222,6 +230,10 @@ const Reports = () => {
   const [importLeaveFile, setImportLeaveFile] = useState<File | null>(null);
   const [leavePreview, setLeavePreview] = useState<LeaveImportResult | null>(null);
   const [leaveBalanceMode, setLeaveBalanceMode] = useState<"apply" | "none">("apply");
+  const { isImporting: isImportingOvertime, importFile: doImportOvertime, preview: previewOvertime } = useLeaveImport(undefined, "overtime");
+  const [importOvertimeFile, setImportOvertimeFile] = useState<File | null>(null);
+  const [overtimePreview, setOvertimePreview] = useState<LeaveImportResult | null>(null);
+  const [overtimeBalanceMode, setOvertimeBalanceMode] = useState<"apply" | "none">("apply");
   const [importLogs, setImportLogs] = useState<ImportLog[]>([]);
   const loadImportLogs = useCallback(() => { leaveImportApi.logs().then(setImportLogs).catch(() => setImportLogs([])); }, []);
   useEffect(() => { loadImportLogs(); }, [loadImportLogs]);
@@ -230,6 +242,19 @@ const Reports = () => {
   const handleImportLeave = async () => {
     if (!importLeaveFile) return;
     setLeavePreview(await previewLeave(importLeaveFile, leaveBalanceMode));
+  };
+  const handleImportOvertime = async () => {
+    if (!importOvertimeFile) return;
+    setOvertimePreview(await previewOvertime(importOvertimeFile, overtimeBalanceMode));
+  };
+  const confirmImportOvertime = async () => {
+    if (!importOvertimeFile) return;
+    const result = await doImportOvertime(importOvertimeFile, overtimeBalanceMode);
+    if (result) {
+      setOvertimePreview(null);
+      setImportOvertimeFile(null);
+      loadImportLogs();
+    }
   };
   const confirmImportLeave = async () => {
     if (!importLeaveFile) return;
@@ -324,13 +349,14 @@ const Reports = () => {
                 </div>
                 <Button onClick={handleImport} disabled={!importFile || isImporting}>
                   <Upload className="mr-2 h-4 w-4" />
-                  {isImporting ? t("reports:attendance.importing") : t("reports:attendance.importButton")}
+                  {isImporting ? t("reports:attendance.importing") : t("reports:leave.previewButton")}
                 </Button>
                 <Button variant="outline" onClick={handleDownloadAttendanceTemplate}>
                   <FileDown className="mr-2 h-4 w-4" />
                   {t("reports:attendance.downloadTemplate")}
                 </Button>
               </div>
+              <LeaveImportPreviewDialog kind="attendance" result={attendancePreview as LeaveImportResult | null} balanceMode="apply" busy={isImporting} onBalanceModeChange={() => undefined} onConfirm={confirmImportAttendance} onClose={() => setAttendancePreview(null)} />
             </CardContent>
           </Card>
           )}
@@ -485,6 +511,28 @@ const Reports = () => {
                   </ul>
                 </div>
               )}
+            </CardContent>
+          </Card>
+          )}
+
+          {!user?.restrictedManager && (
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("reports:overtime.importTitle")}</CardTitle>
+              <CardDescription>{t("reports:overtime.importDescription")}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-wrap items-end gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="overtimeImportFile">{t("reports:leave.fileLabel")}</Label>
+                  <Input id="overtimeImportFile" type="file" accept=".xls,.xlsx" className="w-64" onChange={(e) => setImportOvertimeFile(e.target.files?.[0] || null)} />
+                </div>
+                <Button onClick={handleImportOvertime} disabled={!importOvertimeFile || isImportingOvertime}>
+                  <Upload className="mr-2 h-4 w-4" />
+                  {isImportingOvertime ? t("reports:leave.importing") : t("reports:leave.previewButton")}
+                </Button>
+              </div>
+              <LeaveImportPreviewDialog kind="overtime" result={overtimePreview} balanceMode={overtimeBalanceMode} busy={isImportingOvertime} onBalanceModeChange={setOvertimeBalanceMode} onConfirm={confirmImportOvertime} onClose={() => setOvertimePreview(null)} />
             </CardContent>
           </Card>
           )}

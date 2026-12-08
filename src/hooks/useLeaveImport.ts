@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import { LeaveImportResult } from "@/types/leaveImport";
 import { leaveImportApi } from "@/services/leaveImportApi";
 
-export const useLeaveImport = (onImported?: () => void) => {
+export const useLeaveImport = (onImported?: () => void, kind: "leave" | "overtime" = "leave") => {
+  const call = (file: File, options: { dryRun?: boolean; balanceMode?: "apply" | "none" }) => (kind === "overtime" ? leaveImportApi.importOvertime(file, options) : leaveImportApi.importLeaves(file, options));
   const { t } = useTranslation(["reports", "common"]);
   const [isImporting, setIsImporting] = useState(false);
 
@@ -20,7 +21,7 @@ export const useLeaveImport = (onImported?: () => void) => {
   const preview = async (file: File, balanceMode: "apply" | "none"): Promise<LeaveImportResult | null> => {
     setIsImporting(true);
     try {
-      return await leaveImportApi.importLeaves(file, { dryRun: true, balanceMode });
+      return await call(file, { dryRun: true, balanceMode });
     } catch (error) {
       return fail(error);
     } finally {
@@ -31,7 +32,7 @@ export const useLeaveImport = (onImported?: () => void) => {
   const importFile = async (file: File, balanceMode: "apply" | "none" = "apply"): Promise<LeaveImportResult | null> => {
     setIsImporting(true);
     try {
-      const result = await leaveImportApi.importLeaves(file, { balanceMode });
+      const result = await call(file, { balanceMode });
       onImported?.();
       toast.success(t("reports:leave.toasts.importSuccess", { count: result.imported }));
       return result;

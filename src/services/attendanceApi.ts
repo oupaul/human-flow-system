@@ -6,10 +6,11 @@ export const attendanceApi = {
     return apiFetchBlob("/attendance/import-template");
   },
 
-  async importAttendance(file: File, year: number): Promise<AttendanceImportResult> {
+  async importAttendance(file: File, year: number, dryRun = false): Promise<AttendanceImportResult> {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("year", String(year));
+    if (dryRun) formData.append("dryRun", "1");
     return apiFetch<AttendanceImportResult>("/attendance/import", {
       method: "POST",
       body: formData,

@@ -21,7 +21,14 @@ export async function loadAutoLateness(pool, period, employeeIds, graceMinutes) 
      ORDER BY date`,
     [employeeIds, period.start, period.end]
   );
+  // 當天有已核准的請假（例如請上午半天、下午才到）不算遲到，避免把請假時段當成遲到
+  const [leaves] = await pool.query(
+    `SELECT employeeId, startDate, endDate FROM leave_applications WHERE employeeId IN (?) AND status = 'approved' AND startDate <= ? AND endDate >= ?`,
+    [employeeIds, period.end, period.start]
+  );
+  const onLeave = (employeeId, date) => leaves.some((l) => l.employeeId === employeeId && String(l.startDate).slice(0, 10) <= date && String(l.endDate).slice(0, 10) >= date);
   for (const r of rows) {
+    if (onLeave(r.employeeId, String(r.date).slice(0, 10))) continue;
     const minutes = hhmmToMinutes(r.clockIn) - hhmmToMinutes(r.shiftStart);
     if (minutes <= graceMinutes || minutes <= 0) continue;
     const entry = result.get(r.employeeId) ?? { minutes: 0, days: [] };

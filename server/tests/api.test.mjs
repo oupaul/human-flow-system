@@ -1038,3 +1038,87 @@ test('試算明細直接修改請假與加班：連動特休、補休餘額，�
   await pool.query('DELETE FROM overtime_applications WHERE employeeId = ?', [eid]);
   await pool.query('UPDATE leave_periods SET usedDays = 0 WHERE employeeId = ?', [eid]);
 });
+
+test('外勤筋斗雲實際匯出格式：請假（已生效、小時）、加班、考勤明細', async () => {
+  const [[annual]] = await pool.query("SELECT id, name FROM leave_types WHERE code = 'AL' LIMIT 1");
+  await pool.query("UPDATE employees SET attendanceAccount = 'EXT-A', attendanceSource = 'import', attendanceSourceSince = NULL WHERE employeeId = ?", [who.a.eid]);
+  const sheet = (rows) => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Sheet1'); return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }); };
+  const upload = async (path, buffer, fields = {}) => {
+    const form = new FormData();
+    form.append('file', new Blob([buffer]), 'x.xlsx');
+    for (const [k, v] of Object.entries(fields)) form.append(k, v);
+    const res = await fetch(`http://127.0.0.1:3001/api${path}`, { method: 'POST', headers: { Authorization: `Bearer ${who.hr.token}` }, body: form });
+    return { s: res.status, d: await res.json() };
+  };
+
+  // 請假：狀態「已生效」才匯入；以小時計的假單換算成天（3 小時＝0.375 天、2 小時 30 分＝0.313 天）
+  const leaveHeader = ['人員帳號', '人員姓名', '假別', '請假開始時間', '請假結束時間', '請假天數', '請假時數', '請假分鐘數', '狀態', '請假原因'];
+  const leave = await upload('/leaves/import', sheet([leaveHeader,
+    ['EXT-A', 'x', annual.name, '2027-04-01 09:00:00', '2027-04-01 13:00:00', '', '3', '', '已生效', 'a'],
+    ['EXT-A', 'x', annual.name, '2027-04-02 09:00:00', '2027-04-02 11:30:00', '', '2', '30', '已生效', 'b'],
+    ['EXT-A', 'x', annual.name, '2027-04-03 09:00:00', '2027-04-03 18:00:00', '1', '', '', '審核中', 'c'],
+  ]), { balanceMode: 'none' });
+  assert.deepEqual([leave.d.imported, leave.d.skippedStatus], [2, { 審核中: 1 }]);
+  const days = (await pool.query("SELECT days FROM leave_applications WHERE employeeId = ? AND source = 'import' ORDER BY startDate", [who.a.eid]))[0].map((r) => Number(r.days));
+  assert.deepEqual(days, [0.375, 0.313]);
+
+  // 加班：採用「認定」的時間與時數；加班費與換補休；重複不重建；預覽不寫入
+  const otHeader = ['部門名稱', '員工帳號', '員工姓名', '加班類型', '開始時間', '結束時間', '休息時數', '加班時數', '認定開始時間', '認定結束時間', '認定加班時數', '加班原因', '單據來源', '單據狀態', '補償方式', '可補休時數'];
+  const ot = (account, date, s, e, hours, status, pay, comp) => ['部', account, 'x', '工作日加班', `${date} ${s}`, `${date} ${e}`, '0', String(hours), `${date} ${s}`, `${date} ${e}`, String(hours), '原因', '加班申請單', status, pay, String(comp)];
+  const otRows = [otHeader,
+    ot('EXT-A', '2027-04-05', '18:00', '19:30', 1.5, '已生效', '加班費', 0),
+    ot('EXT-A', '2027-04-06', '18:00', '20:00', 2, '已生效', '補休', 2),
+    ot('EXT-A', '2027-04-07', '18:00', '19:00', 1, '審核中', '加班費', 0),
+    ot('NOPE', '2027-04-05', '18:00', '19:00', 1, '已生效', '加班費', 0)];
+  const grantsBefore = Number((await pool.query('SELECT COUNT(*) n FROM comp_time_grants WHERE employeeId = ?', [who.a.eid]))[0][0].n);
+  const preview = await upload('/overtime/import', sheet(otRows), { dryRun: '1' });
+  assert.deepEqual([preview.d.dryRun, preview.d.imported, preview.d.skippedStatus, preview.d.unmatchedAccounts], [true, 2, { 審核中: 1 }, ['NOPE']]);
+  assert.equal(Number((await pool.query("SELECT COUNT(*) n FROM overtime_applications WHERE source = 'import'"))[0][0].n), 0);
+  const done = await upload('/overtime/import', sheet(otRows));
+  assert.equal(done.d.imported, 2);
+  const rows = (await pool.query("SELECT date, startTime, endTime, hours, compensationType, status FROM overtime_applications WHERE employeeId = ? AND source = 'import' ORDER BY date", [who.a.eid]))[0];
+  assert.deepEqual(rows.map((r) => [String(r.date).slice(0, 10), String(r.startTime).slice(0, 5), Number(r.hours), r.compensationType, r.status]), [['2027-04-05', '18:00', 1.5, 'pay', 'approved'], ['2027-04-06', '18:00', 2, 'comp', 'approved']]);
+  assert.equal(Number((await pool.query('SELECT COUNT(*) n FROM comp_time_grants WHERE employeeId = ?', [who.a.eid]))[0][0].n), grantsBefore + 1, '換補休的加班開立補休額度');
+  assert.deepEqual([(await upload('/overtime/import', sheet(otRows))).d.imported, (await upload('/overtime/import', sheet(otRows))).d.existing], [0, 2]);
+
+  // 考勤明細（一次打卡一列）：同一天多筆合併、缺簽退標記為缺卡、異常文字記在備註
+  const attHeader = ['部門', '人員帳號', '人員姓名', '出勤日期', '出勤時段', '打卡時間', '考勤地點名稱', '打卡地址', '打卡照片', '打卡說明', '異常', '備註'];
+  const att = (date, punch, abnormal = '') => ['部', 'EXT-A', 'x', date, '09:00-18:00', punch, '', '', '', '', abnormal, 'APP打卡'];
+  const attendance = await upload('/attendance/import', sheet([attHeader,
+    att('2027/04/05', '簽到：09:00'), att('2027/04/05', '簽退：18:22'),
+    att('2027/04/06', '簽到：09:34', '遲到'), att('2027/04/06', '簽到：09:40', '遲到'), att('2027/04/06', '簽退：18:00'),
+    att('2027/04/07', '簽到：09:00'),
+  ]));
+  assert.equal(attendance.s, 200, JSON.stringify(attendance.d));
+  assert.equal(attendance.d.imported, 3);
+  const days2 = (await pool.query("SELECT date, shiftStart, clockIn, clockOut, status, note FROM attendance_records WHERE employeeId = ? AND date >= '2027-04-05' ORDER BY date", [who.a.eid]))[0];
+  assert.deepEqual(days2.map((d) => [String(d.date).slice(0, 10), String(d.shiftStart).slice(0, 5), String(d.clockIn).slice(0, 5), d.clockOut && String(d.clockOut).slice(0, 5), d.status, d.note]),
+    [['2027-04-05', '09:00', '09:00', '18:22', 'normal', null], ['2027-04-06', '09:00', '09:34', '18:00', 'normal', '遲到'], ['2027-04-07', '09:00', '09:00', null, 'missing', null]]);
+
+  await pool.query("DELETE FROM leave_applications WHERE employeeId = ? AND source = 'import'", [who.a.eid]);
+  await pool.query("DELETE FROM comp_time_grants WHERE employeeId = ?", [who.a.eid]);
+  await pool.query("DELETE FROM overtime_applications WHERE employeeId = ? AND source = 'import'", [who.a.eid]);
+  await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date >= '2027-04-01'", [who.a.eid]);
+  await pool.query('DELETE FROM import_logs');
+  await pool.query("UPDATE employees SET attendanceAccount = NULL, attendanceSource = 'system' WHERE employeeId = ?", [who.a.eid]);
+});
+
+test('自動遲到：當天有已核准請假（半天）不算遲到', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const eid = who.mgrB.eid;
+  const [[type]] = await pool.query("SELECT id FROM leave_types WHERE code = 'AL' LIMIT 1");
+  const original = (await expectStatus(as('hr', 'GET', '/payroll/rules'), 200)).settings;
+  await expectStatus(as('hr', 'PUT', '/payroll/settings', { ...original, lateEnabled: true, lateGraceMinutes: 0 }), 200);
+  const day = (n) => `${month}-${String(n).padStart(2, '0')}`;
+  const [{ start }] = [(await expectStatus(as('hr', 'GET', `/payroll/records?month=${month}&employeeId=${eid}`), 200)).period];
+  const inPeriod = (d) => d >= start;
+  const lateDay = [10, 11, 12, 13, 14].map(day).find(inPeriod) ?? day(14);
+  const leaveDay = [15, 16, 17, 18, 19].map(day).find(inPeriod) ?? day(19);
+  await pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status) VALUES (?, ?, '09:00', '18:00', '09:30', '18:00', 'normal'), (?, ?, '09:00', '18:00', '13:00', '18:00', 'normal')", [eid, lateDay, eid, leaveDay]);
+  await pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, days, reason, status) VALUES (?, ?, ?, ?, 0.5, 't', 'approved')", [eid, type.id, leaveDay, leaveDay]);
+  const inputs = await expectStatus(as('hr', 'GET', `/payroll/adjustments?month=${month}`), 200);
+  assert.equal(inputs.lateAuto[eid], 0.5, '只算 09:30 的 30 分鐘；請假那天的 13:00 不算');
+  await expectStatus(as('hr', 'PUT', '/payroll/settings', { ...original, lateEnabled: original.lateEnabled, lateGraceMinutes: original.lateGraceMinutes }), 200);
+  await pool.query('DELETE FROM attendance_records WHERE employeeId = ?', [eid]);
+  await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
+});

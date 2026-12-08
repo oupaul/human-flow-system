@@ -18,6 +18,14 @@ export const leaveImportApi = {
     });
   },
 
+  async importOvertime(file: File, options: { dryRun?: boolean; balanceMode?: "apply" | "none" } = {}): Promise<LeaveImportResult> {
+    const formData = new FormData();
+    formData.append("file", file);
+    if (options.dryRun) formData.append("dryRun", "1");
+    formData.append("balanceMode", options.balanceMode ?? "apply");
+    return apiFetch<LeaveImportResult>("/overtime/import", { method: "POST", body: formData });
+  },
+
   async logs(): Promise<ImportLog[]> {
     return apiFetch<ImportLog[]>("/import-logs");
   },

@@ -9,7 +9,8 @@ export function importAllowed(employee, date) {
 }
 
 // 外部狀態是否為已核准；沒有狀態欄視為已核准（匯出檔通常只含已完成的單）
-export const isApprovedStatus = (status) => !status || /核准|通過|同意|完成|已准|approved/i.test(String(status));
+// 外勤筋斗雲的狀態：「已生效」＝已核准；「審核中」等不匯入
+export const isApprovedStatus = (status) => !status || /已生效|生效|核准|通過|同意|完成|已准|approved/i.test(String(status));
 
 export async function writeImportLog(pool, { kind, fileName, actor, total, imported, skipped, summary }) {
   try {
@@ -22,7 +23,7 @@ export async function writeImportLog(pool, { kind, fileName, actor, total, impor
   }
 }
 
-const round1 = (n) => Math.round(n * 10) / 10;
+const round3 = (n) => Math.round(n * 1000) / 1000;
 
 // records：parseLeaveXls 的結果。dryRun 只試算、不寫入。
 // balanceMode：'apply' 核准時扣抵特休／補休等餘額；'none' 只建立核准紀錄（供薪資與統計使用），不動餘額
@@ -56,16 +57,18 @@ export async function importLeaves(pool, records, { dryRun, balanceMode = 'apply
     if (dup[0]) { result.existing += 1; continue; }
 
     // 補休以小時記錄，其他假別以天
+    // 外部系統的時數可能帶分鐘（2 小時 30 分＝2.5 小時）；一天以 8 小時換算，保留三位小數
+    const hoursTotal = record.hours !== null || record.minutes !== null ? (record.hours ?? 0) + (record.minutes ?? 0) / 60 : null;
     const amount = type.code === 'COMP'
-      ? (record.hours ?? (record.days !== null ? record.days * 8 : null))
-      : (record.days ?? (record.hours !== null ? record.hours / 8 : null));
+      ? (hoursTotal ?? (record.days !== null ? record.days * 8 : null))
+      : (record.days ?? (hoursTotal !== null ? hoursTotal / 8 : null));
     if (!amount || amount <= 0) { result.failed.push({ account: record.account, date: startDate, reason: '找不到請假天數或時數' }); continue; }
     if (dryRun) { result.imported += 1; continue; }
 
     const [insert] = await pool.execute(
       `INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, startTime, endTime, days, reason, status, source)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'import')`,
-      [employee.employeeId, type.id, startDate, endDate, startTime, endTime, round1(amount), record.reason || '外部系統匯入']
+      [employee.employeeId, type.id, startDate, endDate, startTime, endTime, round3(amount), record.reason || '外部系統匯入']
     );
     try {
       const reviewNote = '由外部系統匯入';
@@ -83,4 +86,47 @@ export async function importLeaves(pool, records, { dryRun, balanceMode = 'apply
     ...result, dryRun: !!dryRun, unmatchedAccounts: [...result.unmatchedAccounts], unmatchedTypes: [...result.unmatchedTypes],
     skippedSystem: [...result.skippedSystem],
   };
+}
+
+// ---- 加班匯入（外勤筋斗雲「員工加班查詢」） ---------------------------------------------
+
+// records：{ account, date, startTime, endTime, hours, reason, status, compensation, compHours, dayType }
+// 已核准的加班建立為正式紀錄；換補休的會開立補休額度（balanceMode 'none' 時不開立）
+export async function importOvertime(pool, records, { dryRun, balanceMode = 'apply', actor, applyOvertime, calculateCompHours }) {
+  const [employees] = await pool.execute('SELECT employeeId, attendanceAccount, attendanceSource, attendanceSourceSince FROM employees WHERE attendanceAccount IS NOT NULL');
+  const byAccount = new Map(employees.map((e) => [e.attendanceAccount, e]));
+  const result = { total: records.length, imported: 0, existing: 0, balanceMode, unmatchedAccounts: new Set(), skippedSystem: new Set(), skippedStatus: {}, failed: [] };
+
+  for (const record of records) {
+    const employee = byAccount.get(record.account);
+    if (!employee) { result.unmatchedAccounts.add(record.account); continue; }
+    if (!importAllowed(employee, record.date)) { result.skippedSystem.add(employee.employeeId); continue; }
+    if (!isApprovedStatus(record.status)) { result.skippedStatus[record.status] = (result.skippedStatus[record.status] ?? 0) + 1; continue; }
+    if (!(record.hours > 0)) { result.failed.push({ account: record.account, date: record.date, reason: '找不到加班時數' }); continue; }
+
+    const [dup] = await pool.execute(
+      'SELECT id FROM overtime_applications WHERE employeeId = ? AND date = ? AND startTime = ? AND endTime = ? AND status <> ? LIMIT 1',
+      [employee.employeeId, record.date, record.startTime, record.endTime, 'rejected']
+    );
+    if (dup[0]) { result.existing += 1; continue; }
+    if (dryRun) { result.imported += 1; continue; }
+
+    const comp = record.compensation === 'comp';
+    const compHours = comp ? (record.compHours > 0 ? record.compHours : record.hours) : calculateCompHours(record.hours);
+    const [insert] = await pool.execute(
+      `INSERT INTO overtime_applications (employeeId, date, startTime, endTime, hours, reason, onHoliday, compensationType, compHours, status, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'import')`,
+      [employee.employeeId, record.date, record.startTime, record.endTime, record.hours, record.reason || '外部系統匯入', record.onHoliday, comp ? 'comp' : 'pay', compHours]
+    );
+    try {
+      const reviewNote = '由外部系統匯入';
+      if (balanceMode === 'apply' || !comp) await applyOvertime(insert.insertId, { status: 'approved', approver: `外部匯入（${actor}）`, reviewNote });
+      else await pool.execute("UPDATE overtime_applications SET status = 'approved', approver = ?, reviewNote = ? WHERE id = ?", [`外部匯入（${actor}）`, reviewNote, insert.insertId]);
+      result.imported += 1;
+    } catch (error) {
+      await pool.execute('DELETE FROM overtime_applications WHERE id = ?', [insert.insertId]);
+      result.failed.push({ account: record.account, date: record.date, reason: error.message });
+    }
+  }
+  return { ...result, dryRun: !!dryRun, unmatchedAccounts: [...result.unmatchedAccounts], skippedSystem: [...result.skippedSystem], unmatchedTypes: [] };
 }

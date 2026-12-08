@@ -31,6 +31,9 @@ export interface AttendanceSummaryRow {
 
 export interface AttendanceImportResult {
   message: string;
+  dryRun?: boolean;
+  total?: number;
   imported: number;
   unmatchedAccounts: string[];
+  skippedSystemEmployees?: string[];
 }

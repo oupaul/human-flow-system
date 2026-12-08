@@ -884,3 +884,11 @@ CREATE TABLE IF NOT EXISTS import_logs (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_import_created (created_at)
 );
+
+-- 請假天數與加班時數的精度（外部系統以小時計）
+ALTER TABLE leave_applications MODIFY COLUMN days DECIMAL(6,3) NOT NULL;
+ALTER TABLE leave_periods MODIFY COLUMN usedDays DECIMAL(6,3) NOT NULL DEFAULT 0;
+ALTER TABLE leave_grants MODIFY COLUMN usedDays DECIMAL(6,3) NOT NULL DEFAULT 0;
+-- 加班時數外部認定可能是 0.75 這類兩位小數
+ALTER TABLE overtime_applications MODIFY COLUMN hours DECIMAL(5,2) NOT NULL;
+ALTER TABLE overtime_applications MODIFY COLUMN compHours DECIMAL(5,2) NULL;
