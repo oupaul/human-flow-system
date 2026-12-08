@@ -1,3 +1,4 @@
+import { useLeaveAmount } from "@/lib/leaveAmount";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -71,6 +72,7 @@ const RECORD_YEAR_OPTIONS = Array.from({ length: 5 }, (_, i) => currentYear - i)
 
 const MyPortal = () => {
   const { t } = useTranslation(["myPortal", "common"]);
+  const fmtLeave = useLeaveAmount();
   const { user } = useAuth();
   const [leaveHistoryYear, setLeaveHistoryYear] = useState(currentYear);
   const [overtimeHistoryYear, setOvertimeHistoryYear] = useState(currentYear);
@@ -380,13 +382,13 @@ const MyPortal = () => {
             <div>
               <p className="text-sm text-muted-foreground">{t("myPortal:balanceCard.annualLeave")}</p>
               <p className="text-xl font-bold">
-                {balance.annualLeave - balance.annualLeaveUsed} / {balance.annualLeave}
+                {fmtLeave(balance.annualLeave - balance.annualLeaveUsed)} / {fmtLeave(balance.annualLeave)}
               </p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">{t("myPortal:balanceCard.sickLeave")}</p>
               <p className="text-xl font-bold">
-                {balance.sickLeave - balance.sickLeaveUsed} / {balance.sickLeave}
+                {fmtLeave(balance.sickLeave - balance.sickLeaveUsed)} / {fmtLeave(balance.sickLeave)}
               </p>
             </div>
             <div>
@@ -473,7 +475,7 @@ const MyPortal = () => {
                       <TableCell>{application.type}</TableCell>
                       <TableCell>{application.startDate}</TableCell>
                       <TableCell>{application.endDate}</TableCell>
-                      <TableCell>{application.days}{application.type === '補休' ? t("myPortal:leaveHistory.hoursUnit") : t("myPortal:leaveHistory.daysUnit")}</TableCell>
+                      <TableCell>{fmtLeave(application.days, application.type === '補休')}</TableCell>
                       <TableCell>
                         {getStatusDisplay(application.status, t)}
                         {application.reviewNote && (

@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { LeaveImportResult } from "@/types/leaveImport";
 import { attendanceAccountApi } from "@/services/attendanceAccountApi";
 import { toast } from "sonner";
+import { useLeaveAmount } from "@/lib/leaveAmount";
 
 interface Props {
   result: LeaveImportResult | null;
@@ -20,6 +21,7 @@ interface Props {
 // 匯入前的預覽：顯示會新增幾筆、哪些會略過，確認後才寫入
 const LeaveImportPreviewDialog = ({ result, kind = "leave", balanceMode, busy, onBalanceModeChange, onConfirm, onClose, onRefresh }: Props) => {
   const { t } = useTranslation(["reports", "common"]);
+  const fmtLeave = useLeaveAmount();
   const rows: [string, string | number][] = result ? [
     [t("reports:leave.preview.total"), result.total ?? 0],
     [t("reports:leave.preview.willImport"), result.imported],
@@ -40,6 +42,23 @@ const LeaveImportPreviewDialog = ({ result, kind = "leave", balanceMode, busy, o
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           {rows.map(([k, v]) => (<div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="text-right">{v}</dd></div>))}
         </dl>
+        {(result?.items?.length ?? 0) > 0 && (
+          <div className="max-h-40 overflow-auto rounded-md border text-xs">
+            <table className="w-full">
+              <thead className="sticky top-0 bg-background text-left text-muted-foreground"><tr><th className="p-1">{t("reports:leave.preview.colPerson")}</th><th className="p-1">{t("reports:leave.preview.colLeave")}</th><th className="p-1">{t("reports:leave.preview.colDate")}</th><th className="p-1 text-right">{t("reports:leave.preview.colAmount")}</th></tr></thead>
+              <tbody>
+                {result!.items!.map((it, i) => (
+                  <tr key={i} className="border-t">
+                    <td className="p-1">{it.name ?? it.account}</td>
+                    <td className="p-1">{it.leaveType}</td>
+                    <td className="p-1 whitespace-nowrap">{it.startDate.slice(5)}{it.endDate !== it.startDate ? `~${it.endDate.slice(5)}` : ` ${it.startTime}-${it.endTime}`}</td>
+                    <td className="p-1 text-right">{fmtLeave(it.amount, it.isHours)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         {(result?.suggestions?.length ?? 0) > 0 && (
           <div className="space-y-1 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs">
             <p className="font-medium">{t("reports:leave.preview.suggestTitle")}</p>

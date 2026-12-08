@@ -112,5 +112,10 @@
     "other_department": "非本部門，無法審核",
     "not_staff": "權限不足",
     "not_your_step": "不是本關簽核人"
+  },
+  "leaveAmount": {
+    "day": "{{count}} 天",
+    "hour": "{{count}} 小時",
+    "minute": "{{count}} 分"
   }
 }

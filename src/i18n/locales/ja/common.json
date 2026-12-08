@@ -112,5 +112,10 @@
     "other_department": "他部署のため承認できません",
     "not_staff": "権限がありません",
     "not_your_step": "この段階の承認者ではありません"
+  },
+  "leaveAmount": {
+    "day": "{{count}}日",
+    "hour": "{{count}}時間",
+    "minute": "{{count}}分"
   }
 }

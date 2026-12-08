@@ -97,7 +97,11 @@
       "noBalanceHint": "Tick this if balances were already adjusted by hand to avoid double deduction.",
       "confirm": "Import {{count}} rows",
       "suggestTitle": "Attendance account not found; suggested matches by name (one click saves it on the employee):",
-      "setAndRefresh": "Match and set"
+      "setAndRefresh": "Match and set",
+      "colPerson": "Person",
+      "colLeave": "Type",
+      "colDate": "Date",
+      "colAmount": "Amount"
     },
     "logs": {
       "title": "Recent imports",

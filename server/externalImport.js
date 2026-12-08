@@ -36,6 +36,7 @@ export async function importLeaves(pool, records, { dryRun, balanceMode = 'apply
   const typeByName = new Map(types.flatMap((t) => [[t.name, t], [t.code, t]]));
 
   const unmatchedNames = new Map();
+  const items = []; // 會匯入的請假（預覽用，最多 200 筆）
   const result = {
     total: records.length, imported: 0, existing: 0, balanceMode,
     unmatchedAccounts: new Set(), unmatchedTypes: new Set(), skippedSystem: new Set(), skippedStatus: {}, failed: [],
@@ -66,6 +67,7 @@ export async function importLeaves(pool, records, { dryRun, balanceMode = 'apply
       ? (hoursTotal ?? (record.days !== null ? record.days * 8 : null))
       : (record.days ?? (hoursTotal !== null ? hoursTotal / 8 : null));
     if (!amount || amount <= 0) { result.failed.push({ account: record.account, date: startDate, reason: '找不到請假天數或時數' }); continue; }
+    if (items.length < 200) items.push({ account: record.account, name: record.name ?? null, leaveType: type.name, isHours: type.code === 'COMP', startDate, endDate, startTime: startTime.slice(0, 5), endTime: endTime.slice(0, 5), amount: round3(amount) });
     if (dryRun) { result.imported += 1; continue; }
 
     const [insert] = await pool.execute(
@@ -87,7 +89,7 @@ export async function importLeaves(pool, records, { dryRun, balanceMode = 'apply
   }
   return {
     ...result, dryRun: !!dryRun, unmatchedAccounts: [...result.unmatchedAccounts], unmatchedTypes: [...result.unmatchedTypes],
-    skippedSystem: [...result.skippedSystem], suggestions: await suggestForUnmatched(pool, unmatchedNames),
+    skippedSystem: [...result.skippedSystem], suggestions: await suggestForUnmatched(pool, unmatchedNames), items,
   };
 }
 

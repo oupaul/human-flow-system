@@ -8,6 +8,7 @@ export interface LeaveImportResult {
   unmatchedAccounts: string[];
   unmatchedTypes?: string[];
   suggestions?: import("@/services/attendanceAccountApi").MappingRow[]; // 找不到帳號時，依檔案姓名建議的對應
+  items?: { account: string; name: string | null; leaveType: string; isHours: boolean; startDate: string; endDate: string; startTime: string; endTime: string; amount: number }[];
   skippedSystem?: string[];
   skippedSystemEmployees?: string[]; // 考勤匯入的欄位名稱
   skippedStatus?: Record<string, number>;

@@ -1,4 +1,5 @@
 
+import { useLeaveAmount } from "@/lib/leaveAmount";
 import ReviewBlockNote from "@/components/ReviewBlockNote";
 import ApprovalProgressNote from "@/components/approvals/ApprovalProgressNote";
 import HistoryLink from "@/components/audit/HistoryLink";
@@ -70,6 +71,7 @@ import { Employee } from "@/types/employee";
 
 const LeaveManagement = () => {
   const { t, i18n } = useTranslation(["leaveManagement", "common"]);
+  const fmtLeave = useLeaveAmount();
   const calendarLocale = { "zh-TW": zhTW, en: enUS, ja: jaLocale }[i18n.resolvedLanguage || "zh-TW"] || zhTW;
   const { user } = useAuth();
   const approverName = user?.employeeName || user?.username || t("leaveManagement:defaultApproverName");
@@ -689,7 +691,7 @@ const LeaveManagement = () => {
                         <TableCell>{application.type}</TableCell>
                         <TableCell>{application.startDate}</TableCell>
                         <TableCell>{application.endDate}</TableCell>
-                        <TableCell>{application.days}{application.type === '補休' ? t("leaveManagement:applications.hoursUnit") : t("leaveManagement:applications.daysUnit")}</TableCell>
+                        <TableCell>{fmtLeave(application.days, application.type === '補休')}</TableCell>
                         <TableCell>
                           <div className="flex items-center">
                             {getStatusDisplay(application.status)}
@@ -1001,18 +1003,18 @@ const LeaveManagement = () => {
                         <TableCell>{balance.employeeId}</TableCell>
                         <TableCell>{balance.employee}</TableCell>
                         <TableCell>
-                          {balance.annualLeave}
+                          {fmtLeave(balance.annualLeave)}
                           {balance.annualCarriedIn > 0 && (
                             <span className="ml-1 text-xs text-muted-foreground">
                               {t("leaveManagement:balance.carriedTag", { days: balance.annualCarriedIn })}
                             </span>
                           )}
                         </TableCell>
-                        <TableCell>{balance.annualLeaveUsed}</TableCell>
-                        <TableCell>{balance.sickLeave}</TableCell>
-                        <TableCell>{balance.sickLeaveUsed}</TableCell>
-                        <TableCell>{balance.compensatoryLeave}</TableCell>
-                        <TableCell>{balance.compensatoryLeaveUsed}</TableCell>
+                        <TableCell>{fmtLeave(balance.annualLeaveUsed)}</TableCell>
+                        <TableCell>{fmtLeave(balance.sickLeave)}</TableCell>
+                        <TableCell>{fmtLeave(balance.sickLeaveUsed)}</TableCell>
+                        <TableCell>{fmtLeave(balance.compensatoryLeave, true)}</TableCell>
+                        <TableCell>{fmtLeave(balance.compensatoryLeaveUsed, true)}</TableCell>
                         <TableCell className="text-right">
                           <Button variant="ghost" size="sm" onClick={() => setViewingCompLedgerFor(balance)}>
                             {t("leaveManagement:balance.compLedgerButton")}

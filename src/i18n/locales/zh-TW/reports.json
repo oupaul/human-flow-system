@@ -97,7 +97,11 @@
       "noBalanceHint": "員工的特休、補休餘額已由人工調整時勾選，避免重複扣抵。",
       "confirm": "確認匯入 {{count}} 筆",
       "suggestTitle": "找不到考勤帳號，依姓名建議對應（按一下就存進員工資料）：",
-      "setAndRefresh": "對應並設定"
+      "setAndRefresh": "對應並設定",
+      "colPerson": "員工",
+      "colLeave": "假別",
+      "colDate": "日期",
+      "colAmount": "請假量"
     },
     "logs": {
       "title": "最近的匯入紀錄",

@@ -97,7 +97,11 @@
       "noBalanceHint": "残高をすでに手動で調整している場合は二重控除を避けるため選択してください。",
       "confirm": "{{count}} 件を取り込む",
       "suggestTitle": "勤怠アカウントが見つかりません。氏名からの候補（クリックで従業員情報に保存）：",
-      "setAndRefresh": "対応付けて設定"
+      "setAndRefresh": "対応付けて設定",
+      "colPerson": "従業員",
+      "colLeave": "種別",
+      "colDate": "日付",
+      "colAmount": "休暇量"
     },
     "logs": {
       "title": "最近の取込",

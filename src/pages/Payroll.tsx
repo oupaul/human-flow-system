@@ -1,3 +1,4 @@
+import { useLeaveAmount } from "@/lib/leaveAmount";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -47,6 +48,7 @@ const downloadText = (filename: string, text: string) => {
 
 const Payroll = () => {
   const { t } = useTranslation(["payroll", "common"]);
+  const fmtLeave = useLeaveAmount();
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
@@ -335,7 +337,7 @@ const Payroll = () => {
                             {i.allowancePay === null ? "—" : <DetailHover item={i} kind="allowance" onOpen={() => setDetailItem(i)}>{money(i.allowancePay)}<span className="text-muted-foreground"> ({i.allowanceDays}{t("common:table.days")})</span></DetailHover>}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
-                            {i.leaveDeduction === null ? "—" : <DetailHover item={i} kind="leave" onOpen={() => setDetailItem(i)}>{i.leaveDeduction > 0 ? "-" : ""}{money(i.leaveDeduction)}<span className="text-muted-foreground"> ({i.leaveDays}{t("common:table.days")})</span></DetailHover>}
+                            {i.leaveDeduction === null ? "—" : <DetailHover item={i} kind="leave" onOpen={() => setDetailItem(i)}>{i.leaveDeduction > 0 ? "-" : ""}{money(i.leaveDeduction)}<span className="text-muted-foreground"> ({fmtLeave(i.leaveDays)})</span></DetailHover>}
                             {detail.status === "draft" && <InlineRecordsDialog month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
@@ -605,7 +607,7 @@ const Payroll = () => {
                           <TableRow key={l.id}>
                             <TableCell>{l.date}{l.endDate !== l.date ? ` ~ ${l.endDate}` : ""}</TableCell>
                             <TableCell>{l.leaveType}</TableCell>
-                            <TableCell>{l.days}</TableCell>
+                            <TableCell>{fmtLeave(l.days, l.leaveType === "補休")}</TableCell>
                             <TableCell>{l.ratio}</TableCell>
                             <TableCell className="text-right">{l.amount > 0 ? "-" : ""}{money(l.amount)}</TableCell>
                           </TableRow>

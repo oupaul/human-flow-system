@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { apiFetch } from "@/lib/apiClient";
 import { leaveApi } from "@/services/leaveApi";
 import { LeaveType } from "@/types/leave";
+import { useLeaveAmount } from "@/lib/leaveAmount";
 
 interface Props {
   month: string;
@@ -35,6 +36,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 // 一律經過原本的核准邏輯，特休、補休餘額與薪資自動連動；有變更時關閉後自動重新計算
 const InlineRecordsDialog = ({ month, employeeId, employeeName, onApplied }: Props) => {
   const { t } = useTranslation(["payroll", "common"]);
+  const fmtLeave = useLeaveAmount();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<Records | null>(null);
   const [types, setTypes] = useState<LeaveType[]>([]);
@@ -110,8 +112,8 @@ const InlineRecordsDialog = ({ month, employeeId, employeeName, onApplied }: Pro
           <div className="space-y-5">
             <div className="flex flex-wrap gap-4 rounded-md border bg-muted/30 p-2 text-sm">
               <span>{t("payroll:records.period", { start: period?.start, end: period?.end })}</span>
-              <span>{t("payroll:records.annualLeft", { days: annualLeft })}</span>
-              <span>{t("payroll:records.compLeft", { hours: compLeft })}</span>
+              <span>{t("payroll:records.annualLeft", { amount: fmtLeave(annualLeft) })}</span>
+              <span>{t("payroll:records.compLeft", { amount: fmtLeave(compLeft, true) })}</span>
             </div>
 
             <section className="space-y-2">
@@ -127,7 +129,7 @@ const InlineRecordsDialog = ({ month, employeeId, employeeName, onApplied }: Pro
                       <TableRow key={l.id}>
                         <TableCell>{l.startDate}{l.endDate !== l.startDate ? ` ~ ${l.endDate}` : ""}</TableCell>
                         <TableCell>{l.leaveType}</TableCell>
-                        <TableCell>{l.days} {compUnit(l.leaveTypeCode)}</TableCell>
+                        <TableCell>{fmtLeave(l.days, l.leaveTypeCode === "COMP")}</TableCell>
                         <TableCell>{l.source !== "system" && <Badge variant="outline">{t(`payroll:records.source.${l.source}`, { defaultValue: l.source })}</Badge>}</TableCell>
                         <TableCell className="space-x-1 text-right">
                           <Button size="icon" variant="ghost" className="h-7 w-7" disabled={busy} onClick={() => setLeaveForm({ id: l.id, leaveTypeId: String(l.leaveTypeId), startDate: l.startDate, endDate: l.endDate, days: String(l.days), reason: l.reason })}><Pencil className="h-3 w-3" /></Button>
