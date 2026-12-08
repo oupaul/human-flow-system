@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { LeaveImportResult } from "@/types/leaveImport";
+import { attendanceAccountApi } from "@/services/attendanceAccountApi";
+import { toast } from "sonner";
 
 interface Props {
   result: LeaveImportResult | null;
@@ -12,10 +14,11 @@ interface Props {
   onBalanceModeChange: (mode: "apply" | "none") => void;
   onConfirm: () => void;
   onClose: () => void;
+  onRefresh?: () => void; // 在預覽裡就地設定考勤帳號後，重新預覽
 }
 
 // 匯入前的預覽：顯示會新增幾筆、哪些會略過，確認後才寫入
-const LeaveImportPreviewDialog = ({ result, kind = "leave", balanceMode, busy, onBalanceModeChange, onConfirm, onClose }: Props) => {
+const LeaveImportPreviewDialog = ({ result, kind = "leave", balanceMode, busy, onBalanceModeChange, onConfirm, onClose, onRefresh }: Props) => {
   const { t } = useTranslation(["reports", "common"]);
   const rows: [string, string | number][] = result ? [
     [t("reports:leave.preview.total"), result.total ?? 0],
@@ -37,6 +40,22 @@ const LeaveImportPreviewDialog = ({ result, kind = "leave", balanceMode, busy, o
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           {rows.map(([k, v]) => (<div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="text-right">{v}</dd></div>))}
         </dl>
+        {(result?.suggestions?.length ?? 0) > 0 && (
+          <div className="space-y-1 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs">
+            <p className="font-medium">{t("reports:leave.preview.suggestTitle")}</p>
+            {result!.suggestions!.map((s) => (
+              <div key={s.account} className="flex items-center justify-between gap-2">
+                <span><span className="font-mono">{s.account}</span>（{s.key}）→ {s.employeeName ? `${s.employeeName}（${s.employeeId}）` : t(`reports:accountMap.status.${s.status}`)}{s.status === "conflict" || s.status === "ambiguous" ? `：${t(`reports:accountMap.status.${s.status}`)}` : ""}</span>
+                {(s.status === "ok" || s.status === "changed") && (
+                  <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={async () => {
+                    try { await attendanceAccountApi.apply([{ employeeId: s.employeeId!, account: s.account }]); toast.success(t("reports:accountMap.done", { count: 1 })); onRefresh?.(); }
+                    catch (error) { toast.error(t("common:common.saveFailed"), { description: error instanceof Error ? error.message : undefined }); }
+                  }}>{t("reports:leave.preview.setAndRefresh")}</Button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
         {kind !== "attendance" && <label className="flex items-start gap-2 text-sm">
           <Checkbox checked={balanceMode === "none"} onCheckedChange={(v) => onBalanceModeChange(v === true ? "none" : "apply")} className="mt-0.5" />
           <span>{t("reports:leave.preview.noBalance")}<span className="block text-xs text-muted-foreground">{t("reports:leave.preview.noBalanceHint")}</span></span>

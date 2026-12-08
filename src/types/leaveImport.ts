@@ -7,6 +7,7 @@ export interface LeaveImportResult {
   balanceMode?: "apply" | "none";
   unmatchedAccounts: string[];
   unmatchedTypes?: string[];
+  suggestions?: import("@/services/attendanceAccountApi").MappingRow[]; // 找不到帳號時，依檔案姓名建議的對應
   skippedSystem?: string[];
   skippedSystemEmployees?: string[]; // 考勤匯入的欄位名稱
   skippedStatus?: Record<string, number>;

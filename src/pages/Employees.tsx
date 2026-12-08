@@ -1,4 +1,5 @@
 
+import { useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -19,11 +20,15 @@ import EditEmployeeDialog from "@/components/employees/EditEmployeeDialog";
 import EmployeeDetailSheet from "@/components/employees/EmployeeDetailSheet";
 import EmployeeConfirmDialogs from "@/components/employees/EmployeeConfirmDialogs";
 import ImportEmployeesDialog from "@/components/employees/ImportEmployeesDialog";
+import AttendanceAccountMapper from "@/components/AttendanceAccountMapper";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 
 const Employees = () => {
-  const { t } = useTranslation(["employees", "common"]);
-  const { employees, loading, addEmployee, updateEmployee, deleteEmployee, terminateEmployee, resetPassword, importEmployees, credentials, clearCredentials } = useEmployees();
+  const { t } = useTranslation(["employees", "common", "reports"]);
+  const { employees, loading, addEmployee, updateEmployee, deleteEmployee, terminateEmployee, resetPassword, importEmployees, loadEmployees, credentials, clearCredentials } = useEmployees();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [isMapAccountsOpen, setIsMapAccountsOpen] = useState(searchParams.get("mapAccounts") === "1");
   const { user } = useAuth();
   const {
     searchTerm,
@@ -163,6 +168,11 @@ const Employees = () => {
         <h1 className="text-2xl font-bold tracking-tight">{t("common:nav.employees")}</h1>
         <div className="flex gap-2">
           {!user?.restrictedManager && (
+            <Button variant="outline" onClick={() => setIsMapAccountsOpen(true)}>
+              {t("employees:page.mapAccounts")}
+            </Button>
+          )}
+          {!user?.restrictedManager && (
             <Button variant="outline" onClick={() => setIsImportEmployeesOpen(true)}>
               <Upload className="mr-2 h-4 w-4" /> {t("employees:page.bulkImport")}
             </Button>
@@ -194,7 +204,19 @@ const Employees = () => {
         onDeleteEmployee={handleDeleteEmployee}
         onTerminateEmployee={handleTerminateEmployee}
         onResetPassword={handleResetPassword}
+        canEditAccount={!user?.restrictedManager}
+        onAccountChanged={loadEmployees}
       />
+
+      <Dialog open={isMapAccountsOpen} onOpenChange={(open) => { setIsMapAccountsOpen(open); if (!open && searchParams.get("mapAccounts")) { searchParams.delete("mapAccounts"); setSearchParams(searchParams, { replace: true }); } }}>
+        <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{t("reports:accountMap.title")}</DialogTitle>
+            <DialogDescription>{t("reports:accountMap.description")}</DialogDescription>
+          </DialogHeader>
+          <AttendanceAccountMapper embedded onDone={() => { loadEmployees(); }} />
+        </DialogContent>
+      </Dialog>
 
       {/* 批次匯入員工對話框 */}
       <ImportEmployeesDialog

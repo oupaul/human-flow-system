@@ -1165,3 +1165,42 @@ test('批次設定考勤帳號：貼上文字、外部匯出檔、衝突與全�
 
   await pool.query('UPDATE employees SET attendanceAccount = NULL WHERE employeeId IN (?, ?, ?)', [who.a.eid, who.b.eid, who.mgr.eid]);
 });
+
+test('考勤帳號：單人設定與清除、未設定名單、匯入預覽依姓名建議對應', async () => {
+  const sheet = (rows) => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Sheet1'); return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }); };
+  const upload = async (path, rows, fields = {}) => {
+    const form = new FormData();
+    form.append('file', new Blob([sheet(rows)]), 'x.xlsx');
+    for (const [k, v] of Object.entries(fields)) form.append(k, v);
+    const res = await fetch(`http://127.0.0.1:3001/api${path}`, { method: 'POST', headers: { Authorization: `Bearer ${who.hr.token}` }, body: form });
+    return { s: res.status, d: await res.json() };
+  };
+  await pool.query("UPDATE employees SET attendanceAccount = NULL, attendanceSource = 'import' WHERE employeeId IN (?, ?)", [who.a.eid, who.b.eid]);
+  await pool.query("UPDATE employees SET attendanceAccount = NULL, attendanceSource = 'system' WHERE employeeId = ?", [who.mgr.eid]);
+
+  // 未設定名單只含「在職、出勤來源為外部匯入、沒有考勤帳號」的員工
+  const missing = await expectStatus(as('hr', 'GET', '/attendance-accounts/missing'), 200);
+  assert.ok(missing.employees.some((e) => e.employeeId === who.a.eid) && missing.employees.some((e) => e.employeeId === who.b.eid));
+  assert.ok(!missing.employees.some((e) => e.employeeId === who.mgr.eid), '改用系統打卡的不需要');
+
+  // 單人設定、改、清除
+  await expectStatus(as('mgr', 'PUT', `/employees/${who.a.eid}/attendance-account`, { account: 'ONE-A' }), 403);
+  await expectStatus(as('hr', 'PUT', `/employees/${who.a.eid}/attendance-account`, { account: 'ONE-A' }), 200);
+  assert.equal((await pool.query('SELECT attendanceAccount a FROM employees WHERE employeeId = ?', [who.a.eid]))[0][0].a, 'ONE-A');
+  await expectStatus(as('hr', 'PUT', `/employees/${who.b.eid}/attendance-account`, { account: 'ONE-A' }), 409);
+  await expectStatus(as('hr', 'PUT', `/employees/${who.a.eid}/attendance-account`, { account: '' }), 200);
+  assert.equal((await pool.query('SELECT attendanceAccount a FROM employees WHERE employeeId = ?', [who.a.eid]))[0][0].a, null);
+  await expectStatus(as('hr', 'PUT', '/employees/NOPE/attendance-account', { account: '' }), 404);
+
+  // 匯入預覽：找不到帳號時，依檔案裡的姓名建議對應的員工
+  const leaveHeader = ['人員帳號', '人員姓名', '假別', '請假開始時間', '請假結束時間', '請假天數', '請假時數', '請假分鐘數', '狀態', '請假原因'];
+  const preview = await upload('/leaves/import', [leaveHeader, ['SUG-A', '測試a', '特休', '2027-05-03 09:00:00', '2027-05-03 18:00:00', '1', '', '', '已生效', 'x'], ['SUG-X', '查無此人', '特休', '2027-05-03 09:00:00', '2027-05-03 18:00:00', '1', '', '', '已生效', 'x']], { dryRun: '1' });
+  assert.deepEqual(preview.d.unmatchedAccounts.sort(), ['SUG-A', 'SUG-X']);
+  assert.deepEqual(preview.d.suggestions.map((s) => [s.account, s.status, s.employeeId ?? null]), [['SUG-A', 'ok', who.a.eid], ['SUG-X', 'unmatched', null]]);
+  // 設定後再預覽，就能對應
+  await expectStatus(as('hr', 'POST', '/attendance-accounts/apply', { assignments: [{ employeeId: who.a.eid, account: 'SUG-A' }] }), 200);
+  const again = await upload('/leaves/import', [leaveHeader, ['SUG-A', '測試a', '特休', '2027-05-03 09:00:00', '2027-05-03 18:00:00', '1', '', '', '已生效', 'x']], { dryRun: '1' });
+  assert.deepEqual([again.d.unmatchedAccounts, again.d.imported], [[], 1]);
+
+  await pool.query("UPDATE employees SET attendanceAccount = NULL, attendanceSource = 'system' WHERE employeeId IN (?, ?, ?)", [who.a.eid, who.b.eid, who.mgr.eid]);
+});

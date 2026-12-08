@@ -1,7 +1,8 @@
 {
   "page": {
     "bulkImport": "一括インポート",
-    "addEmployee": "従業員を追加"
+    "addEmployee": "従業員を追加",
+    "mapAccounts": "勤怠アカウント一括設定"
   },
   "filters": {
     "searchPlaceholder": "氏名・社員番号・メールアドレスで検索",
@@ -15,7 +16,8 @@
     "title": "従業員一覧",
     "count": "全 {{count}} 名",
     "headers": {
-      "email": "メールアドレス"
+      "email": "メールアドレス",
+      "attendanceAccount": "勤怠アカウント"
     },
     "joinDateHover": "入社日: {{date}}",
     "joinTerminationHover": "入社: {{joinDate}} | 退職: {{terminationDate}}",
@@ -26,7 +28,9 @@
       "terminate": "退職としてマークする",
       "delete": "従業員を削除"
     },
-    "empty": "条件に一致する従業員が見つかりません"
+    "empty": "条件に一致する従業員が見つかりません",
+    "accountMissing": "未設定",
+    "accountEdit": "クリックして勤怠アカウントを編集"
   },
   "status": {
     "active": "在職中",

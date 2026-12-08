@@ -20,6 +20,12 @@ export const attendanceAccountApi = {
     const data = await apiFetch<{ rows: MappingRow[] }>("/attendance-accounts/preview", { method: "POST", body: formData });
     return data.rows;
   },
+  async missing(): Promise<{ count: number; employees: { employeeId: string; name: string }[] }> {
+    return apiFetch("/attendance-accounts/missing");
+  },
+  async setOne(employeeId: string, account: string): Promise<{ message: string }> {
+    return apiFetch(`/employees/${encodeURIComponent(employeeId)}/attendance-account`, { method: "PUT", body: JSON.stringify({ account }) });
+  },
   async apply(assignments: { employeeId: string; account: string }[]): Promise<{ message: string; count: number }> {
     return apiFetch("/attendance-accounts/apply", { method: "POST", body: JSON.stringify({ assignments }) });
   },

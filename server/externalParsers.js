@@ -19,7 +19,7 @@ export function parseOvertimeXls(buffer) {
   const rows = sheetRows(buffer);
   if (rows.length < 2) throw new Error('加班檔案格式不正確，找不到資料列');
   const col = columnFinder(rows[0].map((c) => String(c || '').trim()));
-  const c = { account: col('員工帳號'), type: col('加班類型'), start: col('開始時間'), end: col('結束時間'), hours: col('加班時數'),
+  const c = { account: col('員工帳號'), name: col('員工姓名'), type: col('加班類型'), start: col('開始時間'), end: col('結束時間'), hours: col('加班時數'),
     recStart: col('認定開始時間'), recEnd: col('認定結束時間'), recHours: col('認定加班時數'), reason: col('加班原因'), status: col('單據狀態'), comp: col('補償方式'), compHours: col('可補休時數') };
   if ([c.account, c.start, c.end, c.hours].includes(-1)) throw new Error('加班檔案標題列需包含：員工帳號、開始時間、結束時間、加班時數');
   const cell = (row, i) => (i === -1 ? '' : String(row[i] ?? '').trim());
@@ -32,7 +32,7 @@ export function parseOvertimeXls(buffer) {
     if (!account || !start?.time || !end?.time) continue;
     const hours = num(cell(row, c.recHours)) ?? num(cell(row, c.hours));
     records.push({
-      account, date: start.date, startTime: start.time, endTime: end.time, hours,
+      account, name: cell(row, c.name) || null, date: start.date, startTime: start.time, endTime: end.time, hours,
       reason: cell(row, c.reason) || null, status: cell(row, c.status) || null,
       compensation: /補休/.test(cell(row, c.comp)) ? 'comp' : 'pay', compHours: num(cell(row, c.compHours)),
       onHoliday: !/工作日/.test(cell(row, c.type)),
@@ -50,7 +50,7 @@ export function isAttendanceDetail(buffer) {
 export function parseAttendanceDetail(buffer) {
   const rows = sheetRows(buffer);
   const col = columnFinder(rows[0].map((c) => String(c || '').trim()));
-  const c = { account: col('人員帳號'), date: col('出勤日期'), shift: col('出勤時段'), punch: col('打卡時間'), abnormal: col('異常') };
+  const c = { account: col('人員帳號'), name: col('人員姓名'), date: col('出勤日期'), shift: col('出勤時段'), punch: col('打卡時間'), abnormal: col('異常') };
   if ([c.account, c.date, c.punch].includes(-1)) throw new Error('考勤明細檔案標題列需包含：人員帳號、出勤日期、打卡時間');
   const days = new Map();
   for (const row of rows.slice(1)) {
@@ -59,7 +59,7 @@ export function parseAttendanceDetail(buffer) {
     const punch = String(row[c.punch] ?? '').trim().match(/(簽到|簽退)\s*[：:]\s*(\d{1,2}):(\d{2})/);
     if (!account || !d || !punch) continue;
     const key = `${account}|${d.date}`;
-    const entry = days.get(key) ?? { account, date: d.date, shiftStart: null, shiftEnd: null, ins: [], outs: [], notes: new Set() };
+    const entry = days.get(key) ?? { account, name: c.name === -1 ? null : String(row[c.name] ?? '').trim() || null, date: d.date, shiftStart: null, shiftEnd: null, ins: [], outs: [], notes: new Set() };
     const shift = String(row[c.shift] ?? '').trim().match(/^(\d{1,2}:\d{2})-(\d{1,2}:\d{2})$/);
     if (shift) { entry.shiftStart = shift[1].padStart(5, '0'); entry.shiftEnd = shift[2].padStart(5, '0'); }
     const time = `${pad(punch[2])}:${punch[3]}`;
@@ -71,7 +71,7 @@ export function parseAttendanceDetail(buffer) {
     const clockIn = e.ins.sort()[0] ?? null;
     const clockOut = e.outs.sort().at(-1) ?? null;
     return {
-      account: e.account, date: e.date, shiftStart: e.shiftStart, shiftEnd: e.shiftEnd, clockIn, clockOut,
+      account: e.account, name: e.name, date: e.date, shiftStart: e.shiftStart, shiftEnd: e.shiftEnd, clockIn, clockOut,
       status: clockIn && clockOut ? 'normal' : 'missing', note: [...e.notes].join(',').slice(0, 50) || null,
     };
   });

@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import LeaveImportPreviewDialog from "@/components/LeaveImportPreviewDialog";
-import AttendanceAccountMapper from "@/components/AttendanceAccountMapper";
+import { Link } from "react-router-dom";
+import { attendanceAccountApi } from "@/services/attendanceAccountApi";
 import { useLeaveImport } from "@/hooks/useLeaveImport";
 import { attendanceApi } from "@/services/attendanceApi";
 import { leaveImportApi } from "@/services/leaveImportApi";
@@ -26,6 +27,8 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 const Imports = () => {
   const { t } = useTranslation(["reports", "common"]);
   const [logs, setLogs] = useState<ImportLog[]>([]);
+  const [missingAccounts, setMissingAccounts] = useState(0);
+  useEffect(() => { attendanceAccountApi.missing().then((m) => setMissingAccounts(m.count)).catch(() => setMissingAccounts(0)); }, []);
   const loadLogs = useCallback(() => { leaveImportApi.logs().then(setLogs).catch(() => setLogs([])); }, []);
   useEffect(() => { loadLogs(); }, [loadLogs]);
 
@@ -89,7 +92,12 @@ const Imports = () => {
         <p className="text-sm text-muted-foreground">{t("reports:imports.description")}</p>
       </div>
 
-      <AttendanceAccountMapper />
+      {missingAccounts > 0 && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          {t("reports:imports.missingAccounts", { count: missingAccounts })}{" "}
+          <Link className="font-medium underline" to="/employees?mapAccounts=1">{t("reports:imports.goSetAccounts")}</Link>
+        </div>
+      )}
 
       <Card>
         <CardHeader>
@@ -107,7 +115,8 @@ const Imports = () => {
             </Button>
           </div>
           <LeaveImportPreviewDialog result={leavePreview} balanceMode={leaveMode} busy={leave.isImporting} onBalanceModeChange={setLeaveMode}
-            onConfirm={confirmOf(leave, leaveFile, leaveMode, () => { setLeavePreview(null); setLeaveFile(null); })} onClose={() => setLeavePreview(null)} />
+            onConfirm={confirmOf(leave, leaveFile, leaveMode, () => { setLeavePreview(null); setLeaveFile(null); })} onClose={() => setLeavePreview(null)}
+            onRefresh={async () => leaveFile && setLeavePreview(await leave.preview(leaveFile, leaveMode))} />
         </CardContent>
       </Card>
 
@@ -131,7 +140,7 @@ const Imports = () => {
             </Button>
           </div>
           <LeaveImportPreviewDialog kind="attendance" result={attendancePreview} balanceMode="apply" busy={attendanceBusy} onBalanceModeChange={() => undefined}
-            onConfirm={confirmAttendance} onClose={() => setAttendancePreview(null)} />
+            onConfirm={confirmAttendance} onClose={() => setAttendancePreview(null)} onRefresh={previewAttendance} />
         </CardContent>
       </Card>
 
@@ -148,7 +157,8 @@ const Imports = () => {
             </Button>
           </div>
           <LeaveImportPreviewDialog kind="overtime" result={overtimePreview} balanceMode={overtimeMode} busy={overtime.isImporting} onBalanceModeChange={setOvertimeMode}
-            onConfirm={confirmOf(overtime, overtimeFile, overtimeMode, () => { setOvertimePreview(null); setOvertimeFile(null); })} onClose={() => setOvertimePreview(null)} />
+            onConfirm={confirmOf(overtime, overtimeFile, overtimeMode, () => { setOvertimePreview(null); setOvertimeFile(null); })} onClose={() => setOvertimePreview(null)}
+            onRefresh={async () => overtimeFile && setOvertimePreview(await overtime.preview(overtimeFile, overtimeMode))} />
         </CardContent>
       </Card>
 

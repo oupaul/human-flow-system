@@ -35,6 +35,7 @@ import {
   KeyRound
 } from "lucide-react";
 import { Employee, EmployeeFormData } from "@/types/employee";
+import AccountCell from "@/components/employees/AccountCell";
 
 interface EmployeeTableProps {
   filteredEmployees: Employee[];
@@ -43,6 +44,8 @@ interface EmployeeTableProps {
   onDeleteEmployee: (employee: Employee) => void;
   onTerminateEmployee: (employee: Employee) => void;
   onResetPassword: (employee: Employee) => void;
+  canEditAccount?: boolean;
+  onAccountChanged?: () => void;
 }
 
 const EmployeeTable = ({
@@ -51,7 +54,9 @@ const EmployeeTable = ({
   onEditEmployee,
   onDeleteEmployee,
   onTerminateEmployee,
-  onResetPassword
+  onResetPassword,
+  canEditAccount = false,
+  onAccountChanged
 }: EmployeeTableProps) => {
   const { t } = useTranslation(["employees", "common"]);
 
@@ -73,6 +78,7 @@ const EmployeeTable = ({
                 <TableHead>{t("common:table.department")}</TableHead>
                 <TableHead>{t("common:table.position")}</TableHead>
                 <TableHead>{t("employees:table.headers.email")}</TableHead>
+                <TableHead>{t("employees:table.headers.attendanceAccount")}</TableHead>
                 <TableHead>{t("common:table.status")}</TableHead>
                 <TableHead className="text-right">{t("common:table.actions")}</TableHead>
               </TableRow>
@@ -125,6 +131,7 @@ const EmployeeTable = ({
                     <TableCell>{employee.department}</TableCell>
                     <TableCell>{employee.position}</TableCell>
                     <TableCell>{employee.email}</TableCell>
+                    <TableCell><AccountCell employee={employee} canEdit={canEditAccount} onChanged={onAccountChanged} /></TableCell>
                     <TableCell>
                       <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                         employee.active

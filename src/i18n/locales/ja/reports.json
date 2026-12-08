@@ -95,7 +95,9 @@
       "failed": "取り込めない",
       "noBalance": "給与・集計のみ反映し、年休・代休残高は差し引かない",
       "noBalanceHint": "残高をすでに手動で調整している場合は二重控除を避けるため選択してください。",
-      "confirm": "{{count}} 件を取り込む"
+      "confirm": "{{count}} 件を取り込む",
+      "suggestTitle": "勤怠アカウントが見つかりません。氏名からの候補（クリックで従業員情報に保存）：",
+      "setAndRefresh": "対応付けて設定"
     },
     "logs": {
       "title": "最近の取込",
@@ -146,7 +148,9 @@
     "logKind": "種類",
     "logFile": "ファイル",
     "logImported": "取込",
-    "logSkipped": "スキップ"
+    "logSkipped": "スキップ",
+    "missingAccounts": "勤怠アカウント未設定の在職従業員（勤怠元：外部取込）が {{count}} 名います。取込で照合できません。",
+    "goSetAccounts": "従業員管理で設定"
   },
   "accountMap": {
     "title": "準備：勤怠アカウントの対応付け",

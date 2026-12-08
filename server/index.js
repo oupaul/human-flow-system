@@ -57,7 +57,7 @@ import { microsoftConfig, verifyIdToken, emailFromClaims, SsoError } from './mic
 import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
-import { AccountMapError, parseAccountPairs, parsePastedPairs, previewMapping, applyMapping } from './attendanceAccounts.js';
+import { AccountMapError, parseAccountPairs, parsePastedPairs, previewMapping, applyMapping, suggestForUnmatched, listMissing, setSingle } from './attendanceAccounts.js';
 import { RecordError, listRecords, createRecordService } from './payrollRecords.js';
 import { importAllowed, writeImportLog, importLeaves, importOvertime } from './externalImport.js';
 import { parseOvertimeXls, isAttendanceDetail, parseAttendanceDetail } from './externalParsers.js';
@@ -2255,6 +2255,18 @@ api.post('/attendance-accounts/preview', requireRole(...STAFF_ROLES), companyWid
     res.json({ rows: await previewMapping(pool, entries) });
   } catch (error) { accountMapError(res, error, '比對考勤帳號失敗'); }
 });
+api.get('/attendance-accounts/missing', requireRole(...STAFF_ROLES), async (req, res) => {
+  try {
+    const employees = await listMissing(pool);
+    res.json({ count: employees.length, employees: employees.slice(0, 50) });
+  } catch (error) { accountMapError(res, error, '讀取未設定考勤帳號的員工失敗'); }
+});
+api.put('/employees/:employeeId/attendance-account', requireRole(...STAFF_ROLES), companyWide(pool), async (req, res) => {
+  try {
+    await setSingle(pool, req.params.employeeId, req.body.account);
+    res.json({ message: '考勤帳號已更新' });
+  } catch (error) { accountMapError(res, error, '更新考勤帳號失敗'); }
+});
 api.post('/attendance-accounts/apply', requireRole(...STAFF_ROLES), companyWide(pool), async (req, res) => {
   try {
     const count = await applyMapping(pool, req.body.assignments);
@@ -2327,10 +2339,12 @@ api.post('/attendance/import', requireRole(...STAFF_ROLES), companyWide(pool), (
 
     let imported = 0;
     const unmatchedAccounts = new Set();
+    const unmatchedNames = new Map();
     for (const record of records) {
       const employeeId = accountMap.get(record.account);
       if (!employeeId) {
         unmatchedAccounts.add(record.account);
+        if (record.name) unmatchedNames.set(record.account, record.name);
         continue;
       }
       if (!importAllowed(employeeById.get(employeeId), record.date)) {
@@ -2358,6 +2372,7 @@ api.post('/attendance/import', requireRole(...STAFF_ROLES), companyWide(pool), (
       total: records.length,
       imported,
       unmatchedAccounts: Array.from(unmatchedAccounts),
+      suggestions: await suggestForUnmatched(pool, unmatchedNames),
       skippedSystemEmployees: Array.from(skippedSystem),
     });
   } catch (error) {

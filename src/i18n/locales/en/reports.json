@@ -95,7 +95,9 @@
       "failed": "Cannot import",
       "noBalance": "Count for payroll and statistics only; do not deduct annual/comp-time balances",
       "noBalanceHint": "Tick this if balances were already adjusted by hand to avoid double deduction.",
-      "confirm": "Import {{count}} rows"
+      "confirm": "Import {{count}} rows",
+      "suggestTitle": "Attendance account not found; suggested matches by name (one click saves it on the employee):",
+      "setAndRefresh": "Match and set"
     },
     "logs": {
       "title": "Recent imports",
@@ -146,7 +148,9 @@
     "logKind": "Type",
     "logFile": "File",
     "logImported": "Imported",
-    "logSkipped": "Skipped"
+    "logSkipped": "Skipped",
+    "missingAccounts": "{{count}} active employees (attendance source: external import) have no attendance account yet, so imports cannot match them.",
+    "goSetAccounts": "Set them in Employees"
   },
   "accountMap": {
     "title": "Prepare: map attendance accounts",

@@ -95,7 +95,9 @@
       "failed": "無法匯入",
       "noBalance": "只納入薪資與統計，不扣抵特休、補休餘額",
       "noBalanceHint": "員工的特休、補休餘額已由人工調整時勾選，避免重複扣抵。",
-      "confirm": "確認匯入 {{count}} 筆"
+      "confirm": "確認匯入 {{count}} 筆",
+      "suggestTitle": "找不到考勤帳號，依姓名建議對應（按一下就存進員工資料）：",
+      "setAndRefresh": "對應並設定"
     },
     "logs": {
       "title": "最近的匯入紀錄",
@@ -146,7 +148,9 @@
     "logKind": "類型",
     "logFile": "檔名",
     "logImported": "匯入",
-    "logSkipped": "略過"
+    "logSkipped": "略過",
+    "missingAccounts": "還有 {{count}} 位在職員工（出勤來源為外部匯入）尚未設定考勤帳號，匯入時會對不上。",
+    "goSetAccounts": "前往員工管理設定"
   },
   "accountMap": {
     "title": "準備：對應考勤帳號",

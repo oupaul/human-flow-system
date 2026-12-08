@@ -102,3 +102,28 @@ export async function applyMapping(pool, assignments) {
   }
   return assignments.length;
 }
+
+// 匯入時找不到考勤帳號的項目，依檔案裡的姓名建議對應的員工（只建議，不寫入）
+export async function suggestForUnmatched(pool, namesByAccount) {
+  const entries = [...namesByAccount].filter(([, name]) => name).map(([account, name]) => ({ key: name, account }));
+  if (entries.length === 0) return [];
+  return previewMapping(pool, entries.slice(0, 200));
+}
+
+// 在職且出勤來源為外部匯入、但還沒設定考勤帳號的員工
+export async function listMissing(pool) {
+  const [rows] = await pool.execute(
+    `SELECT employeeId, name FROM employees WHERE active = TRUE AND attendanceSource = 'import' AND (attendanceAccount IS NULL OR attendanceAccount = '') ORDER BY employeeId`);
+  return rows;
+}
+
+// 單一員工設定或清除考勤帳號
+export async function setSingle(pool, employeeId, account) {
+  const value = String(account ?? '').trim();
+  if (!value) {
+    const [result] = await pool.execute('UPDATE employees SET attendanceAccount = NULL WHERE employeeId = ?', [employeeId]);
+    if (result.affectedRows === 0) throw new AccountMapError(404, '找不到該員工');
+    return;
+  }
+  await applyMapping(pool, [{ employeeId, account: value }]);
+}

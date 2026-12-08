@@ -1,7 +1,8 @@
 {
   "page": {
     "bulkImport": "批次匯入",
-    "addEmployee": "新增員工"
+    "addEmployee": "新增員工",
+    "mapAccounts": "批次設定考勤帳號"
   },
   "filters": {
     "searchPlaceholder": "搜尋員工姓名、編號或電子郵件",
@@ -15,7 +16,8 @@
     "title": "員工列表",
     "count": "共 {{count}} 位員工",
     "headers": {
-      "email": "電子郵件"
+      "email": "電子郵件",
+      "attendanceAccount": "考勤帳號"
     },
     "joinDateHover": "到職日: {{date}}",
     "joinTerminationHover": "到職: {{joinDate}} | 離職: {{terminationDate}}",
@@ -26,7 +28,9 @@
       "terminate": "標記為離職",
       "delete": "刪除員工"
     },
-    "empty": "沒有找到符合條件的員工"
+    "empty": "沒有找到符合條件的員工",
+    "accountMissing": "未設定",
+    "accountEdit": "點一下修改考勤帳號"
   },
   "status": {
     "active": "在職中",

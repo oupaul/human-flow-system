@@ -15,7 +15,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 const selectable = (r: MappingRow) => r.status === "ok" || r.status === "changed";
 
 // 批次設定員工的「考勤帳號」：從外部系統匯出檔自動比對（帳號＋姓名），或貼上兩欄文字；先預覽再確認
-const AttendanceAccountMapper = () => {
+const AttendanceAccountMapper = ({ embedded = false, onDone }: { embedded?: boolean; onDone?: () => void }) => {
   const { t } = useTranslation(["reports", "common"]);
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState("");
@@ -45,6 +45,7 @@ const AttendanceAccountMapper = () => {
       const result = await attendanceAccountApi.apply(assignments);
       toast.success(t("reports:accountMap.done", { count: result.count }));
       setRows(null); setFile(null); setText("");
+      onDone?.();
     } catch (error) {
       toast.error(t("common:common.saveFailed"), { description: errorText(error) });
     } finally {
@@ -60,13 +61,8 @@ const AttendanceAccountMapper = () => {
   const toggle = (id: string, on: boolean) => setPicked((s) => { const next = new Set(s); if (on) next.add(id); else next.delete(id); return next; });
   const variant = (s: MappingRow["status"]) => (s === "ok" ? "default" : s === "same" ? "secondary" : s === "changed" ? "outline" : "destructive");
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("reports:accountMap.title")}</CardTitle>
-        <CardDescription>{t("reports:accountMap.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+  const body = (
+      <div className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="accountMapFile">{t("reports:accountMap.fromFile")}</Label>
@@ -112,7 +108,17 @@ const AttendanceAccountMapper = () => {
             </div>
           </div>
         )}
-      </CardContent>
+      </div>
+  );
+
+  if (embedded) return body;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("reports:accountMap.title")}</CardTitle>
+        <CardDescription>{t("reports:accountMap.description")}</CardDescription>
+      </CardHeader>
+      <CardContent>{body}</CardContent>
     </Card>
   );
 };

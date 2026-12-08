@@ -1,6 +1,8 @@
 // 外部系統（外勤筋斗雲）匯入：請假轉成本系統的正式請假紀錄（核准後比照系統內的扣抵與計薪），
 // 並與「員工直接用本系統」並存。員工的出勤來源為 system 時，只匯入「啟用日」之前的資料。
 
+import { suggestForUnmatched } from './attendanceAccounts.js';
+
 // 這筆外部資料是否該匯入：外部匯入的員工一律匯入；已改用系統的員工只匯入啟用日之前的
 export function importAllowed(employee, date) {
   if (employee.attendanceSource !== 'system') return true;
@@ -33,6 +35,7 @@ export async function importLeaves(pool, records, { dryRun, balanceMode = 'apply
   const [types] = await pool.execute('SELECT id, name, code FROM leave_types');
   const typeByName = new Map(types.flatMap((t) => [[t.name, t], [t.code, t]]));
 
+  const unmatchedNames = new Map();
   const result = {
     total: records.length, imported: 0, existing: 0, balanceMode,
     unmatchedAccounts: new Set(), unmatchedTypes: new Set(), skippedSystem: new Set(), skippedStatus: {}, failed: [],
@@ -40,7 +43,7 @@ export async function importLeaves(pool, records, { dryRun, balanceMode = 'apply
 
   for (const record of records) {
     const employee = byAccount.get(record.account);
-    if (!employee) { result.unmatchedAccounts.add(record.account); continue; }
+    if (!employee) { result.unmatchedAccounts.add(record.account); if (record.name) unmatchedNames.set(record.account, record.name); continue; }
     const startDate = record.startDateTime.slice(0, 10);
     const endDate = record.endDateTime.slice(0, 10);
     if (!importAllowed(employee, startDate)) { result.skippedSystem.add(employee.employeeId); continue; }
@@ -84,7 +87,7 @@ export async function importLeaves(pool, records, { dryRun, balanceMode = 'apply
   }
   return {
     ...result, dryRun: !!dryRun, unmatchedAccounts: [...result.unmatchedAccounts], unmatchedTypes: [...result.unmatchedTypes],
-    skippedSystem: [...result.skippedSystem],
+    skippedSystem: [...result.skippedSystem], suggestions: await suggestForUnmatched(pool, unmatchedNames),
   };
 }
 
@@ -95,11 +98,12 @@ export async function importLeaves(pool, records, { dryRun, balanceMode = 'apply
 export async function importOvertime(pool, records, { dryRun, balanceMode = 'apply', actor, applyOvertime, calculateCompHours }) {
   const [employees] = await pool.execute('SELECT employeeId, attendanceAccount, attendanceSource, attendanceSourceSince FROM employees WHERE attendanceAccount IS NOT NULL');
   const byAccount = new Map(employees.map((e) => [e.attendanceAccount, e]));
+  const unmatchedNames = new Map();
   const result = { total: records.length, imported: 0, existing: 0, balanceMode, unmatchedAccounts: new Set(), skippedSystem: new Set(), skippedStatus: {}, failed: [] };
 
   for (const record of records) {
     const employee = byAccount.get(record.account);
-    if (!employee) { result.unmatchedAccounts.add(record.account); continue; }
+    if (!employee) { result.unmatchedAccounts.add(record.account); if (record.name) unmatchedNames.set(record.account, record.name); continue; }
     if (!importAllowed(employee, record.date)) { result.skippedSystem.add(employee.employeeId); continue; }
     if (!isApprovedStatus(record.status)) { result.skippedStatus[record.status] = (result.skippedStatus[record.status] ?? 0) + 1; continue; }
     if (!(record.hours > 0)) { result.failed.push({ account: record.account, date: record.date, reason: '找不到加班時數' }); continue; }
@@ -128,5 +132,5 @@ export async function importOvertime(pool, records, { dryRun, balanceMode = 'app
       result.failed.push({ account: record.account, date: record.date, reason: error.message });
     }
   }
-  return { ...result, dryRun: !!dryRun, unmatchedAccounts: [...result.unmatchedAccounts], skippedSystem: [...result.skippedSystem], unmatchedTypes: [] };
+  return { ...result, dryRun: !!dryRun, unmatchedAccounts: [...result.unmatchedAccounts], skippedSystem: [...result.skippedSystem], unmatchedTypes: [], suggestions: await suggestForUnmatched(pool, unmatchedNames) };
 }

@@ -1,7 +1,8 @@
 {
   "page": {
     "bulkImport": "Bulk Import",
-    "addEmployee": "Add Employee"
+    "addEmployee": "Add Employee",
+    "mapAccounts": "Bulk-set attendance accounts"
   },
   "filters": {
     "searchPlaceholder": "Search by employee name, ID, or email",
@@ -15,7 +16,8 @@
     "title": "Employee List",
     "count": "{{count}} employees total",
     "headers": {
-      "email": "Email"
+      "email": "Email",
+      "attendanceAccount": "Attendance account"
     },
     "joinDateHover": "Join date: {{date}}",
     "joinTerminationHover": "Joined: {{joinDate}} | Terminated: {{terminationDate}}",
@@ -26,7 +28,9 @@
       "terminate": "Mark as terminated",
       "delete": "Delete employee"
     },
-    "empty": "No employees match the current filters"
+    "empty": "No employees match the current filters",
+    "accountMissing": "Not set",
+    "accountEdit": "Click to edit the attendance account"
   },
   "status": {
     "active": "Active",

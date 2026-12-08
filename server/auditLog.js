@@ -101,6 +101,7 @@ const CATALOG = {
   'PUT /payroll/late-overrides': ['payroll', '修改遲到時數'],
   'PUT /payroll/work-hours': ['payroll', '修改時薪人員工時'],
   'POST /attendance-accounts/apply': ['employee', '批次設定考勤帳號'],
+  'PUT /employees/:employeeId/attendance-account': ['employee', '修改員工考勤帳號'],
   'POST /payroll/adjustment-columns': ['payroll', '新增本月加扣項欄位'],
   'POST /payroll/adjustment-columns/copy': ['payroll', '沿用上月加扣項欄位'],
   'DELETE /payroll/adjustment-columns': ['payroll', '刪除本月加扣項欄位'],
