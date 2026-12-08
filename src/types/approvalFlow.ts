@@ -48,6 +48,7 @@ export interface PendingApproval {
   summary: string;
   reason: string;
   days: number | null;
+  leaveTypeCode?: string | null;
   hasAttachment: boolean;
   stepNo: number;
   total: number;

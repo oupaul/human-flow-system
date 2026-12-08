@@ -116,6 +116,8 @@
   "leaveAmount": {
     "day": "{{count}}日",
     "hour": "{{count}}時間",
-    "minute": "{{count}}分"
+    "minute": "{{count}}分",
+    "dayUnit": "日",
+    "hourUnit": "時間"
   }
 }

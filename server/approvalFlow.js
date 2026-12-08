@@ -321,7 +321,7 @@ export function createApprovalEngine({ pool, appliers, notifyPending, notifyResu
       if (!application || application.status !== 'pending' || !isEligible(step, actor, application.employeeId, ctx)) continue;
       items.push({
         kind: step.requestType, id: step.requestId, employeeId: application.employeeId, name: application.name,
-        summary: application.summary, reason: application.reason ?? '', days: application.days === undefined ? null : Number(application.days),
+        summary: application.summary, reason: application.reason ?? '', days: application.days === undefined ? null : Number(application.days), leaveTypeCode: application.leaveTypeCode ?? null,
         hasAttachment: !!application.attachment, stepNo: step.stepNo, flowName: step.flowName,
         total: totals.find((t) => t.requestType === step.requestType && t.requestId === step.requestId)?.total ?? step.stepNo,
         previous: await pool.execute('SELECT approvals FROM approval_steps WHERE requestType = ? AND requestId = ? ORDER BY stepNo', [step.requestType, step.requestId])

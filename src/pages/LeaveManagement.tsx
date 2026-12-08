@@ -1,4 +1,5 @@
 
+import LeaveAmountInput from "@/components/LeaveAmountInput";
 import { useLeaveAmount } from "@/lib/leaveAmount";
 import ReviewBlockNote from "@/components/ReviewBlockNote";
 import ApprovalProgressNote from "@/components/approvals/ApprovalProgressNote";
@@ -791,14 +792,7 @@ const LeaveManagement = () => {
                     <Label htmlFor="approvedDays">
                       {reviewingApplication.type === '補休' ? t("leaveManagement:applications.reviewDialog.approvedHoursLabel") : t("leaveManagement:applications.reviewDialog.approvedDaysLabel")}
                     </Label>
-                    <Input
-                      id="approvedDays"
-                      type="number"
-                      min={0}
-                      step={0.5}
-                      value={approvedDays}
-                      onChange={(e) => setApprovedDays(Number(e.target.value))}
-                    />
+                    <LeaveAmountInput id="approvedDays" value={approvedDays} isHours={reviewingApplication.type === '補休'} onChange={setApprovedDays} />
                   </div>
                 )}
                 <div className="space-y-2">

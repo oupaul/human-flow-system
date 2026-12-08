@@ -116,6 +116,8 @@
   "leaveAmount": {
     "day": "{{count}} d",
     "hour": "{{count}} h",
-    "minute": "{{count}} min"
+    "minute": "{{count}} min",
+    "dayUnit": "Days",
+    "hourUnit": "Hours"
   }
 }

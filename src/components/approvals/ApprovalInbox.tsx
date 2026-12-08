@@ -1,3 +1,4 @@
+import LeaveAmountInput from "@/components/LeaveAmountInput";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -108,7 +109,7 @@ const ApprovalInbox = () => {
           {canAdjustDays && (
             <div className="space-y-2">
               <Label htmlFor="approvedDays">{t("flows:inbox.approvedDays")}</Label>
-              <Input id="approvedDays" type="number" step="0.5" min="0" value={days} onChange={(e) => setDays(e.target.value)} />
+              <LeaveAmountInput id="approvedDays" value={days} isHours={selected?.item.leaveTypeCode === "COMP"} onChange={(n) => setDays(String(n))} />
             </div>
           )}
           <div className="space-y-2">

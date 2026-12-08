@@ -1,3 +1,4 @@
+import LeaveAmountInput from "@/components/LeaveAmountInput";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -149,7 +150,7 @@ const InlineRecordsDialog = ({ month, employeeId, employeeName, onApplied }: Pro
                     </Select></div>
                   <div className="space-y-1"><Label>{t("payroll:records.start")}</Label><Input required type="date" min={period?.start} max={period?.end} value={leaveForm.startDate} onChange={(e) => setLeaveForm({ ...leaveForm, startDate: e.target.value })} /></div>
                   <div className="space-y-1"><Label>{t("payroll:records.end")}</Label><Input type="date" value={leaveForm.endDate} onChange={(e) => setLeaveForm({ ...leaveForm, endDate: e.target.value })} /></div>
-                  <div className="space-y-1"><Label>{t("payroll:records.daysOrHours")}</Label><Input required className="w-24" type="number" min={0.1} step={0.1} value={leaveForm.days} onChange={(e) => setLeaveForm({ ...leaveForm, days: e.target.value })} /></div>
+                  <div className="space-y-1"><Label>{t("payroll:records.daysOrHours")}</Label><LeaveAmountInput value={leaveForm.days} isHours={types.find((x) => String(x.id) === leaveForm.leaveTypeId)?.code === "COMP"} onChange={(n) => setLeaveForm((f) => (f ? { ...f, days: String(n) } : f))} /></div>
                   <Button type="submit" size="sm" disabled={busy || !leaveForm.leaveTypeId}>{t("common:actions.save")}</Button>
                   <Button type="button" size="sm" variant="outline" onClick={() => setLeaveForm(null)}>{t("common:actions.cancel")}</Button>
                 </form>
