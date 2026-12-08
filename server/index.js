@@ -40,6 +40,7 @@ import { detectPunchExceptions, listPunchExceptions } from './punchExceptions.js
 import { getCompliance } from './compliance.js';
 import { getPunchStats } from './punchStats.js';
 import { getAccountState, registerAccountRoutes } from './accounts.js';
+import { previewOfficial, importOfficial, ensureSyncStateTable, checkOfficialBrackets } from './bracketSync.js';
 import { ensureBackupSchema, registerBackupRoutes } from './backupSettings.js';
 import { randomPassword } from './passwords.js';
 import { i18nMiddleware } from './i18n/translate.js';
@@ -3759,6 +3760,23 @@ api.post('/payroll/brackets/import', requireRole(...SALARY_ROLES), async (req, r
   }
 });
 
+// 官方開放資料：預覽（只下載與比對）→ 使用者確認 → 匯入（重新下載並核對指紋）
+api.post('/payroll/brackets/official-preview', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    res.json({ results: await previewOfficial(pool) });
+  } catch (error) {
+    handlePayrollError(res, error, '取得官方資料失敗');
+  }
+});
+
+api.post('/payroll/brackets/official-import', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    res.json({ message: '官方資料匯入成功', ...(await importOfficial(pool, req.body.selections)) });
+  } catch (error) {
+    handlePayrollError(res, error, '匯入官方資料失敗');
+  }
+});
+
 api.get('/payroll/snapshots', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
     res.json(await listSnapshots(pool));
@@ -3877,6 +3895,7 @@ await runMigrations(pool, path.join(path.dirname(fileURLToPath(import.meta.url))
 await ensureBrandingSchema(pool).catch((error) => console.error('建立外觀設定資料表失敗：', error.message));
 await ensureAuditSchema(pool).catch((error) => console.error('建立系統操作紀錄資料表失敗：', error.message));
 await ensureApprovalSchema(pool).catch((error) => console.error('建立簽核設定資料表失敗：', error.message));
+await ensureSyncStateTable(pool).catch((error) => console.error('建立官方資料狀態表失敗：', error.message));
 await ensureFlowSchema(pool).catch((error) => console.error('建立簽核流程資料表失敗：', error.message));
 await ensureNotificationColumns(pool).catch((error) => console.error('更新通知設定資料表失敗：', error.message));
 await ensureBackupSchema(pool).catch((error) => console.error('建立備份設定資料表失敗：', error.message));
@@ -3886,6 +3905,10 @@ app.listen(PORT, () => {
   console.log(`🚀 HRMS API Server running on http://localhost:${PORT}`);
   console.log(`📊 Health check: http://localhost:${PORT}/api/health`);
   console.log('⚠️  請確保 MariaDB 資料庫已運行並且 .env 連接設定正確');
+
+  // 投保級距有新版本時通知 HR（每天一次；不會自動匯入）
+  setTimeout(() => checkOfficialBrackets(pool), 60 * 1000);
+  setInterval(() => checkOfficialBrackets(pool), 24 * 60 * 60 * 1000);
 
   // 逾期未簽核提醒：每 30 分鐘檢查一次，每天上午 9 點後最多寄一次
   runOverdueReminders(pool);

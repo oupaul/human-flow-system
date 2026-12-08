@@ -414,3 +414,23 @@ test('排班：主管只能排自己部門', async () => {
   await expectStatus(as('a', 'PUT', '/schedule/cells', { cells: [cell('a')] }), 403);
   assert.equal((await expectStatus(as('mgr', 'GET', '/auth/me'), 200)).user.department, 'TA');
 });
+
+test('投保級距官方資料：權限、預覽格式、指紋不符不寫入', async () => {
+  await expectStatus(as('mgr', 'POST', '/payroll/brackets/official-preview'), 403);
+  await expectStatus(as('a', 'POST', '/payroll/brackets/official-import', { selections: [{ type: 'labor', hash: 'x' }] }), 403);
+  const before = Number((await pool.query('SELECT COUNT(*) n FROM insurance_brackets'))[0][0].n);
+  // 預覽會連到政府網站；網路不通時每項回傳錯誤訊息，仍是合法的回應
+  const { results } = await expectStatus(as('hr', 'POST', '/payroll/brackets/official-preview'), 200);
+  assert.deepEqual(results.map((r) => r.type), ['labor', 'health', 'pension']);
+  for (const r of results) assert.ok(r.ok ? r.count > 0 && r.hash && ['new', 'imported', 'differs', 'older'].includes(r.status) : typeof r.error === 'string', JSON.stringify(r));
+  await expectStatus(as('hr', 'POST', '/payroll/brackets/official-import', { selections: [] }), 400);
+  assert.notEqual((await as('hr', 'POST', '/payroll/brackets/official-import', { selections: [{ type: 'labor', hash: 'wrong' }] })).s, 200);
+  assert.equal(Number((await pool.query('SELECT COUNT(*) n FROM insurance_brackets'))[0][0].n), before, '指紋不符不寫入');
+  // 預覽正常時，用正確指紋匯入後再預覽應為已匯入
+  const labor = results.find((r) => r.type === 'labor' && r.ok);
+  if (labor) {
+    await expectStatus(as('hr', 'POST', '/payroll/brackets/official-import', { selections: [{ type: 'labor', hash: labor.hash }] }), 200);
+    const again = (await expectStatus(as('hr', 'POST', '/payroll/brackets/official-preview'), 200)).results.find((r) => r.type === 'labor');
+    assert.equal(again.status, 'imported');
+  }
+});

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Download, Lock, LockOpen, RefreshCw, Trash2, Upload, AlertTriangle } from "lucide-react";
+import { Download, Lock, LockOpen, RefreshCw, Trash2, Upload, AlertTriangle, CloudDownload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,7 @@ import { payrollApi } from "@/services/payrollApi";
 import { currentMonthStr } from "@/lib/taipeiDate";
 import PayrollRulesPanel from "@/components/PayrollRulesPanel";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import OfficialBracketsDialog from "@/components/OfficialBracketsDialog";
 import { AllowanceDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 const RATE_KEYS = [
@@ -56,6 +57,7 @@ const Payroll = () => {
   const [brackets, setBrackets] = useState<BracketSet[]>([]);
   const [ratesCsv, setRatesCsv] = useState("");
   const [bracketsCsv, setBracketsCsv] = useState("");
+  const [officialOpen, setOfficialOpen] = useState(false);
 
   const loadSnapshots = useCallback(async () => {
     try {
@@ -325,6 +327,7 @@ const Payroll = () => {
         </TabsContent>
 
         <TabsContent value="rates" className="space-y-6">
+          <OfficialBracketsDialog open={officialOpen} onOpenChange={setOfficialOpen} onImported={loadRates} />
           <div className="grid gap-6 md:grid-cols-2">
             <Card>
               <CardHeader>
@@ -346,9 +349,10 @@ const Payroll = () => {
               </CardHeader>
               <CardContent className="space-y-3">
                 <Textarea rows={8} value={bracketsCsv} onChange={(e) => setBracketsCsv(e.target.value)} placeholder="effectiveDate,type,amount&#10;2026-01-01,labor,..." />
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button onClick={() => importCsv("brackets")} disabled={busy || !bracketsCsv.trim()}><Upload className="mr-2 h-4 w-4" />{t("payroll:rates.import")}</Button>
                   <Button variant="outline" onClick={bracketTemplate}><Download className="mr-2 h-4 w-4" />{t("payroll:rates.template")}</Button>
+                  <Button variant="outline" className="ml-auto" onClick={() => setOfficialOpen(true)}><CloudDownload className="mr-2 h-4 w-4" />{t("payroll:official.button")}</Button>
                 </div>
               </CardContent>
             </Card>

@@ -108,3 +108,39 @@ test('翻譯：帶值、清單與未知訊息', () => {
   assert.deepEqual(translateBody({ error: '權限不足', reason: '權限不足', failed: [{ error: '找不到帳號' }] }, 'en'),
     { error: 'Insufficient permission', reason: '權限不足', failed: [{ error: 'Account not found' }] });
 });
+
+// ---- 官方投保級距資料的解析 ------------------------------------------------------------------
+import { parseLabor, parsePension, parseHealth, effectiveFromTitle, rocToIso, validate } from '../bracketSync.js';
+
+test('官方級距：民國日期與資料集名稱', () => {
+  assert.equal(rocToIso('1150101'), '2026-01-01');
+  assert.equal(rocToIso('0940701'), '2005-07-01');
+  assert.equal(rocToIso('abc'), null);
+  assert.equal(effectiveFromTitle('115年1月全民健康保險投保金額分級表'), '2026-01-01');
+  assert.equal(effectiveFromTitle('111年7月全民健康保險投保金額分級表'), '2022-07-01');
+  assert.equal(effectiveFromTitle('104年全民健康保險投保金額分級表'), '2015-01-01');
+});
+
+test('官方級距：勞保只取「一般勞工」且最新的生效日', () => {
+  const csv = '﻿適用起日,序號,身分別,投保薪資等級,月薪資總額,月投保薪資\n'
+    + '1140101,1,一般勞工,1,28590元以下,28590\n1150101,1,一般勞工,1,29500元以下,29500\n1150101,2,一般勞工,2,29501元至30300元,30300\n'
+    + '1150101,1,部分工時勞工,1,11100元以下,11100\n';
+  assert.deepEqual(parseLabor(csv), { effectiveDate: '2026-01-01', amounts: [29500, 30300] });
+});
+
+test('官方級距：勞退與健保', () => {
+  const pension = '等級,實際工資/執行業務所得,月提繳工資金額/月提繳執行業務所得金額,生效日,備註\n1,1500以下,1500,1150101,\n2,1501至3000,"3,000",1150101,\n';
+  assert.deepEqual(parsePension(pension), { effectiveDate: '2026-01-01', amounts: [1500, 3000] });
+  const health = '組別級距,投保等級,月投保金額（元）,實際薪資月額（元）\n第一組級距1200元,1,29500,29500以下\n第二組級距1500元,2,30300,29501-30300\n';
+  assert.deepEqual(parseHealth(health, '2026-01-01'), { effectiveDate: '2026-01-01', amounts: [29500, 30300] });
+  assert.throws(() => parsePension('a,b\n1,2\n'), /找不到欄位/);
+});
+
+test('官方級距：金額檢查', () => {
+  const levels = (n, start = 29500) => Array.from({ length: n }, (_, i) => start + i * 100);
+  assert.equal(validate('labor', [...levels(11), ...levels(11)]).length, 11, '重複的金額只算一次');
+  assert.throws(() => validate('labor', levels(3)), /不在合理範圍/);
+  assert.throws(() => validate('labor', [...levels(10), -5]), /正整數/);
+  assert.throws(() => validate('labor', [...levels(10), 1.5]), /正整數/);
+  assert.throws(() => validate('health', levels(40, 200)), /金額範圍/);
+});

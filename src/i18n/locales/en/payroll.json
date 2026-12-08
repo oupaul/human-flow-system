@@ -160,5 +160,32 @@
     "5": "Fri",
     "6": "Sat",
     "7": "Sun"
+  },
+  "official": {
+    "button": "Update from official open data",
+    "title": "Update insurance brackets from official open data",
+    "description": "Downloads the labor insurance, health insurance and pension bracket tables from the government open data platform and compares them with the current data. Nothing is written until you tick items and press Import; locked months are unaffected.",
+    "loading": "Downloading official data…",
+    "fetchFailed": "Could not fetch",
+    "source": "Source",
+    "summary": "Effective {{date}}, {{count}} levels, {{min}} – {{max}}",
+    "current": "Latest in the system: effective {{date}}, {{count}} levels",
+    "noCurrent": "This table is not in the system yet",
+    "olderWarning": "The official data is older than the version already in the system; importing is usually unnecessary.",
+    "differsWarning": "A version with the same effective date exists but differs; importing replaces it entirely.",
+    "added": "{{count}} levels added",
+    "removed": "{{count}} levels removed",
+    "more": " … and {{count}} more",
+    "sameAmounts": "The amounts match the current version; this only adds a version for the new effective date.",
+    "note": "Premium rates are not part of this data and must still be imported separately. Please cross-check with the Bureau of Labor Insurance and NHIA announcements before importing.",
+    "import": "Import {{count}} selected",
+    "done": "Imported {{count}}",
+    "failed": "Import failed",
+    "status": {
+      "new": "New version",
+      "imported": "Up to date",
+      "differs": "Differs",
+      "older": "Older version"
+    }
   }
 }

@@ -91,6 +91,11 @@ export async function importBracketsCsv(pool, csvText) {
   if (errors.length > 0) throw new Error(errors.slice(0, 10).join('；') + (errors.length > 10 ? `…（共 ${errors.length} 處）` : ''));
   if (groups.size === 0) throw new Error('CSV 中沒有可匯入的資料');
 
+  return saveBracketSets(pool, groups);
+}
+
+// 寫入級距表（同一生效日與類型整份取代）。groups：`${生效日}|${類型}` → 金額集合
+export async function saveBracketSets(pool, groups) {
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();

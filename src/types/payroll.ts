@@ -93,3 +93,27 @@ export interface BracketSet {
   minAmount: number;
   maxAmount: number;
 }
+
+// 官方開放資料（政府資料開放平臺）的投保級距預覽
+export type OfficialBracketType = "labor" | "health" | "pension";
+export type OfficialBracketStatus = "new" | "imported" | "differs" | "older";
+
+export type OfficialBracketPreview =
+  | { ok: false; type: OfficialBracketType; label: string; error: string }
+  | {
+      ok: true;
+      type: OfficialBracketType;
+      label: string;
+      provider: string;
+      effectiveDate: string;
+      count: number;
+      min: number;
+      max: number;
+      hash: string;
+      sourceUrl: string;
+      page: string;
+      status: OfficialBracketStatus;
+      current: { effectiveDate: string | null; count: number };
+      added: number[];
+      removed: number[];
+    };
