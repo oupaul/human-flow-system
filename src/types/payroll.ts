@@ -29,6 +29,8 @@ export interface PayrollItem {
   department: string | null;
   monthlySalary: number | null;
   fixedAllowance: number | null;
+  mealExempt: number | null;
+  reportedSalary: number | null;
   lateHours: number | null;
   lateDeduction: number | null;
   adjustmentAdd: number | null;
@@ -63,7 +65,7 @@ export interface LeaveDetailLine { id: number; date: string; endDate: string; da
 
 export interface PayrollSnapshotDetail extends Omit<PayrollSnapshotSummary, "salary" | "overtimePay" | "allowancePay" | "leaveDeduction" | "employeeTotal" | "employerTotal" | "netTotal" | "totalCost"> {
   items: PayrollItem[];
-  totals: { salary: number; fixedAllowance: number; overtimePay: number; allowancePay: number; leaveDeduction: number; lateDeduction: number; adjustmentAdd: number; adjustmentDeduct: number; gross: number; employee: number; employer: number; net: number; totalCost: number };
+  totals: { salary: number; fixedAllowance: number; overtimePay: number; allowancePay: number; leaveDeduction: number; lateDeduction: number; adjustmentAdd: number; adjustmentDeduct: number; reportedSalary: number; gross: number; employee: number; employer: number; net: number; totalCost: number };
 }
 
 export interface PayrollSettings { cutoffDay: number; daysPerMonth: number; hoursPerDay: number; defaultScheduleMode: "fixed" | "rotating"; lateEnabled: boolean; lateGraceMinutes: number }

@@ -827,3 +827,8 @@ ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS lateHours DECIMAL(6,
 ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS lateDeduction DECIMAL(10,0) NULL;
 ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS adjustmentAdd DECIMAL(10,0) NULL;
 ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS adjustmentDeduct DECIMAL(10,0) NULL;
+
+-- 月薪中的免稅伙食費與申報薪資所需欄位
+ALTER TABLE employee_compensation ADD COLUMN IF NOT EXISTS mealExempt DECIMAL(10,0) NULL;
+ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS mealExempt DECIMAL(10,0) NULL;
+ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS fixedTaxable DECIMAL(10,0) NULL;

@@ -163,11 +163,11 @@
     "deleteHint": "The record effective {{date}} will be deleted. At least one record must remain.",
     "fixedItems": "Fixed allowances",
     "addFixedItem": "Add allowance",
-    "fixedItemName": "Name (e.g. meal allowance)",
+    "fixedItemName": "Name (e.g. role allowance)",
     "fixedItemAmount": "Monthly amount",
     "includeInInsured": "Count toward insured salary",
     "notInsuredMark": " (not insured)",
-    "fixedItemsHint": "Additions paid every month (meal allowance, role allowance, laptop subsidy…) or fixed deductions (e.g. company-paid amounts). 'Hourly-rate basis' adds the item to salary when computing the hourly rate for overtime, leave and late deductions; laptop subsidies are usually left unticked. 'Taxable' is used for the reporting salary. Confirm with your accountant before ticking 'insured'.",
+    "fixedItemsHint": "Additions paid every month (role allowance, laptop subsidy…) or fixed deductions (e.g. company-paid amounts). 'Hourly-rate basis' adds the item to salary when computing the hourly rate for overtime, leave and late deductions; laptop subsidies are usually left unticked. 'Taxable' is used for the reporting salary. Confirm with your accountant before ticking 'insured'.",
     "suggest": "Suggest insured amounts from salary + allowances",
     "suggestResult": "Insured pay {{base}} → suggested: labor {{labor}}, health {{health}}, pension {{pension}}",
     "applySuggestion": "Apply to fields below",
@@ -178,6 +178,9 @@
     "kindDeduct": "Deduction",
     "includeInHourly": "Hourly-rate basis",
     "taxable": "Taxable",
-    "deductMark": " (monthly deduction)"
+    "deductMark": " (monthly deduction)",
+    "mealExempt": "Tax-exempt meal allowance (part of salary)",
+    "mealIncluded": "incl. meals {{amount}}",
+    "mealExemptHint": "The meal allowance is a tax-exempt portion carved out of the monthly salary, not paid on top. It does not change gross pay, insured salary or the hourly basis; it only reduces the reporting salary. Tax-exempt meal allowance has a legal cap; confirm with your accountant."
   }
 }

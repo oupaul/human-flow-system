@@ -33,7 +33,8 @@
     "fixedAllowance": "Fixed allowances",
     "lateDeduction": "Late deductions",
     "adjustmentAdd": "Other additions",
-    "adjustmentDeduct": "Other deductions"
+    "adjustmentDeduct": "Other deductions",
+    "reportedSalary": "Reporting salary"
   },
   "detail": {
     "title": "{{month}} Details",
@@ -78,7 +79,9 @@
     "adjustSources": {
       "once": "this month only",
       "recurring": "every month"
-    }
+    },
+    "reported": "Reporting salary",
+    "mealIncluded": "incl. meals {{amount}}"
   },
   "confirm": {
     "lockTitle": "Lock {{month}}?",

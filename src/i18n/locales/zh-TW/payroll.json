@@ -33,7 +33,8 @@
     "fixedAllowance": "固定津貼合計",
     "lateDeduction": "遲到扣款",
     "adjustmentAdd": "其他加項",
-    "adjustmentDeduct": "其他扣項"
+    "adjustmentDeduct": "其他扣項",
+    "reportedSalary": "申報薪資"
   },
   "detail": {
     "title": "{{month}} 試算明細",
@@ -78,7 +79,9 @@
     "adjustSources": {
       "once": "當月一次性",
       "recurring": "每月固定"
-    }
+    },
+    "reported": "申報薪資",
+    "mealIncluded": "含伙食費 {{amount}}"
   },
   "confirm": {
     "lockTitle": "鎖定 {{month}}？",

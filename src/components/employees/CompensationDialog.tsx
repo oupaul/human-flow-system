@@ -28,7 +28,7 @@ interface Props {
 
 const emptyForm = {
   effectiveDate: "", monthlySalary: "", laborInsuredSalary: "", healthInsuredSalary: "",
-  pensionWage: "", voluntaryPensionRate: "", healthDependents: "", notes: "",
+  pensionWage: "", voluntaryPensionRate: "", healthDependents: "", mealExempt: "", notes: "",
 };
 
 type ItemRow = { name: string; amount: string; kind: "add" | "deduct"; includeInInsured: boolean; includeInHourly: boolean; taxable: boolean };
@@ -84,7 +84,8 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
       healthInsuredSalary: latest.healthInsuredSalary === null ? "" : String(latest.healthInsuredSalary),
       pensionWage: latest.pensionWage === null ? "" : String(latest.pensionWage),
       voluntaryPensionRate: latest.voluntaryPensionRate === null ? "" : String(latest.voluntaryPensionRate),
-      healthDependents: latest.healthDependents === null ? "" : String(latest.healthDependents), notes: "",
+      healthDependents: latest.healthDependents === null ? "" : String(latest.healthDependents),
+      mealExempt: latest.mealExempt === null ? "" : String(latest.mealExempt), notes: "",
     } : { ...emptyForm, effectiveDate: today });
     setEditingId(null);
   };
@@ -99,7 +100,8 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
       healthInsuredSalary: r.healthInsuredSalary === null ? "" : String(r.healthInsuredSalary),
       pensionWage: r.pensionWage === null ? "" : String(r.pensionWage),
       voluntaryPensionRate: r.voluntaryPensionRate === null ? "" : String(r.voluntaryPensionRate),
-      healthDependents: r.healthDependents === null ? "" : String(r.healthDependents), notes: r.notes ?? "",
+      healthDependents: r.healthDependents === null ? "" : String(r.healthDependents),
+      mealExempt: r.mealExempt === null ? "" : String(r.mealExempt), notes: r.notes ?? "",
     });
     setEditingId(r.id);
   };
@@ -155,7 +157,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
       effectiveDate: form.effectiveDate, monthlySalary: Number(form.monthlySalary),
       laborInsuredSalary: num(form.laborInsuredSalary), healthInsuredSalary: num(form.healthInsuredSalary),
       pensionWage: num(form.pensionWage), voluntaryPensionRate: num(form.voluntaryPensionRate),
-      healthDependents: num(form.healthDependents), notes: form.notes.trim() || null,
+      healthDependents: num(form.healthDependents), mealExempt: num(form.mealExempt), notes: form.notes.trim() || null,
       fixedItems: cleanItems(),
     };
     try {
@@ -215,12 +217,14 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
               {field("effectiveDate", t("employees:compensation.effectiveDate"), { type: "date", required: true })}
               {field("monthlySalary", t("employees:compensation.monthlySalary"), { type: "number", min: 1, step: 1, required: true })}
+              {field("mealExempt", t("employees:compensation.mealExempt"), { type: "number", min: 0, step: 1 })}
               {field("healthDependents", t("employees:compensation.healthDependents"), { type: "number", min: 0, step: 1 })}
               {field("laborInsuredSalary", t("employees:compensation.laborInsuredSalary"), { type: "number", min: 0, step: 1 })}
               {field("healthInsuredSalary", t("employees:compensation.healthInsuredSalary"), { type: "number", min: 0, step: 1 })}
               {field("pensionWage", t("employees:compensation.pensionWage"), { type: "number", min: 0, step: 1 })}
               {field("voluntaryPensionRate", t("employees:compensation.voluntaryPensionRate"), { type: "number", min: 0, max: 6, step: 0.5 })}
             </div>
+            <p className="text-xs text-muted-foreground">{t("employees:compensation.mealExemptHint")}</p>
             <div className="space-y-2 rounded-md border bg-muted/30 p-3">
               <div className="flex items-center justify-between">
                 <Label>{t("employees:compensation.fixedItems")}</Label>
@@ -297,7 +301,10 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
                     {r.id === currentId && <Badge className="ml-2">{t("employees:compensation.current")}</Badge>}
                     {r.effectiveDate > today && <Badge variant="outline" className="ml-2">{t("employees:compensation.scheduled")}</Badge>}
                   </TableCell>
-                  <TableCell className="font-medium">{money(r.monthlySalary)}</TableCell>
+                  <TableCell className="font-medium">
+                    {money(r.monthlySalary)}
+                    {r.mealExempt ? <span className="block text-xs font-normal text-muted-foreground">{t("employees:compensation.mealIncluded", { amount: r.mealExempt.toLocaleString() })}</span> : null}
+                  </TableCell>
                   <TableCell className="whitespace-nowrap text-xs">
                     {r.fixedItems.length === 0 ? "—" : r.fixedItems.map((i) => `${i.name} ${i.amount.toLocaleString()}${i.kind === "deduct" ? t("employees:compensation.deductMark") : i.includeInInsured ? "" : t("employees:compensation.notInsuredMark")}`).join("、")}
                   </TableCell>

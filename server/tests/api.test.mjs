@@ -651,15 +651,16 @@ test('薪資項目屬性、遲到扣薪（自動＋人工覆寫）、當月加�
   const rates = { laborRate: 12.5, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
   for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
   const eid = who.mgrB.eid;
-  // 月薪 45,000＋伙食費 3,000（計入時薪基礎、免稅）＋電腦補助 1,500（不計入時薪基礎）－公司代付款 2,000（每月固定扣項）
+  // 月薪 45,000（含免稅伙食費 3,000，不額外加給）＋職務加給 3,000（計入時薪基礎）＋電腦補助 1,500（不計入）－公司代付款 2,000（每月固定扣項）
   const items = [
-    { name: '伙食費', amount: 3000, includeInInsured: true, includeInHourly: true, taxable: false },
+    { name: '職務加給', amount: 3000, includeInInsured: true, includeInHourly: true, taxable: true },
     { name: '電腦補助', amount: 1500, includeInInsured: true, includeInHourly: false, taxable: true },
     { name: '公司代付款', amount: 2000, kind: 'deduct' },
   ];
-  await expectStatus(as('hr', 'POST', `/employees/${eid}/compensation`, { effectiveDate: '2024-01-01', monthlySalary: 45000, laborInsuredSalary: 45800, healthInsuredSalary: 48200, pensionWage: 48200, fixedItems: items }), 201);
+  await expectStatus(as('hr', 'POST', `/employees/${eid}/compensation`, { effectiveDate: '2024-01-01', monthlySalary: 45000, laborInsuredSalary: 45800, healthInsuredSalary: 48200, pensionWage: 48200, fixedItems: items, mealExempt: 3000 }), 201);
+  await expectStatus(as('hr', 'POST', `/employees/${who.mgr.eid}/compensation`, { effectiveDate: '2024-01-01', monthlySalary: 40000, mealExempt: 50000 }), 400);
   const stored = (await expectStatus(as('hr', 'GET', `/employees/${eid}/compensation`), 200))[0].fixedItems;
-  assert.deepEqual(stored.map((i) => [i.kind, i.includeInHourly, i.includeInInsured, i.taxable]), [['add', true, true, false], ['add', false, true, true], ['deduct', false, false, true]]);
+  assert.deepEqual(stored.map((i) => [i.kind, i.includeInHourly, i.includeInInsured, i.taxable]), [['add', true, true, true], ['add', false, true, true], ['deduct', false, false, true]]);
 
   // 時薪基礎＝45,000＋3,000＝48,000；時薪＝48,000÷30÷8＝200
   const lateDay = new Date(Date.UTC(y, m - 1, 5)).toISOString().slice(0, 10);
@@ -713,6 +714,9 @@ test('薪資項目屬性、遲到扣薪（自動＋人工覆寫）、當月加�
   // 應發＝45,000＋4,500＋1,000－300（遲到）；實領＝應發－勞健退自付－其他扣項 2,500
   assert.equal(Number(item.grossPay), 45000 + 4500 + 1000 - 300);
   assert.equal(Number(item.netPay), Number(item.grossPay) - Number(item.employeeInsurance) - 2500);
+  assert.equal(Number(item.mealExempt), 3000);
+  assert.equal(Number(item.reportedSalary), 45000 - 3000 + 4500 + 1000 - 300, '申報薪資＝月薪－免稅伙食費＋應稅固定項目＋其他加項－遲到，不含加班費');
+  assert.equal(Number(item.grossPay), 45000 + 4500 + 1000 - 300, '伙食費是月薪的拆分，不影響應發');
   assert.deepEqual(JSON.parse(item.variableDetail).adjust.map((a) => [a.name, a.kind, a.source]).sort(), [['久任獎金', 'add', 'once'], ['借支', 'deduct', 'once'], ['公司代付款', 'deduct', 'recurring']].sort());
 
   // 鎖定後不能改加扣項

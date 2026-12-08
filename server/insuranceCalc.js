@@ -38,6 +38,8 @@ export function calculateItem(comp, rates, brackets = {}) {
     fixedLines: fixed.items,
     hourlyBase: comp ? comp.monthlySalary + fixed.hourly : null,
     recurringDeduct: fixed.deduct,
+    mealExempt: comp?.mealExempt === null || comp?.mealExempt === undefined ? null : Number(comp.mealExempt),
+    fixedTaxable: fixed.items.some((i) => i.kind === 'add') ? fixed.taxable : null,
     laborInsured: comp?.laborInsuredSalary ?? null,
     healthInsured: comp?.healthInsuredSalary ?? null,
     pensionWage: comp?.pensionWage ?? null,

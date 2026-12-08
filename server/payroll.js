@@ -163,7 +163,7 @@ export async function suggestInsured(pool, monthlySalary, fixedItems, date) {
 
 const ITEM_COLUMNS = ['monthlySalary', 'laborInsured', 'healthInsured', 'pensionWage', 'voluntaryPensionRate', 'healthDependents',
   'laborEmployee', 'laborEmployer', 'healthEmployee', 'healthEmployer', 'pensionEmployer', 'pensionEmployee',
-  'fixedAllowance', 'overtimeHours', 'overtimePay', 'leaveDays', 'leaveDeduction', 'allowanceDays', 'allowancePay',
+  'fixedAllowance', 'mealExempt', 'fixedTaxable', 'overtimeHours', 'overtimePay', 'leaveDays', 'leaveDeduction', 'allowanceDays', 'allowancePay',
   'lateHours', 'lateDeduction', 'adjustmentAdd', 'adjustmentDeduct'];
 
 export class PayrollError extends Error {
@@ -487,7 +487,11 @@ function decorateItem(i) {
   const employerInsurance = sumOrNull([i.laborEmployer, i.healthEmployer, i.pensionEmployer]);
   const hasSalary = i.monthlySalary !== null && i.monthlySalary !== undefined;
   const grossPay = hasSalary ? num(i.monthlySalary) + num(i.fixedAllowance) + num(i.overtimePay) + num(i.allowancePay) + num(i.adjustmentAdd) - num(i.leaveDeduction) - num(i.lateDeduction) : null;
-  return { ...i, employeeInsurance, employerInsurance, grossPay, netPay: grossPay === null ? null : grossPay - num(employeeInsurance) - num(i.adjustmentDeduct) };
+  // 申報薪資＝月薪－免稅伙食費＋應稅固定項目＋津貼＋其他加項－請假扣薪－遲到扣款（不含加班費，與現行薪資表一致）
+  const reportedSalary = hasSalary
+    ? num(i.monthlySalary) - num(i.mealExempt) + num(i.fixedTaxable) + num(i.allowancePay) + num(i.adjustmentAdd) - num(i.leaveDeduction) - num(i.lateDeduction)
+    : null;
+  return { ...i, employeeInsurance, employerInsurance, grossPay, reportedSalary, netPay: grossPay === null ? null : grossPay - num(employeeInsurance) - num(i.adjustmentDeduct) };
 }
 
 function computeTotals(items) {
@@ -500,10 +504,11 @@ function computeTotals(items) {
   const lateDeduction = sum('lateDeduction');
   const adjustmentAdd = sum('adjustmentAdd');
   const adjustmentDeduct = sum('adjustmentDeduct');
+  const reportedSalary = sum('reportedSalary');
   const employee = sum('employeeInsurance');
   const employer = sum('employerInsurance');
   const gross = salary + fixedAllowance + overtimePay + allowancePay + adjustmentAdd - leaveDeduction - lateDeduction;
-  return { salary, fixedAllowance, overtimePay, allowancePay, leaveDeduction, lateDeduction, adjustmentAdd, adjustmentDeduct, gross, employee, employer, net: gross - employee - adjustmentDeduct, totalCost: gross + employer };
+  return { salary, fixedAllowance, overtimePay, allowancePay, leaveDeduction, lateDeduction, adjustmentAdd, adjustmentDeduct, reportedSalary, gross, employee, employer, net: gross - employee - adjustmentDeduct, totalCost: gross + employer };
 }
 
 export async function listSnapshots(pool) {
@@ -550,13 +555,13 @@ export async function deleteDraftSnapshot(pool, month) {
 
 // 匯出 Excel：明細、合計與費率、加班請假明細（逐筆，供核對）
 export function snapshotToXlsx(snapshot) {
-  const header = ['員工編號', '姓名', '部門', '月薪', '固定津貼', '加班時數', '加班費', '津貼天數', '津貼', '請假扣薪天數', '請假扣款', '遲到時數', '遲到扣款', '其他加項', '其他扣項', '應發薪資',
+  const header = ['員工編號', '姓名', '部門', '月薪', '其中免稅伙食費', '固定津貼', '加班時數', '加班費', '津貼天數', '津貼', '請假扣薪天數', '請假扣款', '遲到時數', '遲到扣款', '其他加項', '其他扣項', '申報薪資', '應發薪資',
     '勞保投保薪資', '健保投保薪資', '勞退提繳工資', '自提率(%)', '健保眷屬',
     '勞保-員工', '勞保-公司', '健保-員工', '健保-公司', '勞退-公司', '勞退-員工自提',
     '員工自付合計', '實領(扣勞健退後)', '公司負擔合計', '公司總成本', '警告'];
   const n = (v) => (v === null || v === undefined ? '' : Number(v));
   const rows = snapshot.items.map((i) => [
-    i.employeeId, i.employeeName, i.department, n(i.monthlySalary), n(i.fixedAllowance), n(i.overtimeHours), n(i.overtimePay), n(i.allowanceDays), n(i.allowancePay), n(i.leaveDays), n(i.leaveDeduction), n(i.lateHours), n(i.lateDeduction), n(i.adjustmentAdd), n(i.adjustmentDeduct), n(i.grossPay),
+    i.employeeId, i.employeeName, i.department, n(i.monthlySalary), n(i.mealExempt), n(i.fixedAllowance), n(i.overtimeHours), n(i.overtimePay), n(i.allowanceDays), n(i.allowancePay), n(i.leaveDays), n(i.leaveDeduction), n(i.lateHours), n(i.lateDeduction), n(i.adjustmentAdd), n(i.adjustmentDeduct), n(i.reportedSalary), n(i.grossPay),
     n(i.laborInsured), n(i.healthInsured), n(i.pensionWage), n(i.voluntaryPensionRate), n(i.healthDependents),
     n(i.laborEmployee), n(i.laborEmployer), n(i.healthEmployee), n(i.healthEmployer), n(i.pensionEmployer), n(i.pensionEmployee),
     n(i.employeeInsurance), n(i.netPay), n(i.employerInsurance), i.grossPay === null ? '' : i.grossPay + num(i.employerInsurance), i.warnings || '',
@@ -567,7 +572,7 @@ export function snapshotToXlsx(snapshot) {
   const summary = [
     ['月份', snapshot.month], ['狀態', snapshot.status === 'locked' ? '已鎖定' : '草稿'], ['人數', snapshot.eligibleCount && snapshot.headcount < snapshot.eligibleCount ? `${snapshot.headcount}（部分人員試算，符合條件共 ${snapshot.eligibleCount} 人）` : snapshot.headcount],
     ['請假、加班計薪區間', snapshot.periodStart && snapshot.periodEnd ? `${snapshot.periodStart} ~ ${snapshot.periodEnd}` : ''],
-    ['月薪合計', t.salary], ['固定津貼合計', t.fixedAllowance], ['加班費合計', t.overtimePay], ['津貼合計', t.allowancePay], ['請假扣款合計', t.leaveDeduction], ['遲到扣款合計', t.lateDeduction], ['其他加項合計', t.adjustmentAdd], ['其他扣項合計', t.adjustmentDeduct], ['應發薪資合計', t.gross],
+    ['月薪合計', t.salary], ['固定津貼合計', t.fixedAllowance], ['加班費合計', t.overtimePay], ['津貼合計', t.allowancePay], ['請假扣款合計', t.leaveDeduction], ['遲到扣款合計', t.lateDeduction], ['其他加項合計', t.adjustmentAdd], ['其他扣項合計', t.adjustmentDeduct], ['申報薪資合計', t.reportedSalary], ['應發薪資合計', t.gross],
     ['員工自付(勞健退)合計', t.employee], ['實領合計(扣勞健退後)', t.net], ['公司負擔(勞健退)合計', t.employer], ['公司總成本', t.totalCost], [],
     ['使用的費率（產生當下）'],
     ...Object.entries(used.rates || {}).map(([k, v]) => [RATE_KEYS[k] || k, v]), [],

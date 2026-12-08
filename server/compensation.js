@@ -26,7 +26,7 @@ export function fixedTotals(raw) {
   const adds = items.filter((i) => i.kind === 'add');
   const sum = (list) => list.reduce((t, i) => t + i.amount, 0);
   return {
-    items, total: sum(adds), insured: sum(adds.filter((i) => i.includeInInsured)),
+    items, total: sum(adds), taxable: sum(adds.filter((i) => i.taxable)), insured: sum(adds.filter((i) => i.includeInInsured)),
     hourly: sum(adds.filter((i) => i.includeInHourly)), deduct: sum(items.filter((i) => i.kind === 'deduct')),
   };
 }
@@ -62,7 +62,7 @@ export async function recordSalaryChange(pool, employeeId, monthlySalary, effect
     );
   } else {
     const [prev] = await pool.execute(
-      `SELECT laborInsuredSalary, healthInsuredSalary, pensionWage, voluntaryPensionRate, healthDependents, fixedItems
+      `SELECT laborInsuredSalary, healthInsuredSalary, pensionWage, voluntaryPensionRate, healthDependents, fixedItems, mealExempt
        FROM employee_compensation WHERE employeeId = ? AND effectiveDate < ? ORDER BY effectiveDate DESC LIMIT 1`,
       [employeeId, effectiveDate]
     );
@@ -70,10 +70,10 @@ export async function recordSalaryChange(pool, employeeId, monthlySalary, effect
     await pool.execute(
       `INSERT INTO employee_compensation
         (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage,
-         voluntaryPensionRate, healthDependents, fixedItems, notes, changedBy)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         voluntaryPensionRate, healthDependents, fixedItems, mealExempt, notes, changedBy)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [employeeId, effectiveDate, monthlySalary, p.laborInsuredSalary ?? null, p.healthInsuredSalary ?? null,
-        p.pensionWage ?? null, p.voluntaryPensionRate ?? null, p.healthDependents ?? null, p.fixedItems ?? null, note || null, changedBy]
+        p.pensionWage ?? null, p.voluntaryPensionRate ?? null, p.healthDependents ?? null, p.fixedItems ?? null, p.mealExempt ?? null, note || null, changedBy]
     );
   }
   await syncCurrentSalary(pool, employeeId);
@@ -98,6 +98,9 @@ export function parseCompensation(body) {
   const dependents = toNumberOrNull(body.healthDependents);
   if (dependents !== null && (!Number.isInteger(dependents) || dependents < 0 || dependents > 20)) return { error: '健保眷屬人數必須是 0 以上的整數' };
 
+  const mealExempt = toNumberOrNull(body.mealExempt);
+  if (mealExempt !== null && (!Number.isInteger(mealExempt) || mealExempt < 0)) return { error: '免稅伙食費必須是 0 以上的整數' };
+  if (mealExempt !== null && mealExempt > monthlySalary) return { error: '免稅伙食費不能大於月薪' };
   const rawItems = body.fixedItems ?? [];
   if (!Array.isArray(rawItems) || rawItems.length > 20) return { error: '固定津貼項目格式不正確（最多 20 項）' };
   const items = [];
@@ -112,7 +115,7 @@ export function parseCompensation(body) {
     values: {
       effectiveDate: body.effectiveDate, monthlySalary, ...fields,
       voluntaryPensionRate: rate, healthDependents: dependents, notes: body.notes || null,
-      fixedItems: items.length > 0 ? JSON.stringify(items) : null,
+      fixedItems: items.length > 0 ? JSON.stringify(items) : null, mealExempt,
     },
   };
 }

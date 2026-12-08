@@ -12,6 +12,7 @@ export interface Compensation {
   voluntaryPensionRate: number | null;
   healthDependents: number | null;
   fixedItems: FixedItem[];
+  mealExempt: number | null;
   notes: string | null;
   changedBy: string | null;
   updated_at?: string;

@@ -277,7 +277,7 @@ const Payroll = () => {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-                  {([["salary", detail.totals.salary], ["fixedAllowance", detail.totals.fixedAllowance], ["overtimePay", detail.totals.overtimePay], ["allowancePay", detail.totals.allowancePay], ["leaveDeduction", detail.totals.leaveDeduction], ["lateDeduction", detail.totals.lateDeduction], ["adjustmentAdd", detail.totals.adjustmentAdd], ["adjustmentDeduct", detail.totals.adjustmentDeduct], ["gross", detail.totals.gross],
+                  {([["salary", detail.totals.salary], ["fixedAllowance", detail.totals.fixedAllowance], ["overtimePay", detail.totals.overtimePay], ["allowancePay", detail.totals.allowancePay], ["leaveDeduction", detail.totals.leaveDeduction], ["lateDeduction", detail.totals.lateDeduction], ["adjustmentAdd", detail.totals.adjustmentAdd], ["adjustmentDeduct", detail.totals.adjustmentDeduct], ["reportedSalary", detail.totals.reportedSalary], ["gross", detail.totals.gross],
                     ["employee", detail.totals.employee], ["net", detail.totals.net], ["employer", detail.totals.employer], ["totalCost", detail.totals.totalCost]] as const).map(([k, v]) => (
                     <div key={k} className="rounded-md border p-3">
                       <p className="text-xs text-muted-foreground">{t(`payroll:snapshots.${k}`)}</p>
@@ -298,6 +298,7 @@ const Payroll = () => {
                         <TableHead>{t("payroll:detail.late")}</TableHead>
                         <TableHead>{t("payroll:detail.adjust")}</TableHead>
                         <TableHead>{t("payroll:snapshots.gross")}</TableHead>
+                        <TableHead>{t("payroll:detail.reported")}</TableHead>
                         <TableHead>{t("payroll:detail.labor")}</TableHead>
                         <TableHead>{t("payroll:detail.health")}</TableHead>
                         <TableHead>{t("payroll:detail.pension")}</TableHead>
@@ -310,7 +311,10 @@ const Payroll = () => {
                       {detail.items.map((i) => (
                         <TableRow key={i.id}>
                           <TableCell className="whitespace-nowrap">{i.employeeName}（{i.employeeId}）</TableCell>
-                          <TableCell>{money(i.monthlySalary)}</TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {money(i.monthlySalary)}
+                            {i.mealExempt ? <span className="block text-xs text-muted-foreground">{t("payroll:detail.mealIncluded", { amount: money(i.mealExempt) })}</span> : null}
+                          </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {i.fixedAllowance === null ? "—" : <DetailHover item={i} kind="fixed" onOpen={() => setDetailItem(i)}>{money(i.fixedAllowance)}</DetailHover>}
                           </TableCell>
@@ -330,6 +334,7 @@ const Payroll = () => {
                             {i.adjustmentAdd === null && i.adjustmentDeduct === null ? "—" : <DetailHover item={i} kind="adjust" onOpen={() => setDetailItem(i)}>{`+${money(i.adjustmentAdd ?? 0)} / -${money(i.adjustmentDeduct ?? 0)}`}</DetailHover>}
                           </TableCell>
                           <TableCell className="font-medium">{money(i.grossPay)}</TableCell>
+                          <TableCell className="whitespace-nowrap text-xs">{money(i.reportedSalary)}</TableCell>
                           <TableCell className="whitespace-nowrap text-xs"><DetailHover item={i} kind="labor" onOpen={() => setDetailItem(i)}>{money(i.laborEmployee)} / {money(i.laborEmployer)}</DetailHover></TableCell>
                           <TableCell className="whitespace-nowrap text-xs"><DetailHover item={i} kind="health" onOpen={() => setDetailItem(i)}>{money(i.healthEmployee)} / {money(i.healthEmployer)}</DetailHover></TableCell>
                           <TableCell className="whitespace-nowrap text-xs"><DetailHover item={i} kind="pension" onOpen={() => setDetailItem(i)}>{money(i.pensionEmployee)} / {money(i.pensionEmployer)}</DetailHover></TableCell>

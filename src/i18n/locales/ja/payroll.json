@@ -33,7 +33,8 @@
     "fixedAllowance": "固定手当合計",
     "lateDeduction": "遅刻控除",
     "adjustmentAdd": "その他加算",
-    "adjustmentDeduct": "その他控除"
+    "adjustmentDeduct": "その他控除",
+    "reportedSalary": "申告給与"
   },
   "detail": {
     "title": "{{month}} 明細",
@@ -78,7 +79,9 @@
     "adjustSources": {
       "once": "当月のみ",
       "recurring": "毎月固定"
-    }
+    },
+    "reported": "申告給与",
+    "mealIncluded": "食事手当 {{amount}} を含む"
   },
   "confirm": {
     "lockTitle": "{{month}} をロックしますか？",

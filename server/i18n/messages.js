@@ -520,6 +520,8 @@ export const MESSAGES = [
   ['更新加扣項失敗', 'Failed to update adjustment', '加減項目の更新に失敗しました'],
   ['刪除加扣項失敗', 'Failed to delete adjustment', '加減項目の削除に失敗しました'],
   ['更新遲到時數失敗', 'Failed to update late hours', '遅刻時間の更新に失敗しました'],
+  ['免稅伙食費必須是 0 以上的整數', 'Tax-exempt meal allowance must be a non-negative integer', '非課税の食事手当は0以上の整数です'],
+  ['免稅伙食費不能大於月薪', 'Tax-exempt meal allowance cannot exceed monthly salary', '非課税の食事手当は月給を超えられません'],
   ['月薪必須是大於 0 的整數', 'Monthly salary must be a positive integer', '月給は正の整数です'],
   ['投保薪資與提繳工資必須是 0 以上的整數', 'Insured wages must be integers of 0 or more', '標準報酬は0以上の整数です'],
   ['自願提繳率必須介於 0 到 6（%）', 'Voluntary pension rate must be 0–6%', '任意拠出率は0〜6%です'],

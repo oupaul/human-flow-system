@@ -3593,10 +3593,10 @@ api.post('/employees/:employeeId/compensation', requireRole(...SALARY_ROLES), as
       const [result] = await pool.execute(
         `INSERT INTO employee_compensation
           (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage,
-           voluntaryPensionRate, healthDependents, fixedItems, notes, changedBy)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           voluntaryPensionRate, healthDependents, fixedItems, mealExempt, notes, changedBy)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [req.params.employeeId, v.effectiveDate, v.monthlySalary, v.laborInsuredSalary, v.healthInsuredSalary,
-          v.pensionWage, v.voluntaryPensionRate, v.healthDependents, v.fixedItems, v.notes, req.user.username]
+          v.pensionWage, v.voluntaryPensionRate, v.healthDependents, v.fixedItems, v.mealExempt, v.notes, req.user.username]
       );
       await syncCurrentSalary(pool, req.params.employeeId);
       res.status(201).json({ id: result.insertId, message: '薪資異動紀錄已新增' });
@@ -3622,9 +3622,9 @@ api.put('/compensation/:id', requireRole(...SALARY_ROLES), async (req, res) => {
     try {
       await pool.execute(
         `UPDATE employee_compensation SET effectiveDate = ?, monthlySalary = ?, laborInsuredSalary = ?, healthInsuredSalary = ?,
-          pensionWage = ?, voluntaryPensionRate = ?, healthDependents = ?, fixedItems = ?, notes = ?, changedBy = ? WHERE id = ?`,
+          pensionWage = ?, voluntaryPensionRate = ?, healthDependents = ?, fixedItems = ?, mealExempt = ?, notes = ?, changedBy = ? WHERE id = ?`,
         [v.effectiveDate, v.monthlySalary, v.laborInsuredSalary, v.healthInsuredSalary, v.pensionWage,
-          v.voluntaryPensionRate, v.healthDependents, v.fixedItems, v.notes, req.user.username, req.params.id]
+          v.voluntaryPensionRate, v.healthDependents, v.fixedItems, v.mealExempt, v.notes, req.user.username, req.params.id]
       );
     } catch (error) {
       if (error.code === 'ER_DUP_ENTRY') {
