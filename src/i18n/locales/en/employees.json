@@ -159,7 +159,7 @@
     "current": "Current",
     "scheduled": "Scheduled",
     "empty": "No compensation records yet",
-    "formHint": "Enter insured salaries and pension wage according to the official brackets. They are recorded only; premiums are not calculated automatically yet. A new entry is pre-filled from the latest one, so only change what differs.",
+    "formHint": "Insured amounts default from the official bracket table; the actual enrolment follows what is filed with the insurers. New records start from the latest one.",
     "deleteHint": "The record effective {{date}} will be deleted. At least one record must remain.",
     "fixedItems": "Fixed allowances",
     "addFixedItem": "Add allowance",
@@ -170,6 +170,9 @@
     "fixedItemsHint": "Allowances paid every month. They are added to gross pay and regular salary, but not to the base for overtime pay or leave deductions. A fixed subsidy is usually regular wages; confirm with your accountant before ticking.",
     "suggest": "Suggest insured amounts from salary + allowances",
     "suggestResult": "Insured pay {{base}} → suggested: labor {{labor}}, health {{health}}, pension {{pension}}",
-    "applySuggestion": "Apply to fields below"
+    "applySuggestion": "Apply to fields below",
+    "autoFilled": "Insured amounts were filled from the bracket table using salary + insured allowances ({{base}}). You can still edit them; edited fields are no longer overwritten.",
+    "autoFillOff": "No bracket table imported or no salary entered; fill the insured amounts manually.",
+    "refill": "Refill all"
   }
 }

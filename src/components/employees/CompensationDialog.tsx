@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Plus, Trash2, Wand2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,6 +30,7 @@ const emptyForm = {
   pensionWage: "", voluntaryPensionRate: "", healthDependents: "", notes: "",
 };
 
+const INSURED_KEYS = ["laborInsuredSalary", "healthInsuredSalary", "pensionWage"] as const;
 const num = (v: string) => (v === "" ? null : Number(v));
 const money = (v: number | null) => (v === null ? "—" : v.toLocaleString());
 const errorDescription = (error: unknown) => (error instanceof Error ? error.message : undefined);
@@ -44,6 +45,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
   const [saving, setSaving] = useState(false);
   const [items, setItems] = useState<{ name: string; amount: string; includeInInsured: boolean }[]>([]);
   const [suggestion, setSuggestion] = useState<InsuredSuggestion | null>(null);
+  const touched = useRef(new Set<string>()); // 使用者手動改過的投保欄位，自動帶入不再覆蓋
 
   const load = useCallback(async () => {
     if (!employeeId) return;
@@ -72,6 +74,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
     // 預設帶入最新一筆的內容，只改有變動的欄位即可
     setItems((latest?.fixedItems ?? []).map((i) => ({ name: i.name, amount: String(i.amount), includeInInsured: i.includeInInsured })));
     setSuggestion(null);
+    touched.current.clear();
     setForm(latest ? {
       effectiveDate: today, monthlySalary: String(latest.monthlySalary),
       laborInsuredSalary: latest.laborInsuredSalary === null ? "" : String(latest.laborInsuredSalary),
@@ -86,6 +89,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
   const openEdit = (r: Compensation) => {
     setItems(r.fixedItems.map((i) => ({ name: i.name, amount: String(i.amount), includeInInsured: i.includeInInsured })));
     setSuggestion(null);
+    touched.current = new Set(INSURED_KEYS); // 編輯既有紀錄時，已存的金額視為人工確認過，不自動覆蓋
     setForm({
       effectiveDate: r.effectiveDate, monthlySalary: String(r.monthlySalary),
       laborInsuredSalary: r.laborInsuredSalary === null ? "" : String(r.laborInsuredSalary),
@@ -105,17 +109,33 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
     setSuggestion(null);
   };
 
-  // 依「月薪＋計入投保的津貼」算出建議級距（只在這裡顯示，由 HR 決定是否套用）
-  const suggest = async () => {
-    if (!form) return;
-    try {
-      setSuggestion(await compensationApi.suggest(Number(form.monthlySalary), cleanItems(), form.effectiveDate));
-    } catch (error) {
-      toast.error(t("common:common.loadFailed"), { description: errorDescription(error) });
-    }
-  };
+  // 月薪、津貼或生效日變動時，依「月薪＋計入投保的津貼」對級距表，自動帶入還沒被手動改過的投保欄位
+  const itemsKey = JSON.stringify(cleanItems());
+  const salaryKey = form?.monthlySalary ?? "";
+  const dateKey = form?.effectiveDate ?? "";
+  const open = form !== null;
+  useEffect(() => {
+    const salary = Number(salaryKey);
+    if (!open || !Number.isInteger(salary) || salary <= 0) { setSuggestion(null); return; }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const s = await compensationApi.suggest(salary, JSON.parse(itemsKey), dateKey);
+        if (cancelled) return;
+        setSuggestion(s);
+        const next: Partial<Record<(typeof INSURED_KEYS)[number], string>> = {};
+        if (s.labor !== null && !touched.current.has("laborInsuredSalary")) next.laborInsuredSalary = String(s.labor);
+        if (s.health !== null && !touched.current.has("healthInsuredSalary")) next.healthInsuredSalary = String(s.health);
+        if (s.pension !== null && !touched.current.has("pensionWage")) next.pensionWage = String(s.pension);
+        if (Object.keys(next).length > 0) setForm((f) => (f ? { ...f, ...next } : f));
+      } catch { /* 沒有級距表時維持手動填寫 */ }
+    }, 400);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [open, salaryKey, itemsKey, dateKey]);
 
-  const applySuggestion = () => {
+  // 手動改過的欄位不再自動覆蓋；按「重新帶入」可恢復自動
+  const resetToSuggestion = () => {
+    touched.current.clear();
     if (!suggestion || !form) return;
     setForm({
       ...form,
@@ -123,7 +143,6 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
       healthInsuredSalary: suggestion.health === null ? form.healthInsuredSalary : String(suggestion.health),
       pensionWage: suggestion.pension === null ? form.pensionWage : String(suggestion.pension),
     });
-    setSuggestion(null);
   };
 
   const save = async (e: React.FormEvent) => {
@@ -169,7 +188,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
   const field = (key: keyof typeof emptyForm, label: string, props: React.ComponentProps<typeof Input> = {}) => (
     <div className="space-y-1">
       <Label>{label}</Label>
-      <Input value={form?.[key] ?? ""} onChange={(e) => setForm((f) => (f ? { ...f, [key]: e.target.value } : f))} {...props} />
+      <Input value={form?.[key] ?? ""} onChange={(e) => { if ((INSURED_KEYS as readonly string[]).includes(key)) touched.current.add(key); setForm((f) => (f ? { ...f, [key]: e.target.value } : f)); }} {...props} />
     </div>
   );
 
@@ -220,17 +239,10 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
                   </Button>
                 </div>
               ))}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Button type="button" size="sm" variant="outline" disabled={!form.monthlySalary} onClick={suggest}>
-                  <Wand2 className="mr-1 h-3 w-3" /> {t("employees:compensation.suggest")}
-                </Button>
-                {suggestion && (
-                  <span className="text-xs">
-                    {t("employees:compensation.suggestResult", { base: suggestion.base.toLocaleString(), labor: suggestion.labor?.toLocaleString() ?? "—", health: suggestion.health?.toLocaleString() ?? "—", pension: suggestion.pension?.toLocaleString() ?? "—" })}
-                    <Button type="button" size="sm" className="ml-2 h-6 px-2 text-xs" onClick={applySuggestion}>{t("employees:compensation.applySuggestion")}</Button>
-                  </span>
-                )}
-              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span>{suggestion ? t("employees:compensation.autoFilled", { base: suggestion.base.toLocaleString() }) : t("employees:compensation.autoFillOff")}</span>
+              {suggestion && <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={resetToSuggestion}>{t("employees:compensation.refill")}</Button>}
             </div>
             <p className="text-xs text-muted-foreground">{t("employees:compensation.formHint")}</p>
             <div className="space-y-1">
