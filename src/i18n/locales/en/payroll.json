@@ -199,10 +199,12 @@
     "previous": "Current {{value}} (since {{date}})",
     "noPrevious": "Not set yet",
     "manualTitle": "Not in the open data; enter these manually",
-    "manualHint": "Employer pension contribution rate (legally at least 6%) and the employer-only labor insurance rate (occupational accident insurance by industry, wage arrears fund, etc.) depend on your company.",
+    "manualHint": "Enter values on the right to import them together with the ticked items above. Employer pension rate is at least 6% by law; for the employer-only labor insurance rate see the monthly premium notice from the Bureau of Labor Insurance (enter 0 if none). Leave blank to keep as is.",
     "currentValue": "Current {{value}} (since {{date}})",
     "notSet": "Not set",
     "note": "Derived values were verified against every amount in the official table, but please still cross-check with the Bureau of Labor Insurance and NHIA announcements.",
-    "done": "Imported {{count}} rates"
+    "done": "Imported {{count}} rates",
+    "manualPlaceholder": "e.g. 6",
+    "manualDate": "Effective date"
   }
 }

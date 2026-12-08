@@ -458,3 +458,19 @@ test('保險費率官方資料：權限、預覽格式、指紋不符不寫入',
     assert.equal(again.items.find((i) => i.key === 'laborEmployeeShare').status, 'new');
   }
 });
+
+test('保險費率：官方資料沒有的項目可手動一起匯入', async () => {
+  const manual = (values, effectiveDate = '2026-01-01') => ({ selections: [], manual: { effectiveDate, values } });
+  await expectStatus(as('hr', 'POST', '/payroll/rates/official-import', manual({ pensionEmployerRate: 'abc' })), 400);
+  await expectStatus(as('hr', 'POST', '/payroll/rates/official-import', manual({ pensionEmployerRate: 101 })), 400);
+  await expectStatus(as('hr', 'POST', '/payroll/rates/official-import', manual({ healthRate: 5 })), 400, '只能手動輸入官方資料沒有的項目');
+  await expectStatus(as('hr', 'POST', '/payroll/rates/official-import', manual({ pensionEmployerRate: 6 }, 'x')), 400);
+  await expectStatus(as('hr', 'POST', '/payroll/rates/official-import', manual({})), 400);
+  const done = await expectStatus(as('hr', 'POST', '/payroll/rates/official-import', manual({ pensionEmployerRate: 6, laborEmployerOnlyRate: '0.23' })), 200);
+  assert.equal(done.imported, 2);
+  const [rows] = await pool.query("SELECT rateKey, value, note FROM insurance_rates WHERE effectiveDate = '2026-01-01' AND rateKey IN ('pensionEmployerRate', 'laborEmployerOnlyRate') ORDER BY rateKey");
+  assert.deepEqual(rows.map((r) => [r.rateKey, Number(r.value)]), [['laborEmployerOnlyRate', 0.23], ['pensionEmployerRate', 6]]);
+  assert.match(rows[0].note, /手動輸入/);
+  const preview = await expectStatus(as('hr', 'POST', '/payroll/rates/official-preview'), 200);
+  assert.equal(Number(preview.manual.find((m) => m.key === 'pensionEmployerRate').current.value), 6);
+});

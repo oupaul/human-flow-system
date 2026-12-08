@@ -3789,7 +3789,7 @@ api.post('/payroll/rates/official-preview', requireRole(...SALARY_ROLES), async 
 
 api.post('/payroll/rates/official-import', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
-    res.json({ message: '官方資料匯入成功', ...(await importRates(pool, req.body.selections)) });
+    res.json({ message: '官方資料匯入成功', ...(await importRates(pool, req.body.selections, req.body.manual)) });
   } catch (error) {
     handlePayrollError(res, error, '匯入官方資料失敗');
   }

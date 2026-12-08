@@ -286,7 +286,7 @@ export async function generateSnapshot(pool, month, username) {
 
   const { rates, effective, missing } = await loadRatesForMonth(pool, month);
   if (missing.length > 0) {
-    throw new PayrollError(400, `缺少 ${month} 適用的費率設定：${missing.map((k) => `${k}（${RATE_KEYS[k]}）`).join('、')}。請先到「費率與級距」匯入。`);
+    throw new PayrollError(400, `缺少 ${month} 適用的費率設定：${missing.map((k) => `${k}（${RATE_KEYS[k]}）`).join('、')}。請先到「費率與級距」匯入。${missing.some((k) => ['pensionEmployerRate', 'laborEmployerOnlyRate'].includes(k)) ? '其中勞退雇主提繳率、勞保雇主全額負擔費率不在官方開放資料裡，要在「從官方開放資料更新」視窗下方或 CSV 手動填寫。' : ''}`);
   }
   const brackets = await loadBracketsForMonth(pool, month);
   const { start, end } = monthRange(month);

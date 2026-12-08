@@ -5,6 +5,7 @@ import { ExternalLink, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { payrollApi } from "@/services/payrollApi";
 import { OfficialRatesPreview } from "@/types/payroll";
@@ -22,6 +23,8 @@ const OfficialRatesDialog = ({ open, onOpenChange, onImported }: Props) => {
   const { t } = useTranslation(["payroll", "common"]);
   const [preview, setPreview] = useState<OfficialRatesPreview | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [manual, setManual] = useState<Record<string, string>>({});
+  const [manualDate, setManualDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,12 +37,15 @@ const OfficialRatesDialog = ({ open, onOpenChange, onImported }: Props) => {
       .then((data) => {
         if (cancelled) return;
         setPreview(data);
+        setManual({});
+        setManualDate(data.groups.find((g) => g.ok)?.ok ? (data.groups.find((g) => g.ok) as { effectiveDate: string }).effectiveDate : `${new Date().getFullYear()}-01-01`);
         setChecked(new Set(data.groups.flatMap((g) => (g.ok ? g.items.filter((i) => i.status === "new" || i.status === "differs").map((i) => id(g.group, i.key)) : []))));
       })
       .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : t("common:common.loadFailed")); });
     return () => { cancelled = true; };
   }, [open, t]);
 
+  const manualCount = Object.values(manual).filter((v) => v.trim() !== "").length;
   const toggle = (key: string, on: boolean) => setChecked((prev) => {
     const next = new Set(prev);
     if (on) next.add(key); else next.delete(key);
@@ -54,8 +60,8 @@ const OfficialRatesDialog = ({ open, onOpenChange, onImported }: Props) => {
     });
     try {
       setBusy(true);
-      await payrollApi.importOfficialRates(selections);
-      toast.success(t("payroll:officialRates.done", { count: checked.size }));
+      await payrollApi.importOfficialRates(selections, manualCount > 0 ? { effectiveDate: manualDate, values: manual } : undefined);
+      toast.success(t("payroll:officialRates.done", { count: checked.size + manualCount }));
       onOpenChange(false);
       onImported();
     } catch (e) {
@@ -130,16 +136,25 @@ const OfficialRatesDialog = ({ open, onOpenChange, onImported }: Props) => {
             <div className="space-y-1 rounded-md border border-dashed p-3 text-sm">
               <div className="font-medium">{t("payroll:officialRates.manualTitle")}</div>
               <p className="text-xs text-muted-foreground">{t("payroll:officialRates.manualHint")}</p>
-              <ul className="space-y-1">
+              <ul className="space-y-2">
                 {preview.manual.map((m) => (
-                  <li key={m.key} className="flex flex-wrap gap-2">
-                    <span>{t(`payroll:rateKeys.${m.key}`, { defaultValue: m.label })}</span>
-                    <span className="ml-auto text-muted-foreground">
+                  <li key={m.key} className="flex flex-wrap items-center gap-2">
+                    <label htmlFor={`manual-${m.key}`} className="min-w-[14rem] flex-1">{t(`payroll:rateKeys.${m.key}`, { defaultValue: m.label })}</label>
+                    <span className="text-xs text-muted-foreground">
                       {m.current ? t("payroll:officialRates.currentValue", { value: m.current.value, date: m.current.effectiveDate }) : t("payroll:officialRates.notSet")}
                     </span>
+                    <Input
+                      id={`manual-${m.key}`} type="number" min="0" max="100" step="0.001" className="w-28" disabled={busy}
+                      placeholder={m.current ? String(m.current.value) : t("payroll:officialRates.manualPlaceholder")}
+                      value={manual[m.key] ?? ""} onChange={(e) => setManual((prev) => ({ ...prev, [m.key]: e.target.value }))}
+                    />
                   </li>
                 ))}
               </ul>
+              <div className="flex items-center gap-2 pt-1">
+                <label htmlFor="manualDate" className="text-xs text-muted-foreground">{t("payroll:officialRates.manualDate")}</label>
+                <Input id="manualDate" type="date" className="w-44" value={manualDate} onChange={(e) => setManualDate(e.target.value)} />
+              </div>
             </div>
           )}
         </div>
@@ -147,7 +162,7 @@ const OfficialRatesDialog = ({ open, onOpenChange, onImported }: Props) => {
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>{t("common:actions.cancel")}</Button>
-          <Button onClick={submit} disabled={busy || checked.size === 0}>{t("payroll:official.import", { count: checked.size })}</Button>
+          <Button onClick={submit} disabled={busy || checked.size + manualCount === 0}>{t("payroll:official.import", { count: checked.size + manualCount })}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

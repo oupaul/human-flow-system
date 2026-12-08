@@ -204,10 +204,22 @@ export async function previewRates(pool) {
 }
 
 // 匯入：重新下載，指紋和預覽時不同就拒絕。selections: [{ group, hash, keys }]
-export async function importRates(pool, selections) {
-  if (!Array.isArray(selections) || selections.length === 0) throw new PayrollError(400, '請選擇要匯入的項目');
+// manual：官方資料沒有的項目，由使用者直接輸入，格式 { effectiveDate, values: { 項目: 數值 } }
+export async function importRates(pool, selections, manual = null) {
+  const picked = Array.isArray(selections) ? selections : [];
   const records = [];
-  for (const { group, hash, keys } of selections) {
+  const manualValues = Object.entries(manual?.values ?? {}).filter(([, v]) => v !== '' && v !== null && v !== undefined);
+  if (manualValues.length > 0) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(manual.effectiveDate ?? '')) || Number.isNaN(Date.parse(manual.effectiveDate))) throw new PayrollError(400, '請填寫生效日（YYYY-MM-DD）');
+    for (const [key, raw] of manualValues) {
+      const value = Number(raw);
+      if (!MANUAL_KEYS.includes(key)) throw new PayrollError(400, '請選擇要匯入的項目');
+      if (!Number.isFinite(value) || value < 0 || value > 100) throw new PayrollError(400, '費率必須是 0 到 100 之間的數字');
+      records.push([manual.effectiveDate, key, value, '手動輸入（官方開放資料沒有）']);
+    }
+  }
+  if (picked.length === 0 && records.length === 0) throw new PayrollError(400, '請選擇要匯入的項目');
+  for (const { group, hash, keys } of picked) {
     if (!GROUP_IDS.includes(group) || !Array.isArray(keys) || keys.length === 0) throw new PayrollError(400, '請選擇要匯入的項目');
     const official = await fetchRateGroup(group);
     if (official.hash !== hash) throw new PayrollError(409, '官方資料已變動，請重新檢視後再匯入');

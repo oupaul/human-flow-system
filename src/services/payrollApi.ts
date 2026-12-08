@@ -20,8 +20,11 @@ export const payrollApi = {
   previewOfficialRates(): Promise<OfficialRatesPreview> {
     return apiFetch("/payroll/rates/official-preview", { method: "POST" });
   },
-  importOfficialRates(selections: { group: OfficialRateGroup; hash: string; keys: string[] }[]): Promise<{ message: string; imported: number }> {
-    return apiFetch("/payroll/rates/official-import", { method: "POST", body: JSON.stringify({ selections }) });
+  importOfficialRates(
+    selections: { group: OfficialRateGroup; hash: string; keys: string[] }[],
+    manual?: { effectiveDate: string; values: Record<string, string> }
+  ): Promise<{ message: string; imported: number }> {
+    return apiFetch("/payroll/rates/official-import", { method: "POST", body: JSON.stringify({ selections, manual }) });
   },
   getRules(): Promise<PayrollRules> {
     return apiFetch("/payroll/rules");
