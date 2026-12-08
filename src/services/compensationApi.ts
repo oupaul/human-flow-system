@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/apiClient";
-import { Compensation, CompensationFormData } from "@/types/compensation";
+import { Compensation, CompensationFormData, FixedItem, InsuredSuggestion } from "@/types/compensation";
 
 export const compensationApi = {
   list(employeeId: string): Promise<Compensation[]> {
@@ -10,6 +10,9 @@ export const compensationApi = {
   },
   update(id: number, data: CompensationFormData): Promise<{ message: string }> {
     return apiFetch(`/compensation/${id}`, { method: "PUT", body: JSON.stringify(data) });
+  },
+  suggest(monthlySalary: number, fixedItems: FixedItem[], effectiveDate: string): Promise<InsuredSuggestion> {
+    return apiFetch("/compensation/suggest", { method: "POST", body: JSON.stringify({ monthlySalary, fixedItems, effectiveDate }) });
   },
   remove(id: number): Promise<{ message: string }> {
     return apiFetch(`/compensation/${id}`, { method: "DELETE" });

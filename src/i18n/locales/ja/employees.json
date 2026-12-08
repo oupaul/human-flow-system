@@ -160,6 +160,16 @@
     "scheduled": "適用予定",
     "empty": "給与記録がありません",
     "formHint": "標準報酬や拠出賃金は公的な等級表に従って入力してください。現時点では記録のみで、保険料の自動計算は行いません。追加時は最新の内容が初期値になるので、変更点だけ修正してください。",
-    "deleteHint": "適用開始日 {{date}} の記録を削除します。最低1件は残す必要があります。"
+    "deleteHint": "適用開始日 {{date}} の記録を削除します。最低1件は残す必要があります。",
+    "fixedItems": "固定手当",
+    "addFixedItem": "手当を追加",
+    "fixedItemName": "名称（例：PC持ち込み補助）",
+    "fixedItemAmount": "月額",
+    "includeInInsured": "標準報酬に算入",
+    "notInsuredMark": "（算入しない）",
+    "fixedItemsHint": "毎月固定で支給する手当です。総支給額と経常的給与に加算され、残業代・欠勤控除の基準には含まれません。定額の補助は通常、経常的賃金にあたるため、会計士などに確認してから選択してください。",
+    "suggest": "月給＋手当から標準報酬を提案",
+    "suggestResult": "算入する給与 {{base}} → 提案：労保 {{labor}}、健保 {{health}}、年金 {{pension}}",
+    "applySuggestion": "下の欄に反映"
   }
 }

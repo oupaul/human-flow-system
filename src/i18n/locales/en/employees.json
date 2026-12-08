@@ -160,6 +160,16 @@
     "scheduled": "Scheduled",
     "empty": "No compensation records yet",
     "formHint": "Enter insured salaries and pension wage according to the official brackets. They are recorded only; premiums are not calculated automatically yet. A new entry is pre-filled from the latest one, so only change what differs.",
-    "deleteHint": "The record effective {{date}} will be deleted. At least one record must remain."
+    "deleteHint": "The record effective {{date}} will be deleted. At least one record must remain.",
+    "fixedItems": "Fixed allowances",
+    "addFixedItem": "Add allowance",
+    "fixedItemName": "Name (e.g. own-laptop subsidy)",
+    "fixedItemAmount": "Monthly amount",
+    "includeInInsured": "Count toward insured salary",
+    "notInsuredMark": " (not insured)",
+    "fixedItemsHint": "Allowances paid every month. They are added to gross pay and regular salary, but not to the base for overtime pay or leave deductions. A fixed subsidy is usually regular wages; confirm with your accountant before ticking.",
+    "suggest": "Suggest insured amounts from salary + allowances",
+    "suggestResult": "Insured pay {{base}} → suggested: labor {{labor}}, health {{health}}, pension {{pension}}",
+    "applySuggestion": "Apply to fields below"
   }
 }

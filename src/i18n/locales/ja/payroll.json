@@ -29,7 +29,8 @@
     "leaveDeduction": "休暇控除",
     "gross": "総支給額",
     "net": "手取り（保険控除後）",
-    "allowancePay": "手当"
+    "allowancePay": "手当",
+    "fixedAllowance": "固定手当合計"
   },
   "detail": {
     "title": "{{month}} 明細",
@@ -55,7 +56,11 @@
     "ratio": "控除割合",
     "allowance": "手当（日数）",
     "allowanceLines": "休日シフト手当の明細",
-    "allowanceRule": "手当ルール"
+    "allowanceRule": "手当ルール",
+    "fixed": "固定手当",
+    "fixedLines": "固定手当の明細",
+    "fixedName": "項目",
+    "fixedInsured": "標準報酬に算入"
   },
   "confirm": {
     "lockTitle": "{{month}} をロックしますか？",

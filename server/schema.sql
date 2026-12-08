@@ -788,3 +788,7 @@ ALTER TABLE payroll_snapshots ADD COLUMN IF NOT EXISTS eligibleCount INT NULL;
 
 -- 津貼規則的適用對象（既有規則維持只給排班制）
 ALTER TABLE shift_allowance_rules ADD COLUMN IF NOT EXISTS appliesTo VARCHAR(10) NOT NULL DEFAULT 'rotating';
+
+-- 固定津貼項目（例如自備筆電補助）與試算明細的固定津貼合計
+ALTER TABLE employee_compensation ADD COLUMN IF NOT EXISTS fixedItems TEXT NULL;
+ALTER TABLE payroll_snapshot_items ADD COLUMN IF NOT EXISTS fixedAllowance DECIMAL(10,0) NULL;

@@ -553,3 +553,44 @@ test('津貼：規則可選適用對象，固定制值班也能算', async () =>
   await pool.query("UPDATE employees SET scheduleMode = NULL WHERE employeeId = ?", [who.b.eid]);
   await pool.query('DELETE FROM work_schedules WHERE shiftTypeId = ?', [shiftId]);
 });
+
+test('固定津貼項目：存在薪資紀錄、算進應發、建議投保金額、不計入加班基礎', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const rates = { laborRate: 12.5, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
+  await pool.query('DELETE FROM insurance_brackets WHERE effectiveDate = ?', ['2020-01-01']);
+  for (const type of ['labor', 'health', 'pension']) for (const amount of [40100, 41100, 42000, 43900]) await pool.query('INSERT INTO insurance_brackets (effectiveDate, bracketType, amount) VALUES (?, ?, ?)', ['2020-01-01', type, amount]);
+  const eid = who.mgr.eid;
+
+  await expectStatus(as('mgr', 'POST', '/compensation/suggest', { monthlySalary: 40000 }), 403);
+  await expectStatus(as('hr', 'POST', '/compensation/suggest', { monthlySalary: 0 }), 400);
+  const bad = (items) => expectStatus(as('hr', 'POST', `/employees/${eid}/compensation`, { effectiveDate: '2024-01-01', monthlySalary: 40000, fixedItems: items }), 400);
+  await bad([{ name: '', amount: 1500 }]);
+  await bad([{ name: '筆電', amount: 0 }]);
+
+  // 月薪 40,000＋筆電補助 1,500（計入投保）＋伙食 500（不計入）→ 投保基礎 41,500 → 級距 42,000
+  const items = [{ name: '自備筆電補助', amount: 1500, includeInInsured: true }, { name: '伙食津貼', amount: 500, includeInInsured: false }];
+  const suggestion = await expectStatus(as('hr', 'POST', '/compensation/suggest', { monthlySalary: 40000, fixedItems: items }), 200);
+  assert.deepEqual([suggestion.base, suggestion.fixedTotal, suggestion.fixedInsured, suggestion.labor, suggestion.health, suggestion.pension], [41500, 2000, 1500, 42000, 42000, 42000]);
+
+  const created = await expectStatus(as('hr', 'POST', `/employees/${eid}/compensation`, { effectiveDate: '2024-01-01', monthlySalary: 40000, laborInsuredSalary: 41100, healthInsuredSalary: 42000, pensionWage: 42000, fixedItems: items }), 201);
+  const listed = await expectStatus(as('hr', 'GET', `/employees/${eid}/compensation`), 200);
+  assert.deepEqual(listed[0].fixedItems, items);
+
+  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [eid] }), 201);
+  const snapshot = await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200);
+  const item = snapshot.items.find((i) => i.employeeId === eid);
+  assert.equal(Number(item.fixedAllowance), 2000);
+  assert.equal(Number(item.grossPay), 42000, '應發＝月薪＋固定津貼');
+  assert.match(item.warnings, /勞保投保薪資 41100 低於月薪加固定津貼 41500 對應的級距 42000/);
+  assert.deepEqual(JSON.parse(item.variableDetail).fixed.map((l) => [l.name, l.amount]), [['自備筆電補助', 1500], ['伙食津貼', 500]]);
+  assert.equal(Number(snapshot.totals.fixedAllowance) >= 2000, true);
+
+  // 修改紀錄可以清空固定津貼
+  await expectStatus(as('hr', 'PUT', `/compensation/${created.id}`, { effectiveDate: '2024-01-01', monthlySalary: 40000, fixedItems: [] }), 200);
+  assert.deepEqual((await expectStatus(as('hr', 'GET', `/employees/${eid}/compensation`), 200))[0].fixedItems, []);
+
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+  await pool.query('DELETE FROM employee_compensation WHERE employeeId = ?', [eid]);
+  await pool.query('DELETE FROM insurance_brackets WHERE effectiveDate = ?', ['2020-01-01']);
+});

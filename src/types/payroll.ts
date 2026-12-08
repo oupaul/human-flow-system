@@ -28,6 +28,7 @@ export interface PayrollItem {
   employeeName: string;
   department: string | null;
   monthlySalary: number | null;
+  fixedAllowance: number | null;
   laborInsured: number | null;
   healthInsured: number | null;
   pensionWage: number | null;
@@ -58,7 +59,7 @@ export interface LeaveDetailLine { id: number; date: string; endDate: string; da
 
 export interface PayrollSnapshotDetail extends Omit<PayrollSnapshotSummary, "salary" | "overtimePay" | "allowancePay" | "leaveDeduction" | "employeeTotal" | "employerTotal" | "netTotal" | "totalCost"> {
   items: PayrollItem[];
-  totals: { salary: number; overtimePay: number; allowancePay: number; leaveDeduction: number; gross: number; employee: number; employer: number; net: number; totalCost: number };
+  totals: { salary: number; fixedAllowance: number; overtimePay: number; allowancePay: number; leaveDeduction: number; gross: number; employee: number; employer: number; net: number; totalCost: number };
 }
 
 export interface PayrollSettings { cutoffDay: number; daysPerMonth: number; hoursPerDay: number; defaultScheduleMode: "fixed" | "rotating" }
@@ -76,6 +77,7 @@ export interface AllowanceRule {
   appliesTo: "rotating" | "fixed" | "all";
 }
 export type AllowanceRuleFormData = Omit<AllowanceRule, "id">;
+export interface FixedDetailLine { name: string; amount: number; includeInInsured: boolean }
 export interface AllowanceDetailLine { date: string; rule: string; amount: number }
 
 export interface PayrollRules { settings: PayrollSettings; overtimeRules: OvertimeRule[]; leaveDeductions: LeaveDeduction[]; allowanceRules: AllowanceRule[] }

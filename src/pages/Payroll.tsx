@@ -23,7 +23,7 @@ import OfficialBracketsDialog from "@/components/OfficialBracketsDialog";
 import OfficialRatesDialog from "@/components/OfficialRatesDialog";
 import GenerateSnapshotDialog from "@/components/payroll/GenerateSnapshotDialog";
 import DetailHover from "@/components/payroll/DetailHover";
-import { AllowanceDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
+import { AllowanceDetailLine, FixedDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 const RATE_KEYS = [
   "laborRate", "laborEmployeeShare", "laborEmployerShare", "laborEmployerOnlyRate",
@@ -273,7 +273,7 @@ const Payroll = () => {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-                  {([["salary", detail.totals.salary], ["overtimePay", detail.totals.overtimePay], ["allowancePay", detail.totals.allowancePay], ["leaveDeduction", detail.totals.leaveDeduction], ["gross", detail.totals.gross],
+                  {([["salary", detail.totals.salary], ["fixedAllowance", detail.totals.fixedAllowance], ["overtimePay", detail.totals.overtimePay], ["allowancePay", detail.totals.allowancePay], ["leaveDeduction", detail.totals.leaveDeduction], ["gross", detail.totals.gross],
                     ["employee", detail.totals.employee], ["net", detail.totals.net], ["employer", detail.totals.employer], ["totalCost", detail.totals.totalCost]] as const).map(([k, v]) => (
                     <div key={k} className="rounded-md border p-3">
                       <p className="text-xs text-muted-foreground">{t(`payroll:snapshots.${k}`)}</p>
@@ -287,6 +287,7 @@ const Payroll = () => {
                       <TableRow>
                         <TableHead>{t("common:table.name")}</TableHead>
                         <TableHead>{t("payroll:detail.salary")}</TableHead>
+                        <TableHead>{t("payroll:detail.fixed")}</TableHead>
                         <TableHead>{t("payroll:detail.overtime")}</TableHead>
                         <TableHead>{t("payroll:detail.allowance")}</TableHead>
                         <TableHead>{t("payroll:detail.leave")}</TableHead>
@@ -304,6 +305,9 @@ const Payroll = () => {
                         <TableRow key={i.id}>
                           <TableCell className="whitespace-nowrap">{i.employeeName}（{i.employeeId}）</TableCell>
                           <TableCell>{money(i.monthlySalary)}</TableCell>
+                          <TableCell className="whitespace-nowrap text-xs">
+                            {i.fixedAllowance === null ? "—" : <DetailHover item={i} kind="fixed" onOpen={() => setDetailItem(i)}>{money(i.fixedAllowance)}</DetailHover>}
+                          </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {i.overtimePay === null ? "—" : <DetailHover item={i} kind="overtime" onOpen={() => setDetailItem(i)}>{money(i.overtimePay)}<span className="text-muted-foreground"> ({i.overtimeHours}h)</span></DetailHover>}
                           </TableCell>
@@ -429,12 +433,38 @@ const Payroll = () => {
             </DialogDescription>
           </DialogHeader>
           {detailItem?.variableDetail && (() => {
-            const lines = JSON.parse(detailItem.variableDetail) as { overtime?: OvertimeDetailLine[]; leave?: LeaveDetailLine[]; allowance?: AllowanceDetailLine[] };
+            const lines = JSON.parse(detailItem.variableDetail) as { overtime?: OvertimeDetailLine[]; leave?: LeaveDetailLine[]; allowance?: AllowanceDetailLine[]; fixed?: FixedDetailLine[] };
             const overtimeLines = lines.overtime ?? [];
             const leaveLines = lines.leave ?? [];
             const allowanceLines = lines.allowance ?? [];
+            const fixedLines = lines.fixed ?? [];
             return (
               <div className="space-y-4">
+                {fixedLines.length > 0 && (
+                  <div>
+                    <h4 className="mb-1 text-sm font-semibold">{t("payroll:detail.fixedLines")}</h4>
+                    <div className="rounded-md border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>{t("payroll:detail.fixedName")}</TableHead>
+                            <TableHead>{t("payroll:detail.fixedInsured")}</TableHead>
+                            <TableHead className="text-right">{t("payroll:detail.amount")}</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {fixedLines.map((f, idx) => (
+                            <TableRow key={idx}>
+                              <TableCell>{f.name}</TableCell>
+                              <TableCell>{f.includeInInsured ? t("common:common.yes") : t("common:common.no")}</TableCell>
+                              <TableCell className="text-right">{money(f.amount)}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                )}
                 <div>
                   <h4 className="mb-1 text-sm font-semibold">{t("payroll:detail.overtimeLines")}</h4>
                   <div className="rounded-md border">

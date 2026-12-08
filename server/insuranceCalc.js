@@ -1,3 +1,4 @@
+import { fixedTotals } from './compensation.js';
 // 勞保／健保／勞退的月試算（純函式，不碰資料庫，方便驗證）。
 // 費率與負擔比例一律由 HR 在系統內匯入（insurance_rates），這裡不內建任何數字；
 // 缺少任何必要項目時由呼叫端報錯，絕不用預設值代替——這是金額，寧可不算也不要算錯。
@@ -30,8 +31,11 @@ export function suggestBracket(salary, amounts) {
 // rates：{ rateKey: number }；brackets：{ labor: number[], health: number[], pension: number[] }（可為空）
 export function calculateItem(comp, rates, brackets = {}) {
   const warnings = [];
+  const fixed = fixedTotals(comp?.fixedItems);
   const item = {
     monthlySalary: comp?.monthlySalary ?? null,
+    fixedAllowance: fixed.items.length > 0 ? fixed.total : null,
+    fixedLines: fixed.items.map((i) => ({ name: i.name, amount: i.amount, includeInInsured: i.includeInInsured })),
     laborInsured: comp?.laborInsuredSalary ?? null,
     healthInsured: comp?.healthInsuredSalary ?? null,
     pensionWage: comp?.pensionWage ?? null,
@@ -79,8 +83,9 @@ export function calculateItem(comp, rates, brackets = {}) {
   for (const [label, value, amounts] of checks) {
     if (!value || !amounts || amounts.length === 0) continue;
     if (!amounts.includes(value)) warnings.push(`${label} ${value} 不在級距表內`);
-    const suggested = suggestBracket(comp.monthlySalary, amounts);
-    if (suggested && value < suggested) warnings.push(`${label} ${value} 低於月薪 ${comp.monthlySalary} 對應的級距 ${suggested}`);
+    const base = comp.monthlySalary + fixed.insured; // 月薪＋計入投保的固定津貼
+    const suggested = suggestBracket(base, amounts);
+    if (suggested && value < suggested) warnings.push(`${label} ${value} 低於${fixed.insured > 0 ? '月薪加固定津貼' : '月薪'} ${base} 對應的級距 ${suggested}`);
   }
   return item;
 }

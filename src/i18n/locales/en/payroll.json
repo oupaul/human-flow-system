@@ -29,7 +29,8 @@
     "leaveDeduction": "Leave deduction",
     "gross": "Gross pay",
     "net": "Net pay (after insurance)",
-    "allowancePay": "Allowance"
+    "allowancePay": "Allowance",
+    "fixedAllowance": "Fixed allowances"
   },
   "detail": {
     "title": "{{month}} Details",
@@ -55,7 +56,11 @@
     "ratio": "Deduction ratio",
     "allowance": "Allowance (days)",
     "allowanceLines": "Holiday shift allowance lines",
-    "allowanceRule": "Allowance rule"
+    "allowanceRule": "Allowance rule",
+    "fixed": "Fixed allowance",
+    "fixedLines": "Fixed allowance details",
+    "fixedName": "Item",
+    "fixedInsured": "Insured"
   },
   "confirm": {
     "lockTitle": "Lock {{month}}?",

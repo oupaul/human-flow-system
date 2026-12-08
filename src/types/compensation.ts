@@ -1,3 +1,6 @@
+export interface FixedItem { name: string; amount: number; includeInInsured: boolean }
+export interface InsuredSuggestion { base: number; fixedTotal: number; fixedInsured: number; labor: number | null; health: number | null; pension: number | null }
+
 export interface Compensation {
   id: number;
   employeeId: string;
@@ -8,6 +11,7 @@ export interface Compensation {
   pensionWage: number | null;
   voluntaryPensionRate: number | null;
   healthDependents: number | null;
+  fixedItems: FixedItem[];
   notes: string | null;
   changedBy: string | null;
   updated_at?: string;

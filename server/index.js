@@ -15,7 +15,7 @@ import { checkSeniorityBenefitReminders } from './seniorityBenefits.js';
 import { checkHolidayBenefitReminders } from './holidayBenefits.js';
 import { syncHolidaysFromTaipei, checkHolidayCalendar } from './holidaySync.js';
 import { computeSettlementSplit, checkLeaveSettlementReminders } from './leaveSettlement.js';
-import { syncCurrentSalary, recordSalaryChange, parseCompensation } from './compensation.js';
+import { syncCurrentSalary, recordSalaryChange, parseCompensation, parseFixedItems, fixedTotals } from './compensation.js';
 import { logLeaveAdjustment, listLeaveAdjustments } from './leaveAudit.js';
 import {
   PunchError, taipeiNow, getPunchStatus, punch as recordPunch, getAttendanceSettings, saveAttendanceSettings, listPunchEvents,
@@ -56,7 +56,7 @@ import { createApprovalEngine, ensureFlowSchema } from './approvalFlow.js';
 import { microsoftConfig, verifyIdToken, emailFromClaims, SsoError } from './microsoftSso.js';
 import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
-  listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees } from './payroll.js';
+  listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
 import {
   getSettings as getPayrollSettings, saveSettings as savePayrollSettings, listOvertimeRules, importOvertimeRulesCsv, loadOvertimeTemplate,
   listLeaveDeductions, saveLeaveDeductions, prefillLeaveDeductions,
@@ -3563,10 +3563,22 @@ api.get('/employees/:employeeId/compensation', requireRole(...SALARY_ROLES), asy
       'SELECT * FROM employee_compensation WHERE employeeId = ? ORDER BY effectiveDate DESC',
       [req.params.employeeId]
     );
-    res.json(rows);
+    res.json(rows.map((r) => ({ ...r, fixedItems: parseFixedItems(r.fixedItems) })));
   } catch (error) {
     console.error('Error fetching compensation:', error);
     res.status(500).json({ error: '獲取薪資異動紀錄失敗', detail: error.message });
+  }
+});
+
+// 依月薪＋計入投保的固定津貼，從官方級距表算出建議的勞保、健保、勞退投保金額（只是建議，由 HR 決定是否採用）
+api.post('/compensation/suggest', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    const salary = Number(req.body.monthlySalary);
+    if (!Number.isInteger(salary) || salary <= 0) return res.status(400).json({ error: '月薪必須是大於 0 的整數' });
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body.effectiveDate || '')) ? req.body.effectiveDate : null;
+    res.json(await suggestInsured(pool, salary, req.body.fixedItems, date));
+  } catch (error) {
+    res.status(500).json({ error: '計算建議投保金額失敗', detail: error.message });
   }
 });
 
@@ -3580,10 +3592,10 @@ api.post('/employees/:employeeId/compensation', requireRole(...SALARY_ROLES), as
       const [result] = await pool.execute(
         `INSERT INTO employee_compensation
           (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage,
-           voluntaryPensionRate, healthDependents, notes, changedBy)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           voluntaryPensionRate, healthDependents, fixedItems, notes, changedBy)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [req.params.employeeId, v.effectiveDate, v.monthlySalary, v.laborInsuredSalary, v.healthInsuredSalary,
-          v.pensionWage, v.voluntaryPensionRate, v.healthDependents, v.notes, req.user.username]
+          v.pensionWage, v.voluntaryPensionRate, v.healthDependents, v.fixedItems, v.notes, req.user.username]
       );
       await syncCurrentSalary(pool, req.params.employeeId);
       res.status(201).json({ id: result.insertId, message: '薪資異動紀錄已新增' });
@@ -3609,9 +3621,9 @@ api.put('/compensation/:id', requireRole(...SALARY_ROLES), async (req, res) => {
     try {
       await pool.execute(
         `UPDATE employee_compensation SET effectiveDate = ?, monthlySalary = ?, laborInsuredSalary = ?, healthInsuredSalary = ?,
-          pensionWage = ?, voluntaryPensionRate = ?, healthDependents = ?, notes = ?, changedBy = ? WHERE id = ?`,
+          pensionWage = ?, voluntaryPensionRate = ?, healthDependents = ?, fixedItems = ?, notes = ?, changedBy = ? WHERE id = ?`,
         [v.effectiveDate, v.monthlySalary, v.laborInsuredSalary, v.healthInsuredSalary, v.pensionWage,
-          v.voluntaryPensionRate, v.healthDependents, v.notes, req.user.username, req.params.id]
+          v.voluntaryPensionRate, v.healthDependents, v.fixedItems, v.notes, req.user.username, req.params.id]
       );
     } catch (error) {
       if (error.code === 'ER_DUP_ENTRY') {

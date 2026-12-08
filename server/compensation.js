@@ -2,6 +2,25 @@
 // 特休／補休折現等既有功能直接讀它；真正的資料來源是 employee_compensation，
 // 每次異動後（以及每天一次，處理「未來生效」的調薪）重新同步快取。
 
+// 固定津貼項目（存在薪資紀錄的 fixedItems，JSON）：[{ name, amount, includeInInsured }]
+export function parseFixedItems(raw) {
+  if (!raw) return [];
+  try {
+    const list = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return Array.isArray(list) ? list.map((i) => ({ name: String(i.name), amount: Number(i.amount), includeInInsured: i.includeInInsured !== false })) : [];
+  } catch { return []; }
+}
+
+// 固定津貼合計，以及其中計入投保薪資的部分
+export function fixedTotals(raw) {
+  const items = parseFixedItems(raw);
+  return {
+    items,
+    total: items.reduce((t, i) => t + i.amount, 0),
+    insured: items.filter((i) => i.includeInInsured).reduce((t, i) => t + i.amount, 0),
+  };
+}
+
 // 把員工的 employees.monthlySalary 同步成「生效日 <= 今天」的最新一筆；
 // 沒傳 employeeId 就同步全部。所有紀錄都還沒生效時不動快取
 export async function syncCurrentSalary(pool, employeeId = null) {
@@ -33,7 +52,7 @@ export async function recordSalaryChange(pool, employeeId, monthlySalary, effect
     );
   } else {
     const [prev] = await pool.execute(
-      `SELECT laborInsuredSalary, healthInsuredSalary, pensionWage, voluntaryPensionRate, healthDependents
+      `SELECT laborInsuredSalary, healthInsuredSalary, pensionWage, voluntaryPensionRate, healthDependents, fixedItems
        FROM employee_compensation WHERE employeeId = ? AND effectiveDate < ? ORDER BY effectiveDate DESC LIMIT 1`,
       [employeeId, effectiveDate]
     );
@@ -41,10 +60,10 @@ export async function recordSalaryChange(pool, employeeId, monthlySalary, effect
     await pool.execute(
       `INSERT INTO employee_compensation
         (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage,
-         voluntaryPensionRate, healthDependents, notes, changedBy)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         voluntaryPensionRate, healthDependents, fixedItems, notes, changedBy)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [employeeId, effectiveDate, monthlySalary, p.laborInsuredSalary ?? null, p.healthInsuredSalary ?? null,
-        p.pensionWage ?? null, p.voluntaryPensionRate ?? null, p.healthDependents ?? null, note || null, changedBy]
+        p.pensionWage ?? null, p.voluntaryPensionRate ?? null, p.healthDependents ?? null, p.fixedItems ?? null, note || null, changedBy]
     );
   }
   await syncCurrentSalary(pool, employeeId);
@@ -69,10 +88,21 @@ export function parseCompensation(body) {
   const dependents = toNumberOrNull(body.healthDependents);
   if (dependents !== null && (!Number.isInteger(dependents) || dependents < 0 || dependents > 20)) return { error: '健保眷屬人數必須是 0 以上的整數' };
 
+  const rawItems = body.fixedItems ?? [];
+  if (!Array.isArray(rawItems) || rawItems.length > 20) return { error: '固定津貼項目格式不正確（最多 20 項）' };
+  const items = [];
+  for (const i of rawItems) {
+    const name = String(i?.name ?? '').trim();
+    const amount = Number(i?.amount);
+    if (!name || name.length > 50) return { error: '固定津貼項目要填名稱（50 字內）' };
+    if (!Number.isInteger(amount) || amount <= 0) return { error: '固定津貼的金額必須是大於 0 的整數' };
+    items.push({ name, amount, includeInInsured: i.includeInInsured !== false });
+  }
   return {
     values: {
       effectiveDate: body.effectiveDate, monthlySalary, ...fields,
       voluntaryPensionRate: rate, healthDependents: dependents, notes: body.notes || null,
+      fixedItems: items.length > 0 ? JSON.stringify(items) : null,
     },
   };
 }

@@ -29,7 +29,8 @@
     "leaveDeduction": "請假扣款",
     "gross": "應發薪資",
     "net": "實領（扣勞健退）",
-    "allowancePay": "津貼"
+    "allowancePay": "津貼",
+    "fixedAllowance": "固定津貼合計"
   },
   "detail": {
     "title": "{{month}} 試算明細",
@@ -55,7 +56,11 @@
     "ratio": "扣薪比例",
     "allowance": "津貼（天數）",
     "allowanceLines": "假日排班津貼明細",
-    "allowanceRule": "津貼規則"
+    "allowanceRule": "津貼規則",
+    "fixed": "固定津貼",
+    "fixedLines": "固定津貼明細",
+    "fixedName": "項目",
+    "fixedInsured": "計入投保"
   },
   "confirm": {
     "lockTitle": "鎖定 {{month}}？",

@@ -499,6 +499,11 @@ export const MESSAGES = [
 
   // ---- 薪資 ----
   ['請填寫生效日（YYYY-MM-DD）', 'Enter the effective date (YYYY-MM-DD)', '適用日を入力してください'],
+  ['固定津貼項目格式不正確（最多 20 項）', 'Invalid fixed allowance list (max 20)', '固定手当の形式が正しくありません（最大20件）'],
+  ['固定津貼項目要填名稱（50 字內）', 'Each fixed allowance needs a name (up to 50 characters)', '固定手当には名称が必要です（50文字以内）'],
+  ['固定津貼的金額必須是大於 0 的整數', 'Fixed allowance amount must be a positive integer', '固定手当の金額は正の整数です'],
+  ['計算建議投保金額失敗', 'Failed to calculate suggested insured amounts', '標準報酬の提案の計算に失敗しました'],
+  ['{0} {1} 低於月薪加固定津貼 {2} 對應的級距 {3}', '{0} {1} is below bracket {3} for salary plus allowances {2}', '{0} {1} は月給＋固定手当 {2} の等級 {3} を下回ります'],
   ['月薪必須是大於 0 的整數', 'Monthly salary must be a positive integer', '月給は正の整数です'],
   ['投保薪資與提繳工資必須是 0 以上的整數', 'Insured wages must be integers of 0 or more', '標準報酬は0以上の整数です'],
   ['自願提繳率必須介於 0 到 6（%）', 'Voluntary pension rate must be 0–6%', '任意拠出率は0〜6%です'],

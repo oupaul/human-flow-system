@@ -1,9 +1,9 @@
 import { Fragment, ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
-import { AllowanceDetailLine, LeaveDetailLine, OvertimeDetailLine, PayrollItem } from "@/types/payroll";
+import { AllowanceDetailLine, FixedDetailLine, LeaveDetailLine, OvertimeDetailLine, PayrollItem } from "@/types/payroll";
 
-export type HoverKind = "overtime" | "allowance" | "leave" | "labor" | "health" | "pension";
+export type HoverKind = "fixed" | "overtime" | "allowance" | "leave" | "labor" | "health" | "pension";
 
 interface Props {
   item: PayrollItem;
@@ -14,14 +14,14 @@ interface Props {
 
 const money = (n: number | null | undefined) => (n === null || n === undefined ? "—" : Number(n).toLocaleString());
 
-interface Lines { overtime: OvertimeDetailLine[]; leave: LeaveDetailLine[]; allowance: AllowanceDetailLine[] }
+interface Lines { fixed: FixedDetailLine[]; overtime: OvertimeDetailLine[]; leave: LeaveDetailLine[]; allowance: AllowanceDetailLine[] }
 
 const parse = (raw: string | null): Lines => {
   try {
     const data = raw ? JSON.parse(raw) : {};
-    return { overtime: data.overtime ?? [], leave: data.leave ?? [], allowance: data.allowance ?? [] };
+    return { fixed: data.fixed ?? [], overtime: data.overtime ?? [], leave: data.leave ?? [], allowance: data.allowance ?? [] };
   } catch {
-    return { overtime: [], leave: [], allowance: [] };
+    return { fixed: [], overtime: [], leave: [], allowance: [] };
   }
 };
 
@@ -39,7 +39,12 @@ const DetailHover = ({ item, kind, children, onOpen }: Props) => {
   );
 
   let body: ReactNode = null;
-  if (kind === "overtime" && lines.overtime.length > 0) {
+  if (kind === "fixed" && lines.fixed.length > 0) {
+    body = (
+      <Rows heading={t("payroll:detail.fixedLines")} head={[t("payroll:detail.fixedName"), t("payroll:detail.fixedInsured"), t("payroll:detail.amount")]}
+        rows={lines.fixed.map((l) => [l.name, l.includeInInsured ? t("common:common.yes") : t("common:common.no"), money(l.amount)])} total={money(lines.fixed.reduce((s, l) => s + l.amount, 0))} />
+    );
+  } else if (kind === "overtime" && lines.overtime.length > 0) {
     const total = lines.overtime.reduce((s, l) => s + l.amount, 0);
     body = (
       <Rows heading={t("payroll:detail.overtimeLines")} head={[t("common:table.date"), t("payroll:detail.dayType"), t("common:table.hours"), t("payroll:detail.factor"), t("payroll:detail.amount")]}
