@@ -8,30 +8,39 @@ export const useLeaveImport = (onImported?: () => void) => {
   const { t } = useTranslation(["reports", "common"]);
   const [isImporting, setIsImporting] = useState(false);
 
-  const importFile = async (file: File): Promise<LeaveImportResult | null> => {
+  const fail = (error: unknown) => {
+    console.error("Failed to import leave records:", error);
+    toast.error(t("reports:leave.toasts.importFailed"), {
+      description: error instanceof Error ? error.message : t("common:common.networkErrorHint"),
+    });
+    return null;
+  };
+
+  // 先預覽：不寫入，回傳會新增幾筆、略過哪些
+  const preview = async (file: File, balanceMode: "apply" | "none"): Promise<LeaveImportResult | null> => {
     setIsImporting(true);
     try {
-      const result = await leaveImportApi.importLeaves(file);
-      onImported?.();
-      if (result.unmatchedAccounts.length > 0) {
-        toast.warning(t("reports:leave.toasts.importPartial", { count: result.imported }), {
-          description: t("reports:leave.toasts.unmatchedAccounts", { accounts: result.unmatchedAccounts.join("、") }),
-          duration: 15000,
-        });
-      } else {
-        toast.success(t("reports:leave.toasts.importSuccess", { count: result.imported }));
-      }
-      return result;
+      return await leaveImportApi.importLeaves(file, { dryRun: true, balanceMode });
     } catch (error) {
-      console.error("Failed to import leave records:", error);
-      toast.error(t("reports:leave.toasts.importFailed"), {
-        description: error instanceof Error ? error.message : t("common:common.networkErrorHint"),
-      });
-      return null;
+      return fail(error);
     } finally {
       setIsImporting(false);
     }
   };
 
-  return { isImporting, importFile };
+  const importFile = async (file: File, balanceMode: "apply" | "none" = "apply"): Promise<LeaveImportResult | null> => {
+    setIsImporting(true);
+    try {
+      const result = await leaveImportApi.importLeaves(file, { balanceMode });
+      onImported?.();
+      toast.success(t("reports:leave.toasts.importSuccess", { count: result.imported }));
+      return result;
+    } catch (error) {
+      return fail(error);
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
+  return { isImporting, importFile, preview };
 };

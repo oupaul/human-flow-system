@@ -57,6 +57,7 @@ import { microsoftConfig, verifyIdToken, emailFromClaims, SsoError } from './mic
 import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
+import { importAllowed, writeImportLog, importLeaves } from './externalImport.js';
 import { AdjustError, listMonthInputs, createAdjustment, updateAdjustment, deleteAdjustment, setLateOverride, setWorkHours, addColumn, removeColumn, copyColumns, setAdjustmentCells } from './payrollAdjust.js';
 import {
   getSettings as getPayrollSettings, payPeriodFor, saveSettings as savePayrollSettings, listOvertimeRules, importOvertimeRulesCsv, loadOvertimeTemplate,
@@ -359,6 +360,7 @@ async function createEmployeeRecord(data, { canSetSalary = false, changedBy = nu
     'INSERT INTO employees (name, employeeId, department, position, email, phone, joinDate, active, address, notes, monthlySalary, gender, attendanceAccount, scheduleMode, attendanceSource, punchIpExempt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [name, employeeId, department, position, email, phone || null, joinDate, active !== undefined ? active : true, address || null, notes || null, (canSetSalary && monthlySalary) || null, gender || null, attendanceAccount || null, normalizeScheduleMode(scheduleMode), attendanceSource === 'system' ? 'system' : 'import', !!punchIpExempt]
   );
+  if (attendanceSource === 'system') await pool.execute('UPDATE employees SET attendanceSourceSince = ? WHERE employeeId = ?', [/^\d{4}-\d{2}-\d{2}$/.test(String(data.attendanceSourceSince || '')) ? data.attendanceSourceSince : joinDate, employeeId]);
 
   if (workTime) {
     await pool.execute('UPDATE employees SET workTimeMode = ?, workTimeCycleStart = ? WHERE id = ?', [workTime.mode, workTime.cycleStart, result.insertId]);
@@ -1254,6 +1256,12 @@ api.put('/employees/:id', requireRole(...STAFF_ROLES), async (req, res) => {
     );
     if (workTime) {
       await pool.execute('UPDATE employees SET workTimeMode = ?, workTimeCycleStart = ? WHERE id = ?', [workTime.mode, workTime.cycleStart, id]);
+    }
+    // 出勤來源的「系統啟用日」：改用系統時預設今天（可由表單指定），改回外部匯入就清除
+    if (attendanceSource === 'import') await pool.execute('UPDATE employees SET attendanceSourceSince = NULL WHERE id = ?', [id]);
+    else if (attendanceSource === 'system') {
+      const since = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body.attendanceSourceSince || '')) ? req.body.attendanceSourceSince : null;
+      await pool.execute('UPDATE employees SET attendanceSourceSince = COALESCE(?, attendanceSourceSince, CURDATE()) WHERE id = ?', [since, id]);
     }
     if (SALARY_ROLES.includes(req.user.role) && Number(monthlySalary) > 0
         && Number(monthlySalary) !== Number(beforeRows[0]?.monthlySalary || 0)) {
@@ -2208,6 +2216,15 @@ api.delete('/holidays/:id', requireRole(...STAFF_ROLES), companyWide(pool), asyn
 
 // 考勤匯入範例檔：示範 parseAttendanceXls 預期的欄位格式（標題列＋日期欄位、
 // 缺卡／休息日／請假／正常簽到退等各種儲存格內容範例），供 HR 依此格式整理資料
+api.get('/import-logs', requireRole(...STAFF_ROLES), companyWide(pool), async (req, res) => {
+  try {
+    const [rows] = await pool.execute('SELECT id, kind, fileName, actor, total, imported, skipped, summary, created_at FROM import_logs ORDER BY id DESC LIMIT 20');
+    res.json(rows);
+  } catch (error) {
+    res.status(500).json({ error: '讀取匯入紀錄失敗', detail: error.message });
+  }
+});
+
 api.get('/attendance/import-template', requireRole(...STAFF_ROLES), (req, res) => {
   const data = [
     ['部門', '人員帳號', '人員姓名', '班別', '07-01', '', '07-02', '', '07-03', ''],
@@ -2252,12 +2269,13 @@ api.post('/attendance/import', requireRole(...STAFF_ROLES), companyWide(pool), (
     }
 
     const [employeeRows] = await pool.execute(
-      'SELECT employeeId, attendanceAccount, attendanceSource FROM employees WHERE attendanceAccount IS NOT NULL'
+      'SELECT employeeId, attendanceAccount, attendanceSource, attendanceSourceSince FROM employees WHERE attendanceAccount IS NOT NULL'
     );
     const accountMap = new Map(employeeRows.map((e) => [e.attendanceAccount, e.employeeId]));
-    // 使用系統打卡的員工，出勤以系統打卡為準：匯入檔裡他們的資料一律略過，避免蓋掉打卡紀錄
-    const systemEmployees = new Set(employeeRows.filter((e) => e.attendanceSource === 'system').map((e) => e.employeeId));
+    const employeeById = new Map(employeeRows.map((e) => [e.employeeId, e]));
+    // 已改用系統打卡的員工，啟用日（含）之後以系統打卡為準：匯入檔裡這段日期的資料略過，避免蓋掉打卡紀錄；啟用日之前仍可匯入
     const skippedSystem = new Set();
+    const dryRun = req.body.dryRun === '1' || req.body.dryRun === 'true';
 
     let imported = 0;
     const unmatchedAccounts = new Set();
@@ -2267,10 +2285,11 @@ api.post('/attendance/import', requireRole(...STAFF_ROLES), companyWide(pool), (
         unmatchedAccounts.add(record.account);
         continue;
       }
-      if (systemEmployees.has(employeeId)) {
+      if (!importAllowed(employeeById.get(employeeId), record.date)) {
         skippedSystem.add(employeeId);
         continue;
       }
+      if (dryRun) { imported += 1; continue; }
       await pool.execute(
         `INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status, note)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -2281,8 +2300,14 @@ api.post('/attendance/import', requireRole(...STAFF_ROLES), companyWide(pool), (
       imported += 1;
     }
 
+    if (!dryRun) {
+      await writeImportLog(pool, { kind: 'attendance', fileName: req.file.originalname, actor: req.user.username, total: records.length, imported, skipped: records.length - imported,
+        summary: { unmatchedAccounts: unmatchedAccounts.size, skippedSystemEmployees: skippedSystem.size } });
+    }
     res.json({
-      message: '匯入完成',
+      message: dryRun ? '預覽完成（尚未寫入）' : '匯入完成',
+      dryRun,
+      total: records.length,
       imported,
       unmatchedAccounts: Array.from(unmatchedAccounts),
       skippedSystemEmployees: Array.from(skippedSystem),
@@ -2706,34 +2731,17 @@ api.post('/leaves/import', requireRole(...STAFF_ROLES), companyWide(pool), (req,
       return res.status(400).json({ error: '檔案中沒有可匯入的請假紀錄' });
     }
 
-    const [employeeRows] = await pool.execute(
-      'SELECT employeeId, attendanceAccount FROM employees WHERE attendanceAccount IS NOT NULL'
-    );
-    const accountMap = new Map(employeeRows.map((e) => [e.attendanceAccount, e.employeeId]));
-
-    let imported = 0;
-    const unmatchedAccounts = new Set();
-    for (const record of records) {
-      const employeeId = accountMap.get(record.account);
-      if (!employeeId) {
-        unmatchedAccounts.add(record.account);
-        continue;
-      }
-      await pool.execute(
-        `INSERT INTO imported_leave_records (employeeId, leaveType, startDateTime, endDateTime, days, hours, minutes, status, reason)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE days = VALUES(days), hours = VALUES(hours), minutes = VALUES(minutes),
-           status = VALUES(status), reason = VALUES(reason)`,
-        [employeeId, record.leaveType, record.startDateTime, record.endDateTime, record.days, record.hours, record.minutes, record.status, record.reason]
-      );
-      imported += 1;
+    // 請假轉成正式的請假紀錄（核准後比照系統內申請：扣抵餘額、納入薪資）；dryRun 只預覽不寫入
+    const dryRun = req.body.dryRun === '1' || req.body.dryRun === 'true';
+    const balanceMode = req.body.balanceMode === 'none' ? 'none' : 'apply';
+    const result = await importLeaves(pool, records, { dryRun, balanceMode, actor: req.user.username, applyLeave: applyLeaveStatus });
+    if (!dryRun) {
+      await writeImportLog(pool, {
+        kind: 'leave', fileName: req.file.originalname, actor: req.user.username, total: result.total, imported: result.imported,
+        skipped: result.total - result.imported, summary: { existing: result.existing, balanceMode, unmatchedTypes: result.unmatchedTypes, failed: result.failed.length },
+      });
     }
-
-    res.json({
-      message: '匯入完成',
-      imported,
-      unmatchedAccounts: Array.from(unmatchedAccounts),
-    });
+    res.json({ message: dryRun ? '預覽完成（尚未寫入）' : '匯入完成', ...result });
   } catch (error) {
     console.error('Error importing leave records:', error);
     res.status(500).json({ error: '匯入請假紀錄失敗', detail: error.message });

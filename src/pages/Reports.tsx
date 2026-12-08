@@ -1,3 +1,5 @@
+import { ImportLog, LeaveImportResult } from "@/types/leaveImport";
+import LeaveImportPreviewDialog from "@/components/LeaveImportPreviewDialog";
 import { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -216,14 +218,26 @@ const Reports = () => {
     fetchLeaveDistribution();
   }, [fetchLeaveDistribution]);
 
-  const { isImporting: isImportingLeave, importFile: doImportLeave } = useLeaveImport(fetchLeaveDistribution);
+  const { isImporting: isImportingLeave, importFile: doImportLeave, preview: previewLeave } = useLeaveImport(fetchLeaveDistribution);
   const [importLeaveFile, setImportLeaveFile] = useState<File | null>(null);
+  const [leavePreview, setLeavePreview] = useState<LeaveImportResult | null>(null);
+  const [leaveBalanceMode, setLeaveBalanceMode] = useState<"apply" | "none">("apply");
+  const [importLogs, setImportLogs] = useState<ImportLog[]>([]);
+  const loadImportLogs = useCallback(() => { leaveImportApi.logs().then(setImportLogs).catch(() => setImportLogs([])); }, []);
+  useEffect(() => { loadImportLogs(); }, [loadImportLogs]);
 
+  // 先預覽（不寫入），確認後才匯入
   const handleImportLeave = async () => {
     if (!importLeaveFile) return;
-    const result = await doImportLeave(importLeaveFile);
+    setLeavePreview(await previewLeave(importLeaveFile, leaveBalanceMode));
+  };
+  const confirmImportLeave = async () => {
+    if (!importLeaveFile) return;
+    const result = await doImportLeave(importLeaveFile, leaveBalanceMode);
     if (result) {
+      setLeavePreview(null);
       setImportLeaveFile(null);
+      loadImportLogs();
     }
   };
 
@@ -453,13 +467,24 @@ const Reports = () => {
                 </div>
                 <Button onClick={handleImportLeave} disabled={!importLeaveFile || isImportingLeave}>
                   <Upload className="mr-2 h-4 w-4" />
-                  {isImportingLeave ? t("reports:leave.importing") : t("reports:leave.importButton")}
+                  {isImportingLeave ? t("reports:leave.importing") : t("reports:leave.previewButton")}
                 </Button>
                 <Button variant="outline" onClick={handleDownloadLeaveTemplate}>
                   <FileDown className="mr-2 h-4 w-4" />
                   {t("reports:leave.downloadTemplate")}
                 </Button>
               </div>
+              <LeaveImportPreviewDialog result={leavePreview} balanceMode={leaveBalanceMode} busy={isImportingLeave} onBalanceModeChange={setLeaveBalanceMode} onConfirm={confirmImportLeave} onClose={() => setLeavePreview(null)} />
+              {importLogs.length > 0 && (
+                <div className="mt-4 space-y-1">
+                  <p className="text-sm font-medium">{t("reports:leave.logs.title")}</p>
+                  <ul className="space-y-0.5 text-xs text-muted-foreground">
+                    {importLogs.slice(0, 5).map((l) => (
+                      <li key={l.id}>{String(l.created_at).slice(0, 16).replace("T", " ")} · {l.actor ?? "—"} · {t(`reports:leave.logs.kind.${l.kind}`, { defaultValue: l.kind })} · {l.fileName ?? ""} · {t("reports:leave.logs.counts", { imported: l.imported, skipped: l.skipped })}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </CardContent>
           </Card>
           )}

@@ -57,7 +57,7 @@
     "seriesName": "Leave Days",
     "noData": "No leave distribution data",
     "importTitle": "Import Leave Records",
-    "importDescription": "Upload the \"Leave Records\" .xls file exported from the external time-clock system (must include account / leave type / leave start and end time). The system matches each row to an employee using the \"Attendance Account\" set in Employee Management, to fill in historical leave data from before the digital leave application feature went live. This does not affect leave balances or the approval workflow.",
+    "importDescription": "Upload the leave-records .xls exported from the external attendance system (account, leave type, start and end time). Rows are matched to employees by their attendance account; you see a preview before anything is written. Approved leave becomes a regular leave record: it counts for payroll deductions and deducts annual/comp-time balances (you can choose not to touch balances). Employees already on this system are imported only before their system start date; the same row is never created twice.",
     "fileLabel": "Choose File",
     "importButton": "Start Import",
     "importing": "Importing...",
@@ -80,6 +80,30 @@
       "source": "Source",
       "sourceApplication": "Formal Application",
       "sourceImported": "Imported Record"
+    },
+    "previewButton": "Preview import",
+    "preview": {
+      "title": "Import preview",
+      "description": "Nothing has been written yet. Press Confirm when it looks right.",
+      "total": "Rows in file",
+      "willImport": "Will be added (approved)",
+      "existing": "Already exist, skipped",
+      "skippedSystem": "Employees now on this system (after start date), skipped",
+      "skippedStatus": "Status not approved, skipped",
+      "unmatchedAccounts": "Attendance account not found",
+      "unmatchedTypes": "Leave type not found",
+      "failed": "Cannot import",
+      "noBalance": "Count for payroll and statistics only; do not deduct annual/comp-time balances",
+      "noBalanceHint": "Tick this if balances were already adjusted by hand to avoid double deduction.",
+      "confirm": "Import {{count}} rows"
+    },
+    "logs": {
+      "title": "Recent imports",
+      "counts": "imported {{imported}}, skipped {{skipped}}",
+      "kind": {
+        "leave": "leave",
+        "attendance": "attendance"
+      }
     }
   },
   "department": {

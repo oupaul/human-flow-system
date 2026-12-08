@@ -99,7 +99,9 @@
     "workTimeFlex8w": "8週変形労働時間制",
     "manager": "直属上司",
     "managerNone": "未指定",
-    "managerHint": "承認フローの「直属上司」段階で使います。"
+    "managerHint": "承認フローの「直属上司」段階で使います。",
+    "attendanceSourceSince": "システム開始日",
+    "attendanceSourceSinceHint": "この日以降の勤怠・休暇・残業は本システムが正となり、外部取込はスキップされます。それ以前のデータは取り込めます。空欄は保存日です。"
   },
   "addDialog": {
     "title": "従業員を追加",

@@ -222,6 +222,13 @@ const AddEmployeeDialog = ({
             </Select>
             <p className="text-xs text-muted-foreground">{t("employees:form.attendanceSourceHint")}</p>
             {formData.attendanceSource === "system" && (
+              <div className="space-y-1">
+                <Label htmlFor="addSince">{t("employees:form.attendanceSourceSince")}</Label>
+                <Input id="addSince" name="attendanceSourceSince" type="date" value={formData.attendanceSourceSince} onChange={onFormChange} />
+                <p className="text-xs text-muted-foreground">{t("employees:form.attendanceSourceSinceHint")}</p>
+              </div>
+            )}
+            {formData.attendanceSource === "system" && (
               <div className="flex items-center justify-between rounded-md border p-3">
                 <Label>{t("employees:form.punchIpExempt")}</Label>
                 <Switch checked={formData.punchIpExempt} onCheckedChange={(checked) => onSwitchChange("punchIpExempt", checked)} />

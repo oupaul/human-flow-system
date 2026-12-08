@@ -25,6 +25,7 @@ export interface Employee {
   workTimeCycleStart?: string | null;
   managerEmployeeId?: string | null;
   attendanceSource?: "import" | "system";
+  attendanceSourceSince?: string | null;
   punchIpExempt?: boolean;
   attendanceAccount?: string | null;
   created_at?: string;
@@ -55,6 +56,7 @@ export interface EmployeeFormData {
   managerEmployeeId: string; // 直屬主管的員工編號（簽核流程用）
   // 出勤來源：import＝考勤由外部系統匯入；system＝使用系統打卡（匯入時略過）；punchIpExempt＝不受打卡 IP 限制（外勤）
   attendanceSource: "import" | "system";
+  attendanceSourceSince: string; // 改用系統的啟用日（之前的資料仍可由外部匯入）
   punchIpExempt: boolean;
   attendanceAccount: string;
   // 僅新增員工時使用：系統上線時導入既有員工，登記他們在此之前已休掉的特休天數
@@ -90,6 +92,7 @@ export const emptyFormData: EmployeeFormData = {
   workTimeCycleStart: "",
   managerEmployeeId: "",
   attendanceSource: "import",
+  attendanceSourceSince: "",
   punchIpExempt: false,
   attendanceAccount: "",
   initialAnnualLeaveUsed: null,
@@ -118,6 +121,7 @@ export const employeeToFormData = (employee: Employee): EmployeeFormData => {
     workTimeCycleStart: employee.workTimeCycleStart || "",
     managerEmployeeId: employee.managerEmployeeId || "",
     attendanceSource: employee.attendanceSource || "import",
+    attendanceSourceSince: employee.attendanceSourceSince ? String(employee.attendanceSourceSince).slice(0, 10) : "",
     punchIpExempt: !!employee.punchIpExempt,
     attendanceAccount: employee.attendanceAccount || "",
   };

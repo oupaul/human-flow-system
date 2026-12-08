@@ -444,11 +444,11 @@ export async function todayOverview(pool) {
 export async function setAttendanceSource(pool, { source, department, employeeIds }) {
   if (!['import', 'system'].includes(source)) throw new Error('出勤來源不正確');
   if (department) {
-    const [result] = await pool.execute('UPDATE employees SET attendanceSource = ? WHERE department = ? AND active = TRUE', [source, department]);
+    const [result] = await pool.execute('UPDATE employees SET attendanceSource = ?, attendanceSourceSince = IF(? = \'system\', COALESCE(attendanceSourceSince, CURDATE()), NULL) WHERE department = ? AND active = TRUE', [source, source, department]);
     return result.affectedRows;
   }
   if (Array.isArray(employeeIds) && employeeIds.length > 0) {
-    const [result] = await pool.query('UPDATE employees SET attendanceSource = ? WHERE employeeId IN (?)', [source, employeeIds]);
+    const [result] = await pool.query('UPDATE employees SET attendanceSource = ?, attendanceSourceSince = IF(? = \'system\', COALESCE(attendanceSourceSince, CURDATE()), NULL) WHERE employeeId IN (?)', [source, source, employeeIds]);
     return result.affectedRows;
   }
   throw new Error('請指定部門或員工');

@@ -99,7 +99,9 @@
     "workTimeFlex8w": "Eight-week flexible hours",
     "manager": "Direct manager",
     "managerNone": "Not set",
-    "managerHint": "Used by the \"direct manager\" step of approval flows."
+    "managerHint": "Used by the \"direct manager\" step of approval flows.",
+    "attendanceSourceSince": "System start date",
+    "attendanceSourceSinceHint": "From this date on, attendance, leave and overtime come from this system and external imports are skipped; earlier data can still be imported. Leave blank for the day you save."
   },
   "addDialog": {
     "title": "Add Employee",

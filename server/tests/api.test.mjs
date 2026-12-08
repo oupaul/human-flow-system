@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import mysql from 'mysql2/promise';
 import bcrypt from 'bcryptjs';
+import * as XLSX from 'xlsx';
 import { runOverdueReminders } from '../approvalNotify.js';
 
 if (process.env.ALLOW_DB_TESTS !== '1' || process.env.DB_NAME !== 'hrms_test') {
@@ -902,4 +903,65 @@ test('本月輸入表：欄位、儲存格批次寫入、沿用上月欄位、�
   await pool.query('DELETE FROM payroll_adjustment_columns WHERE month IN (?, ?)', [month, prev]);
   await pool.query('DELETE FROM payroll_adjustments WHERE employeeId IN (?, ?)', [e1, e2]);
   await pool.query("DELETE FROM employee_compensation WHERE effectiveDate = '2025-02-01' AND employeeId IN (?, ?)", [e1, e2]);
+});
+
+test('外部系統匯入：請假轉正式紀錄、預覽、系統啟用日、餘額扣抵、重複與紀錄', async () => {
+  const [[annual]] = await pool.query("SELECT id, name FROM leave_types WHERE code = 'AL' LIMIT 1");
+  await pool.query("UPDATE employees SET attendanceAccount = 'EXT-A', attendanceSource = 'import', attendanceSourceSince = NULL WHERE employeeId = ?", [who.a.eid]);
+  await pool.query("UPDATE employees SET attendanceAccount = 'EXT-B', attendanceSource = 'system', attendanceSourceSince = '2027-06-01' WHERE employeeId = ?", [who.b.eid]);
+  const header = ['人員帳號', '人員姓名', '假別', '請假開始時間', '請假結束時間', '請假天數', '請假時數', '請假分鐘數', '狀態', '請假原因'];
+  const row = (account, type, start, days, status = '核准') => [account, 'x', type, `${start} 09:00:00`, `${start} 18:00:00`, days, days * 8, days * 480, status, '外部'];
+  const file = (rows) => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([header, ...rows]), 'Sheet1'); return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }); };
+  const upload = async (k, rows, fields = {}) => {
+    const form = new FormData();
+    form.append('file', new Blob([file(rows)]), 'leave.xlsx');
+    for (const [key, value] of Object.entries(fields)) form.append(key, value);
+    const res = await fetch('http://127.0.0.1:3001/api/leaves/import', { method: 'POST', headers: { Authorization: `Bearer ${who[k].token}` }, body: form });
+    return { s: res.status, d: await res.json() };
+  };
+  const rows = [
+    row('EXT-A', annual.name, '2027-03-01', 1), row('EXT-A', annual.name, '2027-03-02', 1, '退回'),
+    row('EXT-B', annual.name, '2027-05-10', 1), row('EXT-B', annual.name, '2027-06-15', 1),
+    row('NOPE', annual.name, '2027-03-03', 1), row('EXT-A', '不存在的假', '2027-03-04', 1),
+  ];
+  const used = async (k) => Number((await pool.query('SELECT COALESCE(SUM(usedDays), 0) AS n FROM leave_periods WHERE employeeId = ?', [who[k].eid]))[0][0].n);
+  const formal = async () => (await pool.query("SELECT employeeId, startDate, status, source FROM leave_applications WHERE source = 'import' AND employeeId IN (?, ?) ORDER BY startDate", [who.a.eid, who.b.eid]))[0];
+  const usedBefore = [await used('a'), await used('b')];
+
+  assert.equal((await upload('mgr', rows)).s, 403, '全公司層級的匯入，受限主管不能做');
+  // 預覽：不寫入
+  const preview = (await upload('hr', rows, { dryRun: '1' })).d;
+  assert.deepEqual([preview.dryRun, preview.total, preview.imported, preview.existing], [true, 6, 2, 0]);
+  assert.deepEqual(preview.unmatchedAccounts, ['NOPE']);
+  assert.deepEqual(preview.unmatchedTypes, ['不存在的假']);
+  assert.deepEqual(preview.skippedSystem, [who.b.eid], '已改用系統的員工只匯入啟用日之前的資料');
+  assert.deepEqual(preview.skippedStatus, { 退回: 1 });
+  assert.equal((await formal()).length, 0);
+
+  // 正式匯入：建立已核准的正式請假，並扣抵特休
+  const done = (await upload('hr', rows)).d;
+  assert.equal(done.imported, 2);
+  assert.deepEqual((await formal()).map((r) => [r.employeeId, String(r.startDate).slice(0, 10), r.status]), [[who.a.eid, '2027-03-01', 'approved'], [who.b.eid, '2027-05-10', 'approved']]);
+  assert.deepEqual([await used('a'), await used('b')], [usedBefore[0] + 1, usedBefore[1] + 1], '特休已用天數連動');
+
+  // 重複匯入同一份檔案不會重複建立
+  const again = (await upload('hr', rows)).d;
+  assert.deepEqual([again.imported, again.existing], [0, 2]);
+  assert.equal(await used('a'), usedBefore[0] + 1);
+
+  // 只納入計薪、不扣餘額
+  const none = (await upload('hr', [row('EXT-A', annual.name, '2027-03-05', 1)], { balanceMode: 'none' })).d;
+  assert.equal(none.imported, 1);
+  assert.equal(await used('a'), usedBefore[0] + 1, '不扣餘額');
+  assert.equal((await formal()).length, 3);
+
+  // 匯入紀錄
+  const logs = await expectStatus(as('hr', 'GET', '/import-logs'), 200);
+  assert.ok(logs.length >= 3 && logs[0].kind === 'leave' && logs[0].imported === 1);
+  await expectStatus(as('mgr', 'GET', '/import-logs'), 403);
+
+  await pool.query("DELETE FROM leave_applications WHERE source = 'import' AND employeeId IN (?, ?)", [who.a.eid, who.b.eid]);
+  await pool.query('UPDATE leave_periods SET usedDays = 0 WHERE employeeId IN (?, ?)', [who.a.eid, who.b.eid]);
+  await pool.query("DELETE FROM import_logs");
+  await pool.query("UPDATE employees SET attendanceAccount = NULL, attendanceSource = 'system', attendanceSourceSince = NULL WHERE employeeId IN (?, ?)", [who.a.eid, who.b.eid]);
 });

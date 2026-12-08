@@ -57,7 +57,7 @@
     "seriesName": "請假天數",
     "noData": "無請假分布資料",
     "importTitle": "匯入請假紀錄",
-    "importDescription": "上傳外部打卡系統匯出的「請假紀錄」.xls 檔案（需包含人員帳號／假別／請假開始與結束時間），系統會依「員工管理」裡設定的「考勤帳號」自動比對到對應員工，用來補齊下方請假分布圖在正式數位化請假申請功能上線前的歷史資料，不影響假別餘額或核准流程。",
+    "importDescription": "上傳外部打卡系統匯出的「請假紀錄」.xls 檔案（需包含人員帳號／假別／請假開始與結束時間），系統會依「員工管理」裡設定的「考勤帳號」比對到員工，先預覽再確認匯入。匯入的已核准請假會成為正式請假紀錄：計入薪資扣款、扣抵特休與補休餘額（也可選擇不扣餘額）。已改用系統的員工只匯入「系統啟用日」之前的資料；同一筆重複匯入不會重複建立。",
     "fileLabel": "選擇檔案",
     "importButton": "開始匯入",
     "importing": "匯入中...",
@@ -80,6 +80,30 @@
       "source": "資料來源",
       "sourceApplication": "正式申請",
       "sourceImported": "匯入紀錄"
+    },
+    "previewButton": "預覽匯入",
+    "preview": {
+      "title": "匯入預覽",
+      "description": "尚未寫入任何資料，確認無誤再按「確認匯入」。",
+      "total": "檔案中共",
+      "willImport": "將新增（已核准）",
+      "existing": "已存在，略過",
+      "skippedSystem": "已改用系統的員工（啟用日之後），略過",
+      "skippedStatus": "狀態非已核准，略過",
+      "unmatchedAccounts": "找不到考勤帳號",
+      "unmatchedTypes": "找不到對應假別",
+      "failed": "無法匯入",
+      "noBalance": "只納入薪資與統計，不扣抵特休、補休餘額",
+      "noBalanceHint": "員工的特休、補休餘額已由人工調整時勾選，避免重複扣抵。",
+      "confirm": "確認匯入 {{count}} 筆"
+    },
+    "logs": {
+      "title": "最近的匯入紀錄",
+      "counts": "匯入 {{imported}}、略過 {{skipped}}",
+      "kind": {
+        "leave": "請假",
+        "attendance": "考勤"
+      }
     }
   },
   "department": {
