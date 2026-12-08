@@ -56,8 +56,7 @@ import { createApprovalEngine, ensureFlowSchema } from './approvalFlow.js';
 import { microsoftConfig, verifyIdToken, emailFromClaims, SsoError } from './microsoftSso.js';
 import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
-  listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx,
-} from './payroll.js';
+  listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees } from './payroll.js';
 import {
   getSettings as getPayrollSettings, saveSettings as savePayrollSettings, listOvertimeRules, importOvertimeRulesCsv, loadOvertimeTemplate,
   listLeaveDeductions, saveLeaveDeductions, prefillLeaveDeductions,
@@ -3795,6 +3794,14 @@ api.post('/payroll/rates/official-import', requireRole(...SALARY_ROLES), async (
   }
 });
 
+api.get('/payroll/employees', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    res.json(await listPayrollEmployees(pool, String(req.query.month || '')));
+  } catch (error) {
+    handlePayrollError(res, error, '取得試算人員失敗');
+  }
+});
+
 api.get('/payroll/snapshots', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
     res.json(await listSnapshots(pool));
@@ -3805,7 +3812,7 @@ api.get('/payroll/snapshots', requireRole(...SALARY_ROLES), async (req, res) => 
 
 api.post('/payroll/snapshots', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
-    res.status(201).json({ message: '試算已產生', ...(await generateSnapshot(pool, req.body.month, req.user.username)) });
+    res.status(201).json({ message: '試算已產生', ...(await generateSnapshot(pool, req.body.month, req.user.username, req.body.employeeIds)) });
   } catch (error) {
     handlePayrollError(res, error, '產生試算失敗');
   }

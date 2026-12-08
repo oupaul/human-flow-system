@@ -206,5 +206,24 @@
     "done": "Imported {{count}} rates",
     "manualPlaceholder": "e.g. 6",
     "manualDate": "Effective date"
+  },
+  "pick": {
+    "title": "Choose who to include in the {{month}} estimate",
+    "description": "Everyone is selected by default. Filter by department or name and adjust. Only ticked employees are included in this estimate.",
+    "replaceDraft": "This month already has a draft ({{count}} people). Generating again replaces it; the people from last time are preselected.",
+    "search": "Search name or ID",
+    "allDepartments": "All departments",
+    "selectShown": "Select listed ({{count}})",
+    "clearShown": "Clear listed",
+    "empty": "No matching employees",
+    "noCompensation": "No salary record",
+    "joined": "Joined this month",
+    "left": "Left this month",
+    "count": "{{selected}} of {{total}} selected",
+    "noCompensationWarning": "{{count}} of them have no salary record; only a warning is shown and no amounts are calculated",
+    "confirm": "Generate estimate ({{count}})",
+    "partial": "Partial / {{total}}",
+    "partialHint": "Only part of the staff is included; {{count}} are eligible",
+    "partialDetail": "Partial estimate: {{count}} of {{total}} people"
   }
 }

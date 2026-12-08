@@ -21,6 +21,7 @@ import PayrollRulesPanel from "@/components/PayrollRulesPanel";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import OfficialBracketsDialog from "@/components/OfficialBracketsDialog";
 import OfficialRatesDialog from "@/components/OfficialRatesDialog";
+import GenerateSnapshotDialog from "@/components/payroll/GenerateSnapshotDialog";
 import { AllowanceDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 const RATE_KEYS = [
@@ -60,6 +61,7 @@ const Payroll = () => {
   const [bracketsCsv, setBracketsCsv] = useState("");
   const [officialOpen, setOfficialOpen] = useState(false);
   const [officialRatesOpen, setOfficialRatesOpen] = useState(false);
+  const [pickOpen, setPickOpen] = useState(false);
 
   const loadSnapshots = useCallback(async () => {
     try {
@@ -102,21 +104,17 @@ const Payroll = () => {
     }
   };
 
-  const generate = (m: string) =>
-    run(() => payrollApi.generate(m), t("payroll:snapshots.generateFailed"), async () => {
+  const generate = (m: string, employeeIds?: string[]) =>
+    run(() => payrollApi.generate(m, employeeIds), t("payroll:snapshots.generateFailed"), async () => {
+      setPickOpen(false);
       await loadSnapshots();
       await openDetail(m);
     });
 
+  // 先選要試算的人；已鎖定的月份不能重新產生
   const handleGenerateClick = () => {
-    const existing = snapshots.find((s) => s.month === month);
-    if (existing?.status === "locked") {
-      toast.error(t("payroll:snapshots.lockedCannotRegenerate"));
-    } else if (existing) {
-      setConfirm({ kind: "regenerate", month });
-    } else {
-      generate(month);
-    }
+    if (snapshots.find((s) => s.month === month)?.status === "locked") toast.error(t("payroll:snapshots.lockedCannotRegenerate"));
+    else setPickOpen(true);
   };
 
   const handleConfirm = async () => {
@@ -185,6 +183,7 @@ const Payroll = () => {
         </TabsList>
 
         <TabsContent value="snapshots" className="space-y-6">
+          <GenerateSnapshotDialog open={pickOpen} month={month} busy={busy} onOpenChange={setPickOpen} onConfirm={(ids) => generate(month, ids)} />
           <Card>
             <CardHeader>
               <CardTitle>{t("payroll:snapshots.generateTitle")}</CardTitle>
@@ -222,7 +221,14 @@ const Payroll = () => {
                   <TableRow key={s.id} className={detail?.month === s.month ? "bg-muted/40" : ""}>
                     <TableCell className="font-medium">{s.month}</TableCell>
                     <TableCell>{statusBadge(s.status)}</TableCell>
-                    <TableCell>{s.headcount}</TableCell>
+                    <TableCell>
+                      {s.headcount}
+                      {s.eligibleCount != null && s.headcount < s.eligibleCount && (
+                        <Badge variant="outline" className="ml-1 border-amber-300 text-amber-700" title={t("payroll:pick.partialHint", { count: s.eligibleCount })}>
+                          {t("payroll:pick.partial", { total: s.eligibleCount })}
+                        </Badge>
+                      )}
+                    </TableCell>
                     <TableCell className="whitespace-nowrap text-xs">{s.periodStart && s.periodEnd ? `${s.periodStart.slice(5)} ~ ${s.periodEnd.slice(5)}` : "—"}</TableCell>
                     <TableCell>{money(s.salary)}</TableCell>
                     <TableCell>{money(s.overtimePay)}</TableCell>
@@ -254,6 +260,9 @@ const Payroll = () => {
                 <div className="flex items-center gap-3">
                   <CardTitle>{t("payroll:detail.title", { month: detail.month })}</CardTitle>
                   {statusBadge(detail.status)}
+                  {detail.eligibleCount != null && detail.headcount < detail.eligibleCount && (
+                    <Badge variant="outline" className="border-amber-300 text-amber-700">{t("payroll:pick.partialDetail", { count: detail.headcount, total: detail.eligibleCount })}</Badge>
+                  )}
                 </div>
                 <CardDescription>
                   {detail.periodStart && detail.periodEnd && `${t("payroll:detail.period", { start: detail.periodStart, end: detail.periodEnd })} · `}

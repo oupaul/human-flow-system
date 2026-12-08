@@ -474,3 +474,46 @@ test('保險費率：官方資料沒有的項目可手動一起匯入', async ()
   const preview = await expectStatus(as('hr', 'POST', '/payroll/rates/official-preview'), 200);
   assert.equal(Number(preview.manual.find((m) => m.key === 'pensionEmployerRate').current.value), 6);
 });
+
+test('每月試算：可選擇要試算的人員', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const rates = { laborRate: 12.5, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
+  await pool.query('INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage) VALUES (?, ?, ?, ?, ?, ?)', [who.a.eid, '2024-01-01', 40000, 40100, 40100, 40100]);
+
+  await expectStatus(as('mgr', 'GET', `/payroll/employees?month=${month}`), 403);
+  await expectStatus(as('hr', 'GET', '/payroll/employees?month=bad'), 400);
+  const list = await expectStatus(as('hr', 'GET', `/payroll/employees?month=${month}`), 200);
+  const byId = Object.fromEntries(list.employees.map((e) => [e.employeeId, e]));
+  assert.ok(byId[who.a.eid] && byId[who.b.eid], '符合條件的在職員工都在清單裡');
+  assert.equal(byId[who.a.eid].hasCompensation, true);
+  assert.equal(byId[who.b.eid].hasCompensation, false);
+  assert.deepEqual(list.previous, []);
+  const total = list.employees.length;
+
+  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [] }), 400);
+  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: ['NOPE'] }), 400);
+  await expectStatus(as('mgr', 'POST', '/payroll/snapshots', { month, employeeIds: [who.a.eid] }), 403);
+
+  const some = await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [who.a.eid, who.b.eid] }), 201);
+  assert.deepEqual([some.headcount, some.eligibleCount], [2, total]);
+  let snapshot = await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200);
+  assert.deepEqual(snapshot.items.map((i) => i.employeeId).sort(), [who.a.eid, who.b.eid].sort());
+  assert.equal(snapshot.eligibleCount, total);
+  assert.equal(snapshot.totals.salary, 40000, '合計只含選到的人');
+  assert.deepEqual((await expectStatus(as('hr', 'GET', `/payroll/employees?month=${month}`), 200)).previous.sort(), [who.a.eid, who.b.eid].sort());
+
+  // 重新產生會以這次選的人取代草稿
+  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [who.a.eid] }), 201);
+  snapshot = await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200);
+  assert.deepEqual(snapshot.items.map((i) => i.employeeId), [who.a.eid]);
+  assert.equal((await expectStatus(as('hr', 'GET', '/payroll/snapshots'), 200)).find((s) => s.month === month).headcount, 1);
+
+  // 不帶人員代表全部；鎖定後不能重新產生
+  const all = await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month }), 201);
+  assert.deepEqual([all.headcount, all.eligibleCount], [total, total]);
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/lock`), 200);
+  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [who.a.eid] }), 409);
+  await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/unlock`), 200);
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+});

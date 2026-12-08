@@ -5,6 +5,7 @@ export interface PayrollSnapshotSummary {
   month: string;
   status: SnapshotStatus;
   headcount: number;
+  eligibleCount?: number | null; // 試算當時符合條件的人數；headcount 較少代表只試算部分人員
   generatedAt: string | null;
   generatedBy: string | null;
   lockedAt: string | null;
@@ -138,4 +139,21 @@ export type OfficialRateGroupPreview =
 export interface OfficialRatesPreview {
   groups: OfficialRateGroupPreview[];
   manual: { key: string; label: string; current: { effectiveDate: string; value: number } | null }[];
+}
+
+// 試算人員選擇清單
+export interface PayrollEmployeeChoice {
+  employeeId: string;
+  name: string;
+  department: string;
+  position: string;
+  scheduleMode: "fixed" | "rotating" | null;
+  hasCompensation: boolean;
+  joinedThisMonth: boolean;
+  leftThisMonth: boolean;
+}
+export interface PayrollEmployeeList {
+  employees: PayrollEmployeeChoice[];
+  previous: string[];
+  snapshotStatus: "draft" | "locked" | null;
 }

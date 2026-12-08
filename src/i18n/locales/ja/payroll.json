@@ -206,5 +206,24 @@
     "done": "{{count}} 件の料率を取り込みました",
     "manualPlaceholder": "例：6",
     "manualDate": "適用日"
+  },
+  "pick": {
+    "title": "{{month}} の試算に含める従業員を選択",
+    "description": "初期状態は全員選択です。部門や氏名で絞り込んで調整できます。チェックした従業員だけが試算に含まれます。",
+    "replaceDraft": "この月には下書き（{{count}} 名）があります。再作成すると置き換わり、前回の対象者が選択されています。",
+    "search": "氏名または番号で検索",
+    "allDepartments": "すべての部門",
+    "selectShown": "表示中をすべて選択（{{count}}）",
+    "clearShown": "表示中を解除",
+    "empty": "該当する従業員がいません",
+    "noCompensation": "給与記録なし",
+    "joined": "当月入社",
+    "left": "当月退職",
+    "count": "{{total}} 名中 {{selected}} 名を選択",
+    "noCompensationWarning": "うち {{count}} 名は給与記録がなく、警告のみで金額は計算されません",
+    "confirm": "試算を作成（{{count}} 名）",
+    "partial": "一部／{{total}}",
+    "partialHint": "一部の従業員のみ試算。対象は全 {{count}} 名",
+    "partialDetail": "一部のみ試算：{{count}} ／ {{total}} 名"
   }
 }

@@ -1,5 +1,5 @@
 import { apiFetch, apiFetchBlob } from "@/lib/apiClient";
-import { AllowanceRuleFormData, BracketSet, OfficialBracketPreview, OfficialBracketType, OfficialRateGroup, OfficialRatesPreview, InsuranceRate, PayrollRules, PayrollSettings, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
+import { AllowanceRuleFormData, BracketSet, OfficialBracketPreview, OfficialBracketType, OfficialRateGroup, OfficialRatesPreview, PayrollEmployeeList, InsuranceRate, PayrollRules, PayrollSettings, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 export const payrollApi = {
   getRates(): Promise<{ rates: InsuranceRate[]; brackets: BracketSet[] }> {
@@ -59,8 +59,11 @@ export const payrollApi = {
   getSnapshot(month: string): Promise<PayrollSnapshotDetail> {
     return apiFetch(`/payroll/snapshots/${month}`);
   },
-  generate(month: string): Promise<{ message: string; month: string; headcount: number; warnings: number }> {
-    return apiFetch("/payroll/snapshots", { method: "POST", body: JSON.stringify({ month }) });
+  employees(month: string): Promise<PayrollEmployeeList> {
+    return apiFetch(`/payroll/employees?month=${encodeURIComponent(month)}`);
+  },
+  generate(month: string, employeeIds?: string[]): Promise<{ message: string; month: string; headcount: number; eligibleCount: number; warnings: number }> {
+    return apiFetch("/payroll/snapshots", { method: "POST", body: JSON.stringify({ month, employeeIds }) });
   },
   lock(month: string): Promise<{ message: string }> {
     return apiFetch(`/payroll/snapshots/${month}/lock`, { method: "POST" });

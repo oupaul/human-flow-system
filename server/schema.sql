@@ -782,3 +782,6 @@ CREATE TABLE IF NOT EXISTS approval_steps (
   UNIQUE KEY uniq_request_step (requestType, requestId, stepNo),
   INDEX idx_step_status (status)
 );
+
+-- 試算可選擇人員：記錄當時符合條件的人數
+ALTER TABLE payroll_snapshots ADD COLUMN IF NOT EXISTS eligibleCount INT NULL;

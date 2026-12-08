@@ -276,7 +276,47 @@ async function loadVariableInputs(pool, period, employeeList, settings) {
 }
 
 // 產生（或重新產生草稿）某月的試算快照。已鎖定的月份不能重新產生
-export async function generateSnapshot(pool, month, username) {
+// 該月份可以納入試算的員工：到職日在月底前，且在職或當月才離職。每人附上「該月有沒有薪資紀錄」
+async function eligibleEmployees(pool, month) {
+  const { start, end } = monthRange(month);
+  const [employees] = await pool.execute(
+    `SELECT employeeId, name, department, position, joinDate, terminationDate, scheduleMode FROM employees
+     WHERE joinDate <= ? AND (active = TRUE OR (terminationDate IS NOT NULL AND terminationDate >= ?))
+     ORDER BY employeeId`,
+    [end, start]
+  );
+  return employees;
+}
+
+// 試算人員的選擇清單：可選的員工、該月是否已有薪資紀錄，以及這個月上次試算納入了誰（預設選取）
+export async function listPayrollEmployees(pool, month) {
+  if (!isValidMonth(month)) throw new PayrollError(400, '月份格式不正確（需 YYYY-MM）');
+  const { start, end } = monthRange(month);
+  const employees = await eligibleEmployees(pool, month);
+  const [comps] = await pool.execute(
+    `SELECT c.employeeId FROM employee_compensation c
+     WHERE c.effectiveDate = (SELECT MAX(c2.effectiveDate) FROM employee_compensation c2 WHERE c2.employeeId = c.employeeId AND c2.effectiveDate <= ?)`,
+    [end]
+  );
+  const withComp = new Set(comps.map((c) => c.employeeId));
+  const [snapshots] = await pool.execute('SELECT id, status, headcount FROM payroll_snapshots WHERE month = ?', [month]);
+  let previous = [];
+  if (snapshots[0]) {
+    const [rows] = await pool.execute('SELECT employeeId FROM payroll_snapshot_items WHERE snapshotId = ?', [snapshots[0].id]);
+    previous = rows.map((r) => r.employeeId);
+  }
+  return {
+    employees: employees.map((e) => ({
+      employeeId: e.employeeId, name: e.name, department: e.department, position: e.position, scheduleMode: e.scheduleMode,
+      hasCompensation: withComp.has(e.employeeId), joinedThisMonth: String(e.joinDate).slice(0, 10) > start,
+      leftThisMonth: !!e.terminationDate && String(e.terminationDate).slice(0, 10) >= start && String(e.terminationDate).slice(0, 10) < end,
+    })),
+    previous, snapshotStatus: snapshots[0]?.status ?? null,
+  };
+}
+
+// employeeIds：要試算的員工；不帶（undefined）代表全部符合條件的員工
+export async function generateSnapshot(pool, month, username, employeeIds) {
   if (!isValidMonth(month)) throw new PayrollError(400, '月份格式不正確（需 YYYY-MM）');
   const currentMonth = taipeiNow().date.slice(0, 7);
   if (month > currentMonth) throw new PayrollError(400, '不能產生未來月份的試算');
@@ -291,12 +331,16 @@ export async function generateSnapshot(pool, month, username) {
   const brackets = await loadBracketsForMonth(pool, month);
   const { start, end } = monthRange(month);
 
-  const [employees] = await pool.execute(
-    `SELECT employeeId, name, department, joinDate, terminationDate, scheduleMode FROM employees
-     WHERE joinDate <= ? AND (active = TRUE OR (terminationDate IS NOT NULL AND terminationDate >= ?))
-     ORDER BY employeeId`,
-    [end, start]
-  );
+  const everyone = await eligibleEmployees(pool, month);
+  let employees = everyone;
+  if (employeeIds !== undefined) {
+    if (!Array.isArray(employeeIds) || employeeIds.length === 0) throw new PayrollError(400, '請至少選擇一位員工');
+    const known = new Set(everyone.map((e) => e.employeeId));
+    const unknown = [...new Set(employeeIds)].filter((id) => !known.has(id));
+    if (unknown.length > 0) throw new PayrollError(400, `選擇的員工不在 ${month} 的試算範圍內：${unknown.join('、')}`);
+    const wanted = new Set(employeeIds);
+    employees = everyone.filter((e) => wanted.has(e.employeeId));
+  }
   const [comps] = await pool.execute(
     `SELECT c.* FROM employee_compensation c
      WHERE c.effectiveDate = (SELECT MAX(c2.effectiveDate) FROM employee_compensation c2
@@ -356,13 +400,13 @@ export async function generateSnapshot(pool, month, username) {
     if (snapshotId) {
       await connection.execute('DELETE FROM payroll_snapshot_items WHERE snapshotId = ?', [snapshotId]);
       await connection.execute(
-        'UPDATE payroll_snapshots SET ratesUsed = ?, headcount = ?, generatedAt = NOW(), generatedBy = ?, periodStart = ?, periodEnd = ? WHERE id = ?',
-        [ratesUsed, items.length, username, period.start, period.end, snapshotId]
+        'UPDATE payroll_snapshots SET ratesUsed = ?, headcount = ?, eligibleCount = ?, generatedAt = NOW(), generatedBy = ?, periodStart = ?, periodEnd = ? WHERE id = ?',
+        [ratesUsed, items.length, everyone.length, username, period.start, period.end, snapshotId]
       );
     } else {
       const [result] = await connection.execute(
-        `INSERT INTO payroll_snapshots (month, status, ratesUsed, headcount, generatedAt, generatedBy, periodStart, periodEnd) VALUES (?, 'draft', ?, ?, NOW(), ?, ?, ?)`,
-        [month, ratesUsed, items.length, username, period.start, period.end]
+        `INSERT INTO payroll_snapshots (month, status, ratesUsed, headcount, eligibleCount, generatedAt, generatedBy, periodStart, periodEnd) VALUES (?, 'draft', ?, ?, ?, NOW(), ?, ?, ?)`,
+        [month, ratesUsed, items.length, everyone.length, username, period.start, period.end]
       );
       snapshotId = result.insertId;
     }
@@ -373,7 +417,7 @@ export async function generateSnapshot(pool, month, username) {
       );
     }
     await connection.commit();
-    return { month, headcount: items.length, warnings: items.filter((i) => i.warnings.length > 0).length, periodStart: period.start, periodEnd: period.end };
+    return { month, headcount: items.length, eligibleCount: everyone.length, warnings: items.filter((i) => i.warnings.length > 0).length, periodStart: period.start, periodEnd: period.end };
   } catch (error) {
     await connection.rollback();
     throw error;
@@ -466,7 +510,7 @@ export function snapshotToXlsx(snapshot) {
   const t = snapshot.totals;
   const used = JSON.parse(snapshot.ratesUsed || '{}');
   const summary = [
-    ['月份', snapshot.month], ['狀態', snapshot.status === 'locked' ? '已鎖定' : '草稿'], ['人數', snapshot.headcount],
+    ['月份', snapshot.month], ['狀態', snapshot.status === 'locked' ? '已鎖定' : '草稿'], ['人數', snapshot.eligibleCount && snapshot.headcount < snapshot.eligibleCount ? `${snapshot.headcount}（部分人員試算，符合條件共 ${snapshot.eligibleCount} 人）` : snapshot.headcount],
     ['請假、加班計薪區間', snapshot.periodStart && snapshot.periodEnd ? `${snapshot.periodStart} ~ ${snapshot.periodEnd}` : ''],
     ['月薪合計', t.salary], ['加班費合計', t.overtimePay], ['津貼合計', t.allowancePay], ['請假扣款合計', t.leaveDeduction], ['應發薪資合計', t.gross],
     ['員工自付(勞健退)合計', t.employee], ['實領合計(扣勞健退後)', t.net], ['公司負擔(勞健退)合計', t.employer], ['公司總成本', t.totalCost], [],

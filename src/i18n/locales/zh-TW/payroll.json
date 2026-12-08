@@ -206,5 +206,24 @@
     "done": "已匯入 {{count}} 項費率",
     "manualPlaceholder": "例如 6",
     "manualDate": "生效日"
+  },
+  "pick": {
+    "title": "選擇 {{month}} 要試算的人員",
+    "description": "預設全選。可依部門或姓名篩選，再用「全選／取消」調整。只會試算勾選的人，沒勾的不會出現在這份試算裡。",
+    "replaceDraft": "這個月已有草稿（{{count}} 人）。重新產生會取代草稿，預設選取上次試算的人。",
+    "search": "搜尋姓名或編號",
+    "allDepartments": "全部部門",
+    "selectShown": "全選目前清單（{{count}}）",
+    "clearShown": "取消目前清單",
+    "empty": "沒有符合的員工",
+    "noCompensation": "尚無薪資紀錄",
+    "joined": "當月到職",
+    "left": "當月離職",
+    "count": "已選 {{selected}} ／ 共 {{total}} 人",
+    "noCompensationWarning": "其中 {{count}} 位沒有薪資紀錄，只會顯示警示、不會計算金額",
+    "confirm": "產生試算（{{count}} 人）",
+    "partial": "部分／{{total}}",
+    "partialHint": "只試算部分人員；符合條件共 {{count}} 人",
+    "partialDetail": "部分人員試算：{{count}} ／ {{total}} 人"
   }
 }

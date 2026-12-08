@@ -777,4 +777,7 @@ export const MESSAGES = [
   ['找不到資料集裡的檔案或適用日期', 'no file or effective date found in the dataset', 'データセット内にファイルまたは適用日がありません'],
   ['從官方開放資料匯入保險費率', 'Import insurance rates from official open data', '公式オープンデータから保険料率を取り込み'],
   ['{0} 內容過大', '{0}: the content is too large', '{0}：内容が大きすぎます'],
+  ['請至少選擇一位員工', 'Select at least one employee', '従業員を1人以上選択してください'],
+  ['選擇的員工不在 {0} 的試算範圍內：{1}', 'Selected employees are not in the {0} estimate scope: {1}', '選択した従業員は {0} の試算対象外です：{1}'],
+  ['取得試算人員失敗', 'Failed to load employees for the estimate', '試算対象者の取得に失敗しました'],
 ];
