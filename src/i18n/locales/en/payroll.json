@@ -100,7 +100,10 @@
       "manual": "Manual override",
       "missing": "Missing punch"
     },
-    "hoursManualTotal": "entered manually; auto is {{auto}}h"
+    "hoursManualTotal": "entered manually; auto is {{auto}}h",
+    "lateWhy": "Explanation",
+    "lateByDefault": "{{raw}} min late, default grace {{grace}} min",
+    "lateByRule": "{{raw}} min late, location “{{rule}}” grace {{grace}} min"
   },
   "confirm": {
     "lockTitle": "Lock {{month}}?",
@@ -204,8 +207,8 @@
       "fixed": "Fixed schedule only"
     },
     "lateEnabled": "Deduct pay for lateness (calculated from punch times)",
-    "lateGrace": "Grace minutes",
-    "lateHint": "When the clock-in is later than the shift start by more than the grace minutes, the whole late time counts. Late hours × hourly rate (salary plus allowances marked as hourly basis ÷ days per month ÷ hours per day). Hours can be overridden per person per month.",
+    "lateGrace": "Default grace minutes (lateness and early leave)",
+    "lateHint": "When the clock-in is later than the shift start, only the part beyond the grace counts; late hours × hourly rate (salary plus allowances marked as hourly basis ÷ days per month ÷ hours per day). Hours can be overridden per person per month. Location exceptions are in the grace rules below.",
     "prorateTitle": "Pro-rate in the join / leave month",
     "prorateLabor": "Labor insurance",
     "prorateHealth": "Health insurance",
@@ -381,5 +384,20 @@
       "payroll": "Added in estimate"
     },
     "footer": "Dates must be inside the pay period; locked months cannot be edited. Overtime converted to comp time cannot be changed or deleted once that comp time has been used."
+  },
+  "grace": {
+    "title": "Lateness / early-leave grace rules (by punch location)",
+    "description": "If the attendance location name contains the keyword, that rule's grace minutes apply, or lateness/early leave is ignored. Lateness uses the clock-in location, early leave the clock-out location; otherwise the default grace above applies.",
+    "keyword": "Location keyword",
+    "keywordPlaceholder": "e.g. client, partner",
+    "handling": "Handling",
+    "modeGrace": "Set grace minutes",
+    "modeExempt": "Not late / early",
+    "minutes": "Grace minutes",
+    "graceOf": "{{minutes}} min grace",
+    "priority": "Priority",
+    "active": "Active",
+    "none": "No rules yet; the default grace applies everywhere.",
+    "footer": "Lower priority numbers are checked first and the first match wins. Only the part beyond the grace counts (grace 10, 15 late → 5). Locations come from the 'attendance location name' of imported attendance details; re-import older data to fill them."
   }
 }

@@ -218,6 +218,11 @@
     "workManual": "手動",
     "workOver": "超過 8 小時",
     "workOverride": "單日工時覆寫（小時）",
-    "workOverridePlaceholder": "留空＝依打卡自動計算"
+    "workOverridePlaceholder": "留空＝依打卡自動計算",
+    "place": "打卡地點",
+    "lateMin": "遲到 {{minutes}} 分",
+    "earlyMin": "早退 {{minutes}} 分",
+    "byRule": "依地點規則「{{rule}}」，寬限 {{minutes}} 分（只算超過的部分）",
+    "byDefault": "依預設寬限 {{minutes}} 分（只算超過的部分）"
   }
 }

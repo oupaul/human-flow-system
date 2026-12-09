@@ -1,6 +1,7 @@
 // 每月一次性加扣項、遲到時數（自動依打卡計算，可人工覆寫）。
 // 每月固定的加扣項放在員工薪資紀錄的固定項目（有生效日），這裡只放「當月才有」的。
 import { loadHourlyWorkMinutes, minutesToHours } from './workHours.js';
+import { loadGrace, evaluateDay } from './graceRules.js';
 
 const isValidMonth = (month) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(month));
 
@@ -8,17 +9,13 @@ export class AdjustError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-const hhmmToMinutes = (t) => {
-  const [h, m] = String(t).split(':').map(Number);
-  return h * 60 + m;
-};
-
 // 計薪區間內每位員工的遲到：上班打卡晚於班別開始時間且超過寬限分鐘，整段分鐘數都算
-export async function loadAutoLateness(pool, period, employeeIds, graceMinutes) {
+export async function loadAutoLateness(pool, period, employeeIds, _legacyGraceMinutes) {
   const result = new Map();
   if (employeeIds.length === 0) return result;
+  const grace = await loadGrace(pool);
   const [rows] = await pool.query(
-    `SELECT employeeId, date, shiftStart, clockIn FROM attendance_records
+    `SELECT employeeId, date, status, shiftStart, shiftEnd, clockIn, clockOut, clockInLocation, clockOutLocation FROM attendance_records
      WHERE employeeId IN (?) AND date BETWEEN ? AND ? AND status = 'normal' AND shiftStart IS NOT NULL AND clockIn IS NOT NULL
      ORDER BY date`,
     [employeeIds, period.start, period.end]
@@ -30,12 +27,14 @@ export async function loadAutoLateness(pool, period, employeeIds, graceMinutes) 
   );
   const onLeave = (employeeId, date) => leaves.some((l) => l.employeeId === employeeId && String(l.startDate).slice(0, 10) <= date && String(l.endDate).slice(0, 10) >= date);
   for (const r of rows) {
-    if (onLeave(r.employeeId, String(r.date).slice(0, 10))) continue;
-    const minutes = hhmmToMinutes(r.clockIn) - hhmmToMinutes(r.shiftStart);
-    if (minutes <= graceMinutes || minutes <= 0) continue;
+    const date = String(r.date).slice(0, 10);
+    if (onLeave(r.employeeId, date)) continue;
+    const day = evaluateDay(r, grace);
+    if (day.lateMinutes <= 0) continue;
     const entry = result.get(r.employeeId) ?? { minutes: 0, days: [] };
-    entry.minutes += minutes;
-    entry.days.push({ date: String(r.date).slice(0, 10), minutes });
+    entry.minutes += day.lateMinutes;
+    // 只算超過寬限的部分；rule＝符合的地點規則（沒有就是預設寬限）
+    entry.days.push({ date, minutes: day.lateMinutes, rawMinutes: day.lateRaw, grace: day.lateGrace, rule: day.lateRule?.keyword ?? null });
     result.set(r.employeeId, entry);
   }
   return result;

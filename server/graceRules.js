@@ -1,0 +1,72 @@
+// 遲到、早退的寬限：預設寬限（計薪設定的 lateGraceMinutes，預設 0）＋依「考勤地點名稱」含有特定字的例外規則。
+// 遲到看「上班打卡的地點」，早退看「下班打卡的地點」。超過寬限的部分才算（例如寬限 10 分，晚 15 分＝遲到 5 分）；
+// 規則可指定寬限分鐘，或設為「不算」。依優先順序比對，符合第一條就採用；都不符合用預設寬限。
+import { getSettings } from './payrollVariable.js';
+
+export class GraceRuleError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+const toMinutes = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
+
+export async function loadGrace(pool) {
+  const [rules] = await pool.execute('SELECT * FROM late_grace_rules WHERE active = TRUE ORDER BY priority, id');
+  const settings = await getSettings(pool);
+  return { defaultGrace: Number(settings.lateGraceMinutes) || 0, rules: rules.map((r) => ({ id: r.id, keyword: r.keyword, graceMinutes: Number(r.graceMinutes), exempt: !!r.exempt })) };
+}
+
+// 這個地點適用的寬限：{ grace, exempt, rule }；rule 為符合的那條規則（沒有就是 null＝預設）
+export function graceFor(location, ctx) {
+  const name = String(location ?? '');
+  const rule = name ? ctx.rules.find((r) => name.includes(r.keyword)) : undefined;
+  if (rule) return { grace: rule.exempt ? 0 : rule.graceMinutes, exempt: rule.exempt, rule };
+  return { grace: ctx.defaultGrace, exempt: false, rule: null };
+}
+
+// 單日的遲到、早退（分鐘，已扣掉寬限）；只有狀態正常且有班別時間才算
+export function evaluateDay(record, ctx) {
+  const result = { lateMinutes: 0, earlyMinutes: 0, lateRaw: 0, earlyRaw: 0, lateRule: null, earlyRule: null, lateGrace: ctx.defaultGrace, earlyGrace: ctx.defaultGrace };
+  if (record.status !== 'normal') return result;
+  if (record.shiftStart && record.clockIn) {
+    const g = graceFor(record.clockInLocation, ctx);
+    const raw = toMinutes(record.clockIn) - toMinutes(record.shiftStart);
+    result.lateRaw = Math.max(0, raw); result.lateRule = g.rule; result.lateGrace = g.grace;
+    result.lateMinutes = g.exempt ? 0 : Math.max(0, raw - g.grace);
+  }
+  if (record.shiftEnd && record.shiftStart && toMinutes(record.shiftEnd) > toMinutes(record.shiftStart) && record.clockOut) {
+    const g = graceFor(record.clockOutLocation, ctx);
+    const raw = toMinutes(record.shiftEnd) - toMinutes(record.clockOut);
+    result.earlyRaw = Math.max(0, raw); result.earlyRule = g.rule; result.earlyGrace = g.grace;
+    result.earlyMinutes = g.exempt ? 0 : Math.max(0, raw - g.grace);
+  }
+  return result;
+}
+
+// ---- 規則維護 ----
+function parseRule(body) {
+  const keyword = String(body.keyword ?? '').trim();
+  if (!keyword || keyword.length > 100) throw new GraceRuleError(400, '請輸入地點關鍵字（100 字內）');
+  const exempt = body.exempt === true || body.exempt === 1 || body.exempt === 'true';
+  const graceMinutes = Number(body.graceMinutes ?? 0);
+  if (!exempt && (!Number.isInteger(graceMinutes) || graceMinutes < 0 || graceMinutes > 600)) throw new GraceRuleError(400, '寬限分鐘必須是 0 到 600 的整數');
+  const priority = Number(body.priority ?? 100);
+  if (!Number.isInteger(priority) || priority < 0 || priority > 9999) throw new GraceRuleError(400, '優先順序必須是 0 到 9999 的整數');
+  return [keyword, exempt ? 0 : graceMinutes, exempt, priority, body.active !== false, body.note ? String(body.note).slice(0, 255) : null];
+}
+
+export async function listRules(pool) {
+  const [rows] = await pool.execute('SELECT * FROM late_grace_rules ORDER BY priority, id');
+  return rows.map((r) => ({ ...r, exempt: !!r.exempt, active: !!r.active, graceMinutes: Number(r.graceMinutes) }));
+}
+export async function createRule(pool, body) {
+  const [result] = await pool.execute('INSERT INTO late_grace_rules (keyword, graceMinutes, exempt, priority, active, note) VALUES (?, ?, ?, ?, ?, ?)', parseRule(body));
+  return result.insertId;
+}
+export async function updateRule(pool, id, body) {
+  const [result] = await pool.execute('UPDATE late_grace_rules SET keyword = ?, graceMinutes = ?, exempt = ?, priority = ?, active = ?, note = ? WHERE id = ?', [...parseRule(body), id]);
+  if (result.affectedRows === 0) throw new GraceRuleError(404, '找不到該條規則');
+}
+export async function deleteRule(pool, id) {
+  const [result] = await pool.execute('DELETE FROM late_grace_rules WHERE id = ?', [id]);
+  if (result.affectedRows === 0) throw new GraceRuleError(404, '找不到該條規則');
+}

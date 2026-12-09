@@ -59,6 +59,7 @@ import {
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
 import { AccountMapError, parseAccountPairs, parsePastedPairs, previewMapping, applyMapping, suggestForUnmatched, listMissing, setSingle } from './attendanceAccounts.js';
 import { dayWorkMinutes, OVERTIME_REMIND_MINUTES } from './workHours.js';
+import { GraceRuleError, loadGrace, evaluateDay, listRules as listGraceRules, createRule as createGraceRule, updateRule as updateGraceRule, deleteRule as deleteGraceRule } from './graceRules.js';
 import { RecordEditError, createRecord as createAttendanceRecord, updateRecord as updateAttendanceRecord, restoreRecord as restoreAttendanceRecord, deleteRecord as deleteAttendanceRecord } from './attendanceRecords.js';
 import { ReconcileError, reconcileRows, applyReconcile } from './leaveReconcile.js';
 import { RecordError, listRecords, createRecordService } from './payrollRecords.js';
@@ -465,7 +466,6 @@ function parseEmployeeCsv(csvText) {
 }
 
 // 遲到/早退的容許誤差（分鐘），如需調整請直接改這個常數
-const ATTENDANCE_GRACE_MINUTES = 10;
 
 const ATTENDANCE_LEAVE_LABELS = new Set(['特休', '事假', '病假', '生理假', '婚假', '公假', '喪假', '補休']);
 // 排班制的國定假日同樣是平移到別天排休，打卡系統若以「國定假日」標記該排休日也視為休息
@@ -2428,11 +2428,12 @@ api.post('/attendance/import', requireRole(...STAFF_ROLES), companyWide(pool), (
       if (editedKeys.has(`${employeeId}|${record.date}`)) { skippedEdited += 1; continue; }
       if (dryRun) { imported += 1; continue; }
       await pool.execute(
-        `INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status, note)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status, note, clockInLocation, clockOutLocation)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE shiftStart = VALUES(shiftStart), shiftEnd = VALUES(shiftEnd),
-           clockIn = VALUES(clockIn), clockOut = VALUES(clockOut), status = VALUES(status), note = VALUES(note)`,
-        [employeeId, record.date, record.shiftStart, record.shiftEnd, record.clockIn, record.clockOut, record.status, record.note]
+           clockIn = VALUES(clockIn), clockOut = VALUES(clockOut), status = VALUES(status), note = VALUES(note),
+           clockInLocation = VALUES(clockInLocation), clockOutLocation = VALUES(clockOutLocation)`,
+        [employeeId, record.date, record.shiftStart, record.shiftEnd, record.clockIn, record.clockOut, record.status, record.note, record.clockInLocation ?? null, record.clockOutLocation ?? null]
       );
       imported += 1;
     }
@@ -2744,6 +2745,25 @@ api.post('/punch-requests/outing/:id/review', requireRole(...STAFF_ROLES), async
   } catch (error) { handlePunchError(res, error, '審核公出申請失敗'); }
 });
 
+// 遲到、早退寬限規則（依考勤地點名稱含有特定字）：管理員、人資
+const graceRuleError = (res, error, fallback) => {
+  if (error instanceof GraceRuleError) return res.status(error.status).json({ error: error.message });
+  console.error(fallback, error);
+  return res.status(500).json({ error: fallback, detail: error.message });
+};
+api.get('/attendance/grace-rules', requireRole('admin', 'hr'), async (req, res) => {
+  try { res.json(await listGraceRules(pool)); } catch (error) { graceRuleError(res, error, '讀取寬限規則失敗'); }
+});
+api.post('/attendance/grace-rules', requireRole('admin', 'hr'), async (req, res) => {
+  try { res.status(201).json({ id: await createGraceRule(pool, req.body), message: '寬限規則已新增' }); } catch (error) { graceRuleError(res, error, '新增寬限規則失敗'); }
+});
+api.put('/attendance/grace-rules/:id', requireRole('admin', 'hr'), async (req, res) => {
+  try { await updateGraceRule(pool, req.params.id, req.body); res.json({ message: '寬限規則已更新' }); } catch (error) { graceRuleError(res, error, '更新寬限規則失敗'); }
+});
+api.delete('/attendance/grace-rules/:id', requireRole('admin', 'hr'), async (req, res) => {
+  try { await deleteGraceRule(pool, req.params.id); res.json({ message: '寬限規則已刪除' }); } catch (error) { graceRuleError(res, error, '刪除寬限規則失敗'); }
+});
+
 api.get('/attendance/exceptions', requireRole(...STAFF_ROLES), async (req, res) => {
   try { res.json(await listPunchExceptions(pool, req.query)); } catch (error) { handlePunchError(res, error, '取得缺卡異常失敗'); }
 });
@@ -2769,12 +2789,9 @@ api.get('/attendance/records', requireRole(...STAFF_ROLES), async (req, res) => 
     if (!year || !month) {
       return res.status(400).json({ error: '請提供年月' });
     }
-    const graceTime = `00:${String(ATTENDANCE_GRACE_MINUTES).padStart(2, '0')}:00`;
-    const params = [graceTime, graceTime, String(year), String(month).padStart(2, '0')];
+    const params = [String(year), String(month).padStart(2, '0')];
     let query = `
-      SELECT a.*, e.name as employeeName, e.department,
-        (a.status = 'normal' AND a.shiftStart IS NOT NULL AND a.clockIn > ADDTIME(a.shiftStart, ?)) as isLate,
-        (a.status = 'normal' AND a.shiftEnd IS NOT NULL AND a.shiftEnd > a.shiftStart AND a.clockOut < SUBTIME(a.shiftEnd, ?)) as isEarlyLeave
+      SELECT a.*, e.name as employeeName, e.department
       FROM attendance_records a
       LEFT JOIN employees e ON a.employeeId = e.employeeId
       WHERE DATE_FORMAT(a.date, '%Y-%m') = CONCAT(?, '-', ?)
@@ -2799,10 +2816,12 @@ api.get('/attendance/records', requireRole(...STAFF_ROLES), async (req, res) => 
         [ids, `${year}-${String(month).padStart(2, '0')}-01`]);
       for (const c of comps) rules.set(c.employeeId, { mode: c.hourlyMode === 'shift' ? 'shift' : 'flex', breakMinutes: Number(c.hourlyBreakMinutes) || 0 });
     }
+    const grace = await loadGrace(pool);
     res.json(rows.map(({ originalSnapshot, ...r }) => {
       const rule = rules.get(r.employeeId);
       const work = rule ? dayWorkMinutes(r, rule) : null;
-      return { ...r, canRestore: !!r.manualEdited && !!originalSnapshot, workMinutes: work ? work.minutes : null, workOver: work ? work.minutes > OVERTIME_REMIND_MINUTES : false };
+      const g = evaluateDay(r, grace);
+      return { ...r, isLate: g.lateMinutes > 0, isEarlyLeave: g.earlyMinutes > 0, lateMinutes: g.lateMinutes, earlyMinutes: g.earlyMinutes, lateRule: g.lateRule?.keyword ?? null, earlyRule: g.earlyRule?.keyword ?? null, lateGrace: g.lateGrace, earlyGrace: g.earlyGrace, canRestore: !!r.manualEdited && !!originalSnapshot, workMinutes: work ? work.minutes : null, workOver: work ? work.minutes > OVERTIME_REMIND_MINUTES : false };
     }));
   } catch (error) {
     console.error('Error fetching attendance records:', error);
@@ -2811,7 +2830,7 @@ api.get('/attendance/records', requireRole(...STAFF_ROLES), async (req, res) => 
 });
 
 // 某年月每位員工的統計摘要：正常/缺卡/請假/休息天數與遲到早退次數。
-// 遲到早退只在 status='normal' 且有排班時間可比對時計算，容許 ATTENDANCE_GRACE_MINUTES
+// 遲到早退只在 status='normal' 且有排班時間可比對時計算，寬限依預設與打卡地點規則（見 graceRules.js）
 // 分鐘的緩衝；跨夜班別（如 18:00-06:00）的早退判斷用時間字串直接比較會不準，
 // 屬已知限制，跨夜班別的紀錄目前很少見所以先不特別處理
 // 考勤紀錄的手動修改：管理員、人資；修改匯入或系統的單日紀錄（必填原因），重新匯入不覆蓋，鎖定的薪資月份不能改
@@ -2839,23 +2858,22 @@ api.get('/attendance/summary', requireRole(...STAFF_ROLES), async (req, res) => 
     if (!year || !month) {
       return res.status(400).json({ error: '請提供年月' });
     }
-    const [rows] = await pool.execute(
-      `SELECT
-        a.employeeId, e.name as employeeName, e.department,
-        COUNT(*) as totalDays,
-        SUM(a.status = 'normal') as normalDays,
-        SUM(a.status = 'missing') as missingDays,
-        SUM(a.status = 'day_off') as dayOffDays,
-        SUM(a.status = 'leave') as leaveDays,
-        SUM(a.status = 'normal' AND a.shiftStart IS NOT NULL AND a.clockIn > ADDTIME(a.shiftStart, ?)) as lateCount,
-        SUM(a.status = 'normal' AND a.shiftEnd IS NOT NULL AND a.shiftEnd > a.shiftStart AND a.clockOut < SUBTIME(a.shiftEnd, ?)) as earlyLeaveCount
-      FROM attendance_records a
-      LEFT JOIN employees e ON a.employeeId = e.employeeId
-      WHERE DATE_FORMAT(a.date, '%Y-%m') = CONCAT(?, '-', ?)
-      GROUP BY a.employeeId, e.name, e.department
-      ORDER BY e.department, a.employeeId`,
-      [`00:${String(ATTENDANCE_GRACE_MINUTES).padStart(2, '0')}:00`, `00:${String(ATTENDANCE_GRACE_MINUTES).padStart(2, '0')}:00`, String(year), String(month).padStart(2, '0')]
-    );
+    // 遲到、早退依「預設寬限＋打卡地點規則」逐日判定後再統計（與考勤紀錄、薪資一致）
+    const [records] = await pool.execute(
+      `SELECT a.*, e.name as employeeName, e.department FROM attendance_records a LEFT JOIN employees e ON a.employeeId = e.employeeId
+       WHERE DATE_FORMAT(a.date, '%Y-%m') = CONCAT(?, '-', ?)`, [String(year), String(month).padStart(2, '0')]);
+    const grace = await loadGrace(pool);
+    const byEmployee = new Map();
+    for (const r of records) {
+      const s = byEmployee.get(r.employeeId) ?? { employeeId: r.employeeId, employeeName: r.employeeName, department: r.department, totalDays: 0, normalDays: 0, missingDays: 0, dayOffDays: 0, leaveDays: 0, lateCount: 0, earlyLeaveCount: 0 };
+      s.totalDays += 1;
+      if (r.status === 'normal') s.normalDays += 1; else if (r.status === 'missing') s.missingDays += 1; else if (r.status === 'day_off') s.dayOffDays += 1; else if (r.status === 'leave') s.leaveDays += 1;
+      const g = evaluateDay(r, grace);
+      if (g.lateMinutes > 0) s.lateCount += 1;
+      if (g.earlyMinutes > 0) s.earlyLeaveCount += 1;
+      byEmployee.set(r.employeeId, s);
+    }
+    const rows = [...byEmployee.values()].sort((a, b) => String(a.department ?? '').localeCompare(String(b.department ?? '')) || a.employeeId.localeCompare(b.employeeId));
     res.json(rows);
   } catch (error) {
     console.error('Error fetching attendance summary:', error);

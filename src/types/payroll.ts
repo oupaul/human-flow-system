@@ -90,7 +90,7 @@ export interface AllowanceRule {
 export type AllowanceRuleFormData = Omit<AllowanceRule, "id">;
 export interface FixedDetailLine { name: string; amount: number; includeInInsured: boolean; includeInHourly?: boolean; taxable?: boolean }
 export interface AdjustDetailLine { name: string; kind: "add" | "deduct"; amount: number; source: "once" | "recurring"; note: string | null }
-export interface LateDetail { hours: number; source: "auto" | "manual"; autoHours: number; note: string | null; days: { date: string; minutes: number }[] }
+export interface LateDetail { hours: number; source: "auto" | "manual"; autoHours: number; note: string | null; days: { date: string; minutes: number; rawMinutes?: number; grace?: number; rule?: string | null }[] }
 export interface MonthAdjustment { id: number; month: string; employeeId: string; kind: "add" | "deduct"; name: string; amount: number; note: string | null }
 export interface HourlyInput { employeeId: string; hourlyRate: number; autoHours: number; hours: number | null; note: string | null }
 export interface MonthInputs { hourly: HourlyInput[]; columns: { kind: "add" | "deduct"; name: string }[]; adjustments: MonthAdjustment[]; lateOverrides: { employeeId: string; hours: number; note: string | null }[]; lateAuto: Record<string, number>; lateEnabled: boolean }

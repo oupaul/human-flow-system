@@ -218,6 +218,11 @@
     "workManual": "手動",
     "workOver": "8時間超",
     "workOverride": "1日の勤務時間の上書き（時間）",
-    "workOverridePlaceholder": "空欄＝打刻から自動計算"
+    "workOverridePlaceholder": "空欄＝打刻から自動計算",
+    "place": "打刻場所",
+    "lateMin": "遅刻 {{minutes}}分",
+    "earlyMin": "早退 {{minutes}}分",
+    "byRule": "場所ルール「{{rule}}」猶予 {{minutes}}分（超過分のみ）",
+    "byDefault": "既定の猶予 {{minutes}}分（超過分のみ）"
   }
 }

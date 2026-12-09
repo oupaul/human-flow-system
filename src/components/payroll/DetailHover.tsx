@@ -55,8 +55,8 @@ const DetailHover = ({ item, kind, children, onOpen, leaveGroup }: Props) => {
   } else if (kind === "late" && lines.late) {
     const late = lines.late;
     body = (
-      <Rows heading={`${t("payroll:detail.lateLines")}（${t(`payroll:detail.lateSource.${late.source}`)}，${late.hours}h）`} head={[t("common:table.date"), t("payroll:detail.lateMinutes")]}
-        rows={(late.days.length > 0 ? late.days : []).map((d) => [dateCell(d.date), d.minutes])} total={`${late.hours}h`} />
+      <Rows heading={`${t("payroll:detail.lateLines")}（${t(`payroll:detail.lateSource.${late.source}`)}，${late.hours}h）`} head={[t("common:table.date"), t("payroll:detail.lateWhy"), t("payroll:detail.lateMinutes")]}
+        rows={(late.days.length > 0 ? late.days : []).map((d) => [dateCell(d.date), d.rawMinutes !== undefined ? t(d.rule ? "payroll:detail.lateByRule" : "payroll:detail.lateByDefault", { raw: d.rawMinutes, grace: d.grace ?? 0, rule: d.rule ?? "" }) : "", d.minutes])} total={`${late.hours}h`} />
     );
   } else if (kind === "adjust" && lines.adjust.length > 0) {
     const net = lines.adjust.reduce((s, l) => s + (l.kind === "add" ? l.amount : -l.amount), 0);

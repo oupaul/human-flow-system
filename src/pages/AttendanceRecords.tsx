@@ -66,6 +66,7 @@ const AttendanceRecords = () => {
       && (!onlyAbnormal || abnormal(r)));
   }, [rows, department, query, onlyAbnormal]);
 
+  const graceNote = (rule?: string | null, grace?: number) => (rule ? t("reports:attendanceRecords.byRule", { rule, minutes: grace ?? 0 }) : t("reports:attendanceRecords.byDefault", { minutes: grace ?? 0 }));
   const statusLabel = (s: AttendanceStatus) => t(`reports:attendanceRecords.status.${s}`);
   const openEdit = (r: AttendanceRecord) => setForm({ hourly: r.workMinutes !== null && r.workMinutes !== undefined, workHours: r.workMinutesOverride === null || r.workMinutesOverride === undefined ? "" : String(r.workMinutesOverride / 60), id: r.id, employeeId: r.employeeId, date: String(r.date).slice(0, 10), status: r.status, shiftStart: hhmm(r.shiftStart), shiftEnd: hhmm(r.shiftEnd), clockIn: hhmm(r.clockIn), clockOut: hhmm(r.clockOut), note: r.note ?? "", reason: "" });
 
@@ -134,11 +135,11 @@ const AttendanceRecords = () => {
           <TableHeader><TableRow>
             <TableHead>{t("common:table.date")}</TableHead><TableHead>{t("common:table.name")}</TableHead><TableHead>{t("common:table.department")}</TableHead>
             <TableHead>{t("reports:attendanceRecords.shift")}</TableHead><TableHead>{t("reports:attendanceRecords.clockIn")}</TableHead><TableHead>{t("reports:attendanceRecords.clockOut")}</TableHead>
-            <TableHead>{t("reports:attendanceRecords.workHours")}</TableHead><TableHead>{t("common:table.status")}</TableHead><TableHead>{t("common:table.note")}</TableHead>{canEdit && <TableHead className="text-right">{t("common:table.actions")}</TableHead>}
+            <TableHead>{t("reports:attendanceRecords.place")}</TableHead><TableHead>{t("reports:attendanceRecords.workHours")}</TableHead><TableHead>{t("common:table.status")}</TableHead><TableHead>{t("common:table.note")}</TableHead>{canEdit && <TableHead className="text-right">{t("common:table.actions")}</TableHead>}
           </TableRow></TableHeader>
           <TableBody>
-            {loading ? <TableRow><TableCell colSpan={10} className="py-8 text-center">{t("common:common.loading")}</TableCell></TableRow>
-              : shown.length === 0 ? <TableRow><TableCell colSpan={10} className="py-8 text-center text-muted-foreground">{t("reports:attendanceRecords.empty")}</TableCell></TableRow>
+            {loading ? <TableRow><TableCell colSpan={11} className="py-8 text-center">{t("common:common.loading")}</TableCell></TableRow>
+              : shown.length === 0 ? <TableRow><TableCell colSpan={11} className="py-8 text-center text-muted-foreground">{t("reports:attendanceRecords.empty")}</TableCell></TableRow>
               : shown.map((r) => (
                 <TableRow key={r.id} className={abnormal(r) ? "bg-amber-50/50" : ""}>
                   <TableCell className="whitespace-nowrap">{String(r.date).slice(5, 10)}（{weekdayOf(String(r.date).slice(0, 10))}）</TableCell>
@@ -147,6 +148,9 @@ const AttendanceRecords = () => {
                   <TableCell className="whitespace-nowrap text-xs">{hhmm(r.shiftStart) && `${hhmm(r.shiftStart)}-${hhmm(r.shiftEnd)}`}</TableCell>
                   <TableCell className={`tabular-nums ${r.isLate ? "font-medium text-red-600" : ""}`}>{hhmm(r.clockIn) || "—"}</TableCell>
                   <TableCell className={`tabular-nums ${r.isEarlyLeave ? "font-medium text-red-600" : ""}`}>{hhmm(r.clockOut) || "—"}</TableCell>
+                  <TableCell className="max-w-[12rem] truncate text-xs text-muted-foreground" title={`${r.clockInLocation ?? ""} / ${r.clockOutLocation ?? ""}`}>
+                    {r.clockInLocation || "—"}{r.clockOutLocation && r.clockOutLocation !== r.clockInLocation ? ` → ${r.clockOutLocation}` : ""}
+                  </TableCell>
                   <TableCell className="whitespace-nowrap tabular-nums">
                     {r.workMinutes === null || r.workMinutes === undefined ? <span className="text-muted-foreground">—</span> : (
                       <>
@@ -158,8 +162,8 @@ const AttendanceRecords = () => {
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     <Badge variant={r.status === "missing" ? "destructive" : r.status === "normal" ? "secondary" : "outline"}>{statusLabel(r.status)}</Badge>
-                    {!!r.isLate && <Badge variant="destructive" className="ml-1">{t("reports:attendanceRecords.late")}</Badge>}
-                    {!!r.isEarlyLeave && <Badge variant="destructive" className="ml-1">{t("reports:attendanceRecords.early")}</Badge>}
+                    {!!r.isLate && <Badge variant="destructive" className="ml-1" title={graceNote(r.lateRule, r.lateGrace)}>{t("reports:attendanceRecords.lateMin", { minutes: r.lateMinutes ?? 0 })}</Badge>}
+                    {!!r.isEarlyLeave && <Badge variant="destructive" className="ml-1" title={graceNote(r.earlyRule, r.earlyGrace)}>{t("reports:attendanceRecords.earlyMin", { minutes: r.earlyMinutes ?? 0 })}</Badge>}
                     {!!r.manualEdited && <Badge variant="outline" className="ml-1 border-amber-400 text-amber-700" title={`${r.editedBy ?? ""}：${r.editReason ?? ""}`}>{t("reports:attendanceRecords.edited")}</Badge>}
                   </TableCell>
                   <TableCell className="max-w-[14rem] truncate text-xs text-muted-foreground" title={r.note ?? ""}>{r.note}</TableCell>

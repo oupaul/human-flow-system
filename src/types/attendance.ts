@@ -20,6 +20,14 @@ export interface AttendanceRecord {
   editedAt?: string | null;
   editReason?: string | null;
   canRestore?: boolean;
+  clockInLocation?: string | null;
+  clockOutLocation?: string | null;
+  lateMinutes?: number; // 已扣掉寬限
+  earlyMinutes?: number;
+  lateRule?: string | null; // 符合的地點規則關鍵字，沒有＝預設寬限
+  earlyRule?: string | null;
+  lateGrace?: number;
+  earlyGrace?: number;
   workMinutes?: number | null; // 時薪人員：依打卡算出的當天工時（分鐘）
   workOver?: boolean; // 超過 8 小時（只提醒）
   workMinutesOverride?: number | null;
