@@ -63,7 +63,7 @@
       "reasonLine": "申請理由：{{reason}}",
       "viewAttachment": "添付ファイルを見る",
       "grantHintBefore": "この申請は付与記録に関連付けられています。残り",
-      "grantHintAfter": "日（付与 {{total}} 日、期限 {{deadline}}）。承認日数は残日数を超えることはできません。",
+      "grantHintAfter": "（付与 {{total}}、期限 {{deadline}}）。承認日数は残日数を超えることはできません。",
       "compHintBefore": "現在利用可能な代休は",
       "compHintAfter": "時間です。承認時間は残時間を超えることはできません（期限が近い順に自動で消化されます）。",
       "approvedHoursLabel": "承認時間（時間）",

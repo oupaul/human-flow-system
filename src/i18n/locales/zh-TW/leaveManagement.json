@@ -63,7 +63,7 @@
       "reasonLine": "申請事由：{{reason}}",
       "viewAttachment": "查看附件",
       "grantHintBefore": "此申請已關聯核給紀錄，剩餘 ",
-      "grantHintAfter": " 天（核給 {{total}} 天，期限 {{deadline}}），核准天數不可超過剩餘天數。",
+      "grantHintAfter": "（核給 {{total}}，期限 {{deadline}}），核准天數不可超過剩餘天數。",
       "compHintBefore": "目前可用補休 ",
       "compHintAfter": " 小時，核准時數不可超過剩餘時數（依到期日近到遠自動扣抵）。",
       "approvedHoursLabel": "核准時數（小時）",

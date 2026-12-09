@@ -984,3 +984,6 @@ ALTER TABLE leave_periods ADD COLUMN IF NOT EXISTS usedBaseDays DECIMAL(6,3) NOT
 
 -- 上期遞延支援小時
 ALTER TABLE leave_periods MODIFY COLUMN carriedInDays DECIMAL(6,3) NOT NULL DEFAULT 0;
+
+-- 假別核給支援小時
+ALTER TABLE leave_grants MODIFY COLUMN totalDays DECIMAL(6,3) NOT NULL;

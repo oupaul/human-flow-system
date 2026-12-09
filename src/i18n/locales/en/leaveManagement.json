@@ -63,7 +63,7 @@
       "reasonLine": "Reason: {{reason}}",
       "viewAttachment": "View Attachment",
       "grantHintBefore": "This application is linked to a leave grant. Remaining: ",
-      "grantHintAfter": " days (granted {{total}} days, deadline {{deadline}}). Approved days cannot exceed the remaining balance.",
+      "grantHintAfter": " (granted {{total}}, deadline {{deadline}}). Approved days cannot exceed the remaining balance.",
       "compHintBefore": "Available comp time: ",
       "compHintAfter": " hours. Approved hours cannot exceed the remaining balance (deducted automatically starting from the nearest deadline).",
       "approvedHoursLabel": "Approved Hours",

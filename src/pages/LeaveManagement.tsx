@@ -785,7 +785,7 @@ const LeaveManagement = () => {
                   const grant = leaveGrants.find((g) => g.id === reviewingApplication.grantId);
                   return grant ? (
                     <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
-                      {t("leaveManagement:applications.reviewDialog.grantHintBefore")}<strong>{grant.totalDays - grant.usedDays}</strong>{t("leaveManagement:applications.reviewDialog.grantHintAfter", { total: grant.totalDays, deadline: grant.deadline || t("common:common.none") })}
+                      {t("leaveManagement:applications.reviewDialog.grantHintBefore")}<strong>{fmtLeave(Number(grant.totalDays) - Number(grant.usedDays))}</strong>{t("leaveManagement:applications.reviewDialog.grantHintAfter", { total: fmtLeave(Number(grant.totalDays)), deadline: grant.deadline || t("common:common.none") })}
                     </div>
                   ) : null;
                 })()}
@@ -1399,13 +1399,10 @@ const LeaveManagement = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="grantTotalDays">{t("leaveManagement:grants.totalDaysLabel")}</Label>
-                  <Input
+                  <LeaveAmountInput
                     id="grantTotalDays"
-                    type="number"
-                    min={0}
-                    step={0.5}
                     value={grantForm.totalDays ?? ""}
-                    onChange={(e) => setGrantForm({ ...grantForm, totalDays: Number(e.target.value) })}
+                    onChange={(v) => setGrantForm({ ...grantForm, totalDays: v })}
                   />
                 </div>
                 <div className="space-y-2">
@@ -1458,9 +1455,9 @@ const LeaveManagement = () => {
                           <TableRow key={grant.id}>
                             <TableCell>{grant.employee}（{grant.employeeId}）</TableCell>
                             <TableCell>{grant.leaveTypeName}</TableCell>
-                            <TableCell>{grant.totalDays}</TableCell>
-                            <TableCell>{grant.usedDays}</TableCell>
-                            <TableCell>{grant.totalDays - grant.usedDays}</TableCell>
+                            <TableCell>{fmtLeave(Number(grant.totalDays))}</TableCell>
+                            <TableCell>{fmtLeave(Number(grant.usedDays))}</TableCell>
+                            <TableCell>{fmtLeave(Number(grant.totalDays) - Number(grant.usedDays))}</TableCell>
                             <TableCell>{grant.deadline || t("leaveManagement:grants.noDeadline")}</TableCell>
                             <TableCell>{grant.note || "-"}</TableCell>
                             <TableCell className="text-right">
