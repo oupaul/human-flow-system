@@ -1,4 +1,5 @@
 import { useLeaveAmount } from "@/lib/leaveAmount";
+import { LeaveGroup, leaveGroupTotals } from "@/lib/leaveGroup";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -303,8 +304,11 @@ const Payroll = () => {
                         <TableHead>{t("payroll:detail.fixed")}</TableHead>
                         <TableHead>{t("payroll:detail.overtime")}</TableHead>
                         <TableHead>{t("payroll:detail.allowance")}</TableHead>
-                        <TableHead>{t("payroll:detail.leave")}</TableHead>
                         <TableHead>{t("payroll:detail.late")}</TableHead>
+                        <TableHead>{t("payroll:detail.leavePersonal")}</TableHead>
+                        <TableHead>{t("payroll:detail.leaveSick")}</TableHead>
+                        <TableHead>{t("payroll:detail.leaveOther")}</TableHead>
+                        <TableHead>{t("payroll:detail.leave")}</TableHead>
                         <TableHead>{t("payroll:detail.adjust")}</TableHead>
                         <TableHead>{t("payroll:snapshots.gross")}</TableHead>
                         <TableHead>{t("payroll:detail.reported")}</TableHead>
@@ -337,12 +341,30 @@ const Payroll = () => {
                             {i.allowancePay === null ? "—" : <DetailHover item={i} kind="allowance" onOpen={() => setDetailItem(i)}>{money(i.allowancePay)}<span className="text-muted-foreground"> ({i.allowanceDays}{t("common:table.days")})</span></DetailHover>}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
-                            {i.leaveDeduction === null ? "—" : <DetailHover item={i} kind="leave" onOpen={() => setDetailItem(i)}>{i.leaveDeduction > 0 ? "-" : ""}{money(i.leaveDeduction)}<span className="text-muted-foreground"> ({fmtLeave(i.leaveDays)})</span></DetailHover>}
-                            {detail.status === "draft" && <InlineRecordsDialog month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap text-xs">
                             {i.lateDeduction === null ? "—" : <DetailHover item={i} kind="late" onOpen={() => setDetailItem(i)}>-{money(i.lateDeduction)}<span className="text-muted-foreground"> ({i.lateHours}h)</span></DetailHover>}
                             {detail.status === "draft" && <InlineInputsPopover month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-xs">
+                            {(() => {
+                              const g = leaveGroupTotals(i.variableDetail).personal;
+                              return g.amount > 0 ? <DetailHover item={i} kind="leave" leaveGroup="personal" onOpen={() => setDetailItem(i)}>-{money(g.amount)}<span className="text-muted-foreground"> ({fmtLeave(g.days)})</span></DetailHover> : "—";
+                            })()}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-xs">
+                            {(() => {
+                              const g = leaveGroupTotals(i.variableDetail).sick;
+                              return g.amount > 0 ? <DetailHover item={i} kind="leave" leaveGroup="sick" onOpen={() => setDetailItem(i)}>-{money(g.amount)}<span className="text-muted-foreground"> ({fmtLeave(g.days)})</span></DetailHover> : "—";
+                            })()}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-xs">
+                            {(() => {
+                              const g = leaveGroupTotals(i.variableDetail).other;
+                              return g.amount > 0 ? <DetailHover item={i} kind="leave" leaveGroup="other" onOpen={() => setDetailItem(i)}>-{money(g.amount)}<span className="text-muted-foreground"> ({fmtLeave(g.days)})</span></DetailHover> : "—";
+                            })()}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-xs">
+                            {i.leaveDeduction === null ? "—" : <DetailHover item={i} kind="leave" onOpen={() => setDetailItem(i)}>{i.leaveDeduction > 0 ? "-" : ""}{money(i.leaveDeduction)}<span className="text-muted-foreground"> ({fmtLeave(i.leaveDays)})</span></DetailHover>}
+                            {detail.status === "draft" && <InlineRecordsDialog month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {i.adjustmentAdd === null && i.adjustmentDeduct === null ? "—" : <DetailHover item={i} kind="adjust" onOpen={() => setDetailItem(i)}>{`+${money(i.adjustmentAdd ?? 0)} / -${money(i.adjustmentDeduct ?? 0)}`}</DetailHover>}

@@ -48,7 +48,7 @@
     "warnings": "注意",
     "columnsHint": "総支給額＝月給＋残業代＋手当－休暇控除、手取り＝総支給額－従業員負担の保険料（任意拠出を含み、所得税等は含まない）、会社負担＝労働＋健康＋事業主拠出、会社の総コスト＝総支給額＋会社負担。",
     "overtime": "残業代（時間）",
-    "leave": "休暇控除（日数）",
+    "leave": "休暇控除合計",
     "period": "休暇・残業の期間：{{start}} ~ {{end}}",
     "viewLines": "残業・休暇の明細",
     "overtimeLines": "残業の明細",
@@ -83,7 +83,10 @@
     "reported": "申告給与",
     "mealIncluded": "食事手当 {{amount}} を含む",
     "serviceDays": "在職 {{days}}／{{base}} 日",
-    "hourlyCalc": "時給 {{rate}} × {{hours}} 時間"
+    "hourlyCalc": "時給 {{rate}} × {{hours}} 時間",
+    "leavePersonal": "私事休暇控除",
+    "leaveSick": "病気休暇控除",
+    "leaveOther": "その他休暇控除"
   },
   "confirm": {
     "lockTitle": "{{month}} をロックしますか？",

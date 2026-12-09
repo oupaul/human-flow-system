@@ -48,7 +48,7 @@
     "warnings": "Notes",
     "columnsHint": "Gross pay = salary + overtime pay + allowance − leave deduction; Net pay = gross − employee insurance (incl. voluntary pension; excludes income tax and other deductions); Employer pays = labor + health + employer pension; Total employer cost = gross pay + employer pays.",
     "overtime": "Overtime pay (hours)",
-    "leave": "Leave deduction (days)",
+    "leave": "Leave deduction total",
     "period": "Leave & overtime period: {{start}} ~ {{end}}",
     "viewLines": "Overtime & leave lines",
     "overtimeLines": "Overtime lines",
@@ -83,7 +83,10 @@
     "reported": "Reporting salary",
     "mealIncluded": "incl. meals {{amount}}",
     "serviceDays": "{{days}}/{{base}} days in service",
-    "hourlyCalc": "{{rate}}/h × {{hours}} h"
+    "hourlyCalc": "{{rate}}/h × {{hours}} h",
+    "leavePersonal": "Personal leave",
+    "leaveSick": "Sick leave",
+    "leaveOther": "Other leave"
   },
   "confirm": {
     "lockTitle": "Lock {{month}}?",

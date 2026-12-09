@@ -1285,3 +1285,39 @@ test('假別每年上限：事假已用由已核准請假即時合計，員工�
   await pool.query('UPDATE leave_types SET annualLimitDays = 14 WHERE id = ?', [personal.id]);
   await pool.query('DELETE FROM leave_applications WHERE employeeId IN (?, ?)', [who.a.eid, who.b.eid]);
 });
+
+test('試算明細：請假扣款依事假、病假、其他分組，Excel 也分欄', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const rates = { laborRate: 12.5, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
+  const eid = who.mgrB.eid;
+  const type = async (code) => (await pool.query('SELECT id FROM leave_types WHERE code = ?', [code]))[0][0].id;
+  const [pl, sl, ml, al] = [await type('PL'), await type('SL'), await type('MSL'), await type('AL')];
+  for (const [id, ratio] of [[pl, 1], [sl, 0.5], [ml, 0.5], [al, 0]]) await pool.query('INSERT INTO leave_type_deductions (leaveTypeId, deductRatio) VALUES (?, ?) ON DUPLICATE KEY UPDATE deductRatio = VALUES(deductRatio)', [id, ratio]);
+  await pool.query('INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage) VALUES (?, ?, 30000, 30000, 30000, 30000)', [eid, '2025-03-01']);
+  const start = (await expectStatus(as('hr', 'GET', `/payroll/records?month=${month}&employeeId=${eid}`), 200)).period.start;
+  // 日薪 1,000：事假 0.5 天（扣 500）、病假 1 天半薪（扣 500）、生理假 1 天半薪（扣 500）、特休不扣
+  const leave = (typeId, days) => expectStatus(as('hr', 'POST', '/payroll/records/leave', { month, employeeId: eid, leaveTypeId: typeId, startDate: start, endDate: start, days }), 200);
+  await leave(pl, 0.5); await leave(sl, 1); await leave(ml, 1); await leave(al, 1);
+  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [eid] }), 201);
+  const snapshot = await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200);
+  const item = snapshot.items.find((i) => i.employeeId === eid);
+  const lines = JSON.parse(item.variableDetail).leave;
+  assert.deepEqual(lines.map((l) => [l.leaveType, l.amount]).sort(), [['事假', 500], ['病假', 500], ['特休', 0], ['生理假', 500]].sort());
+  assert.equal(Number(item.leaveDeduction), 1500);
+
+  const res = await fetch(`http://127.0.0.1:3001/api/payroll/snapshots/${month}/export`, { headers: { Authorization: `Bearer ${who.hr.token}` } });
+  const wb = XLSX.read(Buffer.from(await res.arrayBuffer()), { type: 'buffer' });
+  const sheet = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+  const header = sheet[0];
+  const row = sheet.find((r) => r[0] === eid);
+  const at = (name) => row[header.indexOf(name)];
+  assert.deepEqual([at('請假扣款'), at('事假扣款'), at('病假扣款'), at('其他請假扣款')], [1500, 500, 500, 500]);
+
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+  await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
+  await pool.query('DELETE FROM leave_type_deductions WHERE leaveTypeId IN (?, ?, ?, ?)', [pl, sl, ml, al]);
+  await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate = '2025-03-01'", [eid]);
+  await pool.query('UPDATE leave_periods SET usedDays = 0 WHERE employeeId = ?', [eid]);
+  await pool.query('UPDATE leave_balances SET sickLeaveBase = 0, sickLeaveBaseYear = NULL WHERE employeeId = ?', [eid]);
+});

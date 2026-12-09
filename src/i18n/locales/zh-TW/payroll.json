@@ -48,7 +48,7 @@
     "warnings": "提醒",
     "columnsHint": "應發薪資 = 月薪 + 加班費 + 津貼 − 請假扣款；實領 = 應發 − 員工自付勞健退（含自願提繳，不含所得稅等其他扣項）；公司負擔 = 勞保 + 健保 + 雇主提繳；公司總成本 = 應發薪資 + 公司負擔。",
     "overtime": "加班費（時數）",
-    "leave": "請假扣款（天數）",
+    "leave": "請假扣款合計",
     "period": "請假、加班區間：{{start}} ~ {{end}}",
     "viewLines": "加班請假明細",
     "overtimeLines": "加班費明細",
@@ -83,7 +83,10 @@
     "reported": "申報薪資",
     "mealIncluded": "含伙食費 {{amount}}",
     "serviceDays": "在職 {{days}}／{{base}} 天",
-    "hourlyCalc": "時薪 {{rate}} × {{hours}} 小時"
+    "hourlyCalc": "時薪 {{rate}} × {{hours}} 小時",
+    "leavePersonal": "事假扣款",
+    "leaveSick": "病假扣款",
+    "leaveOther": "其他請假扣款"
   },
   "confirm": {
     "lockTitle": "鎖定 {{month}}？",

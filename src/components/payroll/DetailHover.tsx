@@ -2,6 +2,7 @@ import { Fragment, ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { useLeaveAmount } from "@/lib/leaveAmount";
+import { LeaveGroup, leaveGroupOf } from "@/lib/leaveGroup";
 import { AdjustDetailLine, AllowanceDetailLine, FixedDetailLine, LateDetail, LeaveDetailLine, OvertimeDetailLine, PayrollItem } from "@/types/payroll";
 
 export type HoverKind = "late" | "adjust" | "fixed" | "overtime" | "allowance" | "leave" | "labor" | "health" | "pension";
@@ -11,6 +12,7 @@ interface Props {
   kind: HoverKind;
   children: ReactNode;
   onOpen: () => void; // 點一下（或觸控）開啟完整明細視窗
+  leaveGroup?: LeaveGroup; // 請假欄位只列這一組（事假、病假、其他）；不指定就列全部
 }
 
 const money = (n: number | null | undefined) => (n === null || n === undefined ? "—" : Number(n).toLocaleString());
@@ -27,7 +29,7 @@ const parse = (raw: string | null): Lines => {
 };
 
 // 試算明細表的數字：滑鼠移上去，彈出是哪幾天的加班、請假、津貼，或勞健退的計算基準
-const DetailHover = ({ item, kind, children, onOpen }: Props) => {
+const DetailHover = ({ item, kind, children, onOpen, leaveGroup }: Props) => {
   const { t } = useTranslation(["payroll", "common"]);
   const fmtLeave = useLeaveAmount();
   const lines = useMemo(() => parse(item.variableDetail), [item.variableDetail]);
@@ -71,10 +73,11 @@ const DetailHover = ({ item, kind, children, onOpen }: Props) => {
         rows={lines.allowance.map((l) => [dateCell(l.date), l.rule, money(l.amount)])} total={money(total)} />
     );
   } else if (kind === "leave" && lines.leave.length > 0) {
-    const total = lines.leave.reduce((s, l) => s + l.amount, 0);
+    const shown = leaveGroup ? lines.leave.filter((l) => l.amount > 0 && leaveGroupOf(l.leaveType) === leaveGroup) : lines.leave;
+    const total = shown.reduce((s, l) => s + l.amount, 0);
     body = (
       <Rows heading={t("payroll:detail.leaveLines")} head={[t("common:table.date"), t("payroll:detail.leaveType"), t("common:table.days"), t("payroll:detail.ratio"), t("payroll:detail.amount")]}
-        rows={lines.leave.map((l) => [dateCell(l.date, l.endDate), l.leaveType, fmtLeave(l.days, l.leaveType === "補休"), l.ratio, `-${money(l.amount)}`])} total={`-${money(total)}`} />
+        rows={shown.map((l) => [dateCell(l.date, l.endDate), l.leaveType, fmtLeave(l.days, l.leaveType === "補休"), l.ratio, `-${money(l.amount)}`])} total={`-${money(total)}`} />
     );
   } else if (kind === "labor") {
     body = <Facts heading={t("payroll:hover.labor")} rows={[[t("payroll:hover.insuredSalary"), money(item.laborInsured)], [t("payroll:hover.employee"), money(item.laborEmployee)], [t("payroll:hover.employer"), money(item.laborEmployer)]]} />;

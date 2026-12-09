@@ -603,15 +603,27 @@ export async function deleteDraftSnapshot(pool, month) {
   await pool.execute('DELETE FROM payroll_snapshots WHERE id = ?', [rows[0].id]);
 }
 
+// 請假扣款依假別分組：事假、病假、其他（有扣薪的假別，例如生理假）
+function leaveGroupAmounts(raw) {
+  const sums = { personal: 0, sick: 0, other: 0 };
+  try {
+    for (const l of (raw ? JSON.parse(raw).leave : []) ?? []) {
+      if (!(l.amount > 0)) continue;
+      sums[l.leaveType === '事假' ? 'personal' : l.leaveType === '病假' ? 'sick' : 'other'] += l.amount;
+    }
+  } catch { /* 明細壞掉就當沒有 */ }
+  return [sums.personal, sums.sick, sums.other].map((v) => (v === 0 ? '' : v));
+}
+
 // 匯出 Excel：明細、合計與費率、加班請假明細（逐筆，供核對）
 export function snapshotToXlsx(snapshot) {
-  const header = ['員工編號', '姓名', '部門', '計薪方式', '時薪', '工時', '在職天數', '月薪', '其中免稅伙食費', '固定津貼', '加班時數', '加班費', '津貼天數', '津貼', '請假扣薪天數', '請假扣款', '遲到時數', '遲到扣款', '其他加項', '其他扣項', '申報薪資', '應發薪資',
+  const header = ['員工編號', '姓名', '部門', '計薪方式', '時薪', '工時', '在職天數', '月薪', '其中免稅伙食費', '固定津貼', '加班時數', '加班費', '津貼天數', '津貼', '請假扣薪天數', '請假扣款', '事假扣款', '病假扣款', '其他請假扣款', '遲到時數', '遲到扣款', '其他加項', '其他扣項', '申報薪資', '應發薪資',
     '勞保投保薪資', '健保投保薪資', '勞退提繳工資', '自提率(%)', '健保眷屬',
     '勞保-員工', '勞保-公司', '健保-員工', '健保-公司', '勞退-公司', '勞退-員工自提',
     '員工自付合計', '實領(扣勞健退後)', '公司負擔合計', '公司總成本', '警告'];
   const n = (v) => (v === null || v === undefined ? '' : Number(v));
   const rows = snapshot.items.map((i) => [
-    i.employeeId, i.employeeName, i.department, i.payType === 'hourly' ? '時薪' : i.payType === 'monthly' ? '月薪' : '', n(i.hourlyRate), n(i.workHours), n(i.serviceDays), n(i.monthlySalary), n(i.mealExempt), n(i.fixedAllowance), n(i.overtimeHours), n(i.overtimePay), n(i.allowanceDays), n(i.allowancePay), n(i.leaveDays), n(i.leaveDeduction), n(i.lateHours), n(i.lateDeduction), n(i.adjustmentAdd), n(i.adjustmentDeduct), n(i.reportedSalary), n(i.grossPay),
+    i.employeeId, i.employeeName, i.department, i.payType === 'hourly' ? '時薪' : i.payType === 'monthly' ? '月薪' : '', n(i.hourlyRate), n(i.workHours), n(i.serviceDays), n(i.monthlySalary), n(i.mealExempt), n(i.fixedAllowance), n(i.overtimeHours), n(i.overtimePay), n(i.allowanceDays), n(i.allowancePay), n(i.leaveDays), n(i.leaveDeduction), ...leaveGroupAmounts(i.variableDetail), n(i.lateHours), n(i.lateDeduction), n(i.adjustmentAdd), n(i.adjustmentDeduct), n(i.reportedSalary), n(i.grossPay),
     n(i.laborInsured), n(i.healthInsured), n(i.pensionWage), n(i.voluntaryPensionRate), n(i.healthDependents),
     n(i.laborEmployee), n(i.laborEmployer), n(i.healthEmployee), n(i.healthEmployer), n(i.pensionEmployer), n(i.pensionEmployee),
     n(i.employeeInsurance), n(i.netPay), n(i.employerInsurance), i.grossPay === null ? '' : i.grossPay + num(i.employerInsurance), i.warnings || '',
