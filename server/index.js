@@ -1471,11 +1471,12 @@ api.get('/leave-limits', async (req, res) => {
     const [rows] = await pool.execute(
       `SELECT e.employeeId, e.name, lt.id AS leaveTypeId, lt.name AS leaveTypeName, lt.code AS leaveTypeCode, lt.annualLimitDays AS limitDays,
               COALESCE((SELECT SUM(la.days) FROM leave_applications la WHERE la.employeeId = e.employeeId AND la.leaveTypeId = lt.id AND la.status = 'approved'
-                        AND la.startDate BETWEEN ? AND ?), 0) AS usedDays
+                        AND la.startDate BETWEEN ? AND ?), 0)
+                + COALESCE((SELECT IF(lb.sickLeaveBaseYear = ?, lb.sickLeaveBase, 0) FROM leave_balances lb WHERE lb.employeeId = e.employeeId AND lt.code = 'SL'), 0) AS usedDays
        FROM employees e CROSS JOIN leave_types lt
        WHERE e.active = TRUE AND lt.annualLimitDays IS NOT NULL ${own ? 'AND e.employeeId = ?' : ''}
        ORDER BY e.employeeId, lt.id`,
-      own ? [`${year}-01-01`, `${year}-12-31`, req.user.employeeId] : [`${year}-01-01`, `${year}-12-31`]
+      own ? [`${year}-01-01`, `${year}-12-31`, Number(year), req.user.employeeId] : [`${year}-01-01`, `${year}-12-31`, Number(year)]
     );
     res.json(rows.map((r) => ({ ...r, limitDays: Number(r.limitDays), usedDays: Number(r.usedDays), year: Number(year) })));
   } catch (error) {
@@ -1829,15 +1830,7 @@ async function applyLeaveStatus(id, { status, days, reviewNote, approver }) {
     }
   }
 
-  // 病假：核准時累計病假已用天數，取消核准時退回（原本是純手動欄位，核准或匯入都不會動）
-  if (application.leaveTypeCode === 'SL') {
-    if (status === 'approved' && application.previousStatus !== 'approved') {
-      await pool.execute('INSERT IGNORE INTO leave_balances (employeeId) VALUES (?)', [application.employeeId]);
-      await pool.execute('UPDATE leave_balances SET sickLeaveUsed = sickLeaveUsed + ? WHERE employeeId = ?', [finalDays, application.employeeId]);
-    } else if (status !== 'approved' && application.previousStatus === 'approved') {
-      await pool.execute('UPDATE leave_balances SET sickLeaveUsed = GREATEST(0, sickLeaveUsed - ?) WHERE employeeId = ?', [application.days, application.employeeId]);
-    }
-  }
+  // 病假不在這裡累計：已用天數由當年已核准病假即時合計（見 LEAVE_BALANCE_SELECT 與 /leave-limits）
 
   // 補休假別：核准時依到期日由近到遠扣抵補休額度，取消核准時歸還
   if (application.leaveTypeCode === 'COMP') {
@@ -1882,7 +1875,11 @@ api.put('/leave-applications/:id/status', requireRole(...STAFF_ROLES), async (re
 // 即時加總，不再是可手動調整的欄位（來源是加班核准時自動開立的額度）
 const LEAVE_BALANCE_SELECT = `
   SELECT
-    lb.id, lb.employeeId, lb.sickLeave, lb.sickLeaveUsed, lb.updated_at,
+    lb.id, lb.employeeId, lb.sickLeave, lb.updated_at, lb.sickLeaveBase,
+    -- 病假已用＝當年已核准病假合計＋人工基準（基準只在設定的那一年有效）
+    COALESCE((SELECT SUM(la.days) FROM leave_applications la JOIN leave_types lt ON lt.id = la.leaveTypeId
+              WHERE la.employeeId = lb.employeeId AND lt.code = 'SL' AND la.status = 'approved' AND YEAR(la.startDate) = YEAR(CURDATE())), 0)
+      + IF(lb.sickLeaveBaseYear = YEAR(CURDATE()), lb.sickLeaveBase, 0) AS sickLeaveUsed,
     e.name as employee,
     lp.id as activePeriodId,
     IFNULL(lp.grantedDays + lp.carriedInDays, 0) as annualLeave,
@@ -1931,10 +1928,22 @@ api.put('/leave-balances/:employeeId', requireRole(...STAFF_ROLES), async (req, 
 
     await assertCanAdjust(pool, req.user, employeeId);
 
-    const [beforeRows] = await pool.execute('SELECT sickLeave, sickLeaveUsed FROM leave_balances WHERE employeeId = ?', [employeeId]);
+    const [beforeRows] = await pool.execute(`${LEAVE_BALANCE_SELECT} WHERE lb.employeeId = ?`, [employeeId]);
+    // 病假已用由紀錄合計決定，人工調整的是「基準」：希望的已用天數 － 當年已核准病假合計（不能比紀錄合計還少）
+    let base = null;
+    if (sickLeaveUsed !== undefined && sickLeaveUsed !== null && sickLeaveUsed !== '') {
+      const desired = Number(sickLeaveUsed);
+      const [[sum]] = await pool.execute(
+        `SELECT COALESCE(SUM(la.days), 0) AS days FROM leave_applications la JOIN leave_types lt ON lt.id = la.leaveTypeId
+         WHERE la.employeeId = ? AND lt.code = 'SL' AND la.status = 'approved' AND YEAR(la.startDate) = YEAR(CURDATE())`, [employeeId]);
+      if (!Number.isFinite(desired) || desired < Number(sum.days) - 0.0005) {
+        return res.status(400).json({ error: `病假已用不能少於今年已核准病假的合計（${Number(sum.days)} 天）` });
+      }
+      base = Math.round((desired - Number(sum.days)) * 1000) / 1000;
+    }
     await pool.execute(
-      'UPDATE leave_balances SET sickLeave = ?, sickLeaveUsed = ? WHERE employeeId = ?',
-      [sickLeave, sickLeaveUsed, employeeId]
+      'UPDATE leave_balances SET sickLeave = ?, sickLeaveBase = COALESCE(?, sickLeaveBase), sickLeaveBaseYear = IF(? IS NULL, sickLeaveBaseYear, YEAR(CURDATE())) WHERE employeeId = ?',
+      [sickLeave, base, base, employeeId]
     );
     const before = beforeRows[0];
     if (before) {

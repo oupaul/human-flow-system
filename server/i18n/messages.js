@@ -591,6 +591,7 @@ export const MESSAGES = [
   ['每年上限已更新', 'Annual limit updated', '年間上限を更新しました'],
   ['更新每年上限失敗', 'Failed to update annual limit', '年間上限の更新に失敗しました'],
   ['獲取假別年度用量失敗', 'Failed to load yearly leave usage', '休暇の年間使用量の取得に失敗しました'],
+  ['病假已用不能少於今年已核准病假的合計（{0} 天）', 'Sick leave used cannot be less than the total of approved sick leave this year ({0} days)', '病気休暇の使用日数は今年の承認済み合計（{0}日）を下回れません'],
   ['月薪必須是大於 0 的整數', 'Monthly salary must be a positive integer', '月給は正の整数です'],
   ['投保薪資與提繳工資必須是 0 以上的整數', 'Insured wages must be integers of 0 or more', '標準報酬は0以上の整数です'],
   ['自願提繳率必須介於 0 到 6（%）', 'Voluntary pension rate must be 0–6%', '任意拠出率は0〜6%です'],
