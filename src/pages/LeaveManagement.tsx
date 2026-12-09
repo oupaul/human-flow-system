@@ -1,4 +1,6 @@
 
+import { toast } from "sonner";
+import LeaveLimitsCard from "@/components/LeaveLimitsCard";
 import LeaveReconcileDialog from "@/components/LeaveReconcileDialog";
 import LeaveAmountInput from "@/components/LeaveAmountInput";
 import { useLeaveAmount } from "@/lib/leaveAmount";
@@ -63,7 +65,7 @@ import { useCompTimeExpiringSoon } from "@/hooks/useCompTimeExpiringSoon";
 import { useAuth } from "@/contexts/AuthContext";
 import LeaveAdjustmentLogDialog from "@/components/LeaveAdjustmentLogDialog";
 import { canViewSalary } from "@/services/authApi";
-import { LeaveApplicationFormData, LeaveApplication, LeaveBalance } from "@/types/leave";
+import { LeaveApplicationFormData, LeaveApplication, LeaveBalance, LeaveLimitRow } from "@/types/leave";
 import { OvertimeApplication, OvertimeApplicationFormData } from "@/types/overtime";
 import { PendingLeavePeriodSettlement } from "@/types/leavePeriod";
 import { LeaveGrantFormData } from "@/types/leaveGrant";
@@ -206,6 +208,7 @@ const LeaveManagement = () => {
   const [reviewAction, setReviewAction] = useState<'approved' | 'rejected'>('approved');
   const [approvedDays, setApprovedDays] = useState(0);
   const [reconcileOpen, setReconcileOpen] = useState(false);
+  const [reviewLimit, setReviewLimit] = useState<LeaveLimitRow | null>(null);
   const [reviewNote, setReviewNote] = useState("");
 
   const [reviewingOvertime, setReviewingOvertime] = useState<OvertimeApplication | null>(null);
@@ -246,6 +249,11 @@ const LeaveManagement = () => {
     setReviewAction(action);
     setApprovedDays(application.days);
     setReviewNote("");
+    // 有每年上限的假別：帶出這位員工當年已用量，核准視窗提醒是否會超過上限
+    setReviewLimit(null);
+    leaveApi.getLeaveLimits(Number(String(application.startDate).slice(0, 4)))
+      .then((rows) => setReviewLimit(rows.find((r) => r.employeeId === application.employeeId && r.leaveTypeName === application.type) ?? null))
+      .catch(() => setReviewLimit(null));
   };
 
   const handleConfirmReview = async () => {
@@ -790,6 +798,15 @@ const LeaveManagement = () => {
                     </div>
                   );
                 })()}
+                {reviewAction === 'approved' && reviewLimit && (() => {
+                  const projected = reviewLimit.usedDays + (reviewingApplication.status === 'approved' ? 0 : approvedDays);
+                  return (
+                    <div className={`rounded-md border p-3 text-sm ${projected > reviewLimit.limitDays ? "border-red-300 bg-red-50 text-red-800" : "border-slate-200 bg-slate-50"}`}>
+                      {t("leaveManagement:limits.reviewHint", { type: reviewLimit.leaveTypeName, used: fmtLeave(reviewLimit.usedDays), after: fmtLeave(projected), limit: fmtLeave(reviewLimit.limitDays) })}
+                      {projected > reviewLimit.limitDays && <strong> {t("leaveManagement:limits.exceeded")}</strong>}
+                    </div>
+                  );
+                })()}
                 {reviewAction === 'approved' && (
                   <div className="space-y-2">
                     <Label htmlFor="approvedDays">
@@ -959,7 +976,7 @@ const LeaveManagement = () => {
         </Dialog>
 
         <LeaveReconcileDialog open={reconcileOpen} onOpenChange={setReconcileOpen} onApplied={() => loadAllData()} />
-        <TabsContent value="balance">
+        <TabsContent value="balance" className="space-y-6">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0">
               <div>
@@ -1035,6 +1052,7 @@ const LeaveManagement = () => {
               </div>
             </CardContent>
           </Card>
+          <LeaveLimitsCard />
         </TabsContent>
 
         <Dialog open={!!adjustingBalance} onOpenChange={(open) => !open && setAdjustingBalance(null)}>
@@ -1543,6 +1561,7 @@ const LeaveManagement = () => {
                       <TableHead>{t("leaveManagement:types.columns.paidStatus")}</TableHead>
                       <TableHead>{t("leaveManagement:types.columns.maxDays")}</TableHead>
                       <TableHead>{t("leaveManagement:types.columns.advanceApply")}</TableHead>
+                      <TableHead>{t("leaveManagement:limits.column")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1570,6 +1589,19 @@ const LeaveManagement = () => {
                         </TableCell>
                         <TableCell>{type.maxDays}</TableCell>
                         <TableCell>{type.advanceApply}</TableCell>
+                        <TableCell>
+                          <Input
+                            key={`${type.id}-${type.annualLimitDays ?? ""}`}
+                            className="h-8 w-24" type="number" min={0} step={0.5} disabled={!!user?.restrictedManager}
+                            defaultValue={type.annualLimitDays ?? ""} placeholder={t("leaveManagement:limits.unlimited")}
+                            onBlur={async (e) => {
+                              const raw = e.target.value.trim();
+                              if (raw === String(type.annualLimitDays ?? "")) return;
+                              try { await leaveApi.setLeaveTypeLimit(type.id, raw === "" ? null : Number(raw)); toast.success(t("common:common.saveSuccess")); loadAllData(); }
+                              catch (error) { toast.error(t("common:common.saveFailed"), { description: error instanceof Error ? error.message : undefined }); e.target.value = String(type.annualLimitDays ?? ""); }
+                            }}
+                          />
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

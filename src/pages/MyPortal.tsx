@@ -1,3 +1,4 @@
+import LeaveLimitsCard from "@/components/LeaveLimitsCard";
 import { useLeaveAmount } from "@/lib/leaveAmount";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -372,6 +373,8 @@ const MyPortal = () => {
       <ApprovalInbox />
 
       <PunchExtras />
+
+      {balance && <LeaveLimitsCard own />}
 
       {balance && (
         <Card>

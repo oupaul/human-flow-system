@@ -896,3 +896,10 @@ ALTER TABLE overtime_applications MODIFY COLUMN compHours DECIMAL(5,2) NULL;
 -- 病假天數改為三位小數
 ALTER TABLE leave_balances MODIFY COLUMN sickLeave DECIMAL(6,3) NOT NULL DEFAULT 30;
 ALTER TABLE leave_balances MODIFY COLUMN sickLeaveUsed DECIMAL(6,3) NOT NULL DEFAULT 0;
+
+-- 假別每年上限
+ALTER TABLE leave_types ADD COLUMN IF NOT EXISTS annualLimitDays DECIMAL(6,1) NULL;
+UPDATE leave_types SET annualLimitDays = 14 WHERE code = 'PL' AND annualLimitDays IS NULL;
+UPDATE leave_types SET annualLimitDays = 30 WHERE code = 'SL' AND annualLimitDays IS NULL;
+UPDATE leave_types SET annualLimitDays = 12 WHERE code = 'MSL' AND annualLimitDays IS NULL;
+UPDATE leave_types SET annualLimitDays = 8 WHERE code = 'ML' AND annualLimitDays IS NULL;

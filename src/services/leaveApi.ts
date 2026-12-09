@@ -1,10 +1,17 @@
-import { LeaveType, LeaveApplication, LeaveBalance, LeaveApplicationFormData } from "@/types/leave";
+import { LeaveType, LeaveApplication, LeaveBalance, LeaveApplicationFormData, LeaveLimitRow } from "@/types/leave";
 import { apiFetch, apiFetchBlob } from "@/lib/apiClient";
 
 export const leaveApi = {
   // 假別類型管理
   async getLeaveTypes(): Promise<LeaveType[]> {
     return apiFetch<LeaveType[]>("/leave-types");
+  },
+
+  async getLeaveLimits(year?: number): Promise<LeaveLimitRow[]> {
+    return apiFetch<LeaveLimitRow[]>(`/leave-limits${year ? `?year=${year}` : ""}`);
+  },
+  async setLeaveTypeLimit(id: number, annualLimitDays: number | null): Promise<{ message: string }> {
+    return apiFetch(`/leave-types/${id}/limit`, { method: "PUT", body: JSON.stringify({ annualLimitDays }) });
   },
 
   // 請假申請管理

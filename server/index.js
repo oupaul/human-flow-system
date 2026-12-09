@@ -1449,6 +1449,41 @@ api.post('/leave-types', requireRole(...STAFF_ROLES), companyWide(pool), async (
   }
 });
 
+// 設定假別的每年上限（天）；留空代表不限
+api.put('/leave-types/:id/limit', requireRole(...STAFF_ROLES), companyWide(pool), async (req, res) => {
+  try {
+    const raw = req.body.annualLimitDays;
+    const limit = raw === null || raw === undefined || raw === '' ? null : Number(raw);
+    if (limit !== null && (!Number.isFinite(limit) || limit <= 0 || limit > 366)) return res.status(400).json({ error: '每年上限必須是大於 0 的天數' });
+    const [result] = await pool.execute('UPDATE leave_types SET annualLimitDays = ? WHERE id = ?', [limit, req.params.id]);
+    if (result.affectedRows === 0) return res.status(404).json({ error: '找不到該假別' });
+    res.json({ message: '每年上限已更新' });
+  } catch (error) {
+    res.status(500).json({ error: '更新每年上限失敗', detail: error.message });
+  }
+});
+
+// 有每年上限的假別，每位員工當年（曆年）已核准的請假天數；一列一個「員工×假別」。員工只看得到自己的
+api.get('/leave-limits', async (req, res) => {
+  try {
+    const year = /^\d{4}$/.test(String(req.query.year || '')) ? String(req.query.year) : new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 4);
+    const own = req.user.role === 'employee';
+    const [rows] = await pool.execute(
+      `SELECT e.employeeId, e.name, lt.id AS leaveTypeId, lt.name AS leaveTypeName, lt.code AS leaveTypeCode, lt.annualLimitDays AS limitDays,
+              COALESCE((SELECT SUM(la.days) FROM leave_applications la WHERE la.employeeId = e.employeeId AND la.leaveTypeId = lt.id AND la.status = 'approved'
+                        AND la.startDate BETWEEN ? AND ?), 0) AS usedDays
+       FROM employees e CROSS JOIN leave_types lt
+       WHERE e.active = TRUE AND lt.annualLimitDays IS NOT NULL ${own ? 'AND e.employeeId = ?' : ''}
+       ORDER BY e.employeeId, lt.id`,
+      own ? [`${year}-01-01`, `${year}-12-31`, req.user.employeeId] : [`${year}-01-01`, `${year}-12-31`]
+    );
+    res.json(rows.map((r) => ({ ...r, limitDays: Number(r.limitDays), usedDays: Number(r.usedDays), year: Number(year) })));
+  } catch (error) {
+    console.error('Error fetching leave limits:', error);
+    res.status(500).json({ error: '獲取假別年度用量失敗', detail: error.message });
+  }
+});
+
 // 假別核給 API 路由（僅 HR/主管）：用於喪假、婚假等「同一事由分次請假」的
 // 假別，HR 審核員工提供的證明文件後直接核給總天數與應休畢期限
 

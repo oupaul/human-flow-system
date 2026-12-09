@@ -349,5 +349,14 @@
     "apply": "Apply {{count}} selected",
     "done": "{{count}} updated",
     "note": "Rows where the records exceed the current value (probably not deducted) are ticked by default; rows where records are lower may be a manual baseline from before go-live and are unticked. Applying sets 'used' to the record total."
+  },
+  "limits": {
+    "title": "Yearly leave usage (limited types)",
+    "description": "Approved leave this calendar year / yearly limit; imported, system and payroll-added leave all count.",
+    "none": "No leave type has a yearly limit, or nothing has been used yet.",
+    "column": "Yearly limit (days)",
+    "unlimited": "No limit",
+    "reviewHint": "{{type}}: used {{used}} this year, {{after}} after approval (limit {{limit}}).",
+    "exceeded": "This exceeds the yearly limit; please confirm before approving."
   }
 }

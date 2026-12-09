@@ -1245,3 +1245,35 @@ test('病假自動累計已用天數；核對餘額（紀錄合計 vs 已用）�
   await pool.query('DELETE FROM leave_periods WHERE employeeId = ?', [eid]);
   await pool.query('UPDATE leave_balances SET sickLeaveUsed = 0 WHERE employeeId = ?', [eid]);
 });
+
+test('假別每年上限：事假已用由已核准請假即時合計，員工只看自己，可修改上限', async () => {
+  const [[personal]] = await pool.query("SELECT id, annualLimitDays FROM leave_types WHERE code = 'PL' LIMIT 1");
+  assert.equal(Number(personal.annualLimitDays), 14, '事假預設上限 14 日');
+  const year = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 4);
+  const ins = (eid, date, days, status) => pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, days, reason, status) VALUES (?, ?, ?, ?, ?, 't', ?)", [eid, personal.id, date, date, days, status]);
+  await ins(who.a.eid, `${year}-02-03`, 1, 'approved');
+  await ins(who.a.eid, `${year}-03-04`, 0.375, 'approved');
+  await ins(who.a.eid, `${year}-04-05`, 5, 'pending'); // 未核准不算
+  await ins(who.a.eid, `${Number(year) - 1}-12-30`, 3, 'approved'); // 去年不算
+  await ins(who.b.eid, `${year}-02-03`, 2, 'approved');
+
+  const own = await expectStatus(as('a', 'GET', '/leave-limits'), 200);
+  assert.ok(own.every((r) => r.employeeId === who.a.eid), '員工只看得到自己的');
+  const pl = own.find((r) => r.leaveTypeCode === 'PL');
+  assert.deepEqual([pl.limitDays, pl.usedDays], [14, 1.375]);
+  const all = await expectStatus(as('hr', 'GET', '/leave-limits'), 200);
+  assert.equal(all.find((r) => r.employeeId === who.b.eid && r.leaveTypeCode === 'PL').usedDays, 2);
+  assert.equal((await expectStatus(as('hr', 'GET', `/leave-limits?year=${Number(year) - 1}`), 200)).find((r) => r.employeeId === who.a.eid && r.leaveTypeCode === 'PL').usedDays, 3);
+
+  // 修改上限；留空代表不限（該假別就不再出現）
+  await expectStatus(as('mgr', 'PUT', `/leave-types/${personal.id}/limit`, { annualLimitDays: 10 }), 403);
+  await expectStatus(as('hr', 'PUT', `/leave-types/${personal.id}/limit`, { annualLimitDays: 0 }), 400);
+  await expectStatus(as('hr', 'PUT', `/leave-types/${personal.id}/limit`, { annualLimitDays: 10 }), 200);
+  assert.equal((await expectStatus(as('a', 'GET', '/leave-limits'), 200)).find((r) => r.leaveTypeCode === 'PL').limitDays, 10);
+  await expectStatus(as('hr', 'PUT', `/leave-types/${personal.id}/limit`, { annualLimitDays: null }), 200);
+  assert.ok(!(await expectStatus(as('a', 'GET', '/leave-limits'), 200)).some((r) => r.leaveTypeCode === 'PL'));
+  await expectStatus(as('hr', 'PUT', '/leave-types/99999/limit', { annualLimitDays: 3 }), 404);
+
+  await pool.query('UPDATE leave_types SET annualLimitDays = 14 WHERE id = ?', [personal.id]);
+  await pool.query('DELETE FROM leave_applications WHERE employeeId IN (?, ?)', [who.a.eid, who.b.eid]);
+});

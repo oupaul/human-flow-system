@@ -33,6 +33,7 @@ const CATALOG = {
   'PUT /employees/:id/department': ['employee', '調整員工部門'],
 
   'POST /leave-types': ['leave', '新增假別'],
+  'PUT /leave-types/:id/limit': ['leave', '修改假別每年上限'],
   'POST /leave-grants': ['leave', '新增假別核給'],
   'DELETE /leave-grants/:id': ['leave', '刪除假別核給'],
   'POST /leave-applications': ['leave', '送出請假申請'],

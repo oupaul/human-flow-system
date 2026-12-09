@@ -11,6 +11,7 @@ export interface LeaveType {
   maxDays: string;
   advanceApply: string;
   canSplit: boolean;
+  annualLimitDays?: number | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -66,4 +67,16 @@ export interface LeaveApplicationFormData {
   reason: string;
   deputy?: string;
   attachment?: File;
+}
+
+// 有每年上限的假別：一列一個「員工×假別」，已用天數由已核准請假即時合計
+export interface LeaveLimitRow {
+  employeeId: string;
+  name: string;
+  leaveTypeId: number;
+  leaveTypeName: string;
+  leaveTypeCode: string;
+  limitDays: number;
+  usedDays: number;
+  year: number;
 }
