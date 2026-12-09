@@ -1,4 +1,4 @@
-import LeaveLimitsCard from "@/components/LeaveLimitsCard";
+import LeaveBalanceBoard from "@/components/LeaveBalanceBoard";
 import { useLeaveAmount } from "@/lib/leaveAmount";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -374,32 +374,13 @@ const MyPortal = () => {
 
       <PunchExtras />
 
-      {balance && <LeaveLimitsCard own />}
-
       {balance && (
         <Card>
           <CardHeader>
             <CardTitle>{t("myPortal:balanceCard.title")}</CardTitle>
           </CardHeader>
-          <CardContent className="grid grid-cols-3 gap-4 text-center">
-            <div>
-              <p className="text-sm text-muted-foreground">{t("myPortal:balanceCard.annualLeave")}</p>
-              <p className="text-xl font-bold">
-                {fmtLeave(balance.annualLeave - balance.annualLeaveUsed)} / {fmtLeave(balance.annualLeave)}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">{t("myPortal:balanceCard.sickLeave")}</p>
-              <p className="text-xl font-bold">
-                {fmtLeave(balance.sickLeave - balance.sickLeaveUsed)} / {fmtLeave(balance.sickLeave)}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">{t("myPortal:balanceCard.compensatoryLeave")}</p>
-              <p className="text-xl font-bold">
-                {balance.compensatoryLeave - balance.compensatoryLeaveUsed} / {balance.compensatoryLeave}
-              </p>
-            </div>
+          <CardContent>
+            <LeaveBalanceBoard own balances={[balance]} />
           </CardContent>
         </Card>
       )}

@@ -1,6 +1,6 @@
 
 import { toast } from "sonner";
-import LeaveLimitsCard from "@/components/LeaveLimitsCard";
+import LeaveBalanceBoard from "@/components/LeaveBalanceBoard";
 import LeaveReconcileDialog from "@/components/LeaveReconcileDialog";
 import LeaveAmountInput from "@/components/LeaveAmountInput";
 import { useLeaveAmount } from "@/lib/leaveAmount";
@@ -1002,57 +1002,23 @@ const LeaveManagement = () => {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t("leaveManagement:balance.columns.employeeId")}</TableHead>
-                      <TableHead>{t("leaveManagement:balance.columns.name")}</TableHead>
-                      <TableHead>{t("leaveManagement:balance.columns.annualAvailable")}</TableHead>
-                      <TableHead>{t("leaveManagement:balance.columns.annualUsed")}</TableHead>
-                      <TableHead>{t("leaveManagement:balance.columns.sickAvailable")}</TableHead>
-                      <TableHead>{t("leaveManagement:balance.columns.sickUsed")}</TableHead>
-                      <TableHead>{t("leaveManagement:balance.columns.compAvailable")}</TableHead>
-                      <TableHead>{t("leaveManagement:balance.columns.compUsed")}</TableHead>
-                      <TableHead className="text-right">{t("leaveManagement:balance.columns.actions")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {leaveBalances.map((balance) => (
-                      <TableRow key={balance.id}>
-                        <TableCell>{balance.employeeId}</TableCell>
-                        <TableCell>{balance.employee}</TableCell>
-                        <TableCell>
-                          {fmtLeave(balance.annualLeave)}
-                          {balance.annualCarriedIn > 0 && (
-                            <span className="ml-1 text-xs text-muted-foreground">
-                              {t("leaveManagement:balance.carriedTag", { days: balance.annualCarriedIn })}
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell>{fmtLeave(balance.annualLeaveUsed)}</TableCell>
-                        <TableCell>{fmtLeave(balance.sickLeave)}</TableCell>
-                        <TableCell>{fmtLeave(balance.sickLeaveUsed)}</TableCell>
-                        <TableCell>{fmtLeave(balance.compensatoryLeave, true)}</TableCell>
-                        <TableCell>{fmtLeave(balance.compensatoryLeaveUsed, true)}</TableCell>
-                        <TableCell className="text-right">
-                          <Button variant="ghost" size="sm" onClick={() => setViewingCompLedgerFor(balance)}>
-                            {t("leaveManagement:balance.compLedgerButton")}
-                          </Button>
-                          {balance.employeeId !== user?.employeeId && (
-                            <Button variant="ghost" size="sm" onClick={() => openAdjustDialog(balance)}>
-                              {t("leaveManagement:balance.adjustButton")}
-                            </Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+              <LeaveBalanceBoard
+                balances={leaveBalances}
+                renderActions={(balance) => (
+                  <>
+                    <Button variant="ghost" size="sm" onClick={() => setViewingCompLedgerFor(balance)}>
+                      {t("leaveManagement:balance.compLedgerButton")}
+                    </Button>
+                    {balance.employeeId !== user?.employeeId && (
+                      <Button variant="ghost" size="sm" onClick={() => openAdjustDialog(balance)}>
+                        {t("leaveManagement:balance.adjustButton")}
+                      </Button>
+                    )}
+                  </>
+                )}
+              />
             </CardContent>
           </Card>
-          <LeaveLimitsCard />
         </TabsContent>
 
         <Dialog open={!!adjustingBalance} onOpenChange={(open) => !open && setAdjustingBalance(null)}>

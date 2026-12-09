@@ -358,5 +358,12 @@
     "unlimited": "No limit",
     "reviewHint": "{{type}}: used {{used}} this year, {{after}} after approval (limit {{limit}}).",
     "exceeded": "This exceeds the yearly limit; please confirm before approving."
+  },
+  "board": {
+    "annual": "Annual leave",
+    "comp": "Comp time",
+    "sick": "Sick leave",
+    "yearOption": "{{year}}",
+    "hint": "Each cell is used / allowance: annual and comp leave show balances; sick, personal etc. show approved leave this calendar year / yearly limit. Amber when close, red when exceeded."
   }
 }
