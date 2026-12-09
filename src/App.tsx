@@ -13,6 +13,7 @@ import SeniorityBenefits from "./pages/SeniorityBenefits";
 import Payroll from "./pages/Payroll";
 import Imports from "./pages/Imports";
 import AttendanceRecords from "./pages/AttendanceRecords";
+import PayrollPrint from "./pages/PayrollPrint";
 import Punch from "./pages/Punch";
 import Schedule from "./pages/Schedule";
 import Settings from "./pages/Settings";
@@ -46,6 +47,9 @@ const App = () => (
                 <Route path="/my" element={<EmployeeLayout />}>
                   <Route index element={<MyPortal />} />
                 </Route>
+              </Route>
+              <Route element={<RoleRoute allow={["admin", "hr"]} fallback="/" />}>
+                <Route path="/print/payroll/:month" element={<PayrollPrint />} />
               </Route>
               <Route element={<RoleRoute allow={[...STAFF_ROLES]} fallback="/my" />}>
                 <Route path="/" element={<Layout />}>

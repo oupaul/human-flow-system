@@ -16,6 +16,7 @@ async function assertEditable(pool, month, date) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month))) throw new RecordError(400, '月份格式不正確（需 YYYY-MM）');
   const [snap] = await pool.execute('SELECT status FROM payroll_snapshots WHERE month = ?', [month]);
   if (snap[0]?.status === 'locked') throw new RecordError(409, `${month} 已鎖定，如需修改請先由管理者解除鎖定`);
+  if (snap[0]?.status === 'pending_review') throw new RecordError(409, `${month} 已送審、等待覆核，請先退回或取消送審再修改`);
   const period = payPeriodFor(month, (await getSettings(pool)).cutoffDay);
   if (date < period.start || date > period.end) throw new RecordError(400, `日期必須在 ${month} 的計薪區間 ${period.start} ～ ${period.end} 內`);
   return period;

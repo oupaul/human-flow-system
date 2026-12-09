@@ -61,7 +61,8 @@ import { AccountMapError, parseAccountPairs, parsePastedPairs, previewMapping, a
 import { dayWorkMinutes, OVERTIME_REMIND_MINUTES } from './workHours.js';
 import { GraceRuleError, loadGrace, evaluateDay, listRules as listGraceRules, createRule as createGraceRule, updateRule as updateGraceRule, deleteRule as deleteGraceRule } from './graceRules.js';
 import { RecordEditError, createRecord as createAttendanceRecord, updateRecord as updateAttendanceRecord, restoreRecord as restoreAttendanceRecord, deleteRecord as deleteAttendanceRecord } from './attendanceRecords.js';
-import { ReconcileError, reconcileRows, applyReconcile } from './leaveReconcile.js';
+import { ReconcileError, reconcileRows, applyReconcile, approvedAnnualSum } from './leaveReconcile.js';
+import { ReviewError, getReviewSettings, saveReviewSettings, reviewAbilities, submitSnapshot, withdrawSnapshot, approveSnapshot, returnSnapshot, nameOfUsers } from './payrollReview.js';
 import { RecordError, listRecords, createRecordService } from './payrollRecords.js';
 import { importAllowed, writeImportLog, importLeaves, importOvertime } from './externalImport.js';
 import { parseOvertimeXls, isAttendanceDetail, parseAttendanceDetail } from './externalParsers.js';
@@ -2078,7 +2079,10 @@ api.put('/leave-periods/:id', requireRole(...STAFF_ROLES), async (req, res) => {
       }
     }
     if (hasUsed) {
-      await pool.execute('UPDATE leave_periods SET usedDays = ? WHERE id = ?', [Number(usedDays), id]);
+      // 人工調整的已用天數裡，超出請假紀錄合計的部分視為「導入前已休」基準存起來，核對餘額時才不會被洗掉
+      const recorded = await approvedAnnualSum(pool, period.employeeId, String(period.periodStart).slice(0, 10), String(period.periodEnd).slice(0, 10));
+      const base = Math.max(0, Math.round((Number(usedDays) - recorded) * 1000) / 1000);
+      await pool.execute('UPDATE leave_periods SET usedDays = ?, usedBaseDays = ? WHERE id = ?', [Number(usedDays), base, id]);
       if (Number(usedDays) !== Number(period.usedDays)) {
         await logLeaveAdjustment(pool, req.user, {
           employeeId: period.employeeId, action: 'annual_used', refId: period.id,
@@ -4200,7 +4204,13 @@ api.get('/payroll/snapshots/:month', requireRole(...SALARY_ROLES), async (req, r
     if (!isValidMonth(req.params.month)) return res.status(400).json({ error: '月份格式不正確' });
     const snapshot = await getSnapshot(pool, req.params.month);
     if (!snapshot) return res.status(404).json({ error: '找不到該月份的快照' });
-    res.json(snapshot);
+    // 覆核資訊：製表人、覆核人的姓名，以及這位使用者能做的覆核動作（畫面據此顯示按鈕）
+    const names = await nameOfUsers(pool, [snapshot.generatedBy, snapshot.submittedBy, snapshot.reviewedBy, snapshot.returnedBy, snapshot.lockedBy]);
+    res.json({
+      ...snapshot,
+      names: Object.fromEntries(Object.entries({ generatedBy: snapshot.generatedBy, submittedBy: snapshot.submittedBy, reviewedBy: snapshot.reviewedBy, returnedBy: snapshot.returnedBy, lockedBy: snapshot.lockedBy }).map(([k, v]) => [k, v ? names[v] ?? v : null])),
+      review: await reviewAbilities(pool, snapshot, req.user),
+    });
   } catch (error) {
     handlePayrollError(res, error, '獲取試算快照失敗');
   }
@@ -4226,6 +4236,34 @@ api.post('/payroll/snapshots/:month/lock', requireRole(...SALARY_ROLES), async (
   } catch (error) {
     handlePayrollError(res, error, '鎖定失敗');
   }
+});
+
+// 薪資覆核流程：送審、取消送審、覆核通過（即鎖定）、退回；覆核人員由管理員指定，製表與覆核不能是同一人
+const reviewFail = (res, error, fallback) => {
+  if (error instanceof ReviewError) return res.status(error.status).json({ error: error.message });
+  return handlePayrollError(res, error, fallback);
+};
+api.get('/payroll/review-settings', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    const settings = await getReviewSettings(pool);
+    const branding = await getBranding(pool);
+    res.json({ ...settings, siteTitle: branding.siteTitle });
+  } catch (error) { reviewFail(res, error, '讀取覆核設定失敗'); }
+});
+api.put('/payroll/review-settings', requireRole('admin'), async (req, res) => {
+  try { await saveReviewSettings(pool, req.body); res.json({ message: '覆核設定已儲存' }); } catch (error) { reviewFail(res, error, '儲存覆核設定失敗'); }
+});
+api.post('/payroll/snapshots/:month/submit', requireRole(...SALARY_ROLES), async (req, res) => {
+  try { res.json({ message: '已送出覆核', ...(await submitSnapshot(pool, req.params.month, req.user)) }); } catch (error) { reviewFail(res, error, '送審失敗'); }
+});
+api.post('/payroll/snapshots/:month/withdraw', requireRole(...SALARY_ROLES), async (req, res) => {
+  try { await withdrawSnapshot(pool, req.params.month, req.user); res.json({ message: '已取消送審，回到草稿' }); } catch (error) { reviewFail(res, error, '取消送審失敗'); }
+});
+api.post('/payroll/snapshots/:month/approve', requireRole(...SALARY_ROLES), async (req, res) => {
+  try { await approveSnapshot(pool, req.params.month, req.user, req.body.note); res.json({ message: '覆核通過，已鎖定' }); } catch (error) { reviewFail(res, error, '覆核失敗'); }
+});
+api.post('/payroll/snapshots/:month/return', requireRole(...SALARY_ROLES), async (req, res) => {
+  try { await returnSnapshot(pool, req.params.month, req.user, req.body.note); res.json({ message: '已退回，回到草稿' }); } catch (error) { reviewFail(res, error, '退回失敗'); }
 });
 
 api.post('/payroll/snapshots/:month/unlock', requireRole('admin'), async (req, res) => {

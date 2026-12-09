@@ -1,4 +1,5 @@
 import GraceRulesCard from "@/components/GraceRulesCard";
+import ReviewSettingsCard from "@/components/ReviewSettingsCard";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -172,6 +173,8 @@ const PayrollRulesPanel = () => {
           <Button disabled={busy} onClick={() => run(() => payrollApi.saveSettings(settings), t("common:common.saveFailed"))}>{t("common:actions.save")}</Button>
         </CardContent>
       </Card>
+
+      <ReviewSettingsCard />
 
       <GraceRulesCard />
 

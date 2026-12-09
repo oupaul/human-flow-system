@@ -1,4 +1,4 @@
-export type SnapshotStatus = "draft" | "locked";
+export type SnapshotStatus = "draft" | "pending_review" | "locked";
 
 export interface PayrollSnapshotSummary {
   id: number;
@@ -68,7 +68,14 @@ export interface PayrollItem {
 export interface OvertimeDetailLine { id: number; date: string; hours: number; dayType: string; factor: number; amount: number }
 export interface LeaveDetailLine { id: number; date: string; endDate: string; days: number; leaveType: string; ratio: number; amount: number }
 
+export interface ReviewAbilities { required: boolean; canSubmit: boolean; canWithdraw: boolean; canReview: boolean; isReviewer: boolean; directLock: boolean }
+export interface ReviewSettings { reviewers: { employeeId: string; name: string; email: string | null; username: string | null; role: string | null }[]; signLabels: string[]; companyName: string; siteTitle?: string }
+
 export interface PayrollSnapshotDetail extends Omit<PayrollSnapshotSummary, "salary" | "overtimePay" | "allowancePay" | "leaveDeduction" | "employeeTotal" | "employerTotal" | "netTotal" | "totalCost"> {
+  submittedBy?: string | null; submittedAt?: string | null; reviewedBy?: string | null; reviewedAt?: string | null; reviewNote?: string | null;
+  returnedBy?: string | null; returnedAt?: string | null; returnNote?: string | null;
+  names?: Record<"generatedBy" | "submittedBy" | "reviewedBy" | "returnedBy" | "lockedBy", string | null>;
+  review?: ReviewAbilities;
   items: PayrollItem[];
   totals: { salary: number; fixedAllowance: number; overtimePay: number; allowancePay: number; leaveDeduction: number; lateDeduction: number; adjustmentAdd: number; adjustmentDeduct: number; reportedSalary: number; gross: number; employee: number; employer: number; net: number; totalCost: number };
 }

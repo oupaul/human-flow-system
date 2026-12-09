@@ -65,6 +65,7 @@ async function assertEditable(pool, month) {
   if (!isValidMonth(month)) throw new AdjustError(400, '月份格式不正確（需 YYYY-MM）');
   const [rows] = await pool.execute("SELECT status FROM payroll_snapshots WHERE month = ?", [month]);
   if (rows[0]?.status === 'locked') throw new AdjustError(409, `${month} 已鎖定，如需修改請先由管理者解除鎖定`);
+  if (rows[0]?.status === 'pending_review') throw new AdjustError(409, `${month} 已送審、等待覆核，請先退回或取消送審再修改`);
 }
 
 function parseAdjustment(body) {

@@ -7,7 +7,8 @@
   },
   "status": {
     "draft": "Draft",
-    "locked": "Locked"
+    "locked": "Locked",
+    "pending_review": "Pending review"
   },
   "snapshots": {
     "generateTitle": "Generate Monthly Estimate",
@@ -113,7 +114,11 @@
     "deleteTitle": "Delete the {{month}} draft?",
     "deleteBody": "The draft will be deleted and can be generated again.",
     "regenerateTitle": "Regenerate {{month}}?",
-    "regenerateBody": "The current draft will be replaced with figures from the latest salaries and rates."
+    "regenerateBody": "The current draft will be replaced with figures from the latest salaries and rates.",
+    "submitTitle": "Submit the {{month}} payroll for review?",
+    "submitBody": "After submitting, the whole estimate is frozen: it cannot be regenerated, and adjustments, leave, overtime and attendance cannot be edited until a reviewer approves or returns it. The designated reviewers are notified.",
+    "withdrawTitle": "Withdraw the {{month}} submission?",
+    "withdrawBody": "It goes back to draft and can be edited again."
   },
   "rates": {
     "ratesTitle": "Insurance Rates & Shares",
@@ -404,5 +409,70 @@
     "title": "{{count}} benefits are due to be paid with the {{month}} payroll (not marked paid yet)",
     "installment": "installment {{no}}/{{total}}",
     "go": "Open benefit reminders"
+  },
+  "review": {
+    "submit": "Submit",
+    "withdraw": "Withdraw",
+    "approve": "Approve",
+    "return": "Return",
+    "waiting": "Waiting for a designated reviewer",
+    "pendingCannotRegenerate": "This month is submitted and awaiting review; it cannot be regenerated",
+    "submittedMeta": "Submitted by {{by}}, {{at}}",
+    "reviewedMeta": "Approved by {{by}}, {{at}}",
+    "returnedMeta": "Returned by {{by}}, {{at}}: {{note}}",
+    "approveTitle": "Approve {{month}}",
+    "approveBody": "The month locks immediately and its numbers can no longer change; an admin must unlock it to correct anything.",
+    "approveNote": "Review note (optional)",
+    "returnTitle": "Return {{month}}",
+    "returnBody": "It goes back to draft; the preparer can fix it and submit again.",
+    "returnReason": "Reason for returning (required)"
+  },
+  "print": {
+    "button": "Print sign-off",
+    "yearMonth": "payroll for month {{month}}",
+    "hint": "A4 landscape. The preparer's and reviewer's names and dates are filled in automatically.",
+    "printNow": "Print",
+    "headcount": "Headcount {{count}}",
+    "printedAt": "Printed {{date}}",
+    "subtotal": "Total",
+    "footnote": "Net = gross − insurance and pension withheld − other deductions; reporting salary excludes overtime; salary and insurance follow the calendar month, pro-rated for joiners and leavers.",
+    "reviewNote": "Review note: {{note}}",
+    "watermark": {
+      "draft": "DRAFT · NOT REVIEWED",
+      "pending_review": "PENDING REVIEW"
+    },
+    "col": {
+      "id": "ID",
+      "name": "Name",
+      "department": "Dept",
+      "salary": "Salary",
+      "fixed": "Fixed",
+      "overtime": "Overtime",
+      "allowance": "Allowance",
+      "late": "Late",
+      "leave": "Leave",
+      "adjustAdd": "Other +",
+      "adjustDeduct": "Other −",
+      "gross": "Gross",
+      "labor": "Labor",
+      "health": "Health",
+      "pension": "Pension",
+      "net": "Net",
+      "reported": "Reporting",
+      "notes": "Notes"
+    }
+  },
+  "reviewSettings": {
+    "title": "Payroll review settings",
+    "description": "With reviewers designated, the preparer (HR) must submit first and a reviewer approves it before it locks; the preparer and reviewer cannot be the same person. With nobody designated, direct locking stays.",
+    "reviewers": "Reviewers",
+    "reviewersHint": "Only active employees with an admin or HR login; only designated people see Approve and Return.",
+    "roleAdmin": " (admin)",
+    "roleHr": " (HR)",
+    "none": "None designated; it can be locked directly",
+    "noCandidates": "No admin or HR accounts to choose from",
+    "signLabels": "Signature boxes on the printout",
+    "signLabelsHint": "Separate with “、”, at most 8; boxes whose name contains Prepared/Review are filled with the name and date automatically, the rest are left for hand signing.",
+    "companyName": "Company name on the printout"
   }
 }

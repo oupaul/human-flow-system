@@ -7,7 +7,8 @@
   },
   "status": {
     "draft": "草稿",
-    "locked": "已鎖定"
+    "locked": "已鎖定",
+    "pending_review": "待覆核"
   },
   "snapshots": {
     "generateTitle": "產生每月試算",
@@ -113,7 +114,11 @@
     "deleteTitle": "刪除 {{month}} 草稿？",
     "deleteBody": "草稿將被刪除，之後可重新產生。",
     "regenerateTitle": "重新產生 {{month}}？",
-    "regenerateBody": "目前的草稿會被依最新薪資與費率重新計算的結果取代。"
+    "regenerateBody": "目前的草稿會被依最新薪資與費率重新計算的結果取代。",
+    "submitTitle": "送出 {{month}} 的薪資覆核？",
+    "submitBody": "送審後整份試算會凍結，不能重新產生或修改加扣項、請假、加班與考勤，直到覆核人員核准或退回。系統會通知指定的覆核人員。",
+    "withdrawTitle": "取消 {{month}} 的送審？",
+    "withdrawBody": "取消後回到草稿，可以繼續修改。"
   },
   "rates": {
     "ratesTitle": "保險費率與負擔比例",
@@ -404,5 +409,70 @@
     "title": "{{month}} 還有 {{count}} 項福利要一併發放（尚未標記已發放）",
     "installment": "第 {{no}}／{{total}} 期",
     "go": "前往福利提醒標記"
+  },
+  "review": {
+    "submit": "送審",
+    "withdraw": "取消送審",
+    "approve": "覆核通過",
+    "return": "退回",
+    "waiting": "等待指定的覆核人員處理",
+    "pendingCannotRegenerate": "這個月份已送審、等待覆核，不能重新產生",
+    "submittedMeta": "送審：{{by}}，{{at}}",
+    "reviewedMeta": "覆核通過：{{by}}，{{at}}",
+    "returnedMeta": "被退回：{{by}}，{{at}}，原因：{{note}}",
+    "approveTitle": "{{month}} 覆核通過",
+    "approveBody": "核准後這個月份會立即鎖定，數字不能再修改；之後要更正需由管理員解除鎖定。",
+    "approveNote": "覆核備註（選填）",
+    "returnTitle": "{{month}} 退回",
+    "returnBody": "退回後回到草稿，製表人修正後可以重新送審。",
+    "returnReason": "退回原因（必填）"
+  },
+  "print": {
+    "button": "列印簽核",
+    "yearMonth": "年 {{month}} 月份薪資",
+    "hint": "A4 橫式。製表人與覆核人的姓名、日期會自動帶入簽核欄。",
+    "printNow": "列印",
+    "headcount": "人數 {{count}}",
+    "printedAt": "列印日期 {{date}}",
+    "subtotal": "小計",
+    "footnote": "實領＝應發－勞健退自付－其他扣項；申報薪資不含加班費；底薪與勞健退按整個日曆月，到職離職依在職天數折算。",
+    "reviewNote": "覆核備註：{{note}}",
+    "watermark": {
+      "draft": "草稿．未覆核",
+      "pending_review": "待覆核"
+    },
+    "col": {
+      "id": "編號",
+      "name": "姓名",
+      "department": "部門",
+      "salary": "月薪",
+      "fixed": "固定津貼",
+      "overtime": "加班費",
+      "allowance": "津貼",
+      "late": "遲到",
+      "leave": "請假",
+      "adjustAdd": "其他加",
+      "adjustDeduct": "其他減",
+      "gross": "應發",
+      "labor": "勞保",
+      "health": "健保",
+      "pension": "勞退自提",
+      "net": "實領",
+      "reported": "申報薪資",
+      "notes": "備註"
+    }
+  },
+  "reviewSettings": {
+    "title": "薪資覆核設定",
+    "description": "指定覆核人員後，製表（人資）要先「送審」，由其中一位覆核人員核准才會鎖定；製表人與覆核人不能是同一人。沒有指定任何人時，維持直接鎖定。",
+    "reviewers": "覆核人員",
+    "reviewersHint": "只能指定有管理員或人資登入帳號的在職員工；被指定的人才看得到「覆核通過」「退回」按鈕。",
+    "roleAdmin": "（管理員）",
+    "roleHr": "（人資）",
+    "none": "尚未指定，目前可直接鎖定",
+    "noCandidates": "沒有可指定的管理員或人資帳號",
+    "signLabels": "列印簽核欄",
+    "signLabelsHint": "用「、」分隔，最多 8 個；名稱含「製表」「覆核」的欄位會自動帶入姓名與日期，其餘留空讓人手簽。",
+    "companyName": "列印抬頭的公司名稱"
   }
 }

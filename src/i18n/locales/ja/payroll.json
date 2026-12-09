@@ -7,7 +7,8 @@
   },
   "status": {
     "draft": "下書き",
-    "locked": "ロック済み"
+    "locked": "ロック済み",
+    "pending_review": "審査待ち"
   },
   "snapshots": {
     "generateTitle": "月次試算の作成",
@@ -113,7 +114,11 @@
     "deleteTitle": "{{month}} の下書きを削除しますか？",
     "deleteBody": "下書きを削除します。あとで再作成できます。",
     "regenerateTitle": "{{month}} を再作成しますか？",
-    "regenerateBody": "現在の下書きは、最新の給与と料率で再計算した結果に置き換わります。"
+    "regenerateBody": "現在の下書きは、最新の給与と料率で再計算した結果に置き換わります。",
+    "submitTitle": "{{month}} の給与を審査に提出しますか？",
+    "submitBody": "提出後は試算全体が凍結され、承認または差し戻しまで、再作成や加減項目・休暇・残業・勤怠の編集はできません。指定された審査担当者に通知します。",
+    "withdrawTitle": "{{month}} の提出を取り消しますか？",
+    "withdrawBody": "下書きに戻り、再び編集できます。"
   },
   "rates": {
     "ratesTitle": "保険料率と負担割合",
@@ -404,5 +409,70 @@
     "title": "{{month}} の給与と一緒に支給する福利が {{count}} 件あります（未支給）",
     "installment": "第{{no}}／{{total}}回",
     "go": "福利リマインドで確認"
+  },
+  "review": {
+    "submit": "審査に提出",
+    "withdraw": "提出を取り消す",
+    "approve": "承認",
+    "return": "差し戻し",
+    "waiting": "指定された審査担当者の対応待ち",
+    "pendingCannotRegenerate": "この月は提出済みで審査待ちのため再作成できません",
+    "submittedMeta": "提出：{{by}}、{{at}}",
+    "reviewedMeta": "承認：{{by}}、{{at}}",
+    "returnedMeta": "差し戻し：{{by}}、{{at}}、理由：{{note}}",
+    "approveTitle": "{{month}} を承認",
+    "approveBody": "承認するとこの月はすぐにロックされ、数値は変更できません。訂正には管理者によるロック解除が必要です。",
+    "approveNote": "審査メモ（任意）",
+    "returnTitle": "{{month}} を差し戻し",
+    "returnBody": "下書きに戻り、作成者が修正して再提出できます。",
+    "returnReason": "差し戻し理由（必須）"
+  },
+  "print": {
+    "button": "承認用に印刷",
+    "yearMonth": "年{{month}}月分給与",
+    "hint": "A4横。作成者と審査者の氏名・日付は署名欄に自動入力されます。",
+    "printNow": "印刷",
+    "headcount": "人数 {{count}}",
+    "printedAt": "印刷日 {{date}}",
+    "subtotal": "小計",
+    "footnote": "手取り＝総支給−社会保険・年金の本人負担−その他控除。申告給与に残業代は含みません。基本給と保険料は暦月基準で、入退社月は在職日数で日割りします。",
+    "reviewNote": "審査メモ：{{note}}",
+    "watermark": {
+      "draft": "下書き・未審査",
+      "pending_review": "審査待ち"
+    },
+    "col": {
+      "id": "番号",
+      "name": "氏名",
+      "department": "部署",
+      "salary": "月給",
+      "fixed": "固定手当",
+      "overtime": "残業代",
+      "allowance": "手当",
+      "late": "遅刻",
+      "leave": "休暇",
+      "adjustAdd": "その他＋",
+      "adjustDeduct": "その他−",
+      "gross": "総支給",
+      "labor": "労保",
+      "health": "健保",
+      "pension": "年金自己",
+      "net": "手取り",
+      "reported": "申告給与",
+      "notes": "備考"
+    }
+  },
+  "reviewSettings": {
+    "title": "給与審査設定",
+    "description": "審査担当者を指定すると、作成者（人事）はまず提出し、いずれかの担当者が承認して初めてロックされます。作成者と審査者は同じ人にできません。未指定の場合は直接ロックのままです。",
+    "reviewers": "審査担当者",
+    "reviewersHint": "管理者または人事のアカウントを持つ在職者のみ指定できます。指定された人だけに「承認」「差し戻し」が表示されます。",
+    "roleAdmin": "（管理者）",
+    "roleHr": "（人事）",
+    "none": "未指定のため直接ロックできます",
+    "noCandidates": "指定できる管理者・人事アカウントがありません",
+    "signLabels": "印刷の署名欄",
+    "signLabelsHint": "「、」で区切り最大8個。名前に「作成」「審査」を含む欄は氏名と日付を自動入力し、他は手書き用に空けます。",
+    "companyName": "印刷見出しの会社名"
   }
 }

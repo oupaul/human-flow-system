@@ -1,5 +1,5 @@
 import { apiFetch, apiFetchBlob } from "@/lib/apiClient";
-import { MonthInputs, AllowanceRuleFormData, BracketSet, OfficialBracketPreview, OfficialBracketType, OfficialRateGroup, OfficialRatesPreview, PayrollEmployeeList, InsuranceRate, PayrollRules, PayrollSettings, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
+import { ReviewSettings, MonthInputs, AllowanceRuleFormData, BracketSet, OfficialBracketPreview, OfficialBracketType, OfficialRateGroup, OfficialRatesPreview, PayrollEmployeeList, InsuranceRate, PayrollRules, PayrollSettings, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 export const payrollApi = {
   getRates(): Promise<{ rates: InsuranceRate[]; brackets: BracketSet[] }> {
@@ -91,6 +91,24 @@ export const payrollApi = {
   },
   setLateOverride(month: string, employeeId: string, hours: number | null): Promise<{ message: string }> {
     return apiFetch("/payroll/late-overrides", { method: "PUT", body: JSON.stringify({ month, employeeId, hours }) });
+  },
+  reviewSettings(): Promise<ReviewSettings> {
+    return apiFetch("/payroll/review-settings");
+  },
+  saveReviewSettings(data: { reviewerEmployeeIds: string[]; signLabels: string[]; companyName: string }): Promise<{ message: string }> {
+    return apiFetch("/payroll/review-settings", { method: "PUT", body: JSON.stringify(data) });
+  },
+  submit(month: string): Promise<{ message: string; notified: number }> {
+    return apiFetch(`/payroll/snapshots/${month}/submit`, { method: "POST" });
+  },
+  withdraw(month: string): Promise<{ message: string }> {
+    return apiFetch(`/payroll/snapshots/${month}/withdraw`, { method: "POST" });
+  },
+  approve(month: string, note: string): Promise<{ message: string }> {
+    return apiFetch(`/payroll/snapshots/${month}/approve`, { method: "POST", body: JSON.stringify({ note }) });
+  },
+  returnBack(month: string, note: string): Promise<{ message: string }> {
+    return apiFetch(`/payroll/snapshots/${month}/return`, { method: "POST", body: JSON.stringify({ note }) });
   },
   lock(month: string): Promise<{ message: string }> {
     return apiFetch(`/payroll/snapshots/${month}/lock`, { method: "POST" });

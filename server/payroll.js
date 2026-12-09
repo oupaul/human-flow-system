@@ -1,5 +1,5 @@
 // 人事成本：保險費率／級距表（CSV 匯入）與每月勞健退試算快照。
-// 快照有兩種狀態：draft（草稿，可重新產生）與 locked（鎖定，凍結；只有 admin 能解除）。
+// 快照有三種狀態：draft（草稿，可重新產生）、pending_review（待覆核，凍結）與 locked（鎖定，凍結；只有 admin 能解除）。
 // 試算使用「該月最後一天仍有效」的最新薪資紀錄；當月到職／離職的月薪、固定項目與勞健退依在職天數折算。
 
 import * as XLSX from 'xlsx';
@@ -364,6 +364,7 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
 
   const [existing] = await pool.execute('SELECT id, status FROM payroll_snapshots WHERE month = ?', [month]);
   if (existing[0]?.status === 'locked') throw new PayrollError(409, `${month} 已鎖定，如需重新產生請先由管理者解除鎖定`);
+  if (existing[0]?.status === 'pending_review') throw new PayrollError(409, `${month} 已送審、等待覆核，請先由覆核人員退回或取消送審`);
 
   const { rates, effective, missing } = await loadRatesForMonth(pool, month);
   if (missing.length > 0) {
@@ -600,11 +601,19 @@ export async function setSnapshotLock(pool, month, lock, username) {
   const [rows] = await pool.execute('SELECT id, status FROM payroll_snapshots WHERE month = ?', [month]);
   if (!rows[0]) throw new PayrollError(404, '找不到該月份的快照');
   if (lock && rows[0].status === 'locked') throw new PayrollError(409, '該月份已經鎖定');
-  if (!lock && rows[0].status === 'draft') throw new PayrollError(409, '該月份目前不是鎖定狀態');
+  if (lock && rows[0].status === 'pending_review') throw new PayrollError(409, '該月份已送審，請由覆核人員核准後鎖定');
+  if (lock) {
+    // 已指定覆核人員時，不能跳過覆核直接鎖定
+    const [[review]] = await pool.query('SELECT reviewerEmployeeIds FROM payroll_review_settings WHERE id = 1');
+    let ids = [];
+    try { ids = review?.reviewerEmployeeIds ? JSON.parse(review.reviewerEmployeeIds) : []; } catch { ids = []; }
+    if (ids.length > 0) throw new PayrollError(409, '已指定覆核人員，請先送審，由覆核人員核准後才會鎖定');
+  }
+  if (!lock && rows[0].status !== 'locked') throw new PayrollError(409, '該月份目前不是鎖定狀態');
   if (lock) {
     await pool.execute(`UPDATE payroll_snapshots SET status = 'locked', lockedAt = NOW(), lockedBy = ? WHERE id = ?`, [username, rows[0].id]);
   } else {
-    await pool.execute(`UPDATE payroll_snapshots SET status = 'draft', lockedAt = NULL, lockedBy = NULL WHERE id = ?`, [rows[0].id]);
+    await pool.execute(`UPDATE payroll_snapshots SET status = 'draft', lockedAt = NULL, lockedBy = NULL, submittedBy = NULL, submittedAt = NULL, reviewedBy = NULL, reviewedAt = NULL, reviewNote = NULL WHERE id = ?`, [rows[0].id]);
   }
 }
 
@@ -612,6 +621,7 @@ export async function deleteDraftSnapshot(pool, month) {
   const [rows] = await pool.execute('SELECT id, status FROM payroll_snapshots WHERE month = ?', [month]);
   if (!rows[0]) throw new PayrollError(404, '找不到該月份的快照');
   if (rows[0].status === 'locked') throw new PayrollError(409, '已鎖定的快照不能刪除，請先解除鎖定');
+  if (rows[0].status === 'pending_review') throw new PayrollError(409, '待覆核的快照不能刪除，請先取消送審或退回');
   await pool.execute('DELETE FROM payroll_snapshots WHERE id = ?', [rows[0].id]);
 }
 
@@ -644,7 +654,7 @@ export function snapshotToXlsx(snapshot) {
   const t = snapshot.totals;
   const used = JSON.parse(snapshot.ratesUsed || '{}');
   const summary = [
-    ['月份', snapshot.month], ['狀態', snapshot.status === 'locked' ? '已鎖定' : '草稿'], ['人數', snapshot.eligibleCount && snapshot.headcount < snapshot.eligibleCount ? `${snapshot.headcount}（部分人員試算，符合條件共 ${snapshot.eligibleCount} 人）` : snapshot.headcount],
+    ['月份', snapshot.month], ['狀態', snapshot.status === 'locked' ? '已鎖定' : snapshot.status === 'pending_review' ? '待覆核' : '草稿'], ['人數', snapshot.eligibleCount && snapshot.headcount < snapshot.eligibleCount ? `${snapshot.headcount}（部分人員試算，符合條件共 ${snapshot.eligibleCount} 人）` : snapshot.headcount],
     ['請假、加班計薪區間', snapshot.periodStart && snapshot.periodEnd ? `${snapshot.periodStart} ~ ${snapshot.periodEnd}` : ''],
     ['月薪合計', t.salary], ['固定津貼合計', t.fixedAllowance], ['加班費合計', t.overtimePay], ['津貼合計', t.allowancePay], ['請假扣款合計', t.leaveDeduction], ['遲到扣款合計', t.lateDeduction], ['其他加項合計', t.adjustmentAdd], ['其他扣項合計', t.adjustmentDeduct], ['申報薪資合計', t.reportedSalary], ['應發薪資合計', t.gross],
     ['員工自付(勞健退)合計', t.employee], ['實領合計(扣勞健退後)', t.net], ['公司負擔(勞健退)合計', t.employer], ['公司總成本', t.totalCost], [],

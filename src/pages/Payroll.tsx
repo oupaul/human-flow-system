@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Download, Lock, LockOpen, RefreshCw, Trash2, Upload, AlertTriangle, CloudDownload } from "lucide-react";
+import { Download, Lock, LockOpen, RefreshCw, Trash2, Upload, AlertTriangle, CloudDownload, Printer, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -20,7 +20,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { payrollApi } from "@/services/payrollApi";
 import { currentMonthStr } from "@/lib/taipeiDate";
 import PayrollRulesPanel from "@/components/PayrollRulesPanel";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import OfficialBracketsDialog from "@/components/OfficialBracketsDialog";
 import OfficialRatesDialog from "@/components/OfficialRatesDialog";
 import GenerateSnapshotDialog from "@/components/payroll/GenerateSnapshotDialog";
@@ -61,7 +61,7 @@ const Payroll = () => {
   const [month, setMonth] = useState(currentMonth());
   const [detailItem, setDetailItem] = useState<PayrollItem | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirm, setConfirm] = useState<{ kind: "lock" | "unlock" | "delete" | "regenerate"; month: string } | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: "lock" | "unlock" | "delete" | "regenerate" | "submit" | "withdraw"; month: string } | null>(null);
 
   const [rates, setRates] = useState<InsuranceRate[]>([]);
   const [brackets, setBrackets] = useState<BracketSet[]>([]);
@@ -71,6 +71,9 @@ const Payroll = () => {
   const [officialRatesOpen, setOfficialRatesOpen] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
   const [gridOpen, setGridOpen] = useState(false);
+  const [reviewRequired, setReviewRequired] = useState(false);
+  const [reviewNote, setReviewNote] = useState<{ kind: "approve" | "return"; month: string; note: string } | null>(null);
+  useEffect(() => { payrollApi.reviewSettings().then((r) => setReviewRequired(r.reviewers.length > 0)).catch(() => setReviewRequired(false)); }, []);
   const [dueBenefits, setDueBenefits] = useState<DueBenefits | null>(null);
   useEffect(() => { if (month) holidayBenefitApi.due(month).then(setDueBenefits).catch(() => setDueBenefits(null)); }, [month]);
   const daysPerMonth = useMemo(() => {
@@ -128,7 +131,8 @@ const Payroll = () => {
 
   // 先選要試算的人；已鎖定的月份不能重新產生
   const handleGenerateClick = () => {
-    if (snapshots.find((s) => s.month === month)?.status === "locked") toast.error(t("payroll:snapshots.lockedCannotRegenerate"));
+    const current = snapshots.find((s) => s.month === month)?.status;
+    if (current === "locked" || current === "pending_review") toast.error(t(current === "locked" ? "payroll:snapshots.lockedCannotRegenerate" : "payroll:review.pendingCannotRegenerate"));
     else setPickOpen(true);
   };
 
@@ -137,7 +141,7 @@ const Payroll = () => {
     const { kind, month: m } = confirm;
     setConfirm(null);
     if (kind === "regenerate") return generate(m);
-    const action = kind === "lock" ? () => payrollApi.lock(m) : kind === "unlock" ? () => payrollApi.unlock(m) : () => payrollApi.remove(m);
+    const action = kind === "lock" ? () => payrollApi.lock(m) : kind === "unlock" ? () => payrollApi.unlock(m) : kind === "submit" ? () => payrollApi.submit(m) : kind === "withdraw" ? () => payrollApi.withdraw(m) : () => payrollApi.remove(m);
     await run(action, t("common:common.operationFailed"), async () => {
       await loadSnapshots();
       if (kind === "delete") setDetail(null);
@@ -176,7 +180,7 @@ const Payroll = () => {
   );
 
   const statusBadge = (s: PayrollSnapshotSummary["status"]) =>
-    <Badge variant={s === "locked" ? "default" : "outline"}>{t(`payroll:status.${s}`)}</Badge>;
+    <Badge variant={s === "locked" ? "default" : "outline"} className={s === "pending_review" ? "border-amber-400 bg-amber-50 text-amber-800" : ""}>{t(`payroll:status.${s}`)}</Badge>;
 
   const ratesByDate = rates.reduce<Record<string, InsuranceRate[]>>((acc, r) => {
     (acc[r.effectiveDate] ??= []).push(r);
@@ -267,9 +271,12 @@ const Payroll = () => {
                     <TableCell className="space-x-2 text-right">
                       <Button size="sm" onClick={() => openDetail(s.month)}>{t("common:actions.view")}</Button>
                       <Button size="sm" variant="outline" onClick={() => exportXlsx(s.month)}><Download className="mr-1 h-4 w-4" />Excel</Button>
-                      {s.status === "draft" ? (
+                      <Button size="sm" variant="outline" onClick={() => window.open(`/print/payroll/${s.month}`, "_blank")}><Printer className="mr-1 h-4 w-4" />{t("payroll:print.button")}</Button>
+                      {s.status === "pending_review" ? null : s.status === "draft" ? (
                         <>
-                          <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: "lock", month: s.month })}><Lock className="mr-1 h-4 w-4" />{t("payroll:snapshots.lock")}</Button>
+                          {reviewRequired
+                            ? <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: "submit", month: s.month })}><Send className="mr-1 h-4 w-4" />{t("payroll:review.submit")}</Button>
+                            : <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: "lock", month: s.month })}><Lock className="mr-1 h-4 w-4" />{t("payroll:snapshots.lock")}</Button>}
                           <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: "delete", month: s.month })}><Trash2 className="h-4 w-4" /></Button>
                         </>
                       ) : user?.role === "admin" ? (
@@ -295,8 +302,29 @@ const Payroll = () => {
                 <CardDescription>
                   {detail.periodStart && detail.periodEnd && `${t("payroll:detail.period", { start: detail.periodStart, end: detail.periodEnd })} · `}
                   {t("payroll:detail.meta", { by: detail.generatedBy ?? "—", at: detail.generatedAt ?? "—" })}
-                  {detail.status === "locked" && ` · ${t("payroll:detail.lockedMeta", { by: detail.lockedBy ?? "—", at: detail.lockedAt ?? "—" })}`}
+                  {detail.status === "locked" && ` · ${t("payroll:detail.lockedMeta", { by: detail.names?.lockedBy ?? detail.lockedBy ?? "—", at: detail.lockedAt ?? "—" })}`}
                 </CardDescription>
+                {(detail.submittedBy || detail.reviewedBy || detail.returnNote) && (
+                  <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                    {detail.submittedBy && <p>{t("payroll:review.submittedMeta", { by: detail.names?.submittedBy ?? detail.submittedBy, at: detail.submittedAt ?? "—" })}</p>}
+                    {detail.reviewedBy && <p>{t("payroll:review.reviewedMeta", { by: detail.names?.reviewedBy ?? detail.reviewedBy, at: detail.reviewedAt ?? "—" })}{detail.reviewNote ? `（${detail.reviewNote}）` : ""}</p>}
+                    {detail.status === "draft" && detail.returnNote && <p className="font-medium text-amber-700">{t("payroll:review.returnedMeta", { by: detail.names?.returnedBy ?? detail.returnedBy, at: detail.returnedAt ?? "—", note: detail.returnNote })}</p>}
+                  </div>
+                )}
+                {detail.review && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {detail.review.canSubmit && <Button size="sm" onClick={() => setConfirm({ kind: "submit", month: detail.month })}><Send className="mr-1 h-4 w-4" />{t("payroll:review.submit")}</Button>}
+                    {detail.review.canWithdraw && <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: "withdraw", month: detail.month })}>{t("payroll:review.withdraw")}</Button>}
+                    {detail.review.canReview && (
+                      <>
+                        <Button size="sm" onClick={() => setReviewNote({ kind: "approve", month: detail.month, note: "" })}>{t("payroll:review.approve")}</Button>
+                        <Button size="sm" variant="outline" onClick={() => setReviewNote({ kind: "return", month: detail.month, note: "" })}>{t("payroll:review.return")}</Button>
+                      </>
+                    )}
+                    {detail.status === "pending_review" && !detail.review.canReview && <span className="self-center text-xs text-amber-700">{t("payroll:review.waiting")}</span>}
+                    <Button size="sm" variant="outline" onClick={() => window.open(`/print/payroll/${detail.month}`, "_blank")}><Printer className="mr-1 h-4 w-4" />{t("payroll:print.button")}</Button>
+                  </div>
+                )}
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -654,6 +682,26 @@ const Payroll = () => {
               </div>
             );
           })()}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!reviewNote} onOpenChange={(open) => !open && setReviewNote(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>{reviewNote ? t(`payroll:review.${reviewNote.kind}Title`, { month: reviewNote.month }) : ""}</DialogTitle></DialogHeader>
+          {reviewNote && (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">{t(`payroll:review.${reviewNote.kind}Body`)}</p>
+              <Input value={reviewNote.note} placeholder={t(reviewNote.kind === "return" ? "payroll:review.returnReason" : "payroll:review.approveNote")} onChange={(e) => setReviewNote({ ...reviewNote, note: e.target.value })} />
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setReviewNote(null)}>{t("common:actions.cancel")}</Button>
+                <Button disabled={busy || (reviewNote.kind === "return" && !reviewNote.note.trim())} onClick={async () => {
+                  const { kind, month: m, note } = reviewNote;
+                  setReviewNote(null);
+                  await run(() => (kind === "approve" ? payrollApi.approve(m, note) : payrollApi.returnBack(m, note)), t("common:common.operationFailed"), async () => { await loadSnapshots(); await openDetail(m); });
+                }}>{t("common:actions.confirm")}</Button>
+              </DialogFooter>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 

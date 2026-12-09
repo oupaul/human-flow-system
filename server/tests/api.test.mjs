@@ -1249,6 +1249,17 @@ test('病假已用＝當年已核准病假即時合計＋人工基準；核對�
   assert.equal(Number((await pool.query('SELECT usedDays u FROM leave_periods WHERE employeeId = ?', [eid]))[0][0].u), 1.5);
   assert.deepEqual((await expectStatus(as('hr', 'GET', '/leave-balances/reconcile'), 200)).rows.filter((r) => r.employeeId === eid), []);
 
+  // 導入前已休：人工把已用調成 6（紀錄合計 1.5）→ 多出的 4.5 存成基準；核對餘額不會洗掉，之後新增的紀錄會累加在基準上
+  const periodId = (await pool.query('SELECT id FROM leave_periods WHERE employeeId = ?', [eid]))[0][0].id;
+  await expectStatus(as('hr', 'PUT', `/leave-periods/${periodId}`, { usedDays: 6 }), 200);
+  assert.equal(Number((await pool.query('SELECT usedBaseDays b FROM leave_periods WHERE id = ?', [periodId]))[0][0].b), 4.5);
+  assert.deepEqual((await expectStatus(as('hr', 'GET', '/leave-balances/reconcile'), 200)).rows.filter((r) => r.employeeId === eid), [], '調整後與基準＋紀錄一致，不算差異');
+  await pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, days, reason, status, source) SELECT ?, id, ?, ?, 1, 't', 'approved', 'import' FROM leave_types WHERE code = 'AL'", [eid, `${year}-09-01`, `${year}-09-01`]);
+  const again = (await expectStatus(as('hr', 'GET', '/leave-balances/reconcile'), 200)).rows.filter((r) => r.employeeId === eid);
+  assert.deepEqual(again.map((r) => [r.current, r.computed]), [[6, 7]], '新匯入沒扣到的 1 天，應是 基準 4.5＋紀錄 2.5');
+  await expectStatus(as('hr', 'POST', '/leave-balances/reconcile/apply', { items: [{ employeeId: eid, type: 'annual' }] }), 200);
+  assert.equal(Number((await pool.query('SELECT usedDays u FROM leave_periods WHERE id = ?', [periodId]))[0][0].u), 7, '導入前已休的 4.5 天還在');
+
   await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
   await pool.query('DELETE FROM leave_periods WHERE employeeId = ?', [eid]);
   await pool.query('UPDATE leave_balances SET sickLeaveBase = 0, sickLeaveBaseYear = NULL WHERE employeeId = ?', [eid]);
@@ -1629,4 +1640,85 @@ test('節日福利：年資階梯分階明細、固定月日提醒（績效獎�
   await pool.query('DELETE FROM holiday_benefit_records WHERE ruleId IN (?, ?)', [dragon, perf]);
   await pool.query('DELETE FROM holiday_benefit_rules WHERE id IN (?, ?)', [dragon, perf]);
   await pool.query("UPDATE employees SET joinDate = '2024-01-01' WHERE employeeId IN (?, ?)", [who.a.eid, who.b.eid]);
+});
+
+test('薪資覆核流程：指定覆核人員、送審凍結、核准即鎖定、退回、取消送審、製表與覆核不同人', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const rates = { laborRate: 12.5, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
+  const eid = who.mgrB.eid;
+  await pool.query('INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage) VALUES (?, ?, 30000, 30000, 30000, 30000)', [eid, '2025-05-01']);
+  const generate = () => expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [eid] }), 201);
+  const detail = (k) => expectStatus(as(k, 'GET', `/payroll/snapshots/${month}`), 200);
+  const setReviewers = (ids, k = 'admin') => as(k, 'PUT', '/payroll/review-settings', { reviewerEmployeeIds: ids, signLabels: ['製表人', '覆核', '財務部'], companyName: '測試公司' });
+
+  // 設定：只有管理員能改；覆核人員必須是在職、有管理員或人資帳號的員工
+  await expectStatus(setReviewers([who.boss.eid], 'hr'), 403);
+  await expectStatus(setReviewers([who.a.eid]), 400);
+  await expectStatus(setReviewers(['NOPE']), 400);
+  await expectStatus(as('admin', 'PUT', '/payroll/review-settings', { reviewerEmployeeIds: [], signLabels: Array(9).fill('x') }), 400);
+
+  // 沒有指定覆核人員：維持原本的直接鎖定
+  await expectStatus(setReviewers([]), 200);
+  await generate();
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/submit`), 409);
+  assert.equal((await detail('hr')).review.directLock, true);
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/lock`), 200);
+  await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/unlock`), 200);
+
+  // 指定覆核人員（boss 與 hr）：不能跳過覆核直接鎖定
+  await expectStatus(setReviewers([who.boss.eid, who.hr.eid]), 200);
+  const settings = await expectStatus(as('hr', 'GET', '/payroll/review-settings'), 200);
+  assert.deepEqual([settings.reviewers.map((r) => r.employeeId).sort(), settings.signLabels, settings.companyName], [[who.boss.eid, who.hr.eid].sort(), ['製表人', '覆核', '財務部'], '測試公司']);
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/lock`), 409);
+  let d = await detail('hr');
+  assert.deepEqual([d.review.canSubmit, d.review.directLock], [true, false]);
+
+  // 送審（hr 製表）→ 待覆核，整份凍結
+  await expectStatus(as('mgr', 'POST', `/payroll/snapshots/${month}/submit`), 403);
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/submit`), 200);
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/submit`), 409);
+  d = await detail('hr');
+  assert.deepEqual([d.status, d.submittedBy, d.review.canReview, d.review.canWithdraw], ['pending_review', who.hr.email, false, true]);
+  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [eid] }), 409);
+  await expectStatus(as('hr', 'PUT', '/payroll/adjustment-cells', { month, cells: [{ employeeId: eid, kind: 'add', name: 'x', amount: 1 }] }), 409);
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 409);
+  await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/lock`), 409);
+
+  // 覆核：製表人不能覆核自己的、非指定人員不能覆核
+  assert.equal((await detail('boss')).review.canReview, true);
+  assert.equal((await detail('admin')).review.canReview, false, '管理員不在覆核名單');
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/approve`), 403);
+  await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/approve`), 403);
+
+  // 退回：必須寫原因，回到草稿並保留原因
+  await expectStatus(as('boss', 'POST', `/payroll/snapshots/${month}/return`, {}), 400);
+  await expectStatus(as('boss', 'POST', `/payroll/snapshots/${month}/return`, { note: '請補上獎金' }), 200);
+  d = await detail('hr');
+  assert.deepEqual([d.status, d.returnNote, d.returnedBy, d.submittedBy], ['draft', '請補上獎金', who.boss.email, null]);
+
+  // 取消送審：製表人自己或管理員
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/submit`), 200);
+  await expectStatus(as('boss', 'POST', `/payroll/snapshots/${month}/withdraw`), 403);
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/withdraw`), 200);
+  assert.equal((await detail('hr')).status, 'draft');
+
+  // 核准：另一位指定人員核准即鎖定；之後仍凍結，只有管理員能解除
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/submit`), 200);
+  await expectStatus(as('boss', 'POST', `/payroll/snapshots/${month}/approve`, { note: '核對無誤' }), 200);
+  d = await detail('hr');
+  assert.deepEqual([d.status, d.lockedBy, d.reviewedBy, d.reviewNote], ['locked', who.boss.email, who.boss.email, '核對無誤']);
+  assert.equal(d.names.reviewedBy, '測試boss', '回傳覆核人的姓名供列印簽核欄使用');
+  await expectStatus(as('boss', 'POST', `/payroll/snapshots/${month}/approve`), 409);
+  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [eid] }), 409);
+
+  // 解除鎖定回到草稿，並清掉覆核紀錄
+  await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/unlock`), 200);
+  d = await detail('hr');
+  assert.deepEqual([d.status, d.reviewedBy, d.submittedBy], ['draft', null, null]);
+
+  await expectStatus(setReviewers([]), 200);
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+  await pool.query('DELETE FROM payroll_review_settings');
+  await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate = '2025-05-01'", [eid]);
 });

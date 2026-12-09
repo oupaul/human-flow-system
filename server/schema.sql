@@ -960,3 +960,24 @@ ALTER TABLE holiday_benefit_rules ADD COLUMN IF NOT EXISTS tiers TEXT NULL;
 ALTER TABLE holiday_benefit_rules ADD COLUMN IF NOT EXISTS fixedMonth INT NULL;
 ALTER TABLE holiday_benefit_rules ADD COLUMN IF NOT EXISTS fixedDay INT NULL;
 ALTER TABLE holiday_benefit_records ADD COLUMN IF NOT EXISTS breakdown TEXT NULL;
+
+-- 薪資覆核流程
+ALTER TABLE payroll_snapshots MODIFY COLUMN status ENUM('draft', 'pending_review', 'locked') NOT NULL DEFAULT 'draft';
+ALTER TABLE payroll_snapshots ADD COLUMN IF NOT EXISTS submittedBy VARCHAR(100) NULL;
+ALTER TABLE payroll_snapshots ADD COLUMN IF NOT EXISTS submittedAt DATETIME NULL;
+ALTER TABLE payroll_snapshots ADD COLUMN IF NOT EXISTS reviewedBy VARCHAR(100) NULL;
+ALTER TABLE payroll_snapshots ADD COLUMN IF NOT EXISTS reviewedAt DATETIME NULL;
+ALTER TABLE payroll_snapshots ADD COLUMN IF NOT EXISTS reviewNote VARCHAR(255) NULL;
+ALTER TABLE payroll_snapshots ADD COLUMN IF NOT EXISTS returnedBy VARCHAR(100) NULL;
+ALTER TABLE payroll_snapshots ADD COLUMN IF NOT EXISTS returnedAt DATETIME NULL;
+ALTER TABLE payroll_snapshots ADD COLUMN IF NOT EXISTS returnNote VARCHAR(255) NULL;
+
+CREATE TABLE IF NOT EXISTS payroll_review_settings (
+  id INT PRIMARY KEY,
+  reviewerEmployeeIds TEXT NULL,   -- JSON：指定的覆核人員（員工編號），空代表不需覆核、可直接鎖定
+  signLabels TEXT NULL,            -- JSON：列印簽核欄的名稱
+  companyName VARCHAR(100) NULL    -- 列印抬頭的公司名稱，空白則用網站標題
+);
+
+-- 特休導入前已休基準
+ALTER TABLE leave_periods ADD COLUMN IF NOT EXISTS usedBaseDays DECIMAL(6,3) NOT NULL DEFAULT 0;

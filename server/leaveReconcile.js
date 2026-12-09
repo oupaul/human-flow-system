@@ -12,20 +12,27 @@ export class ReconcileError extends Error {
 const round3 = (n) => Math.round(Number(n) * 1000) / 1000;
 const day = (v) => String(v).slice(0, 10);
 
+// 期間內已核准特休（AL）的天數合計
+export async function approvedAnnualSum(pool, employeeId, from, to) {
+  const [[sum]] = await pool.execute(
+    `SELECT COALESCE(SUM(la.days), 0) AS days FROM leave_applications la JOIN leave_types lt ON lt.id = la.leaveTypeId
+     WHERE la.employeeId = ? AND la.status = 'approved' AND lt.code = 'AL' AND la.startDate BETWEEN ? AND ?`,
+    [employeeId, from, to]);
+  return round3(sum.days);
+}
+
 export async function reconcileRows(pool) {
   const [periods] = await pool.execute(
-    `SELECT lp.id, lp.employeeId, lp.periodStart, lp.periodEnd, lp.usedDays, e.name
+    `SELECT lp.id, lp.employeeId, lp.periodStart, lp.periodEnd, lp.usedDays, lp.usedBaseDays, e.name
      FROM leave_periods lp JOIN employees e ON e.employeeId = lp.employeeId
      WHERE lp.settledAt IS NULL AND lp.periodStart = (SELECT MAX(p2.periodStart) FROM leave_periods p2 WHERE p2.employeeId = lp.employeeId AND p2.settledAt IS NULL)
        AND e.active = TRUE`);
   const rows = [];
   for (const p of periods) {
-    const [[sum]] = await pool.execute(
-      `SELECT COALESCE(SUM(la.days), 0) AS days FROM leave_applications la JOIN leave_types lt ON lt.id = la.leaveTypeId
-       WHERE la.employeeId = ? AND la.status = 'approved' AND lt.code = 'AL' AND la.startDate BETWEEN ? AND ?`,
-      [p.employeeId, day(p.periodStart), day(p.periodEnd)]);
-    const current = round3(p.usedDays); const computed = round3(sum.days);
-    if (Math.abs(current - computed) > 0.0005) rows.push({ type: 'annual', employeeId: p.employeeId, name: p.name, current, computed, from: day(p.periodStart), to: day(p.periodEnd) });
+    // 應有已用＝導入前已休基準（人工調整時存下）＋請假紀錄合計
+    const base = round3(p.usedBaseDays);
+    const current = round3(p.usedDays); const computed = round3(base + await approvedAnnualSum(pool, p.employeeId, day(p.periodStart), day(p.periodEnd)));
+    if (Math.abs(current - computed) > 0.0005) rows.push({ type: 'annual', employeeId: p.employeeId, name: p.name, current, computed, base, from: day(p.periodStart), to: day(p.periodEnd) });
   }
   return rows.sort((a, b) => (a.employeeId + a.type).localeCompare(b.employeeId + b.type));
 }

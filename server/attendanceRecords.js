@@ -20,7 +20,7 @@ const day = (v) => String(v).slice(0, 10);
 // 這一天落在已鎖定的薪資月份（計薪區間或日曆月）就不能改，需先由管理者解除鎖定
 async function assertNotLocked(pool, date) {
   const [rows] = await pool.execute(
-    `SELECT month FROM payroll_snapshots WHERE status = 'locked' AND ((periodStart <= ? AND periodEnd >= ?) OR month = ?) LIMIT 1`,
+    `SELECT month FROM payroll_snapshots WHERE status IN ('locked', 'pending_review') AND ((periodStart <= ? AND periodEnd >= ?) OR month = ?) LIMIT 1`,
     [date, date, date.slice(0, 7)]
   );
   if (rows[0]) throw new RecordEditError(409, `${rows[0].month} 的薪資已鎖定，不能修改這一天的考勤，請先由管理者解除鎖定`);
