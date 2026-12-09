@@ -981,3 +981,6 @@ CREATE TABLE IF NOT EXISTS payroll_review_settings (
 
 -- 特休導入前已休基準
 ALTER TABLE leave_periods ADD COLUMN IF NOT EXISTS usedBaseDays DECIMAL(6,3) NOT NULL DEFAULT 0;
+
+-- 上期遞延支援小時
+ALTER TABLE leave_periods MODIFY COLUMN carriedInDays DECIMAL(6,3) NOT NULL DEFAULT 0;

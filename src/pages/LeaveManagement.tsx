@@ -1035,14 +1035,11 @@ const LeaveManagement = () => {
                   <Label htmlFor="adjustAnnualUsed">
                     {t("leaveManagement:balance.adjustDialog.annualUsedLabel", { days: adjustingBalance.annualLeave })}
                   </Label>
-                  <Input
+                  <LeaveAmountInput
                     id="adjustAnnualUsed"
-                    type="number"
-                    min={0}
-                    step={0.5}
                     disabled={!adjustingBalance.activePeriodId}
                     value={adjustForm.annualLeaveUsed}
-                    onChange={(e) => setAdjustForm({ ...adjustForm, annualLeaveUsed: Number(e.target.value) })}
+                    onChange={(v) => setAdjustForm({ ...adjustForm, annualLeaveUsed: v })}
                   />
                   {!adjustingBalance.activePeriodId && (
                     <p className="text-xs text-muted-foreground">{t("leaveManagement:balance.adjustDialog.noActivePeriod")}</p>
@@ -1050,15 +1047,11 @@ const LeaveManagement = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="adjustCarriedIn">{t("leaveManagement:balance.adjustDialog.carriedInLabel")}</Label>
-                  <Input
+                  <LeaveAmountInput
                     id="adjustCarriedIn"
-                    type="number"
-                    min={0}
-                    max={30}
-                    step={0.5}
                     disabled={!adjustingBalance.activePeriodId || !canViewSalary(user?.role)}
                     value={adjustForm.annualCarriedIn}
-                    onChange={(e) => setAdjustForm({ ...adjustForm, annualCarriedIn: Number(e.target.value) })}
+                    onChange={(v) => setAdjustForm({ ...adjustForm, annualCarriedIn: v })}
                   />
                   <p className="text-xs text-muted-foreground">
                     {canViewSalary(user?.role)
@@ -1069,23 +1062,11 @@ const LeaveManagement = () => {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="adjustSick">{t("leaveManagement:balance.adjustDialog.sickAvailable")}</Label>
-                    <Input
-                      id="adjustSick"
-                      type="number"
-                      min={0}
-                      value={adjustForm.sickLeave}
-                      onChange={(e) => setAdjustForm({ ...adjustForm, sickLeave: Number(e.target.value) })}
-                    />
+                    <LeaveAmountInput id="adjustSick" value={adjustForm.sickLeave} onChange={(v) => setAdjustForm({ ...adjustForm, sickLeave: v })} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="adjustSickUsed">{t("leaveManagement:balance.adjustDialog.sickUsed")}</Label>
-                    <Input
-                      id="adjustSickUsed"
-                      type="number"
-                      min={0}
-                      value={adjustForm.sickLeaveUsed}
-                      onChange={(e) => setAdjustForm({ ...adjustForm, sickLeaveUsed: Number(e.target.value) })}
-                    />
+                    <LeaveAmountInput id="adjustSickUsed" value={adjustForm.sickLeaveUsed} onChange={(v) => setAdjustForm({ ...adjustForm, sickLeaveUsed: v })} />
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
