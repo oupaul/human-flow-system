@@ -223,6 +223,7 @@
     "lateMin": "遲到 {{minutes}} 分",
     "earlyMin": "早退 {{minutes}} 分",
     "byRule": "依地點規則「{{rule}}」，寬限 {{minutes}} 分（只算超過的部分）",
-    "byDefault": "依預設寬限 {{minutes}} 分（只算超過的部分）"
+    "byDefault": "依預設寬限 {{minutes}} 分（只算超過的部分）",
+    "byOffsite": "外出打卡（非辦公室），寬限 {{minutes}} 分"
   }
 }

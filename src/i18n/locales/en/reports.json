@@ -223,6 +223,7 @@
     "lateMin": "Late {{minutes}} min",
     "earlyMin": "Early {{minutes}} min",
     "byRule": "By location rule “{{rule}}”, grace {{minutes}} min (only the excess counts)",
-    "byDefault": "By default grace {{minutes}} min (only the excess counts)"
+    "byDefault": "By default grace {{minutes}} min (only the excess counts)",
+    "byOffsite": "Off-site punch (not the office), grace {{minutes}} min"
   }
 }

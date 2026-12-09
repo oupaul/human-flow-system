@@ -1511,6 +1511,27 @@ test('遲到早退寬限：預設寬限、只算超過的部分、依考勤地�
   const off = (await expectStatus(as('hr', 'GET', `/attendance/records?year=${yy}&month=${mm}`), 200)).filter((r) => r.employeeId === eid);
   assert.equal(off.find((r) => String(r.date).slice(0, 10) === d(4)).lateMinutes, 25, '停用規則後用預設寬限 20 分：晚 45 分算 25 分');
 
+  // 外出打卡：只認辦公室，其餘地點視為外出（預設不算遲到早退）；地點空白視為辦公室；關鍵字例外規則優先
+  const offsite = (body) => as('hr', 'PUT', '/attendance/grace-settings', body);
+  await expectStatus(as('mgr', 'GET', '/attendance/grace-settings'), 403);
+  await expectStatus(offsite({ officeKeywords: ['x'], exempt: false, graceMinutes: -1 }), 400);
+  await expectStatus(offsite({ officeKeywords: Array.from({ length: 21 }, (_, i) => `k${i}`), exempt: true }), 400);
+  await rec(d(8), '09:50', '某某公司大樓', '18:00', '某某公司大樓');
+  await rec(d(9), '09:30', null, '18:00', null);
+  await rec(d(10), '09:45', '某某公司大樓', '18:00', '群兆辦公室');
+  const lateOf = async (n) => (await expectStatus(as('hr', 'GET', `/attendance/records?year=${yy}&month=${mm}`), 200)).filter((r) => r.employeeId === eid).find((r) => String(r.date).slice(0, 10) === d(n));
+  assert.equal((await lateOf(8)).lateMinutes, 30, '沒設辦公室關鍵字＝不啟用，照預設寬限 20 分：晚 50 分算 30 分');
+  await expectStatus(offsite({ officeKeywords: '群兆辦公室', exempt: true }), 200);
+  assert.deepEqual((await expectStatus(as('hr', 'GET', '/attendance/grace-settings'), 200)), { officeKeywords: ['群兆辦公室'], exempt: true, graceMinutes: 0 });
+  assert.deepEqual([(await lateOf(8)).lateMinutes, (await lateOf(8)).lateRule], [0, '__offsite__'], '非辦公室地點＝外出，不算遲到');
+  assert.equal((await lateOf(9)).lateMinutes, 10, '地點空白視為辦公室，用預設寬限 20 分：晚 30 分算 10 分');
+  assert.equal((await lateOf(2)).lateMinutes, 0, '辦公室地點照預設寬限 20 分');
+  assert.equal((await lateOf(5)).lateRule, '客戶', '關鍵字例外規則優先於外出判斷');
+  await expectStatus(offsite({ officeKeywords: ['群兆辦公室'], exempt: false, graceMinutes: 5 }), 200);
+  assert.equal((await lateOf(10)).lateMinutes, 40, '外出寬限 5 分：晚 45 分算 40 分');
+  assert.equal((await lateOf(10)).earlyMinutes, 0);
+  await pool.query('DELETE FROM late_grace_settings');
+
   // 匯入考勤明細時把「考勤地點名稱」存起來
   const sheet = (rows2) => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows2), 'Sheet1'); return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }); };
   await pool.query("UPDATE employees SET attendanceAccount = 'EXT-A', attendanceSource = 'import', attendanceSourceSince = NULL WHERE employeeId = ?", [who.a.eid]);

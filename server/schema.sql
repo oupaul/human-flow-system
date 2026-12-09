@@ -1007,3 +1007,12 @@ INSERT IGNORE INTO leave_type_deductions (leaveTypeId, deductRatio) SELECT id, 0
 ALTER TABLE comp_time_grants MODIFY COLUMN overtimeApplicationId INT NULL;
 ALTER TABLE comp_time_grants ADD COLUMN IF NOT EXISTS note VARCHAR(255) NULL;
 ALTER TABLE comp_time_grants ADD COLUMN IF NOT EXISTS createdBy VARCHAR(100) NULL;
+
+-- 寬限：辦公室與外出打卡
+-- 沒填辦公室關鍵字＝不啟用；打卡地點空白一律視為辦公室（沿用預設寬限）
+CREATE TABLE IF NOT EXISTS late_grace_settings (
+  id INT PRIMARY KEY,
+  officeKeywords TEXT NULL,                    -- JSON：辦公室地點關鍵字（含任一個就是辦公室）
+  offsiteExempt BOOLEAN NOT NULL DEFAULT TRUE, -- 外出打卡不算遲到、早退
+  offsiteGraceMinutes INT NOT NULL DEFAULT 0   -- 不是「不算」時，外出打卡的寬限分鐘
+);

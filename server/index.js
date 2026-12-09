@@ -59,7 +59,7 @@ import {
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
 import { AccountMapError, parseAccountPairs, parsePastedPairs, previewMapping, applyMapping, suggestForUnmatched, listMissing, setSingle } from './attendanceAccounts.js';
 import { dayWorkMinutes, OVERTIME_REMIND_MINUTES } from './workHours.js';
-import { GraceRuleError, loadGrace, evaluateDay, listRules as listGraceRules, createRule as createGraceRule, updateRule as updateGraceRule, deleteRule as deleteGraceRule } from './graceRules.js';
+import { GraceRuleError, getOffsiteSettings, saveOffsiteSettings, loadGrace, evaluateDay, listRules as listGraceRules, createRule as createGraceRule, updateRule as updateGraceRule, deleteRule as deleteGraceRule } from './graceRules.js';
 import { RecordEditError, createRecord as createAttendanceRecord, updateRecord as updateAttendanceRecord, restoreRecord as restoreAttendanceRecord, deleteRecord as deleteAttendanceRecord } from './attendanceRecords.js';
 import { ReconcileError, reconcileRows, applyReconcile, approvedAnnualSum } from './leaveReconcile.js';
 import { ReviewError, getReviewSettings, saveReviewSettings, reviewAbilities, submitSnapshot, withdrawSnapshot, approveSnapshot, returnSnapshot, nameOfUsers } from './payrollReview.js';
@@ -2793,6 +2793,12 @@ const graceRuleError = (res, error, fallback) => {
 };
 api.get('/attendance/grace-rules', requireRole('admin', 'hr'), async (req, res) => {
   try { res.json(await listGraceRules(pool)); } catch (error) { graceRuleError(res, error, '讀取寬限規則失敗'); }
+});
+api.get('/attendance/grace-settings', requireRole('admin', 'hr'), async (req, res) => {
+  try { res.json(await getOffsiteSettings(pool)); } catch (error) { graceRuleError(res, error, '讀取外出打卡設定失敗'); }
+});
+api.put('/attendance/grace-settings', requireRole('admin', 'hr'), async (req, res) => {
+  try { await saveOffsiteSettings(pool, req.body); res.json({ message: '外出打卡設定已儲存' }); } catch (error) { graceRuleError(res, error, '儲存外出打卡設定失敗'); }
 });
 api.post('/attendance/grace-rules', requireRole('admin', 'hr'), async (req, res) => {
   try { res.status(201).json({ id: await createGraceRule(pool, req.body), message: '寬限規則已新增' }); } catch (error) { graceRuleError(res, error, '新增寬限規則失敗'); }

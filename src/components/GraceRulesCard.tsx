@@ -21,6 +21,21 @@ const GraceRulesCard = () => {
   const { t } = useTranslation(["payroll", "common"]);
   const [rules, setRules] = useState<Rule[]>([]);
   const [form, setForm] = useState<Form | null>(null);
+  const [offsite, setOffsite] = useState({ officeKeywords: "", mode: "exempt" as "grace" | "exempt", graceMinutes: "0" });
+  const loadOffsite = useCallback(async () => {
+    try {
+      const s = await apiFetch<{ officeKeywords: string[]; exempt: boolean; graceMinutes: number }>("/attendance/grace-settings");
+      setOffsite({ officeKeywords: s.officeKeywords.join("、"), mode: s.exempt ? "exempt" : "grace", graceMinutes: String(s.graceMinutes) });
+    } catch (error) { toast.error(t("common:common.loadFailed"), { description: errorText(error) }); }
+  }, [t]);
+  useEffect(() => { loadOffsite(); }, [loadOffsite]);
+  const saveOffsite = async () => {
+    try {
+      await apiFetch("/attendance/grace-settings", { method: "PUT", body: JSON.stringify({ officeKeywords: offsite.officeKeywords.split(/[、,，\n]/).map((k) => k.trim()).filter(Boolean), exempt: offsite.mode === "exempt", graceMinutes: Number(offsite.graceMinutes || 0) }) });
+      toast.success(t("common:common.saveSuccess"));
+      loadOffsite();
+    } catch (error) { toast.error(t("common:common.saveFailed"), { description: errorText(error) }); }
+  };
 
   const load = useCallback(async () => {
     try { setRules(await apiFetch<Rule[]>("/attendance/grace-rules")); } catch (error) { toast.error(t("common:common.loadFailed"), { description: errorText(error) }); }
@@ -56,6 +71,20 @@ const GraceRulesCard = () => {
         <Button size="sm" onClick={() => setForm({ ...emptyForm })}>{t("common:actions.add")}</Button>
       </CardHeader>
       <CardContent className="space-y-3">
+        <div className="space-y-2 rounded-md border bg-muted/30 p-3">
+          <p className="text-sm font-medium">{t("payroll:grace.offsiteTitle")}</p>
+          <p className="text-xs text-muted-foreground">{t("payroll:grace.offsiteHint")}</p>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="space-y-1"><Label>{t("payroll:grace.officeKeywords")}</Label><Input className="w-64" value={offsite.officeKeywords} placeholder={t("payroll:grace.officePlaceholder")} onChange={(e) => setOffsite({ ...offsite, officeKeywords: e.target.value })} /></div>
+            <div className="space-y-1"><Label>{t("payroll:grace.offsiteHandling")}</Label>
+              <Select value={offsite.mode} onValueChange={(v) => setOffsite({ ...offsite, mode: v as "grace" | "exempt" })}>
+                <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="exempt">{t("payroll:grace.modeExempt")}</SelectItem><SelectItem value="grace">{t("payroll:grace.modeGrace")}</SelectItem></SelectContent>
+              </Select></div>
+            {offsite.mode === "grace" && <div className="space-y-1"><Label>{t("payroll:grace.minutes")}</Label><Input className="w-24" type="number" min={0} max={600} value={offsite.graceMinutes} onChange={(e) => setOffsite({ ...offsite, graceMinutes: e.target.value })} /></div>}
+            <Button onClick={saveOffsite}>{t("common:actions.save")}</Button>
+          </div>
+        </div>
         {form && (
           <form onSubmit={save} className="flex flex-wrap items-end gap-3 rounded-md border p-3">
             <div className="space-y-1"><Label>{t("payroll:grace.keyword")}</Label><Input required className="w-44" value={form.keyword} placeholder={t("payroll:grace.keywordPlaceholder")} onChange={(e) => setForm({ ...form, keyword: e.target.value })} /></div>

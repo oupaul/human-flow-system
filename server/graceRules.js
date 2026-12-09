@@ -1,6 +1,8 @@
 // 遲到、早退的寬限：預設寬限（計薪設定的 lateGraceMinutes，預設 0）＋依「考勤地點名稱」含有特定字的例外規則。
 // 遲到看「上班打卡的地點」，早退看「下班打卡的地點」。超過寬限的部分才算（例如寬限 10 分，晚 15 分＝遲到 5 分）；
 // 規則可指定寬限分鐘，或設為「不算」。依優先順序比對，符合第一條就採用；都不符合用預設寬限。
+// 另可設定「辦公室地點關鍵字」：沒符合任何例外規則時，地點不含辦公室關鍵字的打卡視為外出，套用外出處理
+// （不算遲到早退，或指定寬限）；地點空白視為辦公室。沒填辦公室關鍵字就不啟用。
 import { getSettings } from './payrollVariable.js';
 
 export class GraceRuleError extends Error {
@@ -12,7 +14,28 @@ const toMinutes = (t) => { const [h, m] = String(t).split(':').map(Number); retu
 export async function loadGrace(pool) {
   const [rules] = await pool.execute('SELECT * FROM late_grace_rules WHERE active = TRUE ORDER BY priority, id');
   const settings = await getSettings(pool);
-  return { defaultGrace: Number(settings.lateGraceMinutes) || 0, rules: rules.map((r) => ({ id: r.id, keyword: r.keyword, graceMinutes: Number(r.graceMinutes), exempt: !!r.exempt })) };
+  return { defaultGrace: Number(settings.lateGraceMinutes) || 0, offsite: await getOffsiteSettings(pool), rules: rules.map((r) => ({ id: r.id, keyword: r.keyword, graceMinutes: Number(r.graceMinutes), exempt: !!r.exempt })) };
+}
+
+export const OFFSITE_RULE = '__offsite__'; // 給畫面辨識「因為不是辦公室地點」
+
+export async function getOffsiteSettings(pool) {
+  const [[row]] = await pool.query('SELECT officeKeywords, offsiteExempt, offsiteGraceMinutes FROM late_grace_settings WHERE id = 1');
+  let keywords = [];
+  try { keywords = row?.officeKeywords ? JSON.parse(row.officeKeywords) : []; } catch { keywords = []; }
+  return { officeKeywords: keywords.map(String).filter(Boolean), exempt: row ? !!row.offsiteExempt : true, graceMinutes: Number(row?.offsiteGraceMinutes ?? 0) };
+}
+
+export async function saveOffsiteSettings(pool, body) {
+  const keywords = [...new Set((Array.isArray(body.officeKeywords) ? body.officeKeywords : String(body.officeKeywords ?? '').split(/[、,，\n]/)).map((k) => String(k).trim()).filter(Boolean))];
+  if (keywords.length > 20 || keywords.some((k) => k.length > 100)) throw new GraceRuleError(400, '辦公室關鍵字最多 20 個，每個 100 字內');
+  const exempt = body.exempt === true || body.exempt === 1 || body.exempt === 'true';
+  const minutes = Number(body.graceMinutes ?? 0);
+  if (!exempt && (!Number.isInteger(minutes) || minutes < 0 || minutes > 600)) throw new GraceRuleError(400, '寬限分鐘必須是 0 到 600 的整數');
+  await pool.execute(
+    `INSERT INTO late_grace_settings (id, officeKeywords, offsiteExempt, offsiteGraceMinutes) VALUES (1, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE officeKeywords = VALUES(officeKeywords), offsiteExempt = VALUES(offsiteExempt), offsiteGraceMinutes = VALUES(offsiteGraceMinutes)`,
+    [JSON.stringify(keywords), exempt, exempt ? 0 : minutes]);
 }
 
 // 這個地點適用的寬限：{ grace, exempt, rule }；rule 為符合的那條規則（沒有就是 null＝預設）
@@ -20,6 +43,10 @@ export function graceFor(location, ctx) {
   const name = String(location ?? '');
   const rule = name ? ctx.rules.find((r) => name.includes(r.keyword)) : undefined;
   if (rule) return { grace: rule.exempt ? 0 : rule.graceMinutes, exempt: rule.exempt, rule };
+  const off = ctx.offsite;
+  if (off && off.officeKeywords.length > 0 && name && !off.officeKeywords.some((k) => name.includes(k))) {
+    return { grace: off.exempt ? 0 : off.graceMinutes, exempt: off.exempt, rule: { id: null, keyword: OFFSITE_RULE } };
+  }
   return { grace: ctx.defaultGrace, exempt: false, rule: null };
 }
 

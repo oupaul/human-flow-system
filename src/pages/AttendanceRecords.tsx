@@ -66,7 +66,7 @@ const AttendanceRecords = () => {
       && (!onlyAbnormal || abnormal(r)));
   }, [rows, department, query, onlyAbnormal]);
 
-  const graceNote = (rule?: string | null, grace?: number) => (rule ? t("reports:attendanceRecords.byRule", { rule, minutes: grace ?? 0 }) : t("reports:attendanceRecords.byDefault", { minutes: grace ?? 0 }));
+  const graceNote = (rule?: string | null, grace?: number) => (rule === "__offsite__" ? t("reports:attendanceRecords.byOffsite", { minutes: grace ?? 0 }) : rule ? t("reports:attendanceRecords.byRule", { rule, minutes: grace ?? 0 }) : t("reports:attendanceRecords.byDefault", { minutes: grace ?? 0 }));
   const statusLabel = (s: AttendanceStatus) => t(`reports:attendanceRecords.status.${s}`);
   const openEdit = (r: AttendanceRecord) => setForm({ hourly: r.workMinutes !== null && r.workMinutes !== undefined, workHours: r.workMinutesOverride === null || r.workMinutesOverride === undefined ? "" : String(r.workMinutesOverride / 60), id: r.id, employeeId: r.employeeId, date: String(r.date).slice(0, 10), status: r.status, shiftStart: hhmm(r.shiftStart), shiftEnd: hhmm(r.shiftEnd), clockIn: hhmm(r.clockIn), clockOut: hhmm(r.clockOut), note: r.note ?? "", reason: "" });
 

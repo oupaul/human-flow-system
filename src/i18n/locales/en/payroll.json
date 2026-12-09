@@ -403,7 +403,12 @@
     "priority": "Priority",
     "active": "Active",
     "none": "No rules yet; the default grace applies everywhere.",
-    "footer": "Lower priority numbers are checked first and the first match wins. Only the part beyond the grace counts (grace 10, 15 late → 5). Locations come from the 'attendance location name' of imported attendance details; re-import older data to fill them."
+    "footer": "Lower priority numbers are checked first and the first match wins. Only the part beyond the grace counts (grace 10, 15 late → 5). Locations come from the 'attendance location name' of imported attendance details; re-import older data to fill them.",
+    "offsiteTitle": "Off-site punches (non-office locations)",
+    "offsiteHint": "Customer-site names are not stable, so only the office is recognized: a location that contains none of the keywords below is an off-site punch and gets the off-site handling. Empty = disabled; punches with no location count as the office. The keyword exception rules further down take priority.",
+    "officeKeywords": "Office location keywords",
+    "officePlaceholder": "Separate several with “、”",
+    "offsiteHandling": "Off-site handling"
   },
   "benefitsDue": {
     "title": "{{count}} benefits are due to be paid with the {{month}} payroll (not marked paid yet)",

@@ -223,6 +223,7 @@
     "lateMin": "遅刻 {{minutes}}分",
     "earlyMin": "早退 {{minutes}}分",
     "byRule": "場所ルール「{{rule}}」猶予 {{minutes}}分（超過分のみ）",
-    "byDefault": "既定の猶予 {{minutes}}分（超過分のみ）"
+    "byDefault": "既定の猶予 {{minutes}}分（超過分のみ）",
+    "byOffsite": "外出打刻（オフィス以外）、猶予 {{minutes}} 分"
   }
 }
