@@ -12,6 +12,7 @@ import Reports from "./pages/Reports";
 import SeniorityBenefits from "./pages/SeniorityBenefits";
 import Payroll from "./pages/Payroll";
 import Imports from "./pages/Imports";
+import AttendanceRecords from "./pages/AttendanceRecords";
 import Punch from "./pages/Punch";
 import Schedule from "./pages/Schedule";
 import Settings from "./pages/Settings";
@@ -56,6 +57,7 @@ const App = () => (
                   <Route path="reports" element={<Reports />} />
                   <Route path="punch" element={<Punch />} />
                   <Route path="schedule" element={<Schedule />} />
+                  <Route path="attendance-records" element={<AttendanceRecords />} />
                   <Route element={<RoleRoute allow={["admin", "hr"]} fallback="/" />}>
                     <Route path="seniority-benefits" element={<SeniorityBenefits />} />
                     <Route path="payroll" element={<Payroll />} />

@@ -58,6 +58,7 @@ import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
 import { AccountMapError, parseAccountPairs, parsePastedPairs, previewMapping, applyMapping, suggestForUnmatched, listMissing, setSingle } from './attendanceAccounts.js';
+import { RecordEditError, createRecord as createAttendanceRecord, updateRecord as updateAttendanceRecord, restoreRecord as restoreAttendanceRecord, deleteRecord as deleteAttendanceRecord } from './attendanceRecords.js';
 import { ReconcileError, reconcileRows, applyReconcile } from './leaveReconcile.js';
 import { RecordError, listRecords, createRecordService } from './payrollRecords.js';
 import { importAllowed, writeImportLog, importLeaves, importOvertime } from './externalImport.js';
@@ -2404,6 +2405,10 @@ api.post('/attendance/import', requireRole(...STAFF_ROLES), companyWide(pool), (
     // 已改用系統打卡的員工，啟用日（含）之後以系統打卡為準：匯入檔裡這段日期的資料略過，避免蓋掉打卡紀錄；啟用日之前仍可匯入
     const skippedSystem = new Set();
     const dryRun = req.body.dryRun === '1' || req.body.dryRun === 'true';
+    // 已手動修改過的日期，匯入不覆蓋
+    const [editedRows] = await pool.execute("SELECT employeeId, date FROM attendance_records WHERE manualEdited = TRUE");
+    const editedKeys = new Set(editedRows.map((r) => `${r.employeeId}|${String(r.date).slice(0, 10)}`));
+    let skippedEdited = 0;
 
     let imported = 0;
     const unmatchedAccounts = new Set();
@@ -2419,6 +2424,7 @@ api.post('/attendance/import', requireRole(...STAFF_ROLES), companyWide(pool), (
         skippedSystem.add(employeeId);
         continue;
       }
+      if (editedKeys.has(`${employeeId}|${record.date}`)) { skippedEdited += 1; continue; }
       if (dryRun) { imported += 1; continue; }
       await pool.execute(
         `INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status, note)
@@ -2439,6 +2445,7 @@ api.post('/attendance/import', requireRole(...STAFF_ROLES), companyWide(pool), (
       dryRun,
       total: records.length,
       imported,
+      skippedEdited,
       unmatchedAccounts: Array.from(unmatchedAccounts),
       suggestions: await suggestForUnmatched(pool, unmatchedNames),
       skippedSystemEmployees: Array.from(skippedSystem),
@@ -2775,9 +2782,13 @@ api.get('/attendance/records', requireRole(...STAFF_ROLES), async (req, res) => 
       query += ' AND a.employeeId = ?';
       params.push(employeeId);
     }
+    if (req.query.department) {
+      query += ' AND e.department = ?';
+      params.push(req.query.department);
+    }
     query += ' ORDER BY a.date, a.employeeId';
     const [rows] = await pool.execute(query, params);
-    res.json(rows);
+    res.json(rows.map(({ originalSnapshot, ...r }) => ({ ...r, canRestore: !!r.manualEdited && !!originalSnapshot })));
   } catch (error) {
     console.error('Error fetching attendance records:', error);
     res.status(500).json({ error: '獲取考勤紀錄失敗', detail: error.message });
@@ -2788,6 +2799,25 @@ api.get('/attendance/records', requireRole(...STAFF_ROLES), async (req, res) => 
 // 遲到早退只在 status='normal' 且有排班時間可比對時計算，容許 ATTENDANCE_GRACE_MINUTES
 // 分鐘的緩衝；跨夜班別（如 18:00-06:00）的早退判斷用時間字串直接比較會不準，
 // 屬已知限制，跨夜班別的紀錄目前很少見所以先不特別處理
+// 考勤紀錄的手動修改：管理員、人資；修改匯入或系統的單日紀錄（必填原因），重新匯入不覆蓋，鎖定的薪資月份不能改
+const recordEditError = (res, error, fallback) => {
+  if (error instanceof RecordEditError) return res.status(error.status).json({ error: error.message });
+  console.error(fallback, error);
+  return res.status(500).json({ error: fallback, detail: error.message });
+};
+api.post('/attendance/records', requireRole('admin', 'hr'), async (req, res) => {
+  try { res.status(201).json({ id: await createAttendanceRecord(pool, req.body, req.user.username), message: '考勤紀錄已新增' }); } catch (error) { recordEditError(res, error, '新增考勤紀錄失敗'); }
+});
+api.put('/attendance/records/:id', requireRole('admin', 'hr'), async (req, res) => {
+  try { await updateAttendanceRecord(pool, req.params.id, req.body, req.user.username); res.json({ message: '考勤紀錄已更新' }); } catch (error) { recordEditError(res, error, '修改考勤紀錄失敗'); }
+});
+api.post('/attendance/records/:id/restore', requireRole('admin', 'hr'), async (req, res) => {
+  try { await restoreAttendanceRecord(pool, req.params.id); res.json({ message: '已還原成匯入的原始值' }); } catch (error) { recordEditError(res, error, '還原考勤紀錄失敗'); }
+});
+api.delete('/attendance/records/:id', requireRole('admin', 'hr'), async (req, res) => {
+  try { await deleteAttendanceRecord(pool, req.params.id); res.json({ message: '考勤紀錄已刪除' }); } catch (error) { recordEditError(res, error, '刪除考勤紀錄失敗'); }
+});
+
 api.get('/attendance/summary', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
     const { year, month } = req.query;

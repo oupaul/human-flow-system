@@ -1,4 +1,4 @@
-import { AttendanceImportResult, AttendanceRecord, AttendanceSummaryRow } from "@/types/attendance";
+import { AttendanceImportResult, AttendanceRecord, AttendanceRecordInput, AttendanceSummaryRow } from "@/types/attendance";
 import { apiFetch, apiFetchBlob } from "@/lib/apiClient";
 
 export const attendanceApi = {
@@ -15,6 +15,19 @@ export const attendanceApi = {
       method: "POST",
       body: formData,
     });
+  },
+
+  async createRecord(body: AttendanceRecordInput): Promise<{ id: number }> {
+    return apiFetch("/attendance/records", { method: "POST", body: JSON.stringify(body) });
+  },
+  async updateRecord(id: number, body: AttendanceRecordInput): Promise<{ message: string }> {
+    return apiFetch(`/attendance/records/${id}`, { method: "PUT", body: JSON.stringify(body) });
+  },
+  async restoreRecord(id: number): Promise<{ message: string }> {
+    return apiFetch(`/attendance/records/${id}/restore`, { method: "POST" });
+  },
+  async deleteRecord(id: number): Promise<{ message: string }> {
+    return apiFetch(`/attendance/records/${id}`, { method: "DELETE" });
   },
 
   async getSummary(year: number, month: number): Promise<AttendanceSummaryRow[]> {

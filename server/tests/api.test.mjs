@@ -1321,3 +1321,68 @@ test('試算明細：請假扣款依事假、病假、其他分組，Excel 也�
   await pool.query('UPDATE leave_periods SET usedDays = 0 WHERE employeeId = ?', [eid]);
   await pool.query('UPDATE leave_balances SET sickLeaveBase = 0, sickLeaveBaseYear = NULL WHERE employeeId = ?', [eid]);
 });
+
+test('考勤紀錄手動修改：修改、還原、重新匯入不覆蓋、新增與刪除、鎖定月份不能改', async () => {
+  const sheet = (rows) => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Sheet1'); return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }); };
+  const importFile = async (rows, fields = {}) => {
+    const form = new FormData();
+    form.append('file', new Blob([sheet(rows)]), 'x.xlsx');
+    for (const [k, v] of Object.entries(fields)) form.append(k, v);
+    const res = await fetch('http://127.0.0.1:3001/api/attendance/import', { method: 'POST', headers: { Authorization: `Bearer ${who.hr.token}` }, body: form });
+    return { s: res.status, d: await res.json() };
+  };
+  const eid = who.a.eid;
+  await pool.query("UPDATE employees SET attendanceAccount = 'EXT-A', attendanceSource = 'import', attendanceSourceSince = NULL WHERE employeeId = ?", [eid]);
+  const header = ['部門', '人員帳號', '人員姓名', '出勤日期', '出勤時段', '打卡時間', '考勤地點名稱', '打卡地址', '打卡照片', '打卡說明', '異常', '備註'];
+  const att = (date, punch, abnormal = '') => ['部', 'EXT-A', 'x', date, '09:00-18:00', punch, '', '', '', '', abnormal, 'APP打卡'];
+  const imported = (inTime) => [header, att('2027-06-07', `簽到：${inTime}`, '遲到'), att('2027-06-07', '簽退：18:00')];
+  const records = async () => (await expectStatus(as('hr', 'GET', '/attendance/records?year=2027&month=06'), 200)).filter((r) => r.employeeId === eid);
+  await expectStatus(importFile(imported('09:34')), 200);
+  let [rec] = await records();
+  assert.deepEqual([String(rec.clockIn).slice(0, 5), !!rec.manualEdited, rec.canRestore], ['09:34', false, false]);
+
+  // 修改：必填原因；管理員與人資才能改
+  const edit = (k, body) => as(k, 'PUT', `/attendance/records/${rec.id}`, body);
+  const ok = { status: 'normal', clockIn: '09:00', clockOut: '18:00', shiftStart: '09:00', shiftEnd: '18:00', note: '', reason: '補打卡更正' };
+  await expectStatus(edit('mgr', ok), 403);
+  await expectStatus(edit('hr', { ...ok, reason: '' }), 400);
+  await expectStatus(edit('hr', { ...ok, status: 'oops' }), 400);
+  await expectStatus(edit('hr', { ...ok, clockIn: '25:00' }), 400);
+  await expectStatus(edit('hr', { ...ok, clockIn: '' }), 400);
+  await expectStatus(edit('hr', ok), 200);
+  [rec] = await records();
+  assert.deepEqual([String(rec.clockIn).slice(0, 5), !!rec.manualEdited, rec.editReason, rec.canRestore], ['09:00', true, '補打卡更正', true]);
+  assert.equal(rec.originalSnapshot, undefined, '原始值不回傳給畫面');
+
+  // 重新匯入不覆蓋已手動修改的日期，預覽也會列出
+  const preview = await importFile(imported('09:41'), { dryRun: '1' });
+  assert.deepEqual([preview.d.imported, preview.d.skippedEdited], [0, 1]);
+  assert.equal((await importFile(imported('09:41'))).d.skippedEdited, 1);
+  assert.equal(String((await records())[0].clockIn).slice(0, 5), '09:00');
+
+  // 再改一次後還原，仍回到最初匯入的值
+  await expectStatus(edit('hr', { ...ok, clockIn: '08:50', reason: '再更正' }), 200);
+  await expectStatus(as('hr', 'POST', `/attendance/records/${rec.id}/restore`), 200);
+  [rec] = await records();
+  assert.deepEqual([String(rec.clockIn).slice(0, 5), !!rec.manualEdited, rec.canRestore], ['09:34', false, false]);
+  await expectStatus(as('hr', 'POST', `/attendance/records/${rec.id}/restore`), 400);
+  await expectStatus(as('hr', 'DELETE', `/attendance/records/${rec.id}`), 400);
+
+  // 新增整天缺漏的紀錄（手動新增）可以刪除；重複的日期不能再新增
+  const add = (date) => as('hr', 'POST', '/attendance/records', { employeeId: eid, date, ...ok });
+  await expectStatus(as('mgr', 'POST', '/attendance/records', { employeeId: eid, date: '2027-06-08', ...ok }), 403);
+  const created = await expectStatus(add('2027-06-08'), 201);
+  await expectStatus(add('2027-06-08'), 409);
+  await expectStatus(as('hr', 'DELETE', `/attendance/records/${created.id}`), 200);
+
+  // 鎖定的薪資月份（計薪區間或日曆月涵蓋這一天）不能改
+  await pool.query("INSERT INTO payroll_snapshots (month, status, periodStart, periodEnd) VALUES ('2027-06', 'locked', '2027-05-26', '2027-06-25') ON DUPLICATE KEY UPDATE status = 'locked', periodStart = '2027-05-26', periodEnd = '2027-06-25'");
+  const locked = await edit('hr', ok);
+  assert.equal(locked.s, 409, JSON.stringify(locked.d));
+  await expectStatus(add('2027-06-09'), 409);
+  await pool.query("DELETE FROM payroll_snapshots WHERE month = '2027-06'");
+
+  await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date >= '2027-06-01'", [eid]);
+  await pool.query('DELETE FROM import_logs');
+  await pool.query("UPDATE employees SET attendanceAccount = NULL, attendanceSource = 'system' WHERE employeeId = ?", [eid]);
+});

@@ -27,6 +27,7 @@ const LeaveImportPreviewDialog = ({ result, kind = "leave", balanceMode, busy, o
     [t("reports:leave.preview.willImport"), result.imported],
     [t("reports:leave.preview.existing"), result.existing ?? 0],
     [t("reports:leave.preview.skippedSystem"), (result.skippedSystem ?? result.skippedSystemEmployees)?.length ?? 0],
+    ...(kind === "attendance" ? [[t("reports:leave.preview.skippedEdited"), result.skippedEdited ?? 0] as [string, string | number]] : []),
     [t("reports:leave.preview.skippedStatus"), Object.entries(result.skippedStatus ?? {}).map(([k, v]) => `${k} ${v}`).join("、") || 0],
     [t("reports:leave.preview.unmatchedAccounts"), result.unmatchedAccounts.join("、") || 0],
     ...(kind === "leave" ? [[t("reports:leave.preview.unmatchedTypes"), result.unmatchedTypes?.join("、") || 0] as [string, string | number]] : []),

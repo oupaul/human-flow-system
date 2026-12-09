@@ -101,7 +101,8 @@
       "colPerson": "Person",
       "colLeave": "Type",
       "colDate": "Date",
-      "colAmount": "Amount"
+      "colAmount": "Amount",
+      "skippedEdited": "Manually edited days, skipped"
     },
     "logs": {
       "title": "Recent imports",
@@ -179,6 +180,39 @@
       "unmatched": "No employee found",
       "ambiguous": "Several with this name",
       "conflict": "Account in use"
+    }
+  },
+  "attendanceRecords": {
+    "title": "Attendance records",
+    "filters": "Filters",
+    "hint": "Daily clock-in and clock-out. Admins and HR can edit a single day or add a missing day; a reason is required, manually edited days are not overwritten by re-imports, and locked payroll months cannot be changed.",
+    "month": "Month",
+    "allDepartments": "All departments",
+    "searchPlaceholder": "Name or employee ID",
+    "onlyAbnormal": "Exceptions only (late, early, missing)",
+    "count": "{{count}} records",
+    "empty": "No matching records this month",
+    "shift": "Shift",
+    "clockIn": "In",
+    "clockOut": "Out",
+    "shiftStart": "Shift start",
+    "shiftEnd": "Shift end",
+    "late": "Late",
+    "early": "Early",
+    "edited": "Edited",
+    "add": "Add record",
+    "editTitle": "Edit attendance record",
+    "editHint": "Edited days are marked 'manually edited' with who and why, and re-imports will not overwrite them.",
+    "pickEmployee": "Select employee",
+    "reason": "Reason",
+    "reasonPlaceholder": "e.g. employee forgot to punch, wrong data in the external system",
+    "restore": "Restore the imported value",
+    "restored": "Restored to the imported value",
+    "status": {
+      "normal": "Normal",
+      "missing": "Missing punch",
+      "day_off": "Day off",
+      "leave": "Leave"
     }
   }
 }

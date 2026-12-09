@@ -14,7 +14,8 @@
     "punch": "出勤打卡",
     "schedule": "班表管理",
     "auditLogs": "操作紀錄",
-    "imports": "資料匯入"
+    "imports": "資料匯入",
+    "attendanceRecords": "考勤紀錄"
   },
   "actions": {
     "save": "儲存",

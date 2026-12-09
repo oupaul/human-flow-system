@@ -101,7 +101,8 @@
       "colPerson": "従業員",
       "colLeave": "種別",
       "colDate": "日付",
-      "colAmount": "休暇量"
+      "colAmount": "休暇量",
+      "skippedEdited": "手動編集済みの日、スキップ"
     },
     "logs": {
       "title": "最近の取込",
@@ -179,6 +180,39 @@
       "unmatched": "従業員なし",
       "ambiguous": "同姓同名",
       "conflict": "使用中"
+    }
+  },
+  "attendanceRecords": {
+    "title": "勤怠記録",
+    "filters": "絞り込み",
+    "hint": "日ごとの出退勤を確認します。管理者と人事は1日分の編集や不足日の追加ができ、理由が必須で、手動編集した日は再取込で上書きされず、ロック済みの給与月は変更できません。",
+    "month": "月",
+    "allDepartments": "全部署",
+    "searchPlaceholder": "氏名または社員番号",
+    "onlyAbnormal": "異常のみ（遅刻・早退・打刻漏れ）",
+    "count": "{{count}} 件",
+    "empty": "この月に該当する記録がありません",
+    "shift": "シフト",
+    "clockIn": "出勤",
+    "clockOut": "退勤",
+    "shiftStart": "シフト開始",
+    "shiftEnd": "シフト終了",
+    "late": "遅刻",
+    "early": "早退",
+    "edited": "編集済",
+    "add": "記録を追加",
+    "editTitle": "勤怠記録の編集",
+    "editHint": "編集した日は「手動編集」と表示され、実施者と理由が記録され、再取込でも上書きされません。",
+    "pickEmployee": "従業員を選択",
+    "reason": "理由",
+    "reasonPlaceholder": "例：打刻忘れ、外部システムのデータ誤り",
+    "restore": "取込時の値に戻す",
+    "restored": "取込時の値に戻しました",
+    "status": {
+      "normal": "正常",
+      "missing": "打刻漏れ",
+      "day_off": "休日",
+      "leave": "休暇"
     }
   }
 }

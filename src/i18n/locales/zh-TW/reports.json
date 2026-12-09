@@ -101,7 +101,8 @@
       "colPerson": "員工",
       "colLeave": "假別",
       "colDate": "日期",
-      "colAmount": "請假量"
+      "colAmount": "請假量",
+      "skippedEdited": "已手動修改的日子，略過"
     },
     "logs": {
       "title": "最近的匯入紀錄",
@@ -179,6 +180,39 @@
       "unmatched": "找不到員工",
       "ambiguous": "同名多人",
       "conflict": "帳號已被使用"
+    }
+  },
+  "attendanceRecords": {
+    "title": "考勤紀錄",
+    "filters": "篩選",
+    "hint": "逐日查看上下班時間。管理員與人資可修改單筆、新增缺漏的日子；修改必填原因，已手動修改的日期重新匯入不會被覆蓋，已鎖定的薪資月份不能改。",
+    "month": "月份",
+    "allDepartments": "全部部門",
+    "searchPlaceholder": "姓名或員工編號",
+    "onlyAbnormal": "只看異常（遲到、早退、缺卡）",
+    "count": "共 {{count}} 筆",
+    "empty": "這個月沒有符合的考勤紀錄",
+    "shift": "班別",
+    "clockIn": "上班",
+    "clockOut": "下班",
+    "shiftStart": "班別開始",
+    "shiftEnd": "班別結束",
+    "late": "遲到",
+    "early": "早退",
+    "edited": "已修改",
+    "add": "新增紀錄",
+    "editTitle": "修改考勤紀錄",
+    "editHint": "修改後標示為「已手動修改」，並記錄修改者與原因；重新匯入不會覆蓋。",
+    "pickEmployee": "選擇員工",
+    "reason": "修改原因",
+    "reasonPlaceholder": "例如：員工補打卡、外部系統資料錯誤",
+    "restore": "還原成匯入的原始值",
+    "restored": "已還原成匯入的原始值",
+    "status": {
+      "normal": "正常",
+      "missing": "缺卡",
+      "day_off": "休息日",
+      "leave": "請假"
     }
   }
 }

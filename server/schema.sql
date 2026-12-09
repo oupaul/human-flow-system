@@ -913,3 +913,10 @@ UPDATE leave_balances lb SET
     WHERE la.employeeId = lb.employeeId AND lt.code = 'SL' AND la.status = 'approved' AND YEAR(la.startDate) = YEAR(CURDATE())), 0)),
   sickLeaveBaseYear = YEAR(CURDATE())
 WHERE lb.sickLeaveUsed > 0 AND lb.sickLeaveBaseYear IS NULL;
+
+-- 考勤紀錄手動修改
+ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS manualEdited BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS editedBy VARCHAR(100) NULL;
+ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS editedAt TIMESTAMP NULL;
+ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS editReason VARCHAR(255) NULL;
+ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS originalSnapshot TEXT NULL;

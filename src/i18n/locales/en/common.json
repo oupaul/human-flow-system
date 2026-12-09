@@ -14,7 +14,8 @@
     "punch": "Attendance & Punch",
     "schedule": "Schedule",
     "auditLogs": "Audit log",
-    "imports": "Data import"
+    "imports": "Data import",
+    "attendanceRecords": "Attendance records"
   },
   "actions": {
     "save": "Save",

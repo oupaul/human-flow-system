@@ -14,7 +14,8 @@
     "punch": "勤怠・打刻",
     "schedule": "シフト管理",
     "auditLogs": "操作ログ",
-    "imports": "データ取込"
+    "imports": "データ取込",
+    "attendanceRecords": "勤怠記録"
   },
   "actions": {
     "save": "保存",

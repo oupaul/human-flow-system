@@ -18,7 +18,7 @@ import {
   CalendarRange,
   Settings as SettingsIcon,
   UserCog,
-  ScrollText, UserRound, Upload } from "lucide-react";
+  ScrollText, UserRound, Upload, ClipboardList } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -57,6 +57,7 @@ const Layout = () => {
     { to: "/leave-management", icon: <Calendar className="h-5 w-5" />, label: t("nav.leaveManagement") },
     { to: "/punch", icon: <Fingerprint className="h-5 w-5" />, label: t("nav.punch") },
     { to: "/schedule", icon: <CalendarRange className="h-5 w-5" />, label: t("nav.schedule") },
+    { to: "/attendance-records", icon: <ClipboardList className="h-5 w-5" />, label: t("nav.attendanceRecords") },
     { to: "/reports", icon: <BarChart3 className="h-5 w-5" />, label: t("nav.reports") },
     ...(user?.role === "admin" || user?.role === "hr"
       ? [{ to: "/seniority-benefits", icon: <Gift className="h-5 w-5" />, label: t("nav.seniorityBenefits") },

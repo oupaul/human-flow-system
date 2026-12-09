@@ -14,6 +14,24 @@ export interface AttendanceRecord {
   note: string | null;
   isLate: boolean | number;
   isEarlyLeave: boolean | number;
+  source?: "import" | "system";
+  manualEdited?: boolean | number;
+  editedBy?: string | null;
+  editedAt?: string | null;
+  editReason?: string | null;
+  canRestore?: boolean;
+}
+
+export interface AttendanceRecordInput {
+  employeeId: string;
+  date: string;
+  status: AttendanceStatus;
+  shiftStart: string;
+  shiftEnd: string;
+  clockIn: string;
+  clockOut: string;
+  note: string;
+  reason: string;
 }
 
 export interface AttendanceSummaryRow {
@@ -35,5 +53,6 @@ export interface AttendanceImportResult {
   total?: number;
   imported: number;
   unmatchedAccounts: string[];
+  skippedEdited?: number;
   skippedSystemEmployees?: string[];
 }
