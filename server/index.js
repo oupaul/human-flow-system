@@ -11,8 +11,8 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import * as XLSX from 'xlsx';
 import { sendNotification, getNotificationSettings, sendTestNotification, ensureNotificationColumns } from './notifications.js';
-import { checkSeniorityBenefitReminders, parseTiers } from './seniorityBenefits.js';
-import { checkHolidayBenefitReminders } from './holidayBenefits.js';
+import { checkSeniorityBenefitReminders, parseTiers, installmentsOf } from './seniorityBenefits.js';
+import { checkHolidayBenefitReminders, parseHolidayTiers } from './holidayBenefits.js';
 import { syncHolidaysFromTaipei, checkHolidayCalendar } from './holidaySync.js';
 import { computeSettlementSplit, checkLeaveSettlementReminders } from './leaveSettlement.js';
 import { syncCurrentSalary, recordSalaryChange, parseCompensation, parseFixedItems, fixedTotals } from './compensation.js';
@@ -3464,7 +3464,18 @@ function parseBenefitRule(body) {
   // 階梯金額：[{ years, amount }]，年資不可重複；最後一階之後可每隔幾年再發（金額留空＝同最後一階）
   const rawTiers = Array.isArray(body.tiers) ? body.tiers : [];
   if (rawTiers.length > 60) return { error: '階梯最多 60 階' };
-  const tiers = rawTiers.map((t) => ({ years: Number(t.years), amount: Number(t.amount) }));
+  const tiers = rawTiers.map((t) => ({
+    years: Number(t.years), amount: Number(t.amount), note: t.note ? String(t.note).trim().slice(0, 255) : null,
+    splits: Array.isArray(t.splits) && t.splits.length > 0 ? t.splits.map((s) => ({ percent: Number(s.percent), afterMonths: Number(s.afterMonths) || 0 })) : null,
+  }));
+  for (const t of tiers) {
+    if (!t.splits) continue;
+    if (t.splits.length > 6) return { error: '每階最多分 6 期' };
+    if (t.splits.some((s) => !Number.isFinite(s.percent) || s.percent <= 0 || !Number.isInteger(s.afterMonths) || s.afterMonths < 0 || s.afterMonths > 120)) return { error: '分期的比例必須大於 0、間隔月數必須是 0 到 120 的整數' };
+    if (Math.abs(t.splits.reduce((sum, s) => sum + s.percent, 0) - 100) > 0.001) return { error: '分期的比例加起來必須是 100%' };
+    if (t.splits[0].afterMonths !== 0 || t.splits.some((s, i) => i > 0 && s.afterMonths <= t.splits[i - 1].afterMonths)) return { error: '第一期在資格日（間隔 0 個月），之後每期的間隔月數要越來越大' };
+  }
+  for (const t of tiers) if (!t.splits) delete t.splits;
   if (tiers.some((t) => !Number.isInteger(t.years) || t.years < 0 || !Number.isFinite(t.amount) || t.amount < 0)) return { error: '階梯的年資必須是 0 以上的整數，金額必須是 0 以上的數字' };
   if (new Set(tiers.map((t) => t.years)).size !== tiers.length) return { error: '階梯的年資不可重複' };
   tiers.sort((a, b) => a.years - b.years);
@@ -3548,6 +3559,28 @@ api.delete('/seniority-benefits/rules/:id', requireRole(...BENEFIT_ROLES), async
   }
 });
 
+// 依目前規則更新「尚未發放」（待發放、已提醒）紀錄的參考金額、期別與配套說明；已發放、略過的不動。規則金額微調後使用
+api.post('/seniority-benefits/rules/:id/refresh-records', requireRole(...BENEFIT_ROLES), async (req, res) => {
+  try {
+    const [[rule]] = await pool.execute('SELECT * FROM seniority_benefit_rules WHERE id = ?', [req.params.id]);
+    if (!rule) return res.status(404).json({ error: '找不到該規則' });
+    const tiers = parseTiers(rule.tiers);
+    const [records] = await pool.execute("SELECT id, tierYears, installmentNo FROM seniority_benefit_records WHERE ruleId = ? AND status IN ('pending', 'notified') AND tierYears IS NOT NULL", [rule.id]);
+    let updated = 0;
+    for (const r of records) {
+      const tier = tiers.find((t) => t.years === r.tierYears);
+      const part = tier ? installmentsOf(tier).find((p) => p.no === r.installmentNo) : undefined;
+      if (!tier || !part) continue;
+      await pool.execute('UPDATE seniority_benefit_records SET referenceAmount = ?, installmentTotal = ?, tierNote = ? WHERE id = ?', [part.amount, part.total, tier.note, r.id]);
+      updated += 1;
+    }
+    res.json({ message: '紀錄已更新', updated });
+  } catch (error) {
+    console.error('Error refreshing seniority benefit records:', error);
+    res.status(500).json({ error: '更新年資福利紀錄失敗', detail: error.message });
+  }
+});
+
 api.get('/seniority-benefits/records', requireRole(...BENEFIT_ROLES), async (req, res) => {
   try {
     const params = [];
@@ -3598,26 +3631,58 @@ api.post('/seniority-benefits/check', requireRole(...BENEFIT_ROLES), async (req,
   res.json(summary);
 });
 
+// 某個薪資月份「要一併發放」的福利：到期日在該月底之前、尚未發放或略過的節日福利（含績效獎金提醒）與年資福利，給每月試算頁提醒用
+api.get('/benefits/due', requireRole(...BENEFIT_ROLES), async (req, res) => {
+  try {
+    const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(req.query.month || '')) ? String(req.query.month) : new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+    const end = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).toISOString().slice(0, 10);
+    const [holiday] = await pool.execute(
+      `SELECT r.id, hr.name, r.eventDate AS dueDate, r.status, r.estimatedTotal FROM holiday_benefit_records r JOIN holiday_benefit_rules hr ON hr.id = r.ruleId
+       WHERE r.status IN ('pending', 'notified') AND r.eventDate <= ? ORDER BY r.eventDate LIMIT 50`, [end]);
+    const [seniority] = await pool.execute(
+      `SELECT r.id, sr.name, r.eligibleDate AS dueDate, r.status, e.name AS employeeName, r.installmentNo, r.installmentTotal
+       FROM seniority_benefit_records r JOIN seniority_benefit_rules sr ON sr.id = r.ruleId LEFT JOIN employees e ON e.employeeId = r.employeeId
+       WHERE r.status IN ('pending', 'notified') AND r.eligibleDate <= ? ORDER BY r.eligibleDate LIMIT 100`, [end]);
+    res.json({
+      month,
+      holiday: holiday.map((r) => ({ ...r, dueDate: String(r.dueDate).slice(0, 10), estimatedTotal: r.estimatedTotal === null ? null : Number(r.estimatedTotal) })),
+      seniority: seniority.map((r) => ({ ...r, dueDate: String(r.dueDate).slice(0, 10) })),
+    });
+  } catch (error) {
+    res.status(500).json({ error: '獲取待發放福利失敗', detail: error.message });
+  }
+});
+
 // 節日福利提醒（開工紅包、端午禮金、中秋禮金等）：全公司批次，僅 admin/hr
 function parseHolidayRule(body) {
   const name = String(body.name || '').trim();
-  const dateSource = body.dateSource === 'manual' ? 'manual' : 'holiday_name';
+  const dateSource = ['manual', 'fixed'].includes(body.dateSource) ? body.dateSource : 'holiday_name';
   const holidayKeyword = dateSource === 'holiday_name' ? String(body.holidayKeyword || '').trim() : null;
+  // fixed：每年固定月日提醒（績效獎金等）；日數預設 1 號
+  const fixedMonth = dateSource === 'fixed' ? Number(body.fixedMonth) : null;
+  const fixedDay = dateSource === 'fixed' ? Number(body.fixedDay || 1) : null;
+  // 年資階梯：[{ minMonths, amount }]，到節日當天年資滿 minMonths 個月取最高一階；未達最低階不發
+  const rawTiers = Array.isArray(body.tiers) ? body.tiers : [];
+  const tiers = rawTiers.map((t) => ({ minMonths: Number(t.minMonths), amount: Number(t.amount) })).sort((a, b) => a.minMonths - b.minMonths);
   const remindDaysBefore = body.remindDaysBefore === undefined ? 14 : Number(body.remindDaysBefore);
   const amount = body.amount === null || body.amount === '' || body.amount === undefined ? null : Number(body.amount);
 
   if (!name) return { error: '請輸入福利名稱' };
+  if (rawTiers.length > 20) return { error: '年資階梯最多 20 階' };
+  if (tiers.some((t) => !Number.isInteger(t.minMonths) || t.minMonths < 0 || t.minMonths > 1200 || !Number.isFinite(t.amount) || t.amount < 0)) return { error: '年資階梯的月數必須是 0 以上的整數，金額必須是 0 以上的數字' };
+  if (new Set(tiers.map((t) => t.minMonths)).size !== tiers.length) return { error: '年資階梯的月數不可重複' };
+  if (dateSource === 'fixed' && (!Number.isInteger(fixedMonth) || fixedMonth < 1 || fixedMonth > 12 || !Number.isInteger(fixedDay) || fixedDay < 1 || fixedDay > 31)) return { error: '固定提醒日期的月份必須是 1 到 12、日必須是 1 到 31' };
   if (dateSource === 'holiday_name' && !holidayKeyword) return { error: '請輸入要比對的節日名稱關鍵字（如「端午」）' };
   if (!Number.isInteger(remindDaysBefore) || remindDaysBefore < 0 || remindDaysBefore > 365) return { error: '提前提醒天數必須介於 0 到 365' };
   if (amount !== null && (!Number.isFinite(amount) || amount < 0)) return { error: '金額必須是 0 以上的數字' };
 
-  return { values: [name, dateSource, holidayKeyword, amount, remindDaysBefore, body.active !== false, body.notes || null] };
+  return { values: [name, dateSource, holidayKeyword, tiers.length > 0 ? null : amount, remindDaysBefore, body.active !== false, body.notes || null, tiers.length > 0 ? JSON.stringify(tiers) : null, fixedMonth, fixedDay] };
 }
 
 api.get('/holiday-benefits/rules', requireRole(...BENEFIT_ROLES), async (req, res) => {
   try {
     const [rows] = await pool.execute('SELECT * FROM holiday_benefit_rules ORDER BY id');
-    res.json(rows);
+    res.json(rows.map((r) => ({ ...r, tiers: parseHolidayTiers(r.tiers) })));
   } catch (error) {
     console.error('Error fetching holiday benefit rules:', error);
     res.status(500).json({ error: '獲取節日福利規則失敗', detail: error.message });
@@ -3629,8 +3694,8 @@ api.post('/holiday-benefits/rules', requireRole(...BENEFIT_ROLES), async (req, r
     const parsed = parseHolidayRule(req.body);
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     const [result] = await pool.execute(
-      `INSERT INTO holiday_benefit_rules (name, dateSource, holidayKeyword, amount, remindDaysBefore, active, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO holiday_benefit_rules (name, dateSource, holidayKeyword, amount, remindDaysBefore, active, notes, tiers, fixedMonth, fixedDay)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       parsed.values
     );
     res.status(201).json({ id: result.insertId, message: '節日福利規則已建立' });
@@ -3646,7 +3711,7 @@ api.put('/holiday-benefits/rules/:id', requireRole(...BENEFIT_ROLES), async (req
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     const [result] = await pool.execute(
       `UPDATE holiday_benefit_rules SET name = ?, dateSource = ?, holidayKeyword = ?, amount = ?,
-        remindDaysBefore = ?, active = ?, notes = ? WHERE id = ?`,
+        remindDaysBefore = ?, active = ?, notes = ?, tiers = ?, fixedMonth = ?, fixedDay = ? WHERE id = ?`,
       [...parsed.values, req.params.id]
     );
     if (result.affectedRows === 0) return res.status(404).json({ error: '找不到該規則' });
@@ -3679,7 +3744,11 @@ api.get('/holiday-benefits/records', requireRole(...BENEFIT_ROLES), async (req, 
        FROM holiday_benefit_records r JOIN holiday_benefit_rules hr ON r.ruleId = hr.id
        ORDER BY r.eventDate DESC, r.id DESC`
     );
-    res.json(rows);
+    res.json(rows.map((r) => {
+      let breakdown = null;
+      try { breakdown = r.breakdown ? JSON.parse(r.breakdown) : null; } catch { breakdown = null; }
+      return { ...r, breakdown };
+    }));
   } catch (error) {
     console.error('Error fetching holiday benefit records:', error);
     res.status(500).json({ error: '獲取節日福利紀錄失敗', detail: error.message });

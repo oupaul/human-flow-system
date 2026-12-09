@@ -25,7 +25,9 @@ import {
 const errorDescription = (error: unknown) => (error instanceof Error ? error.message : undefined);
 const money = (value: number | null) => (value === null ? "—" : `NT$ ${value.toLocaleString()}`);
 
-const emptyRule = { name: "", dateSource: "holiday_name" as HolidayDateSource, holidayKeyword: "", amount: "", remindDaysBefore: "14", active: true, notes: "" };
+type TierRow = { n: string; unit: "month" | "year"; amount: string };
+const emptyRule = { name: "", dateSource: "holiday_name" as HolidayDateSource, holidayKeyword: "", amount: "", remindDaysBefore: "14", active: true, notes: "", fixedMonth: "1", fixedDay: "1", tiers: [] as TierRow[] };
+const toRow = (t: { minMonths: number; amount: number }): TierRow => (t.minMonths % 12 === 0 && t.minMonths >= 12 ? { n: String(t.minMonths / 12), unit: "year", amount: String(t.amount) } : { n: String(t.minMonths), unit: "month", amount: String(t.amount) });
 
 const HolidayBenefitsPanel = () => {
   const { t } = useTranslation(["seniorityBenefits", "common"]);
@@ -48,6 +50,7 @@ const HolidayBenefitsPanel = () => {
   const [paidAt, setPaidAt] = useState("");
   const [paidAmount, setPaidAmount] = useState("");
   const [deletingRecord, setDeletingRecord] = useState<HolidayBenefitRecord | null>(null);
+  const [viewingRecord, setViewingRecord] = useState<HolidayBenefitRecord | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -81,6 +84,7 @@ const HolidayBenefitsPanel = () => {
       name: rule.name, dateSource: rule.dateSource, holidayKeyword: rule.holidayKeyword ?? "",
       amount: rule.amount === null ? "" : String(rule.amount), remindDaysBefore: String(rule.remindDaysBefore),
       active: rule.active, notes: rule.notes ?? "",
+      fixedMonth: String(rule.fixedMonth ?? 1), fixedDay: String(rule.fixedDay ?? 1), tiers: (rule.tiers ?? []).map(toRow),
     } : emptyRule);
     setRuleOpen(true);
   };
@@ -90,6 +94,8 @@ const HolidayBenefitsPanel = () => {
     holidayKeyword: f.dateSource === "holiday_name" ? f.holidayKeyword.trim() : null,
     amount: f.amount === "" ? null : Number(f.amount), remindDaysBefore: Number(f.remindDaysBefore),
     active: f.active, notes: f.notes.trim() || null,
+    fixedMonth: f.dateSource === "fixed" ? Number(f.fixedMonth) : null, fixedDay: f.dateSource === "fixed" ? Number(f.fixedDay || 1) : null,
+    tiers: f.tiers.map((x) => ({ minMonths: Number(x.n) * (x.unit === "year" ? 12 : 1), amount: Number(x.amount) })),
   });
 
   const saveRule = (e: React.FormEvent) => {
@@ -185,6 +191,7 @@ const HolidayBenefitsPanel = () => {
                   <TableCell>{r.headcount ?? "—"}</TableCell>
                   <TableCell>{r.status === "paid" ? `${money(r.paidAmount)}（${r.paidAt ?? ""}）` : money(r.estimatedTotal ?? null)}</TableCell>
                   <TableCell className="space-x-2 text-right">
+                    {r.breakdown && <Button size="sm" variant="outline" onClick={() => setViewingRecord(r)}>{t("seniorityBenefits:holiday.breakdown")}</Button>}
                     {(r.status === "pending" || r.status === "notified") && (
                       <>
                         <Button size="sm" onClick={() => openPay(r)}>{t("seniorityBenefits:records.markPaid")}</Button>
@@ -235,9 +242,11 @@ const HolidayBenefitsPanel = () => {
                   <TableCell>
                     {rule.dateSource === "manual"
                       ? t("seniorityBenefits:holiday.sourceManual")
-                      : t("seniorityBenefits:holiday.sourceKeyword", { keyword: rule.holidayKeyword })}
+                      : rule.dateSource === "fixed"
+                        ? t("seniorityBenefits:holiday.sourceFixed", { month: rule.fixedMonth, day: rule.fixedDay })
+                        : t("seniorityBenefits:holiday.sourceKeyword", { keyword: rule.holidayKeyword })}
                   </TableCell>
-                  <TableCell>{money(rule.amount)}</TableCell>
+                  <TableCell>{(rule.tiers ?? []).length > 0 ? t("seniorityBenefits:holiday.tiersRange", { min: money(rule.tiers![0].amount), max: money(Math.max(...rule.tiers!.map((x) => x.amount))), count: rule.tiers!.length }) : money(rule.amount)}</TableCell>
                   <TableCell>{t("seniorityBenefits:rules.daysValue", { count: rule.remindDaysBefore })}</TableCell>
                   <TableCell><Switch checked={rule.active} onCheckedChange={(v) => toggleRule(rule, v)} /></TableCell>
                   <TableCell className="space-x-2 text-right">
@@ -251,9 +260,36 @@ const HolidayBenefitsPanel = () => {
         </div>
       </section>
 
+      {/* 年資階梯的分階明細與員工名單 */}
+      <Dialog open={!!viewingRecord} onOpenChange={(open) => !open && setViewingRecord(null)}>
+        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+          <DialogHeader><DialogTitle>{viewingRecord?.year} · {viewingRecord?.ruleName}（{viewingRecord?.eventDate}）</DialogTitle></DialogHeader>
+          {viewingRecord?.breakdown && (
+            <div className="space-y-3 text-sm">
+              <Table>
+                <TableHeader><TableRow><TableHead>{t("seniorityBenefits:holiday.tierColumn")}</TableHead><TableHead className="text-right">{t("seniorityBenefits:holiday.tierCount")}</TableHead><TableHead className="text-right">{t("seniorityBenefits:holiday.amountPerPerson")}</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {viewingRecord.breakdown.summary.map((s) => (
+                    <TableRow key={s.minMonths}>
+                      <TableCell>{s.minMonths % 12 === 0 && s.minMonths >= 12 ? t("seniorityBenefits:holiday.tierYearsFull", { n: s.minMonths / 12 }) : t("seniorityBenefits:holiday.tierMonthsFull", { n: s.minMonths })}</TableCell>
+                      <TableCell className="text-right">{s.count}</TableCell>
+                      <TableCell className="text-right">{money(s.amount)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <p className="text-xs text-muted-foreground">{t("seniorityBenefits:holiday.notEligible", { count: viewingRecord.breakdown.notEligible })}</p>
+              <ul className="max-h-60 space-y-0.5 overflow-auto rounded border p-2 text-xs">
+                {viewingRecord.breakdown.employees.map((e) => <li key={e.employeeId} className="flex justify-between"><span>{e.name}（{e.employeeId}）</span><span>{money(e.amount)}</span></li>)}
+              </ul>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       {/* 規則 */}
       <Dialog open={ruleOpen} onOpenChange={setRuleOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
           <DialogHeader><DialogTitle>{editingRule ? t("seniorityBenefits:holiday.editRuleTitle") : t("seniorityBenefits:holiday.addRuleTitle")}</DialogTitle></DialogHeader>
           <form onSubmit={saveRule} className="space-y-4">
             <div className="space-y-2">
@@ -267,6 +303,7 @@ const HolidayBenefitsPanel = () => {
                 <SelectContent>
                   <SelectItem value="holiday_name">{t("seniorityBenefits:holiday.optKeyword")}</SelectItem>
                   <SelectItem value="manual">{t("seniorityBenefits:holiday.optManual")}</SelectItem>
+                  <SelectItem value="fixed">{t("seniorityBenefits:holiday.optFixed")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -275,6 +312,17 @@ const HolidayBenefitsPanel = () => {
                 <Label>{t("seniorityBenefits:holiday.keyword")}</Label>
                 <Input required value={ruleForm.holidayKeyword} onChange={(e) => setRuleForm({ ...ruleForm, holidayKeyword: e.target.value })} placeholder={t("seniorityBenefits:holiday.keywordPlaceholder")} />
                 <p className="text-xs text-muted-foreground">{t("seniorityBenefits:holiday.keywordHint")}</p>
+              </div>
+            ) : ruleForm.dateSource === "fixed" ? (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <span>{t("seniorityBenefits:holiday.fixedEvery")}</span>
+                  <Input className="w-16" type="number" min={1} max={12} required value={ruleForm.fixedMonth} onChange={(e) => setRuleForm({ ...ruleForm, fixedMonth: e.target.value })} />
+                  <span>{t("seniorityBenefits:holiday.fixedMonth")}</span>
+                  <Input className="w-16" type="number" min={1} max={31} required value={ruleForm.fixedDay} onChange={(e) => setRuleForm({ ...ruleForm, fixedDay: e.target.value })} />
+                  <span>{t("seniorityBenefits:holiday.fixedDay")}</span>
+                </div>
+                <p className="text-xs text-muted-foreground">{t("seniorityBenefits:holiday.fixedHint")}</p>
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">{t("seniorityBenefits:holiday.manualHint")}</p>
@@ -288,6 +336,28 @@ const HolidayBenefitsPanel = () => {
                 <Label>{t("seniorityBenefits:rules.remindDaysBefore")}</Label>
                 <Input type="number" min={0} max={365} step={1} required value={ruleForm.remindDaysBefore} onChange={(e) => setRuleForm({ ...ruleForm, remindDaysBefore: e.target.value })} />
               </div>
+            </div>
+            <div className="space-y-2 rounded-md border bg-muted/30 p-3">
+              <div className="flex items-center justify-between">
+                <Label>{t("seniorityBenefits:holiday.tiersTitle")}</Label>
+                <Button type="button" size="sm" variant="outline" onClick={() => setRuleForm({ ...ruleForm, tiers: [...ruleForm.tiers, { n: "3", unit: "month", amount: "" }] })}>{t("seniorityBenefits:rules.addTier")}</Button>
+              </div>
+              <p className="text-xs text-muted-foreground">{t("seniorityBenefits:holiday.tiersHint")}</p>
+              {ruleForm.tiers.map((tier, i) => {
+                const upd = (patch: Partial<TierRow>) => setRuleForm({ ...ruleForm, tiers: ruleForm.tiers.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+                return (
+                  <div key={i} className="flex items-center gap-2 text-sm">
+                    <span>{t("seniorityBenefits:holiday.tierFrom")}</span>
+                    <Input className="w-16" type="number" min={0} value={tier.n} onChange={(e) => upd({ n: e.target.value })} />
+                    <Select value={tier.unit} onValueChange={(v) => upd({ unit: v as "month" | "year" })}>
+                      <SelectTrigger className="w-24"><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value="month">{t("seniorityBenefits:holiday.unitMonth")}</SelectItem><SelectItem value="year">{t("seniorityBenefits:holiday.unitYear")}</SelectItem></SelectContent>
+                    </Select>
+                    <Input className="w-28" type="number" min={0} value={tier.amount} placeholder={t("seniorityBenefits:holiday.amountPerPerson")} onChange={(e) => upd({ amount: e.target.value })} />
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setRuleForm({ ...ruleForm, tiers: ruleForm.tiers.filter((_, j) => j !== i) })}>×</Button>
+                  </div>
+                );
+              })}
             </div>
             <div className="flex items-center justify-between rounded-md border p-3">
               <Label>{t("seniorityBenefits:rules.active")}</Label>

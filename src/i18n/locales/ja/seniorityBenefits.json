@@ -28,7 +28,9 @@
     "skip": "スキップ",
     "revert": "未処理に戻す",
     "runCheck": "今すぐチェック",
-    "checkDone": "チェック完了：新規 {{created}} 件、HR通知 {{hrNotified}} 件"
+    "checkDone": "チェック完了：新規 {{created}} 件、HR通知 {{hrNotified}} 件",
+    "installment": "第{{no}}／{{total}}回",
+    "tierYears": "（満{{years}}年）"
   },
   "rules": {
     "hint": "通知する勤続年数の節目を設定します。毎日、在職者の入社日を確認し、資格日の N 日前から通知します。",
@@ -56,14 +58,23 @@
     "tiersHint": "各段階は入社日から満N年となる日とその金額です。段階を設定すると、下の開始年数・繰り返し・単一金額は無効になります。",
     "tierFull": "満",
     "tierYears": "年　金額",
-    "tiersPaste": "Excelの2列（年数・金額）をここに貼り付けると、全段階を一度に入力します",
+    "tiersPaste": "Excelから貼り付け：年数、金額、説明（表全体も可）。説明に「70%/30%」「間隔3か月」があれば2回分割に自動設定し、金額が「—」の行はスキップします",
     "tiersAfter": "最終段階の後：",
     "tiersNoMore": "以降なし",
     "tiersEvery": "N年ごと",
     "tiersYearUnit": "年ごと　固定額",
     "tiersSameAsLast": "空欄＝最終段階と同額",
     "scheduleTiers": "満{{first}}〜{{last}}年、{{count}}段階",
-    "scheduleTiersAfter": "、以降 {{every}}年ごと"
+    "scheduleTiersAfter": "、以降 {{every}}年ごと",
+    "tierTotal": "総額",
+    "splitOne": "一括",
+    "splitTwo": "2回に分割",
+    "splitMany": "{{count}}回に分割",
+    "splitPercentThen": "%、残り {{rest}}%、間隔",
+    "splitMonths": "か月",
+    "tierNotePlaceholder": "付帯内容（例：特別休暇1日、面談）。通知と記録に表示されます",
+    "refresh": "未支給の金額を更新",
+    "refreshed": "未支給の記録 {{count}} 件を更新しました"
   },
   "holiday": {
     "recordsTitle": "年度支給記録",
@@ -93,6 +104,24 @@
     "keywordPlaceholder": "例：端午、中秋",
     "keywordHint": "祝日カレンダーの名称と照合するため、その年のカレンダーを先にインポートしてください。複数日一致する場合（振替休日など）は最も早い日を使います。",
     "manualHint": "仕事始めの祝儀などは「年度支給記録」の「年度の日付を追加」から今年の日付を入力してください。",
-    "deleteRecordHint": "{{year}} 年「{{name}}」の年度記録を削除します。"
+    "deleteRecordHint": "{{year}} 年「{{name}}」の年度記録を削除します。",
+    "optFixed": "毎年の固定日（リマインドのみ、例：業績賞与）",
+    "fixedEvery": "毎年",
+    "fixedMonth": "月",
+    "fixedDay": "日にリマインド",
+    "fixedHint": "その日に人事へ「一緒に支給」を通知します。金額・従業員一覧はありません。事前通知日数は0（当日）をおすすめします。内容は備考に記入できます。",
+    "sourceFixed": "毎年 {{month}}月{{day}}日",
+    "tiersTitle": "勤続段階（該当する最上位）",
+    "tiersHint": "祝日当日に勤続が満○か月（年）に達した従業員はその段階の金額を受け取ります（最上位を採用）。最下位に満たない人は対象外です。段階を設定すると上の一人あたり金額は無効になります。",
+    "tierFrom": "勤続満",
+    "unitMonth": "か月",
+    "unitYear": "年",
+    "tiersRange": "{{min}} ~ {{max}}（{{count}}段階）",
+    "breakdown": "段階内訳",
+    "tierColumn": "勤続",
+    "tierCount": "人数",
+    "tierYearsFull": "満{{n}}年",
+    "tierMonthsFull": "満{{n}}か月",
+    "notEligible": "最下位に満たず対象外の人は {{count}} 名です。"
   }
 }

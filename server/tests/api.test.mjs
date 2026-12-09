@@ -1537,7 +1537,7 @@ test('年資福利階梯金額：規則驗證、檢查後產生帶參考金額�
   const rule = (await expectStatus(as('hr', 'POST', '/seniority-benefits/rules', body), 201)).id;
 
   const listed = (await expectStatus(as('hr', 'GET', '/seniority-benefits/rules'), 200)).find((r) => r.id === rule);
-  assert.deepEqual(listed.tiers, [{ years: 1, amount: 3600 }, { years: 2, amount: 6000 }, { years: 3, amount: 10000 }], '依年資排序');
+  assert.deepEqual(listed.tiers.map((t) => [t.years, t.amount]), [[1, 3600], [2, 6000], [3, 10000]], '依年資排序');
   assert.equal(listed.startYears, 1);
 
   // 執行檢查：滿 3 年那一次（10 天後）在提醒範圍內，帶出 10,000；過去的 1、2 年超過補提醒天數不會產生
@@ -1551,4 +1551,82 @@ test('年資福利階梯金額：規則驗證、檢查後產生帶參考金額�
   await pool.query('DELETE FROM seniority_benefit_records WHERE ruleId = ?', [rule]);
   await pool.query('DELETE FROM seniority_benefit_rules WHERE id = ?', [rule]);
   await pool.query("UPDATE employees SET joinDate = '2024-01-01' WHERE employeeId = ?", [eid]);
+});
+
+test('年資福利分期：產生每一期的紀錄、驗證分期、更新尚未發放的金額', async () => {
+  const eid = who.a.eid;
+  const [[today]] = await pool.query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS d");
+  const [y, m, d] = today.d.split('-').map(Number);
+  // 滿 1 年的資格日在 5 天後，第二期是 3 個月後（提前提醒 120 天，兩期都在提醒範圍內）
+  const join = new Date(Date.UTC(y - 1, m - 1, d + 5)).toISOString().slice(0, 10);
+  await pool.query('UPDATE employees SET joinDate = ? WHERE employeeId = ?', [join, eid]);
+  const tier = (extra = {}) => ({ years: 1, amount: 12000, note: '主管致詞、留任對談', splits: [{ percent: 70, afterMonths: 0 }, { percent: 30, afterMonths: 3 }], ...extra });
+  const body = (t) => ({ name: '留任獎金', type: 'retention_bonus', remindDaysBefore: 120, tiers: [t] });
+  await expectStatus(as('hr', 'POST', '/seniority-benefits/rules', body(tier({ splits: [{ percent: 60, afterMonths: 0 }, { percent: 30, afterMonths: 3 }] }))), 400);
+  await expectStatus(as('hr', 'POST', '/seniority-benefits/rules', body(tier({ splits: [{ percent: 70, afterMonths: 1 }, { percent: 30, afterMonths: 3 }] }))), 400);
+  await expectStatus(as('hr', 'POST', '/seniority-benefits/rules', body(tier({ splits: [{ percent: 70, afterMonths: 0 }, { percent: 30, afterMonths: 0 }] }))), 400);
+  const rule = (await expectStatus(as('hr', 'POST', '/seniority-benefits/rules', body(tier())), 201)).id;
+  const stored = (await expectStatus(as('hr', 'GET', '/seniority-benefits/rules'), 200)).find((r) => r.id === rule).tiers[0];
+  assert.deepEqual([stored.note, stored.splits.length], ['主管致詞、留任對談', 2]);
+
+  await expectStatus(as('hr', 'POST', '/seniority-benefits/check'), 200);
+  const records = async () => (await expectStatus(as('hr', 'GET', '/seniority-benefits/records'), 200)).filter((r) => r.ruleId === rule && r.employeeId === eid).sort((a, b) => a.installmentNo - b.installmentNo);
+  let rows = await records();
+  assert.deepEqual(rows.map((r) => [r.installmentNo, r.installmentTotal, Number(r.ruleAmount), r.tierNote, r.tierYears]), [[1, 2, 8400, '主管致詞、留任對談', 1], [2, 2, 3600, '主管致詞、留任對談', 1]]);
+  assert.ok(String(rows[1].eligibleDate).slice(0, 10) > String(rows[0].eligibleDate).slice(0, 10), '第二期在第一期之後');
+
+  // 規則金額微調 → 更新尚未發放的紀錄；已發放的不動
+  await expectStatus(as('hr', 'PUT', `/seniority-benefits/records/${rows[0].id}`, { status: 'paid', paidAt: today.d, paidAmount: 8400 }), 200);
+  await expectStatus(as('hr', 'PUT', `/seniority-benefits/rules/${rule}`, body(tier({ amount: 15000 }))), 200);
+  await expectStatus(as('mgr', 'POST', `/seniority-benefits/rules/${rule}/refresh-records`), 403);
+  assert.equal((await expectStatus(as('hr', 'POST', `/seniority-benefits/rules/${rule}/refresh-records`), 200)).updated, 1);
+  rows = await records();
+  assert.deepEqual(rows.map((r) => [r.status, Number(r.ruleAmount)]), [['paid', 8400], ['notified', 4500]], '已發放那期不變，未發放的第二期變成 15,000 × 30%');
+
+  await pool.query('DELETE FROM seniority_benefit_records WHERE ruleId = ?', [rule]);
+  await pool.query('DELETE FROM seniority_benefit_rules WHERE id = ?', [rule]);
+  await pool.query("UPDATE employees SET joinDate = '2024-01-01' WHERE employeeId = ?", [eid]);
+});
+
+test('節日福利：年資階梯分階明細、固定月日提醒（績效獎金）、待發放福利清單', async () => {
+  const [[today]] = await pool.query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS d, MONTH(CURDATE()) AS m, DAY(CURDATE()) AS day, YEAR(CURDATE()) AS y");
+  await expectStatus(as('mgr', 'POST', '/holiday-benefits/rules', { name: 'x', dateSource: 'fixed', fixedMonth: 8 }), 403);
+  const bad = (body) => expectStatus(as('hr', 'POST', '/holiday-benefits/rules', { name: 'x', dateSource: 'manual', ...body }), 400);
+  await bad({ tiers: [{ minMonths: 3, amount: 1 }, { minMonths: 3, amount: 2 }] });
+  await bad({ tiers: [{ minMonths: -1, amount: 1 }] });
+  await expectStatus(as('hr', 'POST', '/holiday-benefits/rules', { name: 'x', dateSource: 'fixed', fixedMonth: 13, fixedDay: 1 }), 400);
+
+  // 年資階梯：節日設在今天（手動日期規則），讓員工分別落在不同階
+  const tiers = [{ minMonths: 3, amount: 1000 }, { minMonths: 12, amount: 2000 }, { minMonths: 36, amount: 3000 }];
+  const dragon = (await expectStatus(as('hr', 'POST', '/holiday-benefits/rules', { name: '端午禮金', dateSource: 'manual', remindDaysBefore: 0, tiers }), 201)).id;
+  const join = (years, months = 0) => new Date(Date.UTC(today.y - years, today.m - 1 - months, today.day)).toISOString().slice(0, 10);
+  await pool.query("UPDATE employees SET joinDate = ? WHERE employeeId = ?", [join(5), who.a.eid]);        // 滿 3 年
+  await pool.query("UPDATE employees SET joinDate = ? WHERE employeeId = ?", [join(0, 1), who.b.eid]);     // 未滿 3 個月
+  const record = (await expectStatus(as('hr', 'POST', '/holiday-benefits/records', { ruleId: dragon, eventDate: today.d }), 201));
+  // 固定月日提醒（績效獎金，只提醒、無金額）：今天這個月的 1 號，提前 0 天；用 31 天內補提醒的視窗就位
+  const perf = (await expectStatus(as('hr', 'POST', '/holiday-benefits/rules', { name: '第一季績效獎金', dateSource: 'fixed', fixedMonth: today.m, fixedDay: today.day, remindDaysBefore: 0, notes: '依績效評比分配獎金池' }), 201)).id;
+  assert.deepEqual((await expectStatus(as('hr', 'GET', '/holiday-benefits/rules'), 200)).find((r) => r.id === dragon).tiers, tiers);
+
+  await expectStatus(as('hr', 'POST', '/holiday-benefits/check'), 200);
+  const records = (await expectStatus(as('hr', 'GET', '/holiday-benefits/records'), 200));
+  const dragonRecord = records.find((r) => r.id === record.id);
+  assert.equal(dragonRecord.status, 'notified');
+  const rowOf = (id) => dragonRecord.breakdown.employees.find((e) => e.employeeId === id);
+  assert.equal(rowOf(who.a.eid).amount, 3000, '滿 3 年');
+  assert.equal(rowOf(who.b.eid), undefined, '未滿 3 個月不發');
+  assert.equal(dragonRecord.breakdown.notEligible >= 1, true);
+  assert.equal(Number(dragonRecord.estimatedTotal), dragonRecord.breakdown.employees.reduce((s, e) => s + e.amount, 0));
+  const perfRecord = records.find((r) => r.ruleId === perf);
+  assert.deepEqual([perfRecord.status, String(perfRecord.eventDate).slice(0, 10), perfRecord.estimatedTotal], ['notified', today.d, null], '績效獎金只提醒，沒有金額');
+
+  // 每月試算頁的「待發放福利」：到期日在該月底之前、尚未發放的
+  const due = await expectStatus(as('hr', 'GET', `/benefits/due?month=${today.d.slice(0, 7)}`), 200);
+  assert.ok(due.holiday.some((r) => r.name === '第一季績效獎金') && due.holiday.some((r) => r.name === '端午禮金'));
+  await expectStatus(as('mgr', 'GET', '/benefits/due'), 403);
+  await expectStatus(as('hr', 'PUT', `/holiday-benefits/records/${perfRecord.id}`, { status: 'paid', paidAt: today.d, paidAmount: 0 }), 200);
+  assert.ok(!(await expectStatus(as('hr', 'GET', `/benefits/due?month=${today.d.slice(0, 7)}`), 200)).holiday.some((r) => r.name === '第一季績效獎金'), '標記已發放後不再列為待發放');
+
+  await pool.query('DELETE FROM holiday_benefit_records WHERE ruleId IN (?, ?)', [dragon, perf]);
+  await pool.query('DELETE FROM holiday_benefit_rules WHERE id IN (?, ?)', [dragon, perf]);
+  await pool.query("UPDATE employees SET joinDate = '2024-01-01' WHERE employeeId IN (?, ?)", [who.a.eid, who.b.eid]);
 });

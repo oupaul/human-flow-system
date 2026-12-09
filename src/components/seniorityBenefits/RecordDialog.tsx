@@ -55,6 +55,8 @@ const RecordDialog = ({ record, onClose, onSubmit }: Props) => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <p className="text-sm text-muted-foreground">
               {record.employeeName}（{record.employeeId}）· {record.ruleName}
+              {(record.installmentTotal ?? 1) > 1 && `（${t("seniorityBenefits:records.installment", { no: record.installmentNo, total: record.installmentTotal })}）`}
+              {record.tierNote && <span className="block">{record.tierNote}</span>}
             </p>
             <div className="space-y-2">
               <Label>{t("seniorityBenefits:records.paidAt")}</Label>

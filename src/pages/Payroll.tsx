@@ -1,7 +1,7 @@
 import { useLeaveAmount } from "@/lib/leaveAmount";
 import { LeaveGroup, leaveGroupTotals } from "@/lib/leaveGroup";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Download, Lock, LockOpen, RefreshCw, Trash2, Upload, AlertTriangle, CloudDownload } from "lucide-react";
@@ -26,6 +26,7 @@ import OfficialRatesDialog from "@/components/OfficialRatesDialog";
 import GenerateSnapshotDialog from "@/components/payroll/GenerateSnapshotDialog";
 import DetailHover from "@/components/payroll/DetailHover";
 import MonthInputsGrid from "@/components/payroll/MonthInputsGrid";
+import { holidayBenefitApi, DueBenefits } from "@/services/holidayBenefitApi";
 import InlineInputsPopover from "@/components/payroll/InlineInputsPopover";
 import InlineRecordsDialog from "@/components/payroll/InlineRecordsDialog";
 import { AllowanceDetailLine, FixedDetailLine, LateDetail, AdjustDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
@@ -70,6 +71,8 @@ const Payroll = () => {
   const [officialRatesOpen, setOfficialRatesOpen] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
   const [gridOpen, setGridOpen] = useState(false);
+  const [dueBenefits, setDueBenefits] = useState<DueBenefits | null>(null);
+  useEffect(() => { if (month) holidayBenefitApi.due(month).then(setDueBenefits).catch(() => setDueBenefits(null)); }, [month]);
   const daysPerMonth = useMemo(() => {
     try { return Number(JSON.parse(detail?.ratesUsed ?? "{}")?.variable?.settings?.daysPerMonth) || 30; } catch { return 30; }
   }, [detail?.ratesUsed]);
@@ -195,6 +198,16 @@ const Payroll = () => {
         </TabsList>
 
         <TabsContent value="snapshots" className="space-y-6">
+          {dueBenefits && dueBenefits.holiday.length + dueBenefits.seniority.length > 0 && (
+            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              <p className="font-medium">{t("payroll:benefitsDue.title", { month: dueBenefits.month, count: dueBenefits.holiday.length + dueBenefits.seniority.length })}</p>
+              <ul className="mt-1 list-disc pl-5 text-xs">
+                {dueBenefits.holiday.slice(0, 6).map((b) => <li key={`h${b.id}`}>{b.name}（{b.dueDate}）{b.estimatedTotal ? ` NT$ ${b.estimatedTotal.toLocaleString()}` : ""}</li>)}
+                {dueBenefits.seniority.slice(0, 6).map((b) => <li key={`s${b.id}`}>{b.name} · {b.employeeName}（{b.dueDate}）{(b.installmentTotal ?? 1) > 1 ? ` ${t("payroll:benefitsDue.installment", { no: b.installmentNo, total: b.installmentTotal })}` : ""}</li>)}
+              </ul>
+              <Link className="mt-1 inline-block text-xs font-medium underline" to="/seniority-benefits?tab=holiday">{t("payroll:benefitsDue.go")}</Link>
+            </div>
+          )}
           <GenerateSnapshotDialog open={pickOpen} month={month} busy={busy} onOpenChange={setPickOpen} onConfirm={(ids) => generate(month, ids)} />
           <Card>
             <CardHeader>

@@ -947,3 +947,16 @@ ALTER TABLE seniority_benefit_rules ADD COLUMN IF NOT EXISTS tiers TEXT NULL;
 ALTER TABLE seniority_benefit_rules ADD COLUMN IF NOT EXISTS tierRepeatEveryYears INT NULL;
 ALTER TABLE seniority_benefit_rules ADD COLUMN IF NOT EXISTS tierRepeatAmount DECIMAL(10,0) NULL;
 ALTER TABLE seniority_benefit_records ADD COLUMN IF NOT EXISTS referenceAmount DECIMAL(10,0) NULL;
+
+-- 年資福利分期與配套說明
+ALTER TABLE seniority_benefit_records ADD COLUMN IF NOT EXISTS tierYears INT NULL;
+ALTER TABLE seniority_benefit_records ADD COLUMN IF NOT EXISTS installmentNo INT NOT NULL DEFAULT 1;
+ALTER TABLE seniority_benefit_records ADD COLUMN IF NOT EXISTS installmentTotal INT NOT NULL DEFAULT 1;
+ALTER TABLE seniority_benefit_records ADD COLUMN IF NOT EXISTS tierNote VARCHAR(255) NULL;
+
+-- 節日福利年資階梯與固定月日提醒
+ALTER TABLE holiday_benefit_rules MODIFY COLUMN dateSource ENUM('holiday_name', 'manual', 'fixed') NOT NULL DEFAULT 'holiday_name';
+ALTER TABLE holiday_benefit_rules ADD COLUMN IF NOT EXISTS tiers TEXT NULL;
+ALTER TABLE holiday_benefit_rules ADD COLUMN IF NOT EXISTS fixedMonth INT NULL;
+ALTER TABLE holiday_benefit_rules ADD COLUMN IF NOT EXISTS fixedDay INT NULL;
+ALTER TABLE holiday_benefit_records ADD COLUMN IF NOT EXISTS breakdown TEXT NULL;

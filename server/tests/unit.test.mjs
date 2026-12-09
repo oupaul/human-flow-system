@@ -217,6 +217,49 @@ test('年資福利階梯金額：每階一個資格日，最後一階之後可�
   assert.deepEqual(eligibleDatesInWindow('2020-03-15', rule, '2022-01-01', '2022-12-31').map((d) => d.years), [2]);
   // 舊的單一金額規則不受影響
   assert.deepEqual(eligibleDatesInWindow('2020-03-15', { startYears: 3, repeatEveryYears: 2, amount: 5000 }, '2023-01-01', '2026-12-31').map((d) => [d.years, d.amount]), [[3, 5000], [5, 5000]]);
-  assert.deepEqual(parseTiers('[{"years":2,"amount":"6000"},{"years":1,"amount":3600}]'), [{ years: 1, amount: 3600 }, { years: 2, amount: 6000 }]);
+  const one = [{ percent: 100, afterMonths: 0 }];
+  assert.deepEqual(parseTiers('[{"years":2,"amount":"6000"},{"years":1,"amount":3600}]'), [{ years: 1, amount: 3600, note: null, splits: one }, { years: 2, amount: 6000, note: null, splits: one }]);
   assert.deepEqual(parseTiers('壞掉'), []);
+});
+
+test('年資福利分期：留任獎金分二次發放，第二期是第一期資格日之後再過幾個月，尾差在最後一期', async () => {
+  const { eligibleDatesInWindow, installmentsOf, addMonths } = await import('../seniorityBenefits.js');
+  const tiers = JSON.stringify([
+    { years: 1, amount: 12000, note: '主管致詞、留任對談', splits: [{ percent: 70, afterMonths: 0 }, { percent: 30, afterMonths: 3 }] },
+    { years: 3, amount: 25000, splits: [{ percent: 70, afterMonths: 0 }, { percent: 30, afterMonths: 3 }] },
+    { years: 10, amount: 100000, note: '3 日散步假、獎座', splits: [{ percent: 70, afterMonths: 0 }, { percent: 30, afterMonths: 6 }] },
+    { years: 15, amount: 150000, splits: [{ percent: 60, afterMonths: 0 }, { percent: 40, afterMonths: 12 }] },
+  ]);
+  const rule = { tiers, tierRepeatEveryYears: null };
+  const all = eligibleDatesInWindow('2020-01-31', rule, '2020-01-01', '2040-12-31').map((d) => [d.date, d.years, d.installmentNo, d.installmentTotal, d.amount]);
+  assert.deepEqual(all, [
+    ['2021-01-31', 1, 1, 2, 8400], ['2021-04-30', 1, 2, 2, 3600], // 1/31 加 3 個月取月底 4/30
+    ['2023-01-31', 3, 1, 2, 17500], ['2023-04-30', 3, 2, 2, 7500],
+    ['2030-01-31', 10, 1, 2, 70000], ['2030-07-31', 10, 2, 2, 30000],
+    ['2035-01-31', 15, 1, 2, 90000], ['2036-01-31', 15, 2, 2, 60000],
+  ], '滿 25 年後沒有設定就不再發');
+  assert.equal(addMonths('2021-01-31', 1), '2021-02-28');
+  assert.equal(addMonths('2020-01-31', 1), '2020-02-29');
+  // 只看一段日期：第二期落在區間內、第一期在區間外也會出現
+  assert.deepEqual(eligibleDatesInWindow('2020-01-31', rule, '2021-03-01', '2021-06-30').map((d) => [d.installmentNo, d.amount]), [[2, 3600]]);
+  assert.equal(eligibleDatesInWindow('2020-01-31', rule, '2021-01-01', '2021-01-31')[0].note, '主管致詞、留任對談');
+  // 尾差：三期各 33.33%，最後一期補齊
+  assert.deepEqual(installmentsOf({ years: 1, amount: 10000, splits: [{ percent: 33.33, afterMonths: 0 }, { percent: 33.33, afterMonths: 1 }, { percent: 33.34, afterMonths: 2 }] }).map((p) => p.amount), [3333, 3333, 3334]);
+});
+
+test('節日福利年資階梯：節日當天到職滿幾個月取最高一階，未達門檻不發', async () => {
+  const { holidayTierPayout, parseHolidayTiers } = await import('../holidayBenefits.js');
+  const tiers = parseHolidayTiers(JSON.stringify([{ minMonths: 36, amount: 3000 }, { minMonths: 3, amount: 1000 }, { minMonths: 12, amount: 2000 }]));
+  assert.deepEqual(tiers.map((t) => t.minMonths), [3, 12, 36], '依月數排序');
+  const people = [
+    { employeeId: 'A', name: 'a', joinDate: '2026-04-01' },  // 端午 6/19：未滿 3 個月（6/19 < 7/1）
+    { employeeId: 'B', name: 'b', joinDate: '2026-03-19' },  // 剛好滿 3 個月
+    { employeeId: 'C', name: 'c', joinDate: '2025-06-19' },  // 剛好滿 1 年
+    { employeeId: 'D', name: 'd', joinDate: '2023-06-20' },  // 差 1 天滿 3 年 → 滿 1 年那階
+    { employeeId: 'E', name: 'e', joinDate: '2020-01-01' },  // 滿 3 年以上
+  ];
+  const result = holidayTierPayout(people, tiers, '2026-06-19');
+  assert.deepEqual(result.rows.map((r) => [r.employeeId, r.amount]), [['B', 1000], ['C', 2000], ['D', 2000], ['E', 3000]]);
+  assert.deepEqual([result.notEligible, result.headcount, result.total], [1, 4, 8000]);
+  assert.deepEqual(result.summary.map((s) => [s.minMonths, s.count]), [[3, 1], [12, 2], [36, 1]]);
 });

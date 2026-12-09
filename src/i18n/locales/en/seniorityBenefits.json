@@ -28,7 +28,9 @@
     "skip": "Skip",
     "revert": "Reopen",
     "runCheck": "Check now",
-    "checkDone": "Check complete: {{created}} created, {{hrNotified}} HR items notified"
+    "checkDone": "Check complete: {{created}} created, {{hrNotified}} HR items notified",
+    "installment": "installment {{no}}/{{total}}",
+    "tierYears": "(year {{years}})"
   },
   "rules": {
     "hint": "Define which seniority milestones trigger reminders. Each day the system checks active employees' hire dates and reminds N days before the eligible date.",
@@ -56,14 +58,23 @@
     "tiersHint": "Each tier is the date the employee completes N years from the hire date, with its amount; when tiers are set, the start years, repeat interval and single amount below are disabled.",
     "tierFull": "After",
     "tierYears": "years　amount",
-    "tiersPaste": "Paste two Excel columns (years, amount) here, e.g. 'Year 1  3,600', to fill all tiers at once",
+    "tiersPaste": "Paste from Excel: years, amount, notes (or the whole table). '70%/30%' and 'interval 3 months' in the notes set two installments; rows with '—' as the amount are skipped",
     "tiersAfter": "After the last tier:",
     "tiersNoMore": "No more",
     "tiersEvery": "Every N years",
     "tiersYearUnit": "years　fixed amount",
     "tiersSameAsLast": "Empty = same as last tier",
     "scheduleTiers": "Years {{first}}–{{last}}, {{count}} tiers",
-    "scheduleTiersAfter": ", then every {{every}} years"
+    "scheduleTiersAfter": ", then every {{every}} years",
+    "tierTotal": "Total",
+    "splitOne": "One payment",
+    "splitTwo": "Two payments",
+    "splitMany": "{{count}} installments",
+    "splitPercentThen": "%, rest {{rest}}%, after",
+    "splitMonths": "months",
+    "tierNotePlaceholder": "Package notes (e.g. 1 day off, retention talk); shown in reminders and records",
+    "refresh": "Update unpaid amounts",
+    "refreshed": "{{count}} unpaid records updated"
   },
   "holiday": {
     "recordsTitle": "Yearly Payout Records",
@@ -93,6 +104,24 @@
     "keywordPlaceholder": "e.g. Dragon Boat",
     "keywordHint": "Matches holiday names in the holiday calendar, so the year's calendar must be imported first. If several days match (e.g. a make-up day), the earliest is used.",
     "manualHint": "For rules like the New Year red envelope, click \"Add Yearly Date\" under Yearly Payout Records and enter this year's date.",
-    "deleteRecordHint": "The {{year}} record for \"{{name}}\" will be deleted."
+    "deleteRecordHint": "The {{year}} record for \"{{name}}\" will be deleted.",
+    "optFixed": "Fixed date every year (reminder only, e.g. performance bonus)",
+    "fixedEvery": "Every year on",
+    "fixedMonth": "month",
+    "fixedDay": "day, remind",
+    "fixedHint": "On that day HR is reminded to pay it together; no amount or employee list. Set remind-days-before to 0 to remind on the day. Put the reminder text in the notes.",
+    "sourceFixed": "Every {{month}}/{{day}}",
+    "tiersTitle": "Service tiers (highest matching tier)",
+    "tiersHint": "An employee who has completed this many months (or years) by the holiday gets that tier's amount, highest tier wins; below the lowest tier gets nothing. When tiers are set, the single amount above is disabled.",
+    "tierFrom": "Completed",
+    "unitMonth": "months",
+    "unitYear": "years",
+    "tiersRange": "{{min}} ~ {{max}} ({{count}} tiers)",
+    "breakdown": "Breakdown",
+    "tierColumn": "Service",
+    "tierCount": "People",
+    "tierYearsFull": "{{n}} years",
+    "tierMonthsFull": "{{n}} months",
+    "notEligible": "{{count}} employees below the lowest tier get nothing."
   }
 }

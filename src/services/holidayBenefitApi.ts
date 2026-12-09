@@ -6,7 +6,16 @@ import {
   HolidayBenefitRuleFormData,
 } from "@/types/holidayBenefit";
 
+export interface DueBenefits {
+  month: string;
+  holiday: { id: number; name: string; dueDate: string; status: string; estimatedTotal: number | null }[];
+  seniority: { id: number; name: string; dueDate: string; status: string; employeeName: string | null; installmentNo?: number; installmentTotal?: number }[];
+}
+
 export const holidayBenefitApi = {
+  due(month: string): Promise<DueBenefits> {
+    return apiFetch<DueBenefits>(`/benefits/due?month=${encodeURIComponent(month)}`);
+  },
   getRules(): Promise<HolidayBenefitRule[]> {
     return apiFetch<HolidayBenefitRule[]>("/holiday-benefits/rules");
   },

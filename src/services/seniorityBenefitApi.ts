@@ -20,6 +20,10 @@ export const seniorityBenefitApi = {
     return apiFetch(`/seniority-benefits/rules/${id}`, { method: "PUT", body: JSON.stringify(data) });
   },
 
+  refreshRecords(id: number): Promise<{ message: string; updated: number }> {
+    return apiFetch(`/seniority-benefits/rules/${id}/refresh-records`, { method: "POST" });
+  },
+
   deleteRule(id: number): Promise<{ message: string }> {
     return apiFetch(`/seniority-benefits/rules/${id}`, { method: "DELETE" });
   },

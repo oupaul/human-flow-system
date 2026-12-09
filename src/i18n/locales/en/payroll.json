@@ -399,5 +399,10 @@
     "active": "Active",
     "none": "No rules yet; the default grace applies everywhere.",
     "footer": "Lower priority numbers are checked first and the first match wins. Only the part beyond the grace counts (grace 10, 15 late → 5). Locations come from the 'attendance location name' of imported attendance details; re-import older data to fill them."
+  },
+  "benefitsDue": {
+    "title": "{{count}} benefits are due to be paid with the {{month}} payroll (not marked paid yet)",
+    "installment": "installment {{no}}/{{total}}",
+    "go": "Open benefit reminders"
   }
 }

@@ -203,7 +203,12 @@ const SeniorityBenefits = () => {
                     <TableRow key={r.id}>
                       <TableCell>{r.employeeName}（{r.employeeId}）</TableCell>
                       <TableCell>{r.department}</TableCell>
-                      <TableCell>{r.ruleName}</TableCell>
+                      <TableCell>
+                        {r.ruleName}
+                        {(r.installmentTotal ?? 1) > 1 && <Badge variant="outline" className="ml-1">{t("seniorityBenefits:records.installment", { no: r.installmentNo, total: r.installmentTotal })}</Badge>}
+                        {r.tierYears != null && <span className="ml-1 text-xs text-muted-foreground">{t("seniorityBenefits:records.tierYears", { years: r.tierYears })}</span>}
+                        {r.tierNote && <span className="block text-xs text-muted-foreground">{r.tierNote}</span>}
+                      </TableCell>
                       <TableCell>{r.eligibleDate}</TableCell>
                       <TableCell><Badge variant={STATUS_VARIANT[r.status]}>{t(`seniorityBenefits:status.${r.status}`)}</Badge></TableCell>
                       <TableCell>{r.status === "paid" ? `${money(r.paidAmount)}（${r.paidAt ?? ""}）` : money(r.ruleAmount)}</TableCell>
@@ -260,6 +265,7 @@ const SeniorityBenefits = () => {
                       <TableCell>{rule.notifyHr ? t("common:common.yes") : t("common:common.no")}</TableCell>
                       <TableCell><Switch checked={rule.active} onCheckedChange={(v) => handleToggleRule(rule, v)} /></TableCell>
                       <TableCell className="space-x-2 text-right">
+                        {tiers(rule).length > 0 && <Button size="sm" variant="outline" onClick={async () => { try { const r = await seniorityBenefitApi.refreshRecords(rule.id); toast.success(t("seniorityBenefits:rules.refreshed", { count: r.updated })); load(); } catch (error) { toast.error(t("common:common.saveFailed"), { description: errorDescription(error) }); } }}>{t("seniorityBenefits:rules.refresh")}</Button>}
                         <Button size="sm" variant="outline" onClick={() => openRuleDialog(rule)}>{t("common:actions.edit")}</Button>
                         <Button size="sm" variant="outline" onClick={() => setDeletingRule(rule)}>{t("common:actions.delete")}</Button>
                       </TableCell>

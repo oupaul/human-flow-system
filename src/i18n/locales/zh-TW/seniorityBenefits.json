@@ -28,7 +28,9 @@
     "skip": "略過",
     "revert": "還原為待處理",
     "runCheck": "立即檢查",
-    "checkDone": "檢查完成：新增 {{created}} 筆，通知 HR {{hrNotified}} 筆"
+    "checkDone": "檢查完成：新增 {{created}} 筆，通知 HR {{hrNotified}} 筆",
+    "installment": "第 {{no}}／{{total}} 期",
+    "tierYears": "（滿 {{years}} 年）"
   },
   "rules": {
     "hint": "設定哪些年資里程碑要提醒。系統每天比對在職員工的到職日，資格日前 N 天開始提醒。",
@@ -56,14 +58,23 @@
     "tiersHint": "每一階是「到職日起算滿 N 年」的資格日與金額；有填階梯時，下方的起算年資、重複間隔、單一金額會停用。",
     "tierFull": "滿",
     "tierYears": "年　金額",
-    "tiersPaste": "可在這裡貼上 Excel 的兩欄（年資、金額），例如「滿一年　3,600」，會一次填入全部階梯",
+    "tiersPaste": "可貼上 Excel：年資、金額、說明（也可貼整張表）。說明裡有「70%/30%」「間隔 3 個月」會自動設成分二次發放；金額是「—」的年資會略過",
     "tiersAfter": "最後一階之後：",
     "tiersNoMore": "不再發",
     "tiersEvery": "每隔幾年發",
     "tiersYearUnit": "年　固定金額",
     "tiersSameAsLast": "空白＝同最後一階",
     "scheduleTiers": "滿 {{first}}～{{last}} 年，共 {{count}} 階",
-    "scheduleTiersAfter": "，之後每 {{every}} 年"
+    "scheduleTiersAfter": "，之後每 {{every}} 年",
+    "tierTotal": "總額",
+    "splitOne": "一次發放",
+    "splitTwo": "分二次發放",
+    "splitMany": "分 {{count}} 期",
+    "splitPercentThen": "%，其餘 {{rest}}%，間隔",
+    "splitMonths": "個月",
+    "tierNotePlaceholder": "配套說明（例如：1 日散步假、留任對談），會顯示在提醒與紀錄",
+    "refresh": "更新未發放金額",
+    "refreshed": "已更新 {{count}} 筆尚未發放的紀錄"
   },
   "holiday": {
     "recordsTitle": "年度發放紀錄",
@@ -93,6 +104,24 @@
     "keywordPlaceholder": "例：端午、中秋",
     "keywordHint": "比對「假日行事曆」的節日名稱，需先在系統匯入當年度行事曆。同年有多天符合（如補假）時取最早一天。",
     "manualHint": "此類規則（如開工紅包）請在「年度發放紀錄」按「新增年度日期」填入當年日期。",
-    "deleteRecordHint": "將刪除 {{year}} 年「{{name}}」的年度紀錄。"
+    "deleteRecordHint": "將刪除 {{year}} 年「{{name}}」的年度紀錄。",
+    "optFixed": "每年固定月日（只提醒，例如績效獎金）",
+    "fixedEvery": "每年",
+    "fixedMonth": "月",
+    "fixedDay": "日提醒",
+    "fixedHint": "到那一天提醒人資「要一併發放」，沒有金額與員工名單；提前提醒天數建議設 0，當天提醒。可在說明欄寫提醒內容。",
+    "sourceFixed": "每年 {{month}} 月 {{day}} 日",
+    "tiersTitle": "年資階梯（取符合的最高一階）",
+    "tiersHint": "員工到節日當天到職滿幾個月（或幾年）就領該階金額，取最高一階；未達最低階不發。有設階梯時，上方「每人金額」會停用。",
+    "tierFrom": "到職滿",
+    "unitMonth": "個月",
+    "unitYear": "年",
+    "tiersRange": "{{min}} ~ {{max}}（{{count}} 階）",
+    "breakdown": "分階明細",
+    "tierColumn": "年資",
+    "tierCount": "人數",
+    "tierYearsFull": "滿 {{n}} 年",
+    "tierMonthsFull": "滿 {{n}} 個月",
+    "notEligible": "年資未達最低門檻、不發的有 {{count}} 人。"
   }
 }
