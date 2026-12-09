@@ -86,7 +86,21 @@
     "hourlyCalc": "時給 {{rate}} × {{hours}} 時間",
     "leavePersonal": "私事休暇控除",
     "leaveSick": "病気休暇控除",
-    "leaveOther": "その他休暇控除"
+    "leaveOther": "その他休暇控除",
+    "hoursLines": "勤務時間の明細",
+    "hoursMode": {
+      "shift": "固定シフト",
+      "flex": "フレキシブル"
+    },
+    "hoursBreak": "休憩 {{minutes}} 分控除",
+    "hoursWork": "時間",
+    "hoursSource": "区分",
+    "hoursSources": {
+      "punch": "打刻",
+      "manual": "手動上書き",
+      "missing": "打刻漏れ"
+    },
+    "hoursManualTotal": "手入力、自動は {{auto}}h"
   },
   "confirm": {
     "lockTitle": "{{month}} をロックしますか？",
@@ -308,9 +322,9 @@
     "addLate": "遅刻時間を追加",
     "regenerate": "保存後に「試算を作成」を押して再計算してください。ロック済みの月は編集できません。",
     "hourlyTitle": "時給従業員の勤務時間",
-    "hourlyHint": "給与＝時給 × ここで入力した勤務時間（通常時間を入力。残業は残業申請で、休暇・遅刻は別途控除しません）。打刻合計は参考値で休憩は引きません。",
+    "hourlyHint": "時給従業員の月給＝時給×勤務時間。勤務時間は既定で打刻から自動計算し、ここに入力するとそちらが優先、空にすると自動に戻ります。通常時間を入力（残業は残業申請）。休暇・遅刻は別途控除しません。",
     "hourlyRate": "時給",
-    "punchHours": "打刻合計（時間）",
+    "punchHours": "打刻から（時間）",
     "workHours": "勤務時間",
     "notEntered": "未入力"
   },
@@ -336,7 +350,7 @@
   "inline": {
     "edit": "この人の当月入力を編集",
     "title": "{{month}} 当月入力",
-    "punched": "（打刻合計 {{hours}}h）",
+    "punched": "（打刻から {{hours}}h）",
     "auto": "（自動 {{hours}}h）",
     "items": "加算／控除",
     "noItems": "加減項目はありません。",

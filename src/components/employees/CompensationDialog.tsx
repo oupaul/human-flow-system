@@ -29,7 +29,7 @@ interface Props {
 const emptyForm = {
   effectiveDate: "", monthlySalary: "", laborInsuredSalary: "", healthInsuredSalary: "",
   pensionWage: "", voluntaryPensionRate: "", healthDependents: "", mealExempt: "", notes: "",
-  payType: "monthly" as "monthly" | "hourly", hourlyRate: "",
+  payType: "monthly" as "monthly" | "hourly", hourlyRate: "", hourlyMode: "flex" as "shift" | "flex", hourlyBreakMinutes: "",
 };
 
 type ItemRow = { name: string; amount: string; kind: "add" | "deduct"; includeInInsured: boolean; includeInHourly: boolean; taxable: boolean };
@@ -88,6 +88,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
       healthDependents: latest.healthDependents === null ? "" : String(latest.healthDependents),
       mealExempt: latest.mealExempt === null ? "" : String(latest.mealExempt), notes: "",
       payType: latest.payType ?? "monthly", hourlyRate: latest.hourlyRate === null ? "" : String(latest.hourlyRate),
+      hourlyMode: latest.hourlyMode ?? "flex", hourlyBreakMinutes: latest.payType === "hourly" ? String(latest.hourlyBreakMinutes ?? 0) : "",
     } : { ...emptyForm, effectiveDate: today });
     setEditingId(null);
   };
@@ -105,6 +106,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
       healthDependents: r.healthDependents === null ? "" : String(r.healthDependents),
       mealExempt: r.mealExempt === null ? "" : String(r.mealExempt), notes: r.notes ?? "",
       payType: r.payType ?? "monthly", hourlyRate: r.hourlyRate === null ? "" : String(r.hourlyRate),
+      hourlyMode: r.hourlyMode ?? "flex", hourlyBreakMinutes: r.payType === "hourly" ? String(r.hourlyBreakMinutes ?? 0) : "",
     });
     setEditingId(r.id);
   };
@@ -159,6 +161,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
     if (!form || !employeeId) return;
     const data = {
       effectiveDate: form.effectiveDate, monthlySalary: Number(form.monthlySalary), payType: form.payType, hourlyRate: form.payType === "hourly" ? Number(form.hourlyRate) : null,
+      hourlyMode: form.hourlyMode, hourlyBreakMinutes: form.hourlyBreakMinutes === "" ? undefined : Number(form.hourlyBreakMinutes),
       laborInsuredSalary: num(form.laborInsuredSalary), healthInsuredSalary: num(form.healthInsuredSalary),
       pensionWage: num(form.pensionWage), voluntaryPensionRate: num(form.voluntaryPensionRate),
       healthDependents: num(form.healthDependents), mealExempt: num(form.mealExempt), notes: form.notes.trim() || null,
@@ -233,6 +236,21 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
               {form.payType === "hourly"
                 ? field("hourlyRate", t("employees:compensation.hourlyRate"), { type: "number", min: 0.01, step: 0.01, required: true })
                 : field("monthlySalary", t("employees:compensation.monthlySalary"), { type: "number", min: 1, step: 1, required: true })}
+              {form.payType === "hourly" && (
+                <>
+                  <div className="space-y-1">
+                    <Label>{t("employees:compensation.hourlyMode")}</Label>
+                    <Select value={form.hourlyMode} onValueChange={(v) => setForm({ ...form, hourlyMode: v as "shift" | "flex", hourlyBreakMinutes: form.hourlyBreakMinutes === "" ? (v === "shift" ? "60" : "0") : form.hourlyBreakMinutes })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="shift">{t("employees:compensation.modeShift")}</SelectItem>
+                        <SelectItem value="flex">{t("employees:compensation.modeFlex")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {field("hourlyBreakMinutes", t("employees:compensation.hourlyBreak"), { type: "number", min: 0, max: 180, step: 5, placeholder: form.hourlyMode === "shift" ? "60" : "0" })}
+                </>
+              )}
               {form.payType !== "hourly" && field("mealExempt", t("employees:compensation.mealExempt"), { type: "number", min: 0, step: 1 })}
               {field("healthDependents", t("employees:compensation.healthDependents"), { type: "number", min: 0, step: 1 })}
               {field("laborInsuredSalary", t("employees:compensation.laborInsuredSalary"), { type: "number", min: 0, step: 1 })}

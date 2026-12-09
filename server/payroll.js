@@ -7,6 +7,7 @@ import { parseCsv } from './csv.js';
 import { taipeiNow } from './punch.js';
 import { RATE_KEYS, BRACKET_TYPES, calculateItem, suggestBracket } from './insuranceCalc.js';
 import { fixedTotals } from './compensation.js';
+import { loadHourlyWorkMinutes, minutesToHours } from './workHours.js';
 import { loadAutoLateness, loadLateOverrides, loadAdjustments, loadWorkHours } from './payrollAdjust.js';
 import {
   getSettings, payPeriodFor, classifyOvertimeDay, classifyScheduledDay, calculateOvertimePay, calculateLeaveDeduction,
@@ -398,21 +399,33 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
   const lateOverrides = await loadLateOverrides(pool, month);
   const adjustments = await loadAdjustments(pool, month);
   const workHours = await loadWorkHours(pool, month);
+  // 時薪人員的工時：依打卡自動計算（整個日曆月），HR 填的當月工時優先
+  const hourlyRules = new Map();
+  for (const e of employees) { const c = compByEmployee.get(e.employeeId); if (c?.payType === 'hourly') hourlyRules.set(e.employeeId, { mode: c.hourlyMode === 'shift' ? 'shift' : 'flex', breakMinutes: Number(c.hourlyBreakMinutes) || 0 }); }
+  const autoWork = await loadHourlyWorkMinutes(pool, hourlyRules, start, end);
 
   const items = employees.map((e) => {
     const comp = compByEmployee.get(e.employeeId) ?? null;
     const item = calculateItem(comp, rates, brackets);
     // 時薪人員：月薪＝時薪×當月工時（工時由 HR 在「本月加扣項與遲到」填寫）；時薪基礎直接用時薪
+    const detailParts = {};
     const hourlyPay = comp?.payType === 'hourly';
     item.payType = comp ? (hourlyPay ? 'hourly' : 'monthly') : null; item.workHours = null; item.hourlyRate = null;
     if (hourlyPay) {
       const rate = Number(comp.hourlyRate);
       const entered = workHours.get(e.employeeId);
-      item.hourlyRate = rate; item.workHours = entered ? entered.hours : null;
-      item.monthlySalary = Math.round(rate * (entered?.hours ?? 0));
+      const auto = autoWork.get(e.employeeId);
+      const autoHours = auto ? minutesToHours(auto.minutes) : 0;
+      const hours = entered ? entered.hours : autoHours;
+      item.hourlyRate = rate; item.workHours = hours;
+      item.monthlySalary = Math.round(rate * hours);
       item.hourlyBase += rate * settings.daysPerMonth * settings.hoursPerDay - comp.monthlySalary;
       item.mealExempt = null;
-      item.warnings.unshift(entered ? `時薪人員：時薪 ${rate} × 工時 ${entered.hours} 小時` : '時薪人員尚未填寫當月工時，月薪以 0 計算');
+      detailParts.hours = { source: entered ? 'manual' : 'punch', hours, autoHours, mode: hourlyRules.get(e.employeeId).mode, breakMinutes: hourlyRules.get(e.employeeId).breakMinutes, days: auto?.days ?? [] };
+      item.warnings.unshift(entered ? `時薪人員：時薪 ${rate} × 工時 ${hours} 小時（人工填寫）` : auto ? `時薪人員：時薪 ${rate} × 依打卡工時 ${hours} 小時` : '時薪人員當月沒有打卡紀錄也沒有填寫工時，月薪以 0 計算');
+      if (auto?.missing.length) item.warnings.push(`缺卡 ${auto.missing.length} 天不計工時：${auto.missing.slice(0, 5).map((d) => d.slice(5)).join('、')}`);
+      if (auto?.over.length) item.warnings.push(`有 ${auto.over.length} 天工時超過 8 小時，請確認是否需要加班申請：${auto.over.slice(0, 5).map((d) => d.slice(5)).join('、')}`);
+      if (auto?.noShift) item.warnings.push(`有 ${auto.noShift} 天沒有班別資料，固定班別改依整段打卡計算`);
     }
     const service = serviceProration(e, start, end, settings.daysPerMonth);
     item.serviceDays = null;
@@ -434,7 +447,6 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
     item.overtimeHours = null; item.overtimePay = null; item.leaveDays = null; item.leaveDeduction = null;
     item.allowanceDays = null; item.allowancePay = null;
     item.lateHours = null; item.lateDeduction = null; item.adjustmentAdd = null; item.adjustmentDeduct = null;
-    const detailParts = {};
 
     // 津貼依個人排班（排定在指定日別上班，規則要求時還要有出勤）計算，不需要薪資紀錄。
     // 每條規則可選適用排班制、固定制或全部（固定制的值班人員就是這樣算津貼）

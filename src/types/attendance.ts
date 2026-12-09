@@ -20,6 +20,9 @@ export interface AttendanceRecord {
   editedAt?: string | null;
   editReason?: string | null;
   canRestore?: boolean;
+  workMinutes?: number | null; // 時薪人員：依打卡算出的當天工時（分鐘）
+  workOver?: boolean; // 超過 8 小時（只提醒）
+  workMinutesOverride?: number | null;
 }
 
 export interface AttendanceRecordInput {
@@ -32,6 +35,7 @@ export interface AttendanceRecordInput {
   clockOut: string;
   note: string;
   reason: string;
+  workHours?: string; // 時薪人員單日工時覆寫（小時），空白＝自動
 }
 
 export interface AttendanceSummaryRow {

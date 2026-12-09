@@ -15,6 +15,8 @@ export interface Compensation {
   mealExempt: number | null;
   payType: "monthly" | "hourly";
   hourlyRate: number | null;
+  hourlyMode?: "shift" | "flex";
+  hourlyBreakMinutes?: number;
   notes: string | null;
   changedBy: string | null;
   updated_at?: string;

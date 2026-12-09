@@ -34,8 +34,15 @@ function parseBody(body) {
   const clockIn = timeOrNull(body.clockIn);
   const clockOut = timeOrNull(body.clockOut);
   if (status === 'normal' && (!clockIn || !clockOut)) throw new RecordEditError(400, '狀態為正常時，上班與下班時間都要填');
+  // 時薪人員的單日工時手動覆寫（小時）；留空＝依打卡自動計算
+  let workMinutesOverride = null;
+  if (body.workHours !== undefined && body.workHours !== null && String(body.workHours).trim() !== '') {
+    const h = Number(body.workHours);
+    if (!Number.isFinite(h) || h < 0 || h > 24) throw new RecordEditError(400, '單日工時必須介於 0 到 24 小時');
+    workMinutesOverride = Math.round(h * 60);
+  }
   return {
-    status, clockIn, clockOut, shiftStart: timeOrNull(body.shiftStart), shiftEnd: timeOrNull(body.shiftEnd),
+    workMinutesOverride, status, clockIn, clockOut, shiftStart: timeOrNull(body.shiftStart), shiftEnd: timeOrNull(body.shiftEnd),
     note: String(body.note ?? '').trim().slice(0, 50) || null, reason: reason.slice(0, 255),
   };
 }
@@ -56,9 +63,9 @@ export async function createRecord(pool, body, actor) {
   const [dup] = await pool.execute('SELECT id FROM attendance_records WHERE employeeId = ? AND date = ?', [body.employeeId, body.date]);
   if (dup[0]) throw new RecordEditError(409, '這一天已經有考勤紀錄，請直接修改該筆');
   const [result] = await pool.execute(
-    `INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status, note, source, manualEdited, editedBy, editedAt, editReason)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'system', TRUE, ?, NOW(), ?)`,
-    [body.employeeId, body.date, v.shiftStart, v.shiftEnd, v.clockIn, v.clockOut, v.status, v.note, actor, v.reason]
+    `INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status, note, workMinutesOverride, source, manualEdited, editedBy, editedAt, editReason)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'system', TRUE, ?, NOW(), ?)`,
+    [body.employeeId, body.date, v.shiftStart, v.shiftEnd, v.clockIn, v.clockOut, v.status, v.note, v.workMinutesOverride, actor, v.reason]
   );
   return result.insertId;
 }
@@ -70,9 +77,9 @@ export async function updateRecord(pool, id, body, actor) {
   // 第一次手動修改時保存原始值（之後再改不覆蓋，還原一律回到最初匯入的值）
   const snapshot = original.manualEdited ? original.originalSnapshot : snapshotOf(original);
   await pool.execute(
-    `UPDATE attendance_records SET shiftStart = ?, shiftEnd = ?, clockIn = ?, clockOut = ?, status = ?, note = ?,
+    `UPDATE attendance_records SET shiftStart = ?, shiftEnd = ?, clockIn = ?, clockOut = ?, status = ?, note = ?, workMinutesOverride = ?,
        manualEdited = TRUE, editedBy = ?, editedAt = NOW(), editReason = ?, originalSnapshot = ? WHERE id = ?`,
-    [v.shiftStart, v.shiftEnd, v.clockIn, v.clockOut, v.status, v.note, actor, v.reason, snapshot, id]
+    [v.shiftStart, v.shiftEnd, v.clockIn, v.clockOut, v.status, v.note, v.workMinutesOverride, actor, v.reason, snapshot, id]
   );
 }
 
@@ -83,7 +90,7 @@ export async function restoreRecord(pool, id) {
   if (!original.manualEdited || !original.originalSnapshot) throw new RecordEditError(400, '這筆紀錄沒有可還原的原始值');
   const s = JSON.parse(original.originalSnapshot);
   await pool.execute(
-    `UPDATE attendance_records SET shiftStart = ?, shiftEnd = ?, clockIn = ?, clockOut = ?, status = ?, note = ?,
+    `UPDATE attendance_records SET shiftStart = ?, shiftEnd = ?, clockIn = ?, clockOut = ?, status = ?, note = ?, workMinutesOverride = NULL,
        manualEdited = FALSE, editedBy = NULL, editedAt = NULL, editReason = NULL, originalSnapshot = NULL WHERE id = ?`,
     [s.shiftStart, s.shiftEnd, s.clockIn, s.clockOut, s.status, s.note, id]
   );

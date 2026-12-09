@@ -62,7 +62,7 @@ export async function recordSalaryChange(pool, employeeId, monthlySalary, effect
     );
   } else {
     const [prev] = await pool.execute(
-      `SELECT laborInsuredSalary, healthInsuredSalary, pensionWage, voluntaryPensionRate, healthDependents, fixedItems, mealExempt, payType, hourlyRate
+      `SELECT laborInsuredSalary, healthInsuredSalary, pensionWage, voluntaryPensionRate, healthDependents, fixedItems, mealExempt, payType, hourlyRate, hourlyMode, hourlyBreakMinutes
        FROM employee_compensation WHERE employeeId = ? AND effectiveDate < ? ORDER BY effectiveDate DESC LIMIT 1`,
       [employeeId, effectiveDate]
     );
@@ -70,10 +70,10 @@ export async function recordSalaryChange(pool, employeeId, monthlySalary, effect
     await pool.execute(
       `INSERT INTO employee_compensation
         (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage,
-         voluntaryPensionRate, healthDependents, fixedItems, mealExempt, payType, hourlyRate, notes, changedBy)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         voluntaryPensionRate, healthDependents, fixedItems, mealExempt, payType, hourlyRate, hourlyMode, hourlyBreakMinutes, notes, changedBy)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [employeeId, effectiveDate, monthlySalary, p.laborInsuredSalary ?? null, p.healthInsuredSalary ?? null,
-        p.pensionWage ?? null, p.voluntaryPensionRate ?? null, p.healthDependents ?? null, p.fixedItems ?? null, p.mealExempt ?? null, p.payType ?? 'monthly', p.hourlyRate ?? null, note || null, changedBy]
+        p.pensionWage ?? null, p.voluntaryPensionRate ?? null, p.healthDependents ?? null, p.fixedItems ?? null, p.mealExempt ?? null, p.payType ?? 'monthly', p.hourlyRate ?? null, p.hourlyMode ?? 'flex', p.hourlyBreakMinutes ?? 0, note || null, changedBy]
     );
   }
   await syncCurrentSalary(pool, employeeId);
@@ -105,6 +105,10 @@ export function parseCompensation(body, settings = { daysPerMonth: 30, hoursPerD
   const dependents = toNumberOrNull(body.healthDependents);
   if (dependents !== null && (!Number.isInteger(dependents) || dependents < 0 || dependents > 20)) return { error: '健保眷屬人數必須是 0 以上的整數' };
 
+  const hourlyMode = body.hourlyMode === 'shift' ? 'shift' : 'flex';
+  const rawBreak = body.hourlyBreakMinutes === undefined || body.hourlyBreakMinutes === null || body.hourlyBreakMinutes === '' ? (hourlyMode === 'shift' ? 60 : 0) : Number(body.hourlyBreakMinutes);
+  if (!Number.isInteger(rawBreak) || rawBreak < 0 || rawBreak > 180) return { error: '休息扣除分鐘必須是 0 到 180 的整數' };
+  const hourlyBreakMinutes = hourly ? rawBreak : 0;
   const mealExempt = hourly ? null : toNumberOrNull(body.mealExempt);
   if (mealExempt !== null && (!Number.isInteger(mealExempt) || mealExempt < 0)) return { error: '免稅伙食費必須是 0 以上的整數' };
   if (mealExempt !== null && mealExempt > monthlySalary) return { error: '免稅伙食費不能大於月薪' };
@@ -124,6 +128,7 @@ export function parseCompensation(body, settings = { daysPerMonth: 30, hoursPerD
       voluntaryPensionRate: rate, healthDependents: dependents, notes: body.notes || null,
       fixedItems: items.length > 0 ? JSON.stringify(items) : null, mealExempt,
       payType: hourly ? 'hourly' : 'monthly', hourlyRate,
+      hourlyMode, hourlyBreakMinutes,
     },
   };
 }

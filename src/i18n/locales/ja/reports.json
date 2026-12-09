@@ -213,6 +213,11 @@
       "missing": "打刻漏れ",
       "day_off": "休日",
       "leave": "休暇"
-    }
+    },
+    "workHours": "勤務時間",
+    "workManual": "手動",
+    "workOver": "8時間超",
+    "workOverride": "1日の勤務時間の上書き（時間）",
+    "workOverridePlaceholder": "空欄＝打刻から自動計算"
   }
 }

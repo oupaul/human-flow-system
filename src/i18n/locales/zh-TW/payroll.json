@@ -86,7 +86,21 @@
     "hourlyCalc": "時薪 {{rate}} × {{hours}} 小時",
     "leavePersonal": "事假扣款",
     "leaveSick": "病假扣款",
-    "leaveOther": "其他請假扣款"
+    "leaveOther": "其他請假扣款",
+    "hoursLines": "工時明細",
+    "hoursMode": {
+      "shift": "固定班別",
+      "flex": "彈性"
+    },
+    "hoursBreak": "休息扣 {{minutes}} 分",
+    "hoursWork": "工時",
+    "hoursSource": "來源",
+    "hoursSources": {
+      "punch": "打卡",
+      "manual": "手動覆寫",
+      "missing": "缺卡"
+    },
+    "hoursManualTotal": "人工填寫，自動為 {{auto}}h"
   },
   "confirm": {
     "lockTitle": "鎖定 {{month}}？",
@@ -308,9 +322,9 @@
     "addLate": "新增遲到時數",
     "regenerate": "儲存後請按「產生試算」重新計算。已鎖定的月份不能修改。",
     "hourlyTitle": "時薪人員工時",
-    "hourlyHint": "時薪人員的月薪＝時薪 × 這裡填寫的工時（請填一般工時，加班另走加班申請；請假與遲到不另扣）。打卡累計僅供參考，未扣除休息時間。",
+    "hourlyHint": "時薪人員的月薪＝時薪 × 工時。工時預設依打卡自動計算，你在這裡填寫就以填寫的為準，清空回到自動。請填一般工時，加班另走加班申請；請假與遲到不另扣。",
     "hourlyRate": "時薪",
-    "punchHours": "打卡累計（小時）",
+    "punchHours": "依打卡計算（小時）",
     "workHours": "工時（小時）",
     "notEntered": "尚未填寫"
   },
@@ -336,7 +350,7 @@
   "inline": {
     "edit": "修改這個人的本月輸入",
     "title": "{{month}} 本月輸入",
-    "punched": "（打卡累計 {{hours}}h）",
+    "punched": "（依打卡 {{hours}}h）",
     "auto": "（自動 {{hours}}h）",
     "items": "加項／扣項",
     "noItems": "目前沒有加扣項。",

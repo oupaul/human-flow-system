@@ -193,6 +193,10 @@
     "payHourly": "Hourly",
     "hourlyRate": "Hourly rate",
     "hourlyShort": "hourly {{rate}}",
-    "hourlyHint": "Hourly: monthly pay = rate × hours worked; enter the hours under Payroll → Adjustments & lateness. Enter the labor / health / pension insured amounts manually."
+    "hourlyHint": "Hourly: hours are counted from punches (both in and out are needed; a missing punch counts as 0). A fixed shift counts only time inside the shift, and the break is deducted after 6 continuous hours. Monthly pay = rate × hours; you can override the month in the estimate or a single day in attendance records. Enter insured amounts manually.",
+    "hourlyMode": "How hours are counted",
+    "modeShift": "Fixed shift (only within the shift)",
+    "modeFlex": "Flexible (all punched time)",
+    "hourlyBreak": "Break deduction (minutes)"
   }
 }

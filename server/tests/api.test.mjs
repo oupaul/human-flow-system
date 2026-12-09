@@ -812,7 +812,7 @@ test('時薪制員工：時薪 × 當月工時，請假與遲到不另扣，勞�
   };
   let item = await generate();
   assert.equal(Number(item.monthlySalary), 0);
-  assert.match(item.warnings, /尚未填寫當月工時/);
+  assert.match(item.warnings, /沒有打卡紀錄也沒有填寫工時/);
 
   const inputs = await expectStatus(as('hr', 'GET', `/payroll/adjustments?month=${month}`), 200);
   assert.deepEqual(inputs.hourly.map((h) => [h.employeeId, h.hourlyRate, h.hours]), [[eid, 600, null]]);
@@ -1385,4 +1385,68 @@ test('考勤紀錄手動修改：修改、還原、重新匯入不覆蓋、新�
   await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date >= '2027-06-01'", [eid]);
   await pool.query('DELETE FROM import_logs');
   await pool.query("UPDATE employees SET attendanceAccount = NULL, attendanceSource = 'system' WHERE employeeId = ?", [eid]);
+});
+
+test('時薪人員依打卡計算工時：固定班別、彈性、缺卡不算、扣休息、單日與整月覆寫、超過 8 小時提醒', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const rates = { laborRate: 12.5, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
+  const [shiftEmp, flexEmp] = [who.mgrB.eid, who.mgr.eid];
+  const post = (eid, body) => expectStatus(as('hr', 'POST', `/employees/${eid}/compensation`, { effectiveDate: '2025-04-01', payType: 'hourly', hourlyRate: 600, ...body }), 201);
+  await expectStatus(as('hr', 'POST', `/employees/${shiftEmp}/compensation`, { effectiveDate: '2025-04-01', payType: 'hourly', hourlyRate: 600, hourlyBreakMinutes: 999 }), 400);
+  await post(shiftEmp, { hourlyMode: 'shift' }); // 固定班別：休息預設扣 60 分鐘
+  await post(flexEmp, { hourlyMode: 'flex' });  // 彈性：預設不扣
+  const comp = (await expectStatus(as('hr', 'GET', `/employees/${shiftEmp}/compensation`), 200)).find((c) => c.effectiveDate === '2025-04-01');
+  assert.deepEqual([comp.hourlyMode, comp.hourlyBreakMinutes], ['shift', 60]);
+
+  const day = (n) => `${month}-${String(n).padStart(2, '0')}`;
+  const rec = (eid, date, extra) => pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status) VALUES (?, ?, ?, ?, ?, ?, ?)", [eid, date, extra.shift?.[0] ?? null, extra.shift?.[1] ?? null, extra.in ?? null, extra.out ?? null, extra.status ?? 'normal']);
+  // 固定班別 09:00-18:00：08:30-18:20 只算 09:00-18:00＝540 分，扣休息 60＝480 分（8 小時）；缺下班卡＝0；09:30-17:30＝480 分扣休息＝420 分
+  await rec(shiftEmp, day(2), { shift: ['09:00', '18:00'], in: '08:30', out: '18:20' });
+  await rec(shiftEmp, day(3), { shift: ['09:00', '18:00'], in: '09:00', status: 'missing' });
+  await rec(shiftEmp, day(4), { shift: ['09:00', '18:00'], in: '09:30', out: '17:30' });
+  // 彈性：10:00-21:00＝660 分、不扣休息＝11 小時（超過 8 小時只提醒）
+  await rec(flexEmp, day(2), { in: '10:00', out: '21:00' });
+
+  const generate = async (ids) => {
+    await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: ids }), 201);
+    return Object.fromEntries((await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200)).items.map((i) => [i.employeeId, i]));
+  };
+  let items = await generate([shiftEmp, flexEmp]);
+  assert.deepEqual([Number(items[shiftEmp].workHours), Number(items[shiftEmp].monthlySalary)], [15, 9000], '固定班別：8 + 0（缺卡）+ 7 ＝ 15 小時');
+  assert.deepEqual([Number(items[flexEmp].workHours), Number(items[flexEmp].monthlySalary)], [11, 6600], '彈性：整段打卡 11 小時，不扣休息');
+  assert.match(items[shiftEmp].warnings, /缺卡 1 天不計工時/);
+  assert.match(items[flexEmp].warnings, /工時超過 8 小時/);
+  const detail = JSON.parse(items[shiftEmp].variableDetail).hours;
+  assert.deepEqual([detail.source, detail.mode, detail.breakMinutes], ['punch', 'shift', 60]);
+
+  // 考勤紀錄頁：每天的工時與超過 8 小時標示；單日手動覆寫（5 小時）後月工時跟著變
+  const [yy, mm] = month.split('-');
+  const list = async () => (await expectStatus(as('hr', 'GET', `/attendance/records?year=${yy}&month=${mm}`), 200));
+  const flexDay = (await list()).find((r) => r.employeeId === flexEmp && String(r.date).slice(0, 10) === day(2));
+  assert.deepEqual([flexDay.workMinutes, flexDay.workOver], [660, true]);
+  const shiftDay = (await list()).find((r) => r.employeeId === shiftEmp && String(r.date).slice(0, 10) === day(4));
+  assert.deepEqual([shiftDay.workMinutes, shiftDay.workOver], [420, false]);
+  await expectStatus(as('hr', 'PUT', `/attendance/records/${shiftDay.id}`, { status: 'normal', clockIn: '09:30', clockOut: '17:30', shiftStart: '09:00', shiftEnd: '18:00', workHours: 5, reason: '實際只做 5 小時' }), 200);
+  await expectStatus(as('hr', 'PUT', `/attendance/records/${shiftDay.id}`, { status: 'normal', clockIn: '09:30', clockOut: '17:30', workHours: 30, reason: 'x' }), 400);
+  items = await generate([shiftEmp, flexEmp]);
+  assert.equal(Number(items[shiftEmp].workHours), 13, '8 + 5');
+
+  // 整月工時人工填寫優先於自動計算；清除後回到自動
+  const input = (hours) => expectStatus(as('hr', 'PUT', '/payroll/work-hours', { month, employeeId: shiftEmp, hours }), 200);
+  const hourlyInfo = async () => (await expectStatus(as('hr', 'GET', `/payroll/adjustments?month=${month}`), 200)).hourly.find((h) => h.employeeId === shiftEmp);
+  assert.deepEqual([(await hourlyInfo()).autoHours, (await hourlyInfo()).mode], [13, 'shift']);
+  await input(20);
+  assert.equal(Number((await generate([shiftEmp]))[shiftEmp].workHours), 20);
+  await input(null);
+  assert.equal(Number((await generate([shiftEmp]))[shiftEmp].workHours), 13);
+
+  // 沒有打卡也沒填工時：月薪 0 並提示
+  await pool.query('DELETE FROM attendance_records WHERE employeeId = ?', [flexEmp]);
+  assert.match((await generate([flexEmp]))[flexEmp].warnings, /沒有打卡紀錄也沒有填寫工時/);
+
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+  await pool.query('DELETE FROM attendance_records WHERE employeeId IN (?, ?)', [shiftEmp, flexEmp]);
+  await pool.query('DELETE FROM payroll_work_hours WHERE employeeId IN (?, ?)', [shiftEmp, flexEmp]);
+  await pool.query("DELETE FROM employee_compensation WHERE effectiveDate = '2025-04-01' AND employeeId IN (?, ?)", [shiftEmp, flexEmp]);
 });

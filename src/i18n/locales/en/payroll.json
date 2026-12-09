@@ -86,7 +86,21 @@
     "hourlyCalc": "{{rate}}/h × {{hours}} h",
     "leavePersonal": "Personal leave",
     "leaveSick": "Sick leave",
-    "leaveOther": "Other leave"
+    "leaveOther": "Other leave",
+    "hoursLines": "Work hours",
+    "hoursMode": {
+      "shift": "Fixed shift",
+      "flex": "Flexible"
+    },
+    "hoursBreak": "break {{minutes}} min",
+    "hoursWork": "Hours",
+    "hoursSource": "Source",
+    "hoursSources": {
+      "punch": "Punches",
+      "manual": "Manual override",
+      "missing": "Missing punch"
+    },
+    "hoursManualTotal": "entered manually; auto is {{auto}}h"
   },
   "confirm": {
     "lockTitle": "Lock {{month}}?",
@@ -308,9 +322,9 @@
     "addLate": "Add late hours",
     "regenerate": "Press Generate afterwards to recalculate. Locked months cannot be edited.",
     "hourlyTitle": "Hourly employees' hours",
-    "hourlyHint": "Pay = hourly rate × the hours entered here (enter regular hours; overtime goes through overtime requests; leave and lateness are not deducted separately). Punch total is for reference and does not deduct breaks.",
+    "hourlyHint": "Hourly pay = rate × hours. Hours come from punches by default; what you enter here wins, clear it to go back to auto. Enter regular hours; overtime goes through overtime requests; leave and lateness are not deducted.",
     "hourlyRate": "Rate",
-    "punchHours": "Punched (h)",
+    "punchHours": "From punches (h)",
     "workHours": "Hours worked",
     "notEntered": "Not entered"
   },
@@ -336,7 +350,7 @@
   "inline": {
     "edit": "Edit this person's inputs for the month",
     "title": "{{month}} inputs",
-    "punched": "(punched {{hours}}h)",
+    "punched": "(from punches {{hours}}h)",
     "auto": "(auto {{hours}}h)",
     "items": "Additions / deductions",
     "noItems": "No adjustments yet.",

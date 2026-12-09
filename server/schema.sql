@@ -920,3 +920,8 @@ ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS editedBy VARCHAR(100) NU
 ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS editedAt TIMESTAMP NULL;
 ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS editReason VARCHAR(255) NULL;
 ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS originalSnapshot TEXT NULL;
+
+-- 時薪人員工時
+ALTER TABLE employee_compensation ADD COLUMN IF NOT EXISTS hourlyMode VARCHAR(10) NOT NULL DEFAULT 'flex';
+ALTER TABLE employee_compensation ADD COLUMN IF NOT EXISTS hourlyBreakMinutes INT NOT NULL DEFAULT 0;
+ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS workMinutesOverride INT NULL;

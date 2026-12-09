@@ -213,6 +213,11 @@
       "missing": "Missing punch",
       "day_off": "Day off",
       "leave": "Leave"
-    }
+    },
+    "workHours": "Hours",
+    "workManual": "manual",
+    "workOver": "over 8 h",
+    "workOverride": "Daily hours override (h)",
+    "workOverridePlaceholder": "Empty = from punches"
   }
 }

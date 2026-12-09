@@ -213,6 +213,11 @@
       "missing": "缺卡",
       "day_off": "休息日",
       "leave": "請假"
-    }
+    },
+    "workHours": "工時",
+    "workManual": "手動",
+    "workOver": "超過 8 小時",
+    "workOverride": "單日工時覆寫（小時）",
+    "workOverridePlaceholder": "留空＝依打卡自動計算"
   }
 }

@@ -326,7 +326,7 @@ const Payroll = () => {
                           <TableCell className="whitespace-nowrap">{i.employeeName}（{i.employeeId}）</TableCell>
                           <TableCell className="whitespace-nowrap">
                             {money(i.monthlySalary)}
-                            {i.payType === "hourly" ? <span className="block text-xs text-muted-foreground">{t("payroll:detail.hourlyCalc", { rate: i.hourlyRate, hours: i.workHours ?? 0 })}</span> : null}
+                            {i.payType === "hourly" ? <span className="block text-xs text-muted-foreground"><DetailHover item={i} kind="hours" onOpen={() => setDetailItem(i)}>{t("payroll:detail.hourlyCalc", { rate: i.hourlyRate, hours: i.workHours ?? 0 })}</DetailHover></span> : null}
                             {i.serviceDays !== null && i.serviceDays !== undefined ? <span className="block text-xs text-amber-700">{t("payroll:detail.serviceDays", { days: i.serviceDays, base: daysPerMonth })}</span> : null}
                             {i.mealExempt ? <span className="block text-xs text-muted-foreground">{t("payroll:detail.mealIncluded", { amount: money(i.mealExempt) })}</span> : null}
                           </TableCell>

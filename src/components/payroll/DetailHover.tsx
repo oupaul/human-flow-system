@@ -5,7 +5,7 @@ import { useLeaveAmount } from "@/lib/leaveAmount";
 import { LeaveGroup, leaveGroupOf } from "@/lib/leaveGroup";
 import { AdjustDetailLine, AllowanceDetailLine, FixedDetailLine, LateDetail, LeaveDetailLine, OvertimeDetailLine, PayrollItem } from "@/types/payroll";
 
-export type HoverKind = "late" | "adjust" | "fixed" | "overtime" | "allowance" | "leave" | "labor" | "health" | "pension";
+export type HoverKind = "hours" | "late" | "adjust" | "fixed" | "overtime" | "allowance" | "leave" | "labor" | "health" | "pension";
 
 interface Props {
   item: PayrollItem;
@@ -17,14 +17,14 @@ interface Props {
 
 const money = (n: number | null | undefined) => (n === null || n === undefined ? "—" : Number(n).toLocaleString());
 
-interface Lines { late: LateDetail | null; adjust: AdjustDetailLine[]; fixed: FixedDetailLine[]; overtime: OvertimeDetailLine[]; leave: LeaveDetailLine[]; allowance: AllowanceDetailLine[] }
+interface Lines { hours: { source: string; hours: number; autoHours: number; mode: string; breakMinutes: number; days: { date: string; minutes: number; source: string }[] } | null; late: LateDetail | null; adjust: AdjustDetailLine[]; fixed: FixedDetailLine[]; overtime: OvertimeDetailLine[]; leave: LeaveDetailLine[]; allowance: AllowanceDetailLine[] }
 
 const parse = (raw: string | null): Lines => {
   try {
     const data = raw ? JSON.parse(raw) : {};
-    return { late: data.late ?? null, adjust: data.adjust ?? [], fixed: data.fixed ?? [], overtime: data.overtime ?? [], leave: data.leave ?? [], allowance: data.allowance ?? [] };
+    return { hours: data.hours ?? null, late: data.late ?? null, adjust: data.adjust ?? [], fixed: data.fixed ?? [], overtime: data.overtime ?? [], leave: data.leave ?? [], allowance: data.allowance ?? [] };
   } catch {
-    return { late: null, adjust: [], fixed: [], overtime: [], leave: [], allowance: [] };
+    return { hours: null, late: null, adjust: [], fixed: [], overtime: [], leave: [], allowance: [] };
   }
 };
 
@@ -43,7 +43,16 @@ const DetailHover = ({ item, kind, children, onOpen, leaveGroup }: Props) => {
   );
 
   let body: ReactNode = null;
-  if (kind === "late" && lines.late) {
+  if (kind === "hours" && lines.hours) {
+    const h = lines.hours;
+    const fmtMin = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+    body = (
+      <Rows heading={`${t("payroll:detail.hoursLines")}（${t(`payroll:detail.hoursMode.${h.mode}`)}${h.breakMinutes > 0 ? `，${t("payroll:detail.hoursBreak", { minutes: h.breakMinutes })}` : ""}）`}
+        head={[t("common:table.date"), t("payroll:detail.hoursWork"), t("payroll:detail.hoursSource")]}
+        rows={h.days.map((d) => [dateCell(d.date), fmtMin(d.minutes), t(`payroll:detail.hoursSources.${d.source}`)])}
+        total={h.source === "manual" ? `${h.hours}h（${t("payroll:detail.hoursManualTotal", { auto: h.autoHours })}）` : `${h.hours}h`} />
+    );
+  } else if (kind === "late" && lines.late) {
     const late = lines.late;
     body = (
       <Rows heading={`${t("payroll:detail.lateLines")}（${t(`payroll:detail.lateSource.${late.source}`)}，${late.hours}h）`} head={[t("common:table.date"), t("payroll:detail.lateMinutes")]}

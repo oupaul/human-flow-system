@@ -1,5 +1,7 @@
 // 每月一次性加扣項、遲到時數（自動依打卡計算，可人工覆寫）。
 // 每月固定的加扣項放在員工薪資紀錄的固定項目（有生效日），這裡只放「當月才有」的。
+import { loadHourlyWorkMinutes, minutesToHours } from './workHours.js';
+
 const isValidMonth = (month) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(month));
 
 export class AdjustError extends Error {
@@ -84,20 +86,16 @@ export async function listMonthInputs(pool, month, period, employeeIds, settings
   // 時薪人員：該月仍有效的薪資紀錄為時薪者，附上人工工時與打卡累計（供參考，不扣休息時間）
   const [first, last] = [`${month}-01`, new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).toISOString().slice(0, 10)];
   const [hourlyRows] = await pool.execute(
-    `SELECT c.employeeId, c.hourlyRate FROM employee_compensation c
+    `SELECT c.employeeId, c.hourlyRate, c.hourlyMode, c.hourlyBreakMinutes FROM employee_compensation c
      WHERE c.payType = 'hourly' AND c.effectiveDate = (SELECT MAX(c2.effectiveDate) FROM employee_compensation c2 WHERE c2.employeeId = c.employeeId AND c2.effectiveDate <= ?)`,
     [last]
   );
   const manualHours = await loadWorkHours(pool, month);
-  const hourly = [];
-  for (const h of hourlyRows) {
-    const [[punch]] = await pool.execute(
-      `SELECT COALESCE(SUM(TIME_TO_SEC(TIMEDIFF(clockOut, clockIn))), 0) AS seconds FROM attendance_records
-       WHERE employeeId = ? AND date BETWEEN ? AND ? AND status = 'normal' AND clockIn IS NOT NULL AND clockOut IS NOT NULL AND clockOut > clockIn`,
-      [h.employeeId, first, last]
-    );
-    hourly.push({ employeeId: h.employeeId, hourlyRate: Number(h.hourlyRate), autoHours: Math.round(Number(punch.seconds) / 3600 * 1000) / 1000, hours: manualHours.get(h.employeeId)?.hours ?? null, note: manualHours.get(h.employeeId)?.note ?? null });
-  }
+  const autoWork = await loadHourlyWorkMinutes(pool, new Map(hourlyRows.map((h) => [h.employeeId, { mode: h.hourlyMode === 'shift' ? 'shift' : 'flex', breakMinutes: Number(h.hourlyBreakMinutes) || 0 }])), first, last);
+  const hourly = hourlyRows.map((h) => ({
+    employeeId: h.employeeId, hourlyRate: Number(h.hourlyRate), mode: h.hourlyMode, autoHours: minutesToHours(autoWork.get(h.employeeId)?.minutes ?? 0),
+    hours: manualHours.get(h.employeeId)?.hours ?? null, note: manualHours.get(h.employeeId)?.note ?? null,
+  }));
   const [colRows] = await pool.execute('SELECT kind, name FROM payroll_adjustment_columns WHERE month = ? ORDER BY created_at, name', [month]);
   const seen = new Set(colRows.map((c) => `${c.kind}|${c.name}`));
   const columns = colRows.map((c) => ({ kind: c.kind, name: c.name }));

@@ -21,9 +21,10 @@ const hhmm = (v: string | null) => (v ? String(v).slice(0, 5) : "");
 const errorText = (error: unknown) => (error instanceof Error ? error.message : undefined);
 const currentMonth = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" }).slice(0, 7);
 const weekdayOf = (date: string) => ["日", "一", "二", "三", "四", "五", "六"][new Date(`${date}T00:00:00Z`).getUTCDay()];
+const fmtWork = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 const abnormal = (r: AttendanceRecord) => !!r.isLate || !!r.isEarlyLeave || r.status === "missing";
 
-interface Form { id: number | null; employeeId: string; date: string; status: AttendanceStatus; shiftStart: string; shiftEnd: string; clockIn: string; clockOut: string; note: string; reason: string }
+interface Form { hourly?: boolean; workHours?: string; id: number | null; employeeId: string; date: string; status: AttendanceStatus; shiftStart: string; shiftEnd: string; clockIn: string; clockOut: string; note: string; reason: string }
 const emptyForm: Form = { id: null, employeeId: "", date: "", status: "normal", shiftStart: "09:00", shiftEnd: "18:00", clockIn: "", clockOut: "", note: "", reason: "" };
 
 // 考勤紀錄：看全部人（主管只看自己部門）每天的上下班時間，管理員、人資可手動修改、新增、還原或刪除單筆。
@@ -66,7 +67,7 @@ const AttendanceRecords = () => {
   }, [rows, department, query, onlyAbnormal]);
 
   const statusLabel = (s: AttendanceStatus) => t(`reports:attendanceRecords.status.${s}`);
-  const openEdit = (r: AttendanceRecord) => setForm({ id: r.id, employeeId: r.employeeId, date: String(r.date).slice(0, 10), status: r.status, shiftStart: hhmm(r.shiftStart), shiftEnd: hhmm(r.shiftEnd), clockIn: hhmm(r.clockIn), clockOut: hhmm(r.clockOut), note: r.note ?? "", reason: "" });
+  const openEdit = (r: AttendanceRecord) => setForm({ hourly: r.workMinutes !== null && r.workMinutes !== undefined, workHours: r.workMinutesOverride === null || r.workMinutesOverride === undefined ? "" : String(r.workMinutesOverride / 60), id: r.id, employeeId: r.employeeId, date: String(r.date).slice(0, 10), status: r.status, shiftStart: hhmm(r.shiftStart), shiftEnd: hhmm(r.shiftEnd), clockIn: hhmm(r.clockIn), clockOut: hhmm(r.clockOut), note: r.note ?? "", reason: "" });
 
   const act = async (action: () => Promise<unknown>, success: string) => {
     try {
@@ -85,7 +86,7 @@ const AttendanceRecords = () => {
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form) return;
-    const body = { employeeId: form.employeeId, date: form.date, status: form.status, shiftStart: form.shiftStart, shiftEnd: form.shiftEnd, clockIn: form.clockIn, clockOut: form.clockOut, note: form.note, reason: form.reason };
+    const body = { employeeId: form.employeeId, date: form.date, status: form.status, shiftStart: form.shiftStart, shiftEnd: form.shiftEnd, clockIn: form.clockIn, clockOut: form.clockOut, note: form.note, reason: form.reason, workHours: form.hourly ? form.workHours : undefined };
     act(() => (form.id ? attendanceApi.updateRecord(form.id, body) : attendanceApi.createRecord(body)), t("common:common.saveSuccess"));
   };
 
@@ -133,11 +134,11 @@ const AttendanceRecords = () => {
           <TableHeader><TableRow>
             <TableHead>{t("common:table.date")}</TableHead><TableHead>{t("common:table.name")}</TableHead><TableHead>{t("common:table.department")}</TableHead>
             <TableHead>{t("reports:attendanceRecords.shift")}</TableHead><TableHead>{t("reports:attendanceRecords.clockIn")}</TableHead><TableHead>{t("reports:attendanceRecords.clockOut")}</TableHead>
-            <TableHead>{t("common:table.status")}</TableHead><TableHead>{t("common:table.note")}</TableHead>{canEdit && <TableHead className="text-right">{t("common:table.actions")}</TableHead>}
+            <TableHead>{t("reports:attendanceRecords.workHours")}</TableHead><TableHead>{t("common:table.status")}</TableHead><TableHead>{t("common:table.note")}</TableHead>{canEdit && <TableHead className="text-right">{t("common:table.actions")}</TableHead>}
           </TableRow></TableHeader>
           <TableBody>
-            {loading ? <TableRow><TableCell colSpan={9} className="py-8 text-center">{t("common:common.loading")}</TableCell></TableRow>
-              : shown.length === 0 ? <TableRow><TableCell colSpan={9} className="py-8 text-center text-muted-foreground">{t("reports:attendanceRecords.empty")}</TableCell></TableRow>
+            {loading ? <TableRow><TableCell colSpan={10} className="py-8 text-center">{t("common:common.loading")}</TableCell></TableRow>
+              : shown.length === 0 ? <TableRow><TableCell colSpan={10} className="py-8 text-center text-muted-foreground">{t("reports:attendanceRecords.empty")}</TableCell></TableRow>
               : shown.map((r) => (
                 <TableRow key={r.id} className={abnormal(r) ? "bg-amber-50/50" : ""}>
                   <TableCell className="whitespace-nowrap">{String(r.date).slice(5, 10)}（{weekdayOf(String(r.date).slice(0, 10))}）</TableCell>
@@ -146,6 +147,15 @@ const AttendanceRecords = () => {
                   <TableCell className="whitespace-nowrap text-xs">{hhmm(r.shiftStart) && `${hhmm(r.shiftStart)}-${hhmm(r.shiftEnd)}`}</TableCell>
                   <TableCell className={`tabular-nums ${r.isLate ? "font-medium text-red-600" : ""}`}>{hhmm(r.clockIn) || "—"}</TableCell>
                   <TableCell className={`tabular-nums ${r.isEarlyLeave ? "font-medium text-red-600" : ""}`}>{hhmm(r.clockOut) || "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap tabular-nums">
+                    {r.workMinutes === null || r.workMinutes === undefined ? <span className="text-muted-foreground">—</span> : (
+                      <>
+                        <span className={r.workOver ? "font-medium text-amber-700" : ""}>{fmtWork(r.workMinutes)}</span>
+                        {r.workMinutesOverride !== null && r.workMinutesOverride !== undefined && <Badge variant="outline" className="ml-1">{t("reports:attendanceRecords.workManual")}</Badge>}
+                        {r.workOver && <Badge variant="outline" className="ml-1 border-amber-400 text-amber-700">{t("reports:attendanceRecords.workOver")}</Badge>}
+                      </>
+                    )}
+                  </TableCell>
                   <TableCell className="whitespace-nowrap">
                     <Badge variant={r.status === "missing" ? "destructive" : r.status === "normal" ? "secondary" : "outline"}>{statusLabel(r.status)}</Badge>
                     {!!r.isLate && <Badge variant="destructive" className="ml-1">{t("reports:attendanceRecords.late")}</Badge>}
@@ -194,6 +204,7 @@ const AttendanceRecords = () => {
                 {field(t("reports:attendanceRecords.clockIn"), <Input type="time" value={form.clockIn} onChange={(e) => setForm({ ...form, clockIn: e.target.value })} />)}
                 {field(t("reports:attendanceRecords.clockOut"), <Input type="time" value={form.clockOut} onChange={(e) => setForm({ ...form, clockOut: e.target.value })} />)}
               </div>
+              {form.hourly && field(t("reports:attendanceRecords.workOverride"), <Input type="number" min={0} max={24} step={0.01} value={form.workHours ?? ""} placeholder={t("reports:attendanceRecords.workOverridePlaceholder")} onChange={(e) => setForm({ ...form, workHours: e.target.value })} />)}
               {field(t("common:table.note"), <Input value={form.note} maxLength={50} onChange={(e) => setForm({ ...form, note: e.target.value })} />)}
               {field(t("reports:attendanceRecords.reason"), <Input required value={form.reason} placeholder={t("reports:attendanceRecords.reasonPlaceholder")} onChange={(e) => setForm({ ...form, reason: e.target.value })} />)}
               <DialogFooter>

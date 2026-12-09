@@ -58,6 +58,7 @@ import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
 import { AccountMapError, parseAccountPairs, parsePastedPairs, previewMapping, applyMapping, suggestForUnmatched, listMissing, setSingle } from './attendanceAccounts.js';
+import { dayWorkMinutes, OVERTIME_REMIND_MINUTES } from './workHours.js';
 import { RecordEditError, createRecord as createAttendanceRecord, updateRecord as updateAttendanceRecord, restoreRecord as restoreAttendanceRecord, deleteRecord as deleteAttendanceRecord } from './attendanceRecords.js';
 import { ReconcileError, reconcileRows, applyReconcile } from './leaveReconcile.js';
 import { RecordError, listRecords, createRecordService } from './payrollRecords.js';
@@ -2788,7 +2789,21 @@ api.get('/attendance/records', requireRole(...STAFF_ROLES), async (req, res) => 
     }
     query += ' ORDER BY a.date, a.employeeId';
     const [rows] = await pool.execute(query, params);
-    res.json(rows.map(({ originalSnapshot, ...r }) => ({ ...r, canRestore: !!r.manualEdited && !!originalSnapshot })));
+    // 時薪人員：附上這一天依打卡算出的工時（分鐘），畫面顯示並標示超過 8 小時
+    const ids = [...new Set(rows.map((r) => r.employeeId))];
+    const rules = new Map();
+    if (ids.length > 0) {
+      const [comps] = await pool.query(
+        `SELECT c.employeeId, c.hourlyMode, c.hourlyBreakMinutes FROM employee_compensation c
+         WHERE c.employeeId IN (?) AND c.payType = 'hourly' AND c.effectiveDate = (SELECT MAX(c2.effectiveDate) FROM employee_compensation c2 WHERE c2.employeeId = c.employeeId AND c2.effectiveDate <= LAST_DAY(?))`,
+        [ids, `${year}-${String(month).padStart(2, '0')}-01`]);
+      for (const c of comps) rules.set(c.employeeId, { mode: c.hourlyMode === 'shift' ? 'shift' : 'flex', breakMinutes: Number(c.hourlyBreakMinutes) || 0 });
+    }
+    res.json(rows.map(({ originalSnapshot, ...r }) => {
+      const rule = rules.get(r.employeeId);
+      const work = rule ? dayWorkMinutes(r, rule) : null;
+      return { ...r, canRestore: !!r.manualEdited && !!originalSnapshot, workMinutes: work ? work.minutes : null, workOver: work ? work.minutes > OVERTIME_REMIND_MINUTES : false };
+    }));
   } catch (error) {
     console.error('Error fetching attendance records:', error);
     res.status(500).json({ error: '獲取考勤紀錄失敗', detail: error.message });
@@ -3762,10 +3777,10 @@ api.post('/employees/:employeeId/compensation', requireRole(...SALARY_ROLES), as
       const [result] = await pool.execute(
         `INSERT INTO employee_compensation
           (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage,
-           voluntaryPensionRate, healthDependents, fixedItems, mealExempt, payType, hourlyRate, notes, changedBy)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           voluntaryPensionRate, healthDependents, fixedItems, mealExempt, payType, hourlyRate, hourlyMode, hourlyBreakMinutes, notes, changedBy)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [req.params.employeeId, v.effectiveDate, v.monthlySalary, v.laborInsuredSalary, v.healthInsuredSalary,
-          v.pensionWage, v.voluntaryPensionRate, v.healthDependents, v.fixedItems, v.mealExempt, v.payType, v.hourlyRate, v.notes, req.user.username]
+          v.pensionWage, v.voluntaryPensionRate, v.healthDependents, v.fixedItems, v.mealExempt, v.payType, v.hourlyRate, v.hourlyMode, v.hourlyBreakMinutes, v.notes, req.user.username]
       );
       await syncCurrentSalary(pool, req.params.employeeId);
       res.status(201).json({ id: result.insertId, message: '薪資異動紀錄已新增' });
@@ -3791,9 +3806,9 @@ api.put('/compensation/:id', requireRole(...SALARY_ROLES), async (req, res) => {
     try {
       await pool.execute(
         `UPDATE employee_compensation SET effectiveDate = ?, monthlySalary = ?, laborInsuredSalary = ?, healthInsuredSalary = ?,
-          pensionWage = ?, voluntaryPensionRate = ?, healthDependents = ?, fixedItems = ?, mealExempt = ?, payType = ?, hourlyRate = ?, notes = ?, changedBy = ? WHERE id = ?`,
+          pensionWage = ?, voluntaryPensionRate = ?, healthDependents = ?, fixedItems = ?, mealExempt = ?, payType = ?, hourlyRate = ?, hourlyMode = ?, hourlyBreakMinutes = ?, notes = ?, changedBy = ? WHERE id = ?`,
         [v.effectiveDate, v.monthlySalary, v.laborInsuredSalary, v.healthInsuredSalary, v.pensionWage,
-          v.voluntaryPensionRate, v.healthDependents, v.fixedItems, v.mealExempt, v.payType, v.hourlyRate, v.notes, req.user.username, req.params.id]
+          v.voluntaryPensionRate, v.healthDependents, v.fixedItems, v.mealExempt, v.payType, v.hourlyRate, v.hourlyMode, v.hourlyBreakMinutes, v.notes, req.user.username, req.params.id]
       );
     } catch (error) {
       if (error.code === 'ER_DUP_ENTRY') {
