@@ -468,7 +468,7 @@ function parseEmployeeCsv(csvText) {
 
 // 遲到/早退的容許誤差（分鐘），如需調整請直接改這個常數
 
-const ATTENDANCE_LEAVE_LABELS = new Set(['特休', '事假', '病假', '生理假', '婚假', '公假', '喪假', '補休']);
+const ATTENDANCE_LEAVE_LABELS = new Set(['特休', '事假', '病假', '生理假', '婚假', '公假', '喪假', '散步假', '補休']);
 // 排班制的國定假日同樣是平移到別天排休，打卡系統若以「國定假日」標記該排休日也視為休息
 const ATTENDANCE_DAY_OFF_LABELS = new Set(['休息日', '例假日', '國定假日']);
 
@@ -3153,6 +3153,44 @@ api.get('/comp-time-grants', async (req, res) => {
   } catch (error) {
     console.error('Error fetching comp time grants:', error);
     res.status(500).json({ error: '獲取補休額度失敗', detail: error.message });
+  }
+});
+
+// 手動核給補休（導入前累積的、特殊情況）：只有人資／管理員；不對應加班申請，必須有期限與原因
+api.post('/comp-time-grants', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    const { employeeId, deadline } = req.body;
+    const hours = Math.round(Number(req.body.hours) * 10) / 10;
+    const note = String(req.body.note ?? '').trim();
+    if (!(hours > 0) || hours > 999) return res.status(400).json({ error: '補休時數必須大於 0（最多 999 小時，以 0.1 小時為單位）' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(deadline ?? ''))) return res.status(400).json({ error: '請填寫應休畢期限' });
+    if (!note) return res.status(400).json({ error: '請填寫核給原因' });
+    const [[employee]] = await pool.query('SELECT employeeId FROM employees WHERE employeeId = ? AND active = TRUE', [employeeId]);
+    if (!employee) return res.status(404).json({ error: '找不到該員工' });
+    const [result] = await pool.execute(
+      'INSERT INTO comp_time_grants (employeeId, overtimeApplicationId, hours, deadline, note, createdBy) VALUES (?, NULL, ?, ?, ?, ?)',
+      [employeeId, hours, deadline, note.slice(0, 255), req.user.username]);
+    await logLeaveAdjustment(pool, req.user, { employeeId, action: 'comp_grant', refId: result.insertId, after: `${hours} 小時`, detail: `手動核給補休（期限 ${deadline}）：${note.slice(0, 120)}` });
+    res.status(201).json({ id: result.insertId, message: '已核給補休' });
+  } catch (error) {
+    console.error('Error creating manual comp grant:', error);
+    res.status(500).json({ error: '核給補休失敗', detail: error.message });
+  }
+});
+
+// 刪除手動核給：只限還沒被使用、也沒結算的（加班換來的額度由加班申請的核准狀態決定）
+api.delete('/comp-time-grants/:id', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    const [[grant]] = await pool.execute('SELECT * FROM comp_time_grants WHERE id = ?', [req.params.id]);
+    if (!grant) return res.status(404).json({ error: '找不到該筆補休額度' });
+    if (grant.overtimeApplicationId !== null) return res.status(400).json({ error: '加班換來的補休不能直接刪除，請取消該筆加班申請的核准' });
+    if (Number(grant.usedHours) > 0 || grant.settledAt) return res.status(400).json({ error: '這筆手動核給已經被使用或結算，不能刪除' });
+    await pool.execute('DELETE FROM comp_time_grants WHERE id = ?', [grant.id]);
+    await logLeaveAdjustment(pool, req.user, { employeeId: grant.employeeId, action: 'comp_grant', refId: grant.id, before: `${Number(grant.hours)} 小時`, detail: `刪除手動核給的補休${grant.note ? `：${grant.note}` : ''}` });
+    res.json({ message: '已刪除' });
+  } catch (error) {
+    console.error('Error deleting manual comp grant:', error);
+    res.status(500).json({ error: '刪除補休額度失敗', detail: error.message });
   }
 });
 

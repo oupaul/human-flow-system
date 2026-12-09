@@ -167,7 +167,14 @@
       "statusSettled": "Settled (cashed out {{hours}} hours)",
       "statusOverdue": "Overdue, pending HR settlement",
       "statusAvailable": "Available",
-      "empty": "No comp time records yet"
+      "empty": "No comp time records yet",
+      "manual": "Manual grant",
+      "deleteManual": "Delete",
+      "manualTitle": "Grant comp time manually",
+      "manualHint": "For comp time accrued before adoption or special cases. A deadline and reason are required; whatever is unused at the deadline is settled as overtime pay as usual.",
+      "manualHours": "Comp hours",
+      "manualNote": "Reason (required)",
+      "manualSubmit": "Grant"
     },
     "carriedTag": "incl. {{days}} carried over"
   },
@@ -334,7 +341,8 @@
       "sick_balance": "Sick leave balance",
       "grant_create": "Leave grant created",
       "grant_delete": "Leave grant deleted",
-      "leave_used": "Other leave used"
+      "leave_used": "Other leave used",
+      "comp_grant": "Comp time manual grant"
     }
   },
   "reconcile": {

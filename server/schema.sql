@@ -997,3 +997,13 @@ CREATE TABLE IF NOT EXISTS leave_used_base (
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (employeeId, leaveTypeId, year)
 );
+
+-- 散步假
+INSERT IGNORE INTO leave_types (name, code, unit, needProof, affectAttendance, isPaid, maxDays, advanceApply, canSplit)
+VALUES ('散步假', 'WALK', '天', TRUE, FALSE, TRUE, '依核給', '當天', TRUE);
+INSERT IGNORE INTO leave_type_deductions (leaveTypeId, deductRatio) SELECT id, 0 FROM leave_types WHERE code = 'WALK';
+
+-- 補休手動核給
+ALTER TABLE comp_time_grants MODIFY COLUMN overtimeApplicationId INT NULL;
+ALTER TABLE comp_time_grants ADD COLUMN IF NOT EXISTS note VARCHAR(255) NULL;
+ALTER TABLE comp_time_grants ADD COLUMN IF NOT EXISTS createdBy VARCHAR(100) NULL;

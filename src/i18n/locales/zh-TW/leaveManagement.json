@@ -167,7 +167,14 @@
       "statusSettled": "已結算（折算 {{hours}} 小時）",
       "statusOverdue": "已逾期，待 HR 結算",
       "statusAvailable": "可使用",
-      "empty": "尚無補休紀錄"
+      "empty": "尚無補休紀錄",
+      "manual": "手動核給",
+      "deleteManual": "刪除",
+      "manualTitle": "手動核給補休",
+      "manualHint": "導入前累積的補休或特殊情況由人資直接核給；需填應休畢期限與原因，到期未休完一樣由 HR 結算折算加班費。",
+      "manualHours": "補休時數",
+      "manualNote": "核給原因（必填）",
+      "manualSubmit": "核給"
     },
     "carriedTag": "含遞延 {{days}}"
   },
@@ -334,7 +341,8 @@
       "sick_balance": "病假餘額",
       "grant_create": "額度核給",
       "grant_delete": "額度核給刪除",
-      "leave_used": "其他假別已用天數"
+      "leave_used": "其他假別已用天數",
+      "comp_grant": "補休手動核給"
     }
   },
   "reconcile": {

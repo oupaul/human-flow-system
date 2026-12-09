@@ -6,7 +6,7 @@
 
 export const LEAVE_ADJUSTMENT_ACTIONS = [
   'annual_used', 'annual_carried_in', 'annual_granted', 'annual_settle',
-  'comp_settle', 'sick_balance', 'grant_create', 'grant_delete', 'leave_used',
+  'comp_settle', 'sick_balance', 'grant_create', 'grant_delete', 'leave_used', 'comp_grant',
 ];
 
 export async function logLeaveAdjustment(pool, actor, { employeeId, action, refId = null, before = null, after = null, detail = null }) {

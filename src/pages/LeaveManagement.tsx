@@ -65,6 +65,7 @@ import { useCompTimeExpiringSoon } from "@/hooks/useCompTimeExpiringSoon";
 import { useAuth } from "@/contexts/AuthContext";
 import LeaveAdjustmentLogDialog from "@/components/LeaveAdjustmentLogDialog";
 import { canViewSalary } from "@/services/authApi";
+import { compTimeApi } from "@/services/compTimeApi";
 import { LeaveApplicationFormData, LeaveApplication, LeaveBalance, LeaveLimitRow } from "@/types/leave";
 import { OvertimeApplication, OvertimeApplicationFormData } from "@/types/overtime";
 import { PendingLeavePeriodSettlement } from "@/types/leavePeriod";
@@ -111,6 +112,7 @@ const LeaveManagement = () => {
   const { pendingSettlements: pendingCompSettlements, settleGrant: settleCompGrant } = useCompTimeSettlements();
   const { expiringSoon: expiringSoonCompGrants } = useCompTimeExpiringSoon();
   const [viewingCompLedgerFor, setViewingCompLedgerFor] = useState<LeaveBalance | null>(null);
+  const [compGrantForm, setCompGrantForm] = useState({ hours: 0, deadline: "", note: "" });
   const [adjustLogOpen, setAdjustLogOpen] = useState(false);
 
   const VALID_TABS = ["applications", "overtime", "balance", "settlement", "grants", "types", "holidays"];
@@ -1137,7 +1139,15 @@ const LeaveManagement = () => {
                       .filter((g) => g.employeeId === viewingCompLedgerFor?.employeeId)
                       .map((grant) => (
                         <TableRow key={grant.id}>
-                          <TableCell>{grant.overtimeDate}</TableCell>
+                          <TableCell>
+                            {grant.overtimeDate ?? <span title={grant.note ?? ""}>{t("leaveManagement:balance.compLedgerDialog.manual")}{grant.note ? `：${grant.note}` : ""}</span>}
+                            {grant.overtimeApplicationId === null && canViewSalary(user?.role) && Number(grant.usedHours) === 0 && !grant.settledAt && (
+                              <Button variant="ghost" size="sm" className="ml-1 h-6 px-1 text-red-600" onClick={async () => {
+                                try { await compTimeApi.deleteGrant(grant.id); toast.success(t("common:common.saveSuccess")); await loadAllData(); }
+                                catch (error) { toast.error(t("common:common.saveFailed"), { description: error instanceof Error ? error.message : undefined }); }
+                              }}>{t("leaveManagement:balance.compLedgerDialog.deleteManual")}</Button>
+                            )}
+                          </TableCell>
                           <TableCell>{grant.hours}</TableCell>
                           <TableCell>{grant.usedHours}</TableCell>
                           <TableCell>{(grant.hours - grant.usedHours).toFixed(1)}</TableCell>
@@ -1161,6 +1171,31 @@ const LeaveManagement = () => {
                 </TableBody>
               </Table>
             </div>
+            {canViewSalary(user?.role) && viewingCompLedgerFor && (
+              <div className="space-y-3 rounded-md border p-3">
+                <Label>{t("leaveManagement:balance.compLedgerDialog.manualTitle")}</Label>
+                <p className="text-xs text-muted-foreground">{t("leaveManagement:balance.compLedgerDialog.manualHint")}</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-sm">{t("leaveManagement:balance.compLedgerDialog.manualHours")}</Label>
+                    <LeaveAmountInput isHours value={compGrantForm.hours || ""} onChange={(v) => setCompGrantForm({ ...compGrantForm, hours: v })} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-sm">{t("leaveManagement:balance.compLedgerDialog.columns.deadline")}</Label>
+                    <Input type="date" value={compGrantForm.deadline} onChange={(e) => setCompGrantForm({ ...compGrantForm, deadline: e.target.value })} />
+                  </div>
+                </div>
+                <Input placeholder={t("leaveManagement:balance.compLedgerDialog.manualNote")} value={compGrantForm.note} onChange={(e) => setCompGrantForm({ ...compGrantForm, note: e.target.value })} />
+                <Button size="sm" disabled={!(compGrantForm.hours > 0) || !compGrantForm.deadline || !compGrantForm.note.trim()} onClick={async () => {
+                  try {
+                    await compTimeApi.createGrant({ employeeId: viewingCompLedgerFor.employeeId, ...compGrantForm });
+                    toast.success(t("common:common.saveSuccess"));
+                    setCompGrantForm({ hours: 0, deadline: "", note: "" });
+                    await loadAllData();
+                  } catch (error) { toast.error(t("common:common.saveFailed"), { description: error instanceof Error ? error.message : undefined }); }
+                }}>{t("leaveManagement:balance.compLedgerDialog.manualSubmit")}</Button>
+              </div>
+            )}
             <DialogFooter>
               <Button variant="outline" onClick={() => setViewingCompLedgerFor(null)}>
                 {t("common:actions.close")}
@@ -1303,7 +1338,7 @@ const LeaveManagement = () => {
                       pendingCompSettlements.map((grant) => (
                         <TableRow key={grant.id}>
                           <TableCell>{grant.employee}（{grant.employeeId}）</TableCell>
-                          <TableCell>{grant.overtimeDate}</TableCell>
+                          <TableCell>{grant.overtimeDate ?? t("leaveManagement:balance.compLedgerDialog.manual")}</TableCell>
                           <TableCell>{grant.hours}</TableCell>
                           <TableCell>{grant.usedHours}</TableCell>
                           <TableCell className="text-red-600">{(grant.hours - grant.usedHours).toFixed(1)}</TableCell>
@@ -1355,7 +1390,7 @@ const LeaveManagement = () => {
                       expiringSoonCompGrants.map((grant) => (
                         <TableRow key={grant.id}>
                           <TableCell>{grant.employee}（{grant.employeeId}）</TableCell>
-                          <TableCell>{grant.overtimeDate}</TableCell>
+                          <TableCell>{grant.overtimeDate ?? t("leaveManagement:balance.compLedgerDialog.manual")}</TableCell>
                           <TableCell>{(grant.hours - grant.usedHours).toFixed(1)}</TableCell>
                           <TableCell>{grant.deadline}</TableCell>
                         </TableRow>

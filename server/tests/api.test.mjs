@@ -1752,3 +1752,33 @@ test('調整其他假別已用天數：以基準補上系統外已休的天數�
   await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
   await pool.query('DELETE FROM leave_used_base WHERE employeeId = ?', [eid]);
 });
+
+test('補休手動核給：只有人資／管理員、需期限與原因，可被請假補休扣抵，未使用可刪除，已使用與加班換來的不能刪', async () => {
+  const eid = who.a.eid;
+  const future = new Date(Date.now() + 90 * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+  const body = { employeeId: eid, hours: 6.5, deadline: future, note: '導入前累積' };
+  await expectStatus(as('a', 'POST', '/comp-time-grants', body), 403);
+  await expectStatus(as('mgr', 'POST', '/comp-time-grants', body), 403);
+  await expectStatus(as('hr', 'POST', '/comp-time-grants', { ...body, hours: 0 }), 400);
+  await expectStatus(as('hr', 'POST', '/comp-time-grants', { ...body, deadline: '' }), 400);
+  await expectStatus(as('hr', 'POST', '/comp-time-grants', { ...body, note: ' ' }), 400);
+  await expectStatus(as('hr', 'POST', '/comp-time-grants', { ...body, employeeId: 'NOPE' }), 404);
+
+  const created = await expectStatus(as('hr', 'POST', '/comp-time-grants', body), 201);
+  const list = await expectStatus(as('hr', 'GET', `/comp-time-grants?employeeId=${eid}`), 200);
+  const grant = list.find((g) => g.id === created.id);
+  assert.deepEqual([grant.overtimeApplicationId, Number(grant.hours), grant.note], [null, 6.5, '導入前累積']);
+  const balance = (await expectStatus(as('hr', 'GET', '/leave-balances'), 200)).find((b) => b.employeeId === eid);
+  assert.equal(Number(balance.compensatoryLeave), 6.5, '手動核給的補休進入餘額');
+  const logs = (await pool.query("SELECT detail FROM leave_adjustment_logs WHERE employeeId = ? AND action = 'comp_grant'", [eid]))[0];
+  assert.equal(logs.length, 1);
+
+  // 被使用過就不能刪
+  await pool.query('UPDATE comp_time_grants SET usedHours = 1 WHERE id = ?', [created.id]);
+  await expectStatus(as('hr', 'DELETE', `/comp-time-grants/${created.id}`), 400);
+  await pool.query('UPDATE comp_time_grants SET usedHours = 0 WHERE id = ?', [created.id]);
+  await expectStatus(as('a', 'DELETE', `/comp-time-grants/${created.id}`), 403);
+  await expectStatus(as('hr', 'DELETE', `/comp-time-grants/${created.id}`), 200);
+  await expectStatus(as('hr', 'DELETE', `/comp-time-grants/${created.id}`), 404);
+  await pool.query("DELETE FROM leave_adjustment_logs WHERE employeeId = ? AND action = 'comp_grant'", [eid]);
+});

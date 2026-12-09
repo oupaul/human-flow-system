@@ -167,7 +167,14 @@
       "statusSettled": "精算済み（{{hours}} 時間分を買い取り）",
       "statusOverdue": "期限超過、HRによる精算待ち",
       "statusAvailable": "利用可能",
-      "empty": "代休記録がまだありません"
+      "empty": "代休記録がまだありません",
+      "manual": "手動付与",
+      "deleteManual": "削除",
+      "manualTitle": "代休を手動で付与",
+      "manualHint": "導入前に貯まった代休や特別な場合に人事が直接付与します。取得期限と理由が必要で、期限までに未消化の分は通常どおり残業代で精算します。",
+      "manualHours": "代休時間",
+      "manualNote": "付与の理由（必須）",
+      "manualSubmit": "付与"
     },
     "carriedTag": "繰越 {{days}} 日を含む"
   },
@@ -334,7 +341,8 @@
       "sick_balance": "病気休暇の残日数",
       "grant_create": "休暇枠の付与",
       "grant_delete": "休暇枠の付与削除",
-      "leave_used": "その他の休暇の使用量"
+      "leave_used": "その他の休暇の使用量",
+      "comp_grant": "代休の手動付与"
     }
   },
   "reconcile": {

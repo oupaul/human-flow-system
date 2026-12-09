@@ -15,6 +15,14 @@ export const compTimeApi = {
     return apiFetch<CompTimeGrant[]>(`/comp-time-grants/expiring-soon?days=${days}`);
   },
 
+  async createGrant(data: { employeeId: string; hours: number; deadline: string; note: string }): Promise<{ id: number; message: string }> {
+    return apiFetch("/comp-time-grants", { method: "POST", body: JSON.stringify(data) });
+  },
+
+  async deleteGrant(id: number): Promise<{ message: string }> {
+    return apiFetch(`/comp-time-grants/${id}`, { method: "DELETE" });
+  },
+
   async settleGrant(id: number): Promise<SettleCompTimeGrantResult> {
     return apiFetch<SettleCompTimeGrantResult>(`/comp-time-grants/${id}/settle`, {
       method: "POST",

@@ -2,9 +2,10 @@ export interface CompTimeGrant {
   id: number;
   employeeId: string;
   employee: string;
-  overtimeApplicationId: number;
-  overtimeDate: string;
-  overtimeHours: number;
+  overtimeApplicationId: number | null; // null＝人資手動核給
+  overtimeDate: string | null;
+  overtimeHours: number | null;
+  note?: string | null;
   hours: number;
   usedHours: number;
   deadline: string;

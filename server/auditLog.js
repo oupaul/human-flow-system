@@ -47,6 +47,8 @@ const CATALOG = {
   'POST /overtime-applications': ['leave', '送出加班申請'],
   'PUT /overtime-applications/:id/status': ['leave', '審核加班申請'],
   'POST /comp-time-grants/:id/settle': ['leave', '補休結算'],
+  'POST /comp-time-grants': ['leave', '手動核給補休'],
+  'DELETE /comp-time-grants/:id': ['leave', '刪除手動核給的補休'],
 
   'POST /schedule/shift-types': ['schedule', '新增班別'],
   'PUT /schedule/shift-types/:id': ['schedule', '修改班別'],
