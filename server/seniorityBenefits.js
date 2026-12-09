@@ -35,22 +35,54 @@ function addDays(ymd, days) {
   return formatYmd(new Date(Date.UTC(y, m - 1, d + days)));
 }
 
-// 列出落在 [from, to]（含）區間內的資格日。純函式，方便測試
+// 規則的階梯金額（JSON 字串或陣列）：[{ years, amount }]，依年資由小到大
+export function parseTiers(raw) {
+  if (!raw) return [];
+  try {
+    const list = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return Array.isArray(list) ? list.map((t) => ({ years: Number(t.years), amount: Number(t.amount) })).sort((a, b) => a.years - b.years) : [];
+  } catch { return []; }
+}
+
+// 有階梯金額的規則：每一階一個資格日（到職日起算滿 N 年），最後一階之後若設了每隔幾年再發，就依固定金額延續（預設同最後一階的金額）
+function tierDates(joinDate, rule, from, to) {
+  const tiers = parseTiers(rule.tiers);
+  const out = [];
+  for (const tier of tiers) {
+    const date = addYears(joinDate, tier.years);
+    if (date > to) return out;
+    if (date >= from) out.push({ date, years: tier.years, amount: tier.amount });
+  }
+  const step = Number(rule.tierRepeatEveryYears) > 0 ? Number(rule.tierRepeatEveryYears) : null;
+  if (step && tiers.length > 0) {
+    const last = tiers[tiers.length - 1];
+    const amount = rule.tierRepeatAmount !== null && rule.tierRepeatAmount !== undefined ? Number(rule.tierRepeatAmount) : last.amount;
+    for (let years = last.years + step; years < 200; years += step) {
+      const date = addYears(joinDate, years);
+      if (date > to) break;
+      if (date >= from) out.push({ date, years, amount });
+    }
+  }
+  return out;
+}
+
+// 列出落在 [from, to]（含）區間內的資格日（含該次的參考金額）。純函式，方便測試
 export function eligibleDatesInWindow(joinDate, rule, from, to) {
+  if (parseTiers(rule.tiers).length > 0) return tierDates(joinDate, rule, from, to);
   const dates = [];
   const step = rule.repeatEveryYears > 0 ? rule.repeatEveryYears : null;
   for (let years = rule.startYears; years < 200; years += step || 1) {
     const date = addYears(joinDate, years);
     if (date > to) break;
-    if (date >= from) dates.push({ date, years });
+    if (date >= from) dates.push({ date, years, amount: rule.amount === null || rule.amount === undefined ? null : Number(rule.amount) });
     if (!step) break;
   }
   return dates;
 }
 
 // 資格日已到或已過用「已符合」，還沒到用「將於…符合」，避免措辭與實際狀態不符
-function describe(rule, employee, eligibleDate, years, today) {
-  const amount = rule.amount ? `，參考金額 NT$ ${Number(rule.amount).toLocaleString()}` : '';
+function describe(rule, employee, eligibleDate, years, today, referenceAmount) {
+  const amount = referenceAmount ? `，參考金額 NT$ ${Number(referenceAmount).toLocaleString()}` : '';
   const timing = eligibleDate <= today
     ? `年資已滿 ${years} 年，已符合「${rule.name}」資格，資格日 ${eligibleDate}`
     : `年資將滿 ${years} 年，將於 ${eligibleDate} 符合「${rule.name}」資格`;
@@ -75,16 +107,16 @@ export async function checkSeniorityBenefitReminders(pool) {
       const to = addDays(today, rule.remindDaysBefore);
 
       for (const employee of employees) {
-        for (const { date, years } of eligibleDatesInWindow(employee.joinDate, rule, from, to)) {
+        for (const { date, years, amount } of eligibleDatesInWindow(employee.joinDate, rule, from, to)) {
           const [result] = await pool.execute(
-            `INSERT IGNORE INTO seniority_benefit_records (ruleId, employeeId, eligibleDate, status)
-             VALUES (?, ?, ?, 'pending')`,
-            [rule.id, employee.employeeId, date]
+            `INSERT IGNORE INTO seniority_benefit_records (ruleId, employeeId, eligibleDate, status, referenceAmount)
+             VALUES (?, ?, ?, 'pending', ?)`,
+            [rule.id, employee.employeeId, date, amount ?? null]
           );
           if (result.affectedRows === 0) continue; // 已提醒過
 
           summary.created += 1;
-          if (rule.notifyHr) hrLines.push(`[${label}] ${describe(rule, employee, date, years, today)}`);
+          if (rule.notifyHr) hrLines.push(`[${label}] ${describe(rule, employee, date, years, today, amount)}`);
 
           await pool.execute(
             `UPDATE seniority_benefit_records SET status = 'notified', notifiedAt = NOW() WHERE ruleId = ? AND employeeId = ? AND eligibleDate = ?`,

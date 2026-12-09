@@ -11,7 +11,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import * as XLSX from 'xlsx';
 import { sendNotification, getNotificationSettings, sendTestNotification, ensureNotificationColumns } from './notifications.js';
-import { checkSeniorityBenefitReminders } from './seniorityBenefits.js';
+import { checkSeniorityBenefitReminders, parseTiers } from './seniorityBenefits.js';
 import { checkHolidayBenefitReminders } from './holidayBenefits.js';
 import { syncHolidaysFromTaipei, checkHolidayCalendar } from './holidaySync.js';
 import { computeSettlementSplit, checkLeaveSettlementReminders } from './leaveSettlement.js';
@@ -3455,11 +3455,24 @@ const BENEFIT_TYPES = ['travel_subsidy', 'retention_bonus', 'other'];
 function parseBenefitRule(body) {
   const name = String(body.name || '').trim();
   const type = BENEFIT_TYPES.includes(body.type) ? body.type : 'other';
-  const startYears = Number(body.startYears);
+  let startYears = Number(body.startYears);
   const repeatEveryYears = body.repeatEveryYears === null || body.repeatEveryYears === '' || body.repeatEveryYears === undefined
     ? null : Number(body.repeatEveryYears);
   const remindDaysBefore = body.remindDaysBefore === undefined ? 30 : Number(body.remindDaysBefore);
   const amount = body.amount === null || body.amount === '' || body.amount === undefined ? null : Number(body.amount);
+
+  // 階梯金額：[{ years, amount }]，年資不可重複；最後一階之後可每隔幾年再發（金額留空＝同最後一階）
+  const rawTiers = Array.isArray(body.tiers) ? body.tiers : [];
+  if (rawTiers.length > 60) return { error: '階梯最多 60 階' };
+  const tiers = rawTiers.map((t) => ({ years: Number(t.years), amount: Number(t.amount) }));
+  if (tiers.some((t) => !Number.isInteger(t.years) || t.years < 0 || !Number.isFinite(t.amount) || t.amount < 0)) return { error: '階梯的年資必須是 0 以上的整數，金額必須是 0 以上的數字' };
+  if (new Set(tiers.map((t) => t.years)).size !== tiers.length) return { error: '階梯的年資不可重複' };
+  tiers.sort((a, b) => a.years - b.years);
+  const tierRepeatEveryYears = tiers.length === 0 || body.tierRepeatEveryYears === null || body.tierRepeatEveryYears === '' || body.tierRepeatEveryYears === undefined ? null : Number(body.tierRepeatEveryYears);
+  if (tierRepeatEveryYears !== null && (!Number.isInteger(tierRepeatEveryYears) || tierRepeatEveryYears < 1)) return { error: '最後一階之後的間隔必須是 1 以上的整數，或留空表示不再發' };
+  const tierRepeatAmount = tierRepeatEveryYears === null || body.tierRepeatAmount === null || body.tierRepeatAmount === '' || body.tierRepeatAmount === undefined ? null : Number(body.tierRepeatAmount);
+  if (tierRepeatAmount !== null && (!Number.isFinite(tierRepeatAmount) || tierRepeatAmount < 0)) return { error: '金額必須是 0 以上的數字' };
+  if (tiers.length > 0) startYears = tiers[0].years;
 
   if (!name) return { error: '請輸入福利名稱' };
   if (!Number.isInteger(startYears) || startYears < 0) return { error: '起算年資必須是 0 以上的整數' };
@@ -3469,8 +3482,9 @@ function parseBenefitRule(body) {
 
   return {
     values: [
-      name, type, startYears, repeatEveryYears, amount, remindDaysBefore,
+      name, type, startYears, tiers.length > 0 ? null : repeatEveryYears, tiers.length > 0 ? null : amount, remindDaysBefore,
       body.notifyHr !== false, body.active !== false, body.notes || null,
+      tiers.length > 0 ? JSON.stringify(tiers) : null, tierRepeatEveryYears, tierRepeatAmount,
     ],
   };
 }
@@ -3478,7 +3492,7 @@ function parseBenefitRule(body) {
 api.get('/seniority-benefits/rules', requireRole(...BENEFIT_ROLES), async (req, res) => {
   try {
     const [rows] = await pool.execute('SELECT * FROM seniority_benefit_rules ORDER BY type, startYears, id');
-    res.json(rows);
+    res.json(rows.map((r) => ({ ...r, tiers: parseTiers(r.tiers) })));
   } catch (error) {
     console.error('Error fetching seniority benefit rules:', error);
     res.status(500).json({ error: '獲取年資福利規則失敗', detail: error.message });
@@ -3491,8 +3505,8 @@ api.post('/seniority-benefits/rules', requireRole(...BENEFIT_ROLES), async (req,
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     const [result] = await pool.execute(
       `INSERT INTO seniority_benefit_rules
-        (name, type, startYears, repeatEveryYears, amount, remindDaysBefore, notifyHr, active, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (name, type, startYears, repeatEveryYears, amount, remindDaysBefore, notifyHr, active, notes, tiers, tierRepeatEveryYears, tierRepeatAmount)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       parsed.values
     );
     res.status(201).json({ id: result.insertId, message: '年資福利規則已建立' });
@@ -3508,7 +3522,7 @@ api.put('/seniority-benefits/rules/:id', requireRole(...BENEFIT_ROLES), async (r
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     const [result] = await pool.execute(
       `UPDATE seniority_benefit_rules SET name = ?, type = ?, startYears = ?, repeatEveryYears = ?, amount = ?,
-        remindDaysBefore = ?, notifyHr = ?, active = ?, notes = ? WHERE id = ?`,
+        remindDaysBefore = ?, notifyHr = ?, active = ?, notes = ?, tiers = ?, tierRepeatEveryYears = ?, tierRepeatAmount = ? WHERE id = ?`,
       [...parsed.values, req.params.id]
     );
     if (result.affectedRows === 0) return res.status(404).json({ error: '找不到該規則' });
@@ -3544,7 +3558,7 @@ api.get('/seniority-benefits/records', requireRole(...BENEFIT_ROLES), async (req
     }
     const [rows] = await pool.execute(
       `SELECT r.*, e.name AS employeeName, e.department, e.joinDate,
-        sr.name AS ruleName, sr.type AS ruleType, sr.amount AS ruleAmount
+        sr.name AS ruleName, sr.type AS ruleType, COALESCE(r.referenceAmount, sr.amount) AS ruleAmount
        FROM seniority_benefit_records r
        JOIN seniority_benefit_rules sr ON r.ruleId = sr.id
        LEFT JOIN employees e ON r.employeeId = e.employeeId

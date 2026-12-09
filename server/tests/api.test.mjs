@@ -1521,3 +1521,34 @@ test('遲到早退寬限：預設寬限、只算超過的部分、依考勤地�
   await pool.query('DELETE FROM import_logs');
   await pool.query("UPDATE employees SET attendanceAccount = NULL, attendanceSource = 'system' WHERE employeeId = ?", [who.a.eid]);
 });
+
+test('年資福利階梯金額：規則驗證、檢查後產生帶參考金額的紀錄', async () => {
+  const eid = who.a.eid;
+  const [[today]] = await pool.query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS d");
+  const [y, m, d] = today.d.split('-').map(Number);
+  // 到職日設在剛好滿 3 年的前 10 天，且已滿 1、2 年：階梯 1/2/3 年，提前提醒 30 天
+  const join = new Date(Date.UTC(y - 3, m - 1, d + 10)).toISOString().slice(0, 10);
+  await pool.query('UPDATE employees SET joinDate = ? WHERE employeeId = ?', [join, eid]);
+  const body = { name: '旅遊補助', type: 'travel_subsidy', remindDaysBefore: 30, tiers: [{ years: 3, amount: 10000 }, { years: 1, amount: 3600 }, { years: 2, amount: 6000 }], tierRepeatEveryYears: 1 };
+  await expectStatus(as('mgr', 'POST', '/seniority-benefits/rules', body), 403);
+  await expectStatus(as('hr', 'POST', '/seniority-benefits/rules', { ...body, tiers: [{ years: 1, amount: 1 }, { years: 1, amount: 2 }] }), 400);
+  await expectStatus(as('hr', 'POST', '/seniority-benefits/rules', { ...body, tiers: [{ years: -1, amount: 1 }] }), 400);
+  await expectStatus(as('hr', 'POST', '/seniority-benefits/rules', { ...body, tierRepeatEveryYears: 0 }), 400);
+  const rule = (await expectStatus(as('hr', 'POST', '/seniority-benefits/rules', body), 201)).id;
+
+  const listed = (await expectStatus(as('hr', 'GET', '/seniority-benefits/rules'), 200)).find((r) => r.id === rule);
+  assert.deepEqual(listed.tiers, [{ years: 1, amount: 3600 }, { years: 2, amount: 6000 }, { years: 3, amount: 10000 }], '依年資排序');
+  assert.equal(listed.startYears, 1);
+
+  // 執行檢查：滿 3 年那一次（10 天後）在提醒範圍內，帶出 10,000；過去的 1、2 年超過補提醒天數不會產生
+  await expectStatus(as('hr', 'POST', '/seniority-benefits/check'), 200);
+  const records = (await expectStatus(as('hr', 'GET', '/seniority-benefits/records'), 200)).filter((r) => r.ruleId === rule && r.employeeId === eid);
+  assert.deepEqual(records.map((r) => [Number(r.ruleAmount)]), [[10000]]);
+  // 改規則金額不會改到已產生的紀錄
+  await expectStatus(as('hr', 'PUT', `/seniority-benefits/rules/${rule}`, { ...body, tiers: [{ years: 3, amount: 99999 }] }), 200);
+  assert.equal(Number((await expectStatus(as('hr', 'GET', '/seniority-benefits/records'), 200)).find((r) => r.ruleId === rule).ruleAmount), 10000);
+
+  await pool.query('DELETE FROM seniority_benefit_records WHERE ruleId = ?', [rule]);
+  await pool.query('DELETE FROM seniority_benefit_rules WHERE id = ?', [rule]);
+  await pool.query("UPDATE employees SET joinDate = '2024-01-01' WHERE employeeId = ?", [eid]);
+});

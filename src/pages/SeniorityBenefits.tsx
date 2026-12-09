@@ -136,8 +136,12 @@ const SeniorityBenefits = () => {
 
   const money = (value: number | null) => (value === null ? "—" : `NT$ ${value.toLocaleString()}`);
 
+  const tiers = (rule: SeniorityBenefitRule) => rule.tiers ?? [];
   const schedule = (rule: SeniorityBenefitRule) =>
-    rule.repeatEveryYears
+    tiers(rule).length > 0
+      ? t("seniorityBenefits:rules.scheduleTiers", { first: tiers(rule)[0].years, last: tiers(rule)[tiers(rule).length - 1].years, count: tiers(rule).length })
+        + (rule.tierRepeatEveryYears ? t("seniorityBenefits:rules.scheduleTiersAfter", { every: rule.tierRepeatEveryYears }) : "")
+      : rule.repeatEveryYears
       ? t("seniorityBenefits:rules.scheduleRepeat", { start: rule.startYears, every: rule.repeatEveryYears })
       : t("seniorityBenefits:rules.scheduleOnce", { start: rule.startYears });
 
@@ -251,7 +255,7 @@ const SeniorityBenefits = () => {
                       <TableCell className="font-medium">{rule.name}</TableCell>
                       <TableCell>{t(`seniorityBenefits:types.${rule.type}`)}</TableCell>
                       <TableCell>{schedule(rule)}</TableCell>
-                      <TableCell>{money(rule.amount)}</TableCell>
+                      <TableCell>{tiers(rule).length > 0 ? `${money(tiers(rule)[0].amount)} ~ ${money(Math.max(...tiers(rule).map((x) => x.amount)))}` : money(rule.amount)}</TableCell>
                       <TableCell>{t("seniorityBenefits:rules.daysValue", { count: rule.remindDaysBefore })}</TableCell>
                       <TableCell>{rule.notifyHr ? t("common:common.yes") : t("common:common.no")}</TableCell>
                       <TableCell><Switch checked={rule.active} onCheckedChange={(v) => handleToggleRule(rule, v)} /></TableCell>

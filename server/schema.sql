@@ -941,3 +941,9 @@ CREATE TABLE IF NOT EXISTS late_grace_rules (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
+
+-- 年資福利階梯金額
+ALTER TABLE seniority_benefit_rules ADD COLUMN IF NOT EXISTS tiers TEXT NULL;
+ALTER TABLE seniority_benefit_rules ADD COLUMN IF NOT EXISTS tierRepeatEveryYears INT NULL;
+ALTER TABLE seniority_benefit_rules ADD COLUMN IF NOT EXISTS tierRepeatAmount DECIMAL(10,0) NULL;
+ALTER TABLE seniority_benefit_records ADD COLUMN IF NOT EXISTS referenceAmount DECIMAL(10,0) NULL;

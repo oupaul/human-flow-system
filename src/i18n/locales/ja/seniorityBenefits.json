@@ -50,7 +50,20 @@
     "daysValue": "{{count}} 日前",
     "notifyHr": "HR に通知",
     "active": "有効",
-    "deleteHint": "ルール「{{name}}」を削除します。通知履歴のあるルールは削除できないため、無効化してください。"
+    "deleteHint": "ルール「{{name}}」を削除します。通知履歴のあるルールは削除できないため、無効化してください。",
+    "tiersTitle": "段階金額（勤続年数→金額）",
+    "addTier": "段階を追加",
+    "tiersHint": "各段階は入社日から満N年となる日とその金額です。段階を設定すると、下の開始年数・繰り返し・単一金額は無効になります。",
+    "tierFull": "満",
+    "tierYears": "年　金額",
+    "tiersPaste": "Excelの2列（年数・金額）をここに貼り付けると、全段階を一度に入力します",
+    "tiersAfter": "最終段階の後：",
+    "tiersNoMore": "以降なし",
+    "tiersEvery": "N年ごと",
+    "tiersYearUnit": "年ごと　固定額",
+    "tiersSameAsLast": "空欄＝最終段階と同額",
+    "scheduleTiers": "満{{first}}〜{{last}}年、{{count}}段階",
+    "scheduleTiersAfter": "、以降 {{every}}年ごと"
   },
   "holiday": {
     "recordsTitle": "年度支給記録",

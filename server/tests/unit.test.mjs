@@ -203,3 +203,20 @@ test('官方費率：金額無法完全吻合就拒絕，不給猜測值', () =>
   assert.equal(fitAverageDependents([{ salary: 30000, self: 0, employer: 7 }], 5.17, 60), null);
   assert.equal(fitLaborShare([{ salary: 30000, normalRate: 11.5, employmentRate: 1, worker: 1, employer: 1 }], 'worker'), null);
 });
+
+test('年資福利階梯金額：每階一個資格日，最後一階之後可每年固定金額', async () => {
+  const { eligibleDatesInWindow, parseTiers } = await import('../seniorityBenefits.js');
+  const tiers = JSON.stringify([{ years: 1, amount: 3600 }, { years: 2, amount: 6000 }, { years: 3, amount: 10000 }]);
+  const rule = { tiers, tierRepeatEveryYears: 1, tierRepeatAmount: null };
+  const dates = (from, to) => eligibleDatesInWindow('2020-03-15', rule, from, to).map((d) => [d.date, d.years, d.amount]);
+  assert.deepEqual(dates('2021-01-01', '2024-12-31'), [['2021-03-15', 1, 3600], ['2022-03-15', 2, 6000], ['2023-03-15', 3, 10000], ['2024-03-15', 4, 10000]], '之後每年發最後一階的金額');
+  assert.deepEqual(dates('2025-01-01', '2026-12-31'), [['2025-03-15', 5, 10000], ['2026-03-15', 6, 10000]]);
+  assert.deepEqual(eligibleDatesInWindow('2020-03-15', { ...rule, tierRepeatAmount: 12000 }, '2024-01-01', '2024-12-31').map((d) => d.amount), [12000], '可另外指定之後的固定金額');
+  assert.deepEqual(eligibleDatesInWindow('2020-03-15', { tiers, tierRepeatEveryYears: null }, '2024-01-01', '2030-12-31'), [], '不設重複就只有階梯那幾次');
+  // 只看一段日期時，每階仍依到職日起算滿幾年
+  assert.deepEqual(eligibleDatesInWindow('2020-03-15', rule, '2022-01-01', '2022-12-31').map((d) => d.years), [2]);
+  // 舊的單一金額規則不受影響
+  assert.deepEqual(eligibleDatesInWindow('2020-03-15', { startYears: 3, repeatEveryYears: 2, amount: 5000 }, '2023-01-01', '2026-12-31').map((d) => [d.years, d.amount]), [[3, 5000], [5, 5000]]);
+  assert.deepEqual(parseTiers('[{"years":2,"amount":"6000"},{"years":1,"amount":3600}]'), [{ years: 1, amount: 3600 }, { years: 2, amount: 6000 }]);
+  assert.deepEqual(parseTiers('壞掉'), []);
+});

@@ -50,7 +50,20 @@
     "daysValue": "{{count}} 天前",
     "notifyHr": "通知 HR",
     "active": "啟用",
-    "deleteHint": "將刪除規則「{{name}}」。已有提醒紀錄的規則無法刪除，請改為停用。"
+    "deleteHint": "將刪除規則「{{name}}」。已有提醒紀錄的規則無法刪除，請改為停用。",
+    "tiersTitle": "階梯金額（滿幾年發多少）",
+    "addTier": "新增一階",
+    "tiersHint": "每一階是「到職日起算滿 N 年」的資格日與金額；有填階梯時，下方的起算年資、重複間隔、單一金額會停用。",
+    "tierFull": "滿",
+    "tierYears": "年　金額",
+    "tiersPaste": "可在這裡貼上 Excel 的兩欄（年資、金額），例如「滿一年　3,600」，會一次填入全部階梯",
+    "tiersAfter": "最後一階之後：",
+    "tiersNoMore": "不再發",
+    "tiersEvery": "每隔幾年發",
+    "tiersYearUnit": "年　固定金額",
+    "tiersSameAsLast": "空白＝同最後一階",
+    "scheduleTiers": "滿 {{first}}～{{last}} 年，共 {{count}} 階",
+    "scheduleTiersAfter": "，之後每 {{every}} 年"
   },
   "holiday": {
     "recordsTitle": "年度發放紀錄",

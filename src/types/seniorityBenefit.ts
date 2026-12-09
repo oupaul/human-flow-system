@@ -12,6 +12,9 @@ export interface SeniorityBenefitRule {
   notifyHr: boolean;
   active: boolean;
   notes: string | null;
+  tiers?: { years: number; amount: number }[]; // 階梯金額：滿幾年→金額
+  tierRepeatEveryYears?: number | null; // 最後一階之後每隔幾年再發，空＝不再發
+  tierRepeatAmount?: number | null; // 之後每次的固定金額，空＝同最後一階
 }
 
 export type SeniorityBenefitRuleFormData = Omit<SeniorityBenefitRule, "id">;

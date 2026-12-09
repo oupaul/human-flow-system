@@ -26,6 +26,10 @@ const emptyForm = {
   notifyHr: true,
   active: true,
   notes: "",
+  tiers: [] as { years: string; amount: string }[],
+  tierRepeat: "none" as "none" | "every",
+  tierRepeatEveryYears: "1",
+  tierRepeatAmount: "",
 };
 
 const RuleDialog = ({ open, onOpenChange, rule, onSubmit }: Props) => {
@@ -47,6 +51,10 @@ const RuleDialog = ({ open, onOpenChange, rule, onSubmit }: Props) => {
             notifyHr: rule.notifyHr,
             active: rule.active,
             notes: rule.notes ?? "",
+            tiers: (rule.tiers ?? []).map((x) => ({ years: String(x.years), amount: String(x.amount) })),
+            tierRepeat: rule.tierRepeatEveryYears ? "every" : "none",
+            tierRepeatEveryYears: rule.tierRepeatEveryYears ? String(rule.tierRepeatEveryYears) : "1",
+            tierRepeatAmount: rule.tierRepeatAmount === null || rule.tierRepeatAmount === undefined ? "" : String(rule.tierRepeatAmount),
           }
         : emptyForm
     );
@@ -54,6 +62,20 @@ const RuleDialog = ({ open, onOpenChange, rule, onSubmit }: Props) => {
 
   const set = <K extends keyof typeof emptyForm>(key: K, value: (typeof emptyForm)[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
+
+  const useTiers = form.tiers.length > 0;
+  // 從 Excel 貼上兩欄（年資、金額），一次填入階梯；非數字的行（例如標題「滿一年」）會把中文數字與符號去掉後再判斷
+  const pasteTiers = (text: string) => {
+    const zh: Record<string, number> = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+    const parsed = text.split(/\r?\n/).map((line) => {
+      const [a, b] = line.split(/\t|,|，/).map((s) => s.trim());
+      if (!a || !b) return null;
+      const years = /\d+/.test(a) ? Number(a.match(/\d+/)![0]) : zh[a.replace(/[^一二三四五六七八九十]/g, "")];
+      const amount = Number(b.replace(/[^\d.]/g, ""));
+      return Number.isInteger(years) && years >= 0 && Number.isFinite(amount) && b.replace(/[^\d.]/g, "") !== "" ? { years: String(years), amount: String(amount) } : null;
+    }).filter((x): x is { years: string; amount: string } => x !== null);
+    if (parsed.length > 0) set("tiers", parsed);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,6 +91,9 @@ const RuleDialog = ({ open, onOpenChange, rule, onSubmit }: Props) => {
         notifyHr: form.notifyHr,
         active: form.active,
         notes: form.notes.trim() || null,
+        tiers: useTiers ? form.tiers.map((x) => ({ years: Number(x.years), amount: Number(x.amount) })) : [],
+        tierRepeatEveryYears: useTiers && form.tierRepeat === "every" ? Number(form.tierRepeatEveryYears) : null,
+        tierRepeatAmount: useTiers && form.tierRepeat === "every" && form.tierRepeatAmount !== "" ? Number(form.tierRepeatAmount) : null,
       });
     } finally {
       setSaving(false);
@@ -98,16 +123,52 @@ const RuleDialog = ({ open, onOpenChange, rule, onSubmit }: Props) => {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
+            <div className={`space-y-2 ${useTiers ? "hidden" : ""}`}>
               <Label>{t("seniorityBenefits:rules.amount")}</Label>
               <Input type="number" min={0} value={form.amount} onChange={(e) => set("amount", e.target.value)}
                 placeholder={t("common:common.optional")} />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2 rounded-md border bg-muted/30 p-3">
+            <div className="flex items-center justify-between">
+              <Label>{t("seniorityBenefits:rules.tiersTitle")}</Label>
+              <Button type="button" size="sm" variant="outline" onClick={() => set("tiers", [...form.tiers, { years: String((Number(form.tiers.at(-1)?.years ?? 0)) + 1), amount: "" }])}>{t("seniorityBenefits:rules.addTier")}</Button>
+            </div>
+            <p className="text-xs text-muted-foreground">{t("seniorityBenefits:rules.tiersHint")}</p>
+            {form.tiers.map((tier, i) => (
+              <div key={i} className="flex items-center gap-2 text-sm">
+                <span>{t("seniorityBenefits:rules.tierFull")}</span>
+                <Input className="w-20" type="number" min={0} step={1} value={tier.years} onChange={(e) => set("tiers", form.tiers.map((x, j) => (j === i ? { ...x, years: e.target.value } : x)))} />
+                <span>{t("seniorityBenefits:rules.tierYears")}</span>
+                <Input className="w-32" type="number" min={0} value={tier.amount} placeholder={t("seniorityBenefits:rules.amount")} onChange={(e) => set("tiers", form.tiers.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))} />
+                <Button type="button" size="sm" variant="ghost" onClick={() => set("tiers", form.tiers.filter((_, j) => j !== i))}>×</Button>
+              </div>
+            ))}
+            <Textarea rows={2} placeholder={t("seniorityBenefits:rules.tiersPaste")} value="" onChange={() => undefined} onPaste={(e) => { e.preventDefault(); pasteTiers(e.clipboardData.getData("text")); }} />
+            {useTiers && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span>{t("seniorityBenefits:rules.tiersAfter")}</span>
+                <Select value={form.tierRepeat} onValueChange={(v) => set("tierRepeat", v as "none" | "every")}>
+                  <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">{t("seniorityBenefits:rules.tiersNoMore")}</SelectItem>
+                    <SelectItem value="every">{t("seniorityBenefits:rules.tiersEvery")}</SelectItem>
+                  </SelectContent>
+                </Select>
+                {form.tierRepeat === "every" && (
+                  <>
+                    <Input className="w-16" type="number" min={1} step={1} value={form.tierRepeatEveryYears} onChange={(e) => set("tierRepeatEveryYears", e.target.value)} />
+                    <span>{t("seniorityBenefits:rules.tiersYearUnit")}</span>
+                    <Input className="w-32" type="number" min={0} value={form.tierRepeatAmount} placeholder={t("seniorityBenefits:rules.tiersSameAsLast")} onChange={(e) => set("tierRepeatAmount", e.target.value)} />
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+          <div className={`grid grid-cols-2 gap-4 ${useTiers ? "hidden" : ""}`}>
             <div className="space-y-2">
               <Label>{t("seniorityBenefits:rules.startYears")}</Label>
-              <Input type="number" min={0} step={1} required value={form.startYears}
+              <Input type="number" min={0} step={1} required={!useTiers} value={form.startYears}
                 onChange={(e) => set("startYears", e.target.value)} />
             </div>
             <div className="space-y-2">

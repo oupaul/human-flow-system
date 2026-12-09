@@ -50,7 +50,20 @@
     "daysValue": "{{count}} days before",
     "notifyHr": "Notify HR",
     "active": "Active",
-    "deleteHint": "Rule \"{{name}}\" will be deleted. Rules with existing records cannot be deleted; deactivate them instead."
+    "deleteHint": "Rule \"{{name}}\" will be deleted. Rules with existing records cannot be deleted; deactivate them instead.",
+    "tiersTitle": "Tiered amounts (years of service → amount)",
+    "addTier": "Add tier",
+    "tiersHint": "Each tier is the date the employee completes N years from the hire date, with its amount; when tiers are set, the start years, repeat interval and single amount below are disabled.",
+    "tierFull": "After",
+    "tierYears": "years　amount",
+    "tiersPaste": "Paste two Excel columns (years, amount) here, e.g. 'Year 1  3,600', to fill all tiers at once",
+    "tiersAfter": "After the last tier:",
+    "tiersNoMore": "No more",
+    "tiersEvery": "Every N years",
+    "tiersYearUnit": "years　fixed amount",
+    "tiersSameAsLast": "Empty = same as last tier",
+    "scheduleTiers": "Years {{first}}–{{last}}, {{count}} tiers",
+    "scheduleTiersAfter": ", then every {{every}} years"
   },
   "holiday": {
     "recordsTitle": "Yearly Payout Records",
