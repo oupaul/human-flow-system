@@ -19,6 +19,21 @@ until compose exec -T backend wget -q -O /dev/null http://127.0.0.1:3001/api/hea
   sleep 2
 done
 
+# 資料庫容器首次啟動時會先開一個暫時的伺服器跑初始化、再重啟，健康檢查可能在這段期間就通過，
+# 導致測試一開始連線被拒（ECONNREFUSED）。這裡要求資料庫「連續 3 次」都連得上且能查詢，才開始測試
+ok=0
+i=0
+while [ "$ok" -lt 3 ]; do
+  if compose exec -T backend node -e "
+    const mysql = require('mysql2/promise');
+    mysql.createConnection({ host: process.env.DB_HOST, user: process.env.DB_USER, password: process.env.DB_PASSWORD, database: process.env.DB_NAME })
+      .then((c) => c.query('SELECT 1').then(() => c.end())).then(() => process.exit(0)).catch(() => process.exit(1));
+  " >/dev/null 2>&1; then ok=$((ok + 1)); else ok=0; fi
+  i=$((i + 1))
+  if [ "$i" -gt 90 ]; then compose logs --tail 40 db; echo "資料庫沒有穩定就緒"; exit 1; fi
+  sleep 1
+done
+
 if ! compose exec -T -e ALLOW_DB_TESTS=1 backend node --test --test-concurrency=1 tests/unit.test.mjs tests/api.test.mjs; then
   echo "---- 後端紀錄（最後 40 行）----"
   compose logs --tail 40 backend
