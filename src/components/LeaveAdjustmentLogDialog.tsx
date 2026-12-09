@@ -13,7 +13,7 @@ import { LeaveAdjustmentAction, LeaveAdjustmentLog } from "@/types/leaveAdjustme
 
 const ACTIONS: LeaveAdjustmentAction[] = [
   "annual_used", "annual_carried_in", "annual_granted", "annual_settle",
-  "comp_settle", "sick_balance", "grant_create", "grant_delete",
+  "comp_settle", "sick_balance", "grant_create", "grant_delete", "leave_used",
 ];
 const PAGE_SIZE = 50;
 

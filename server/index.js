@@ -1475,16 +1475,52 @@ api.get('/leave-limits', async (req, res) => {
       `SELECT e.employeeId, e.name, lt.id AS leaveTypeId, lt.name AS leaveTypeName, lt.code AS leaveTypeCode, lt.annualLimitDays AS limitDays,
               COALESCE((SELECT SUM(la.days) FROM leave_applications la WHERE la.employeeId = e.employeeId AND la.leaveTypeId = lt.id AND la.status = 'approved'
                         AND la.startDate BETWEEN ? AND ?), 0)
-                + COALESCE((SELECT IF(lb.sickLeaveBaseYear = ?, lb.sickLeaveBase, 0) FROM leave_balances lb WHERE lb.employeeId = e.employeeId AND lt.code = 'SL'), 0) AS usedDays
+                + COALESCE((SELECT IF(lb.sickLeaveBaseYear = ?, lb.sickLeaveBase, 0) FROM leave_balances lb WHERE lb.employeeId = e.employeeId AND lt.code = 'SL'), 0)
+                + COALESCE((SELECT ub.baseDays FROM leave_used_base ub WHERE ub.employeeId = e.employeeId AND ub.leaveTypeId = lt.id AND ub.year = ? AND lt.code <> 'SL'), 0) AS usedDays
        FROM employees e CROSS JOIN leave_types lt
        WHERE e.active = TRUE AND lt.annualLimitDays IS NOT NULL ${own ? 'AND e.employeeId = ?' : ''}
        ORDER BY e.employeeId, lt.id`,
-      own ? [`${year}-01-01`, `${year}-12-31`, Number(year), req.user.employeeId] : [`${year}-01-01`, `${year}-12-31`, Number(year)]
+      own ? [`${year}-01-01`, `${year}-12-31`, Number(year), Number(year), req.user.employeeId] : [`${year}-01-01`, `${year}-12-31`, Number(year), Number(year)]
     );
     res.json(rows.map((r) => ({ ...r, limitDays: Number(r.limitDays), usedDays: Number(r.usedDays), year: Number(year) })));
   } catch (error) {
     console.error('Error fetching leave limits:', error);
     res.status(500).json({ error: '獲取假別年度用量失敗', detail: error.message });
+  }
+});
+
+// 調整其他假別（事假、婚假等有每年上限的假別，病假另有專用欄位）當年已用天數：
+// 希望的已用天數 － 當年已核准請假合計 ＝ 「導入前已休」基準；不能比紀錄合計少
+api.put('/leave-used/:employeeId', requireRole(...STAFF_ROLES), async (req, res) => {
+  try {
+    const { employeeId } = req.params;
+    const leaveTypeId = Number(req.body.leaveTypeId);
+    const desired = Number(req.body.usedDays);
+    const year = req.body.year === undefined ? Number(new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 4)) : Number(req.body.year);
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) return res.status(400).json({ error: '年度不正確' });
+    if (!Number.isFinite(desired) || desired < 0) return res.status(400).json({ error: '已用天數不可為負數' });
+    await assertCanAdjust(pool, req.user, employeeId);
+    const [[type]] = await pool.query('SELECT id, name, code, annualLimitDays FROM leave_types WHERE id = ?', [leaveTypeId]);
+    if (!type) return res.status(404).json({ error: '找不到該假別' });
+    if (type.code === 'SL' || type.code === 'AL' || type.code === 'COMP') return res.status(400).json({ error: '特休、補休與病假請用各自的調整欄位' });
+    if (type.annualLimitDays === null) return res.status(400).json({ error: '這個假別沒有設定每年上限，沒有已用天數可調整' });
+    const [[sum]] = await pool.execute(
+      `SELECT COALESCE(SUM(days), 0) AS days FROM leave_applications WHERE employeeId = ? AND leaveTypeId = ? AND status = 'approved' AND startDate BETWEEN ? AND ?`,
+      [employeeId, leaveTypeId, `${year}-01-01`, `${year}-12-31`]);
+    const recorded = Math.round(Number(sum.days) * 1000) / 1000;
+    if (desired < recorded - 0.0005) return res.status(400).json({ error: `已用天數不能少於該年度已核准請假的合計（${recorded} 天）` });
+    const base = Math.round((desired - recorded) * 1000) / 1000;
+    const [[old]] = await pool.query('SELECT baseDays FROM leave_used_base WHERE employeeId = ? AND leaveTypeId = ? AND year = ?', [employeeId, leaveTypeId, year]);
+    await pool.execute(
+      `INSERT INTO leave_used_base (employeeId, leaveTypeId, year, baseDays) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE baseDays = VALUES(baseDays)`,
+      [employeeId, leaveTypeId, year, base]);
+    const before = Math.round((recorded + Number(old?.baseDays ?? 0)) * 1000) / 1000;
+    if (before !== desired) await logLeaveAdjustment(pool, req.user, { employeeId, action: 'leave_used', before, after: desired, detail: `${type.name} ${year} 年已用` });
+    res.json({ message: '已用天數已調整', usedDays: desired, baseDays: base });
+  } catch (error) {
+    if (error instanceof AccessError) return res.status(error.status).json({ error: error.message, code: error.code });
+    console.error('Error adjusting leave used:', error);
+    res.status(500).json({ error: '調整假別已用天數失敗', detail: error.message });
   }
 });
 

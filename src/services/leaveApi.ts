@@ -10,6 +10,9 @@ export const leaveApi = {
   async getLeaveLimits(year?: number): Promise<LeaveLimitRow[]> {
     return apiFetch<LeaveLimitRow[]>(`/leave-limits${year ? `?year=${year}` : ""}`);
   },
+  async setLeaveUsed(employeeId: string, leaveTypeId: number, usedDays: number, year?: number): Promise<{ message: string }> {
+    return apiFetch(`/leave-used/${employeeId}`, { method: "PUT", body: JSON.stringify({ leaveTypeId, usedDays, year }) });
+  },
   async setLeaveTypeLimit(id: number, annualLimitDays: number | null): Promise<{ message: string }> {
     return apiFetch(`/leave-types/${id}/limit`, { method: "PUT", body: JSON.stringify({ annualLimitDays }) });
   },

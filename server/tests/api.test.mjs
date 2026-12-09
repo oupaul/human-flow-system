@@ -1722,3 +1722,33 @@ test('薪資覆核流程：指定覆核人員、送審凍結、核准即鎖定�
   await pool.query('DELETE FROM payroll_review_settings');
   await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate = '2025-05-01'", [eid]);
 });
+
+test('調整其他假別已用天數：以基準補上系統外已休的天數，不能少於紀錄合計，權限與不適用的假別會擋', async () => {
+  const [[pl]] = await pool.query("SELECT id FROM leave_types WHERE code = 'PL'");
+  const [[sl]] = await pool.query("SELECT id FROM leave_types WHERE code = 'SL'");
+  const year = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 4);
+  const eid = who.a.eid;
+  await pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, days, reason, status) VALUES (?, ?, ?, ?, 1, 't', 'approved')", [eid, pl.id, `${year}-02-03`, `${year}-02-03`]);
+  const used = async () => (await expectStatus(as('hr', 'GET', '/leave-limits'), 200)).find((r) => r.employeeId === eid && r.leaveTypeCode === 'PL').usedDays;
+  assert.equal(await used(), 1);
+
+  await expectStatus(as('a', 'PUT', `/leave-used/${eid}`, { leaveTypeId: pl.id, usedDays: 5 }), 403);
+  await expectStatus(as('hr', 'PUT', `/leave-used/${eid}`, { leaveTypeId: pl.id, usedDays: 0.5 }), 400);
+  await expectStatus(as('hr', 'PUT', `/leave-used/${eid}`, { leaveTypeId: pl.id, usedDays: -1 }), 400);
+  await expectStatus(as('hr', 'PUT', `/leave-used/${eid}`, { leaveTypeId: sl.id, usedDays: 5 }), 400);
+  await expectStatus(as('hr', 'PUT', `/leave-used/${eid}`, { leaveTypeId: 999999, usedDays: 5 }), 404);
+
+  // 小時：3 小時 ＝ 0.375 天；總共已休 5.375（紀錄 1 ＋ 系統外 4.375）
+  await expectStatus(as('hr', 'PUT', `/leave-used/${eid}`, { leaveTypeId: pl.id, usedDays: 5.375 }), 200);
+  assert.equal(await used(), 5.375);
+  // 之後新增紀錄會累加在基準上；再次調整以總數為準
+  await pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, days, reason, status) VALUES (?, ?, ?, ?, 2, 't', 'approved')", [eid, pl.id, `${year}-03-03`, `${year}-03-04`]);
+  assert.equal(await used(), 7.375);
+  await expectStatus(as('hr', 'PUT', `/leave-used/${eid}`, { leaveTypeId: pl.id, usedDays: 6 }), 200);
+  assert.equal(await used(), 6);
+  const logs = await pool.query("SELECT beforeValue b, afterValue a FROM leave_adjustment_logs WHERE employeeId = ? AND action = 'leave_used' ORDER BY id", [eid]);
+  assert.deepEqual(logs[0].map((r) => [r.b, r.a]), [['1.000', '5.375'], ['7.375', '6.000']].map(([b, a]) => [String(Number(b)), String(Number(a))]));
+
+  await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
+  await pool.query('DELETE FROM leave_used_base WHERE employeeId = ?', [eid]);
+});

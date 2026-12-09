@@ -84,3 +84,4 @@
 - 特休「導入前已休」基準（使用者回報：11 月才導入，11 月前休過的特休調整後又被洗成只剩 11 月）：原因是「核對餘額」套用時把已用天數重設成已核准請假紀錄合計，導入前的人工基準不在紀錄裡。現在 leave_periods.usedBaseDays（migration 053）：「特休已用調整」(PUT /leave-periods/:id) 會把「調整值－請假紀錄合計」存成基準（不小於 0）；核對餘額改比 已用 vs 基準＋紀錄合計，所以人工調整不再被洗掉，之後新匯入沒扣到的才會列出。既有員工需要重新調整一次已用天數（填導入前＋之後的總和）才會有基準。2026-12-09，尚未 commit。
 - 假別餘額「調整」視窗的特休已用、上期遞延、病假可用／已用改用 LeaveAmountInput（天／小時切換，1 天 8 小時；carriedInDays 放寬為三位小數，migration 054）。2026-12-09，尚未 commit。
 - 假別核給的天數輸入改 LeaveAmountInput（天／小時切換），核給列表與審核視窗的核給提示用 useLeaveAmount 顯示；leave_grants.totalDays 放寬為三位小數（migration 055）。請假量顯示剩：報表請假分布、員工詳情、匯出欄位。2026-12-09，尚未 commit。
+- 其他假別已用調整（使用者：只有特休、病假能調）：「調整假別餘額」視窗多一區「其他假別已用」，列出該員工有每年上限的假別（事假、婚假等，不含病假）本年已用，可用天／小時改成「總已用」。後端 PUT /leave-used/:employeeId（{leaveTypeId, usedDays, year?}，STAFF_ROLES＋assertCanAdjust）：總數－當年已核准請假合計＝基準，存 leave_used_base（員工×假別×年，migration 056）；不能少於紀錄合計；只適用有設每年上限的假別；/leave-limits 的 usedDays 加上基準；異動紀錄新增 leave_used。沒有每年上限的假別（如喪假走「額度核給」）沒有已用可調。2026-12-09，尚未 commit。

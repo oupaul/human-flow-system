@@ -216,6 +216,8 @@ const LeaveManagement = () => {
   const [overtimeReviewNote, setOvertimeReviewNote] = useState("");
 
   const [adjustingBalance, setAdjustingBalance] = useState<LeaveBalance | null>(null);
+  // 其他假別（事假、婚假等有每年上限的）本年度已用：{ 假別 -> 原值、新值 }
+  const [otherUsed, setOtherUsed] = useState<{ leaveTypeId: number; name: string; used: number; value: number; limit: number }[]>([]);
   const [adjustForm, setAdjustForm] = useState({
     annualLeaveUsed: 0,
     annualCarriedIn: 0,
@@ -315,6 +317,10 @@ const LeaveManagement = () => {
 
   const openAdjustDialog = (balance: LeaveBalance) => {
     setAdjustingBalance(balance);
+    setOtherUsed([]);
+    leaveApi.getLeaveLimits().then((rows) => setOtherUsed(rows
+      .filter((r) => r.employeeId === balance.employeeId && r.leaveTypeCode !== "SL")
+      .map((r) => ({ leaveTypeId: r.leaveTypeId, name: r.leaveTypeName, used: r.usedDays, value: r.usedDays, limit: r.limitDays })))).catch(() => setOtherUsed([]));
     setAdjustForm({
       annualLeaveUsed: balance.annualLeaveUsed,
       annualCarriedIn: balance.annualCarriedIn,
@@ -326,6 +332,12 @@ const LeaveManagement = () => {
   const handleConfirmAdjust = async () => {
     if (!adjustingBalance) return;
     await adjustLeaveBalance(adjustingBalance, adjustForm);
+    try {
+      for (const o of otherUsed.filter((x) => Math.abs(x.value - x.used) > 0.0005)) await leaveApi.setLeaveUsed(adjustingBalance.employeeId, o.leaveTypeId, o.value);
+      if (otherUsed.some((x) => Math.abs(x.value - x.used) > 0.0005)) await loadAllData();
+    } catch (error) {
+      toast.error(t("common:common.saveFailed"), { description: error instanceof Error ? error.message : undefined });
+    }
     setAdjustingBalance(null);
   };
 
@@ -1069,6 +1081,20 @@ const LeaveManagement = () => {
                     <LeaveAmountInput id="adjustSickUsed" value={adjustForm.sickLeaveUsed} onChange={(v) => setAdjustForm({ ...adjustForm, sickLeaveUsed: v })} />
                   </div>
                 </div>
+                {otherUsed.length > 0 && (
+                  <div className="space-y-2 rounded-md border p-3">
+                    <Label>{t("leaveManagement:balance.adjustDialog.otherTitle")}</Label>
+                    <p className="text-xs text-muted-foreground">{t("leaveManagement:balance.adjustDialog.otherHint", { year: new Date().getFullYear() })}</p>
+                    <div className="grid grid-cols-2 gap-4">
+                      {otherUsed.map((o) => (
+                        <div key={o.leaveTypeId} className="space-y-1">
+                          <Label className="text-sm">{o.name}<span className="ml-1 text-xs text-muted-foreground">{t("leaveManagement:balance.adjustDialog.otherLimit", { limit: fmtLeave(o.limit) })}</span></Label>
+                          <LeaveAmountInput value={o.value} onChange={(v) => setOtherUsed((list) => list.map((x) => (x.leaveTypeId === o.leaveTypeId ? { ...x, value: v } : x)))} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <p className="text-xs text-muted-foreground">
                   {t("leaveManagement:balance.adjustDialog.compHint")}
                 </p>

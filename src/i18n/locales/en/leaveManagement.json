@@ -148,7 +148,10 @@
       "compHint": "Comp time available/used hours are now calculated automatically from approved overtime and leave usage, and can no longer be adjusted manually. See \"Comp Time Details\" for the source.",
       "carriedInLabel": "Days carried over from the previous period",
       "carriedInHint": "Carried-in days must be used within this period, otherwise they are cashed out at the anniversary settlement; days already used are applied to them first. Not available for the first period after joining.",
-      "carriedInRestricted": "Only HR or admin can adjust carried-over days"
+      "carriedInRestricted": "Only HR or admin can adjust carried-over days",
+      "otherTitle": "Other leave types used",
+      "otherHint": "Adjust the used amount for {{year}}, including leave taken outside this system; enter the total, which cannot be below the approved leave total.",
+      "otherLimit": "(limit {{limit}})"
     },
     "compLedgerDialog": {
       "title": "Comp Time Details",
@@ -330,7 +333,8 @@
       "comp_settle": "Comp time settlement",
       "sick_balance": "Sick leave balance",
       "grant_create": "Leave grant created",
-      "grant_delete": "Leave grant deleted"
+      "grant_delete": "Leave grant deleted",
+      "leave_used": "Other leave used"
     }
   },
   "reconcile": {

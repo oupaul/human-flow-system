@@ -148,7 +148,10 @@
       "compHint": "補休可用／已用時數改由加班核准與請假使用自動計算，不再開放手動調整；請至「補休明細」查看來源。",
       "carriedInLabel": "本期上期遞延天數",
       "carriedInHint": "遞延進來的天數須在本期休完，否則週年結算時依法折現；已用天數會優先抵用這部分。到職第一期沒有上一期，不能填大於 0。",
-      "carriedInRestricted": "僅人資或管理者可調整上期遞延天數"
+      "carriedInRestricted": "僅人資或管理者可調整上期遞延天數",
+      "otherTitle": "其他假別已用",
+      "otherHint": "調整 {{year}} 年已用（含系統外已休的天數）；填總數，不能少於已核准請假的合計。",
+      "otherLimit": "（上限 {{limit}}）"
     },
     "compLedgerDialog": {
       "title": "補休明細",
@@ -330,7 +333,8 @@
       "comp_settle": "補休到期結算",
       "sick_balance": "病假餘額",
       "grant_create": "額度核給",
-      "grant_delete": "額度核給刪除"
+      "grant_delete": "額度核給刪除",
+      "leave_used": "其他假別已用天數"
     }
   },
   "reconcile": {

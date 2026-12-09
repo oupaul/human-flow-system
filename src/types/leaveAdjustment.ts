@@ -1,6 +1,6 @@
 export type LeaveAdjustmentAction =
   | "annual_used" | "annual_carried_in" | "annual_granted" | "annual_settle"
-  | "comp_settle" | "sick_balance" | "grant_create" | "grant_delete";
+  | "comp_settle" | "sick_balance" | "grant_create" | "grant_delete" | "leave_used";
 
 export interface LeaveAdjustmentLog {
   id: number;

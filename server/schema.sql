@@ -987,3 +987,13 @@ ALTER TABLE leave_periods MODIFY COLUMN carriedInDays DECIMAL(6,3) NOT NULL DEFA
 
 -- 假別核給支援小時
 ALTER TABLE leave_grants MODIFY COLUMN totalDays DECIMAL(6,3) NOT NULL;
+
+-- 其他假別導入前已休基準
+CREATE TABLE IF NOT EXISTS leave_used_base (
+  employeeId VARCHAR(50) NOT NULL,
+  leaveTypeId INT NOT NULL,
+  year SMALLINT NOT NULL,
+  baseDays DECIMAL(6,3) NOT NULL DEFAULT 0,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (employeeId, leaveTypeId, year)
+);
