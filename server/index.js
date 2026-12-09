@@ -58,6 +58,7 @@ import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
 import { AccountMapError, parseAccountPairs, parsePastedPairs, previewMapping, applyMapping, suggestForUnmatched, listMissing, setSingle } from './attendanceAccounts.js';
+import { ReconcileError, reconcileRows, applyReconcile } from './leaveReconcile.js';
 import { RecordError, listRecords, createRecordService } from './payrollRecords.js';
 import { importAllowed, writeImportLog, importLeaves, importOvertime } from './externalImport.js';
 import { parseOvertimeXls, isAttendanceDetail, parseAttendanceDetail } from './externalParsers.js';
@@ -1793,6 +1794,16 @@ async function applyLeaveStatus(id, { status, days, reviewNote, approver }) {
     }
   }
 
+  // 病假：核准時累計病假已用天數，取消核准時退回（原本是純手動欄位，核准或匯入都不會動）
+  if (application.leaveTypeCode === 'SL') {
+    if (status === 'approved' && application.previousStatus !== 'approved') {
+      await pool.execute('INSERT IGNORE INTO leave_balances (employeeId) VALUES (?)', [application.employeeId]);
+      await pool.execute('UPDATE leave_balances SET sickLeaveUsed = sickLeaveUsed + ? WHERE employeeId = ?', [finalDays, application.employeeId]);
+    } else if (status !== 'approved' && application.previousStatus === 'approved') {
+      await pool.execute('UPDATE leave_balances SET sickLeaveUsed = GREATEST(0, sickLeaveUsed - ?) WHERE employeeId = ?', [application.days, application.employeeId]);
+    }
+  }
+
   // 補休假別：核准時依到期日由近到遠扣抵補休額度，取消核准時歸還
   if (application.leaveTypeCode === 'COMP') {
     if (status === 'approved' && application.previousStatus !== 'approved') {
@@ -2272,6 +2283,19 @@ api.post('/attendance-accounts/apply', requireRole(...STAFF_ROLES), companyWide(
     const count = await applyMapping(pool, req.body.assignments);
     res.json({ message: '考勤帳號已設定', count });
   } catch (error) { accountMapError(res, error, '設定考勤帳號失敗'); }
+});
+
+// 核對假別餘額：已核准請假紀錄的合計 vs 目前已用天數，列出差異，確認後才套用
+api.get('/leave-balances/reconcile', requireRole('admin', 'hr'), async (req, res) => {
+  try { res.json({ rows: await reconcileRows(pool) }); } catch (error) { console.error('核對餘額失敗：', error); res.status(500).json({ error: '核對假別餘額失敗', detail: error.message }); }
+});
+api.post('/leave-balances/reconcile/apply', requireRole('admin', 'hr'), async (req, res) => {
+  try { res.json({ message: '餘額已更新', count: await applyReconcile(pool, req.body.items, req.user) }); }
+  catch (error) {
+    if (error instanceof ReconcileError) return res.status(error.status).json({ error: error.message });
+    console.error('套用餘額核對失敗：', error);
+    res.status(500).json({ error: '套用餘額核對失敗', detail: error.message });
+  }
 });
 
 api.get('/import-logs', requireRole(...STAFF_ROLES), companyWide(pool), async (req, res) => {

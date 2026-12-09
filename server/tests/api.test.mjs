@@ -1204,3 +1204,44 @@ test('考勤帳號：單人設定與清除、未設定名單、匯入預覽依�
 
   await pool.query("UPDATE employees SET attendanceAccount = NULL, attendanceSource = 'system' WHERE employeeId IN (?, ?, ?)", [who.a.eid, who.b.eid, who.mgr.eid]);
 });
+
+test('病假自動累計已用天數；核對餘額（紀錄合計 vs 已用）列出差異並套用', async () => {
+  const [[sick]] = await pool.query("SELECT id, name FROM leave_types WHERE code = 'SL' LIMIT 1");
+  const [[annual]] = await pool.query("SELECT id, name FROM leave_types WHERE code = 'AL' LIMIT 1");
+  const eid = who.a.eid;
+  const year = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 4);
+  const sickUsed = async () => Number((await pool.query('SELECT sickLeaveUsed s FROM leave_balances WHERE employeeId = ?', [eid]))[0][0].s);
+  await pool.query('UPDATE leave_balances SET sickLeaveUsed = 0 WHERE employeeId = ?', [eid]);
+
+  // 病假核准（以 3 小時＝0.375 天）→ 已用累計；退回核准 → 還原
+  const [insert] = await pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, days, reason, status) VALUES (?, ?, ?, ?, 0.375, 't', 'pending')", [eid, sick.id, `${year}-02-03`, `${year}-02-03`]);
+  await expectStatus(as('admin', 'PUT', `/leave-applications/${insert.insertId}/status`, { status: 'approved' }), 200);
+  assert.equal(await sickUsed(), 0.375);
+  await expectStatus(as('admin', 'PUT', `/leave-applications/${insert.insertId}/status`, { status: 'rejected' }), 200);
+  assert.equal(await sickUsed(), 0);
+  await expectStatus(as('admin', 'PUT', `/leave-applications/${insert.insertId}/status`, { status: 'approved' }), 200);
+  assert.equal(await sickUsed(), 0.375);
+
+  // 核對：當初沒有扣到的（直接建立已核准紀錄），在「核對餘額」會看到差異
+  await pool.query('DELETE FROM leave_periods WHERE employeeId = ?', [eid]);
+  await pool.query("INSERT INTO leave_periods (employeeId, periodStart, periodEnd, grantedDays, carriedInDays, usedDays) VALUES (?, ?, ?, 10, 0, 0)", [eid, `${year}-01-01`, `${year}-12-31`]);
+  await pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, days, reason, status, source) VALUES (?, ?, ?, ?, 1, 't', 'approved', 'import'), (?, ?, ?, ?, 0.5, 't', 'approved', 'import')", [eid, annual.id, `${year}-03-02`, `${year}-03-02`, eid, annual.id, `${year}-04-06`, `${year}-04-06`]);
+  await pool.query('UPDATE leave_balances SET sickLeaveUsed = 5 WHERE employeeId = ?', [eid]); // 紀錄只有 0.375，人工基準 5 天
+
+  await expectStatus(as('mgr', 'GET', '/leave-balances/reconcile'), 403);
+  const rows = (await expectStatus(as('hr', 'GET', '/leave-balances/reconcile'), 200)).rows.filter((r) => r.employeeId === eid);
+  assert.deepEqual(rows.map((r) => [r.type, r.current, r.computed]).sort(), [['annual', 0, 1.5], ['sick', 5, 0.375]].sort());
+
+  // 套用只信任伺服器重新計算的合計；只套用特休，病假（有人工基準）不動
+  await expectStatus(as('mgr', 'POST', '/leave-balances/reconcile/apply', { items: [{ employeeId: eid, type: 'annual' }] }), 403);
+  await expectStatus(as('hr', 'POST', '/leave-balances/reconcile/apply', { items: [] }), 400);
+  const applied = await expectStatus(as('hr', 'POST', '/leave-balances/reconcile/apply', { items: [{ employeeId: eid, type: 'annual', computed: 999 }] }), 200);
+  assert.equal(applied.count, 1);
+  assert.equal(Number((await pool.query('SELECT usedDays u FROM leave_periods WHERE employeeId = ?', [eid]))[0][0].u), 1.5);
+  assert.equal(await sickUsed(), 5);
+  assert.deepEqual((await expectStatus(as('hr', 'GET', '/leave-balances/reconcile'), 200)).rows.filter((r) => r.employeeId === eid).map((r) => r.type), ['sick']);
+
+  await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
+  await pool.query('DELETE FROM leave_periods WHERE employeeId = ?', [eid]);
+  await pool.query('UPDATE leave_balances SET sickLeaveUsed = 0 WHERE employeeId = ?', [eid]);
+});

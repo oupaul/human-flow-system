@@ -1,4 +1,5 @@
 
+import LeaveReconcileDialog from "@/components/LeaveReconcileDialog";
 import LeaveAmountInput from "@/components/LeaveAmountInput";
 import { useLeaveAmount } from "@/lib/leaveAmount";
 import ReviewBlockNote from "@/components/ReviewBlockNote";
@@ -86,6 +87,7 @@ const LeaveManagement = () => {
     updateApplicationStatus,
     recalculateAnnualLeave,
     adjustLeaveBalance,
+    loadAllData,
   } = useLeaveManagement();
 
   const {
@@ -203,6 +205,7 @@ const LeaveManagement = () => {
   const [reviewingApplication, setReviewingApplication] = useState<LeaveApplication | null>(null);
   const [reviewAction, setReviewAction] = useState<'approved' | 'rejected'>('approved');
   const [approvedDays, setApprovedDays] = useState(0);
+  const [reconcileOpen, setReconcileOpen] = useState(false);
   const [reviewNote, setReviewNote] = useState("");
 
   const [reviewingOvertime, setReviewingOvertime] = useState<OvertimeApplication | null>(null);
@@ -955,6 +958,7 @@ const LeaveManagement = () => {
           </DialogContent>
         </Dialog>
 
+        <LeaveReconcileDialog open={reconcileOpen} onOpenChange={setReconcileOpen} onApplied={() => loadAllData()} />
         <TabsContent value="balance">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0">
@@ -968,6 +972,11 @@ const LeaveManagement = () => {
                 <Button variant="outline" size="sm" onClick={() => setAdjustLogOpen(true)}>
                   <History className="mr-2 h-4 w-4" /> {t("leaveManagement:adjustLog.button")}
                 </Button>
+                {!user?.restrictedManager && (
+                <Button variant="outline" size="sm" onClick={() => setReconcileOpen(true)}>
+                  <History className="mr-2 h-4 w-4" /> {t("leaveManagement:reconcile.button")}
+                </Button>
+                )}
                 {!user?.restrictedManager && (
                 <Button variant="outline" size="sm" onClick={recalculateAnnualLeave}>
                   <RefreshCcw className="mr-2 h-4 w-4" /> {t("leaveManagement:balance.recalculate")}

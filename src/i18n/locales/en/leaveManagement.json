@@ -332,5 +332,22 @@
       "grant_create": "Leave grant created",
       "grant_delete": "Leave grant deleted"
     }
+  },
+  "reconcile": {
+    "button": "Check balances",
+    "title": "Check leave balances",
+    "description": "Compares the total of approved leave records with the current used amount. Rows that were not deducted on import, or were adjusted by hand, show up here. Nothing changes until you confirm, and changes are logged.",
+    "allMatch": "Balances match the leave records.",
+    "type": "Item",
+    "current": "Used now",
+    "computed": "From records",
+    "range": "Range",
+    "types": {
+      "annual": "Annual leave (current period)",
+      "sick": "Sick leave (this year)"
+    },
+    "apply": "Apply {{count}} selected",
+    "done": "{{count}} updated",
+    "note": "Rows where the records exceed the current value (probably not deducted) are ticked by default; rows where records are lower may be a manual baseline from before go-live and are unticked. Applying sets 'used' to the record total."
   }
 }
