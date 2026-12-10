@@ -10,7 +10,7 @@ import { fixedTotals } from './compensation.js';
 import { loadHourlyWorkMinutes, minutesToHours } from './workHours.js';
 import { loadAutoLateness, loadLateOverrides, loadAdjustments, loadWorkHours } from './payrollAdjust.js';
 import {
-  getSettings, payPeriodFor, classifyOvertimeDay, classifyScheduledDay, calculateOvertimePay, calculateLeaveDeduction,
+  getSettings, payPeriodFor, classifyOvertimeDay, classifyScheduledDay, classifyScheduledOrCalendar, calculateOvertimePay, calculateLeaveDeduction,
   calculateAllowance, listAllowanceRules, ruleAppliesTo,
 } from './payrollVariable.js';
 import { getScheduleMap, OFF_LABELS } from './schedule.js';
@@ -285,7 +285,8 @@ async function loadVariableInputs(pool, period, employeeList, settings) {
   }
   const scheduleDay = (employeeId) => {
     const byDate = new Map((attendanceByEmployee.get(employeeId) ?? []).map((a) => [a.date, a]));
-    return (application) => classifyScheduledDay(byDate.get(application.date) ?? null);
+    // 該日有班表或考勤就照排班；臨時加班沒有班表時，退回依行事曆判斷（等同固定制），計入並提示人資確認
+    return (application) => classifyScheduledOrCalendar(byDate.get(application.date) ?? null, application);
   };
 
   const overtimeByEmployee = new Map();

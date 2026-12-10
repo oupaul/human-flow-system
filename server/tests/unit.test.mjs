@@ -9,6 +9,7 @@ import { beginLoginAttempt, loginSucceeded } from '../loginGuard.js';
 import { reviewBlock } from '../accessControl.js';
 import { randomPassword } from '../passwords.js';
 import { formatLeaveAmount } from '../leaveFormat.js';
+import { calculateOvertimePay, classifyScheduledOrCalendar } from '../payrollVariable.js';
 import { normalizeSmbConfig } from '../backupSettings.js';
 
 const MIN = 60 * 1000;
@@ -275,4 +276,23 @@ test('請假量文字：天、小時、分，補休以小時', () => {
   assert.equal(formatLeaveAmount(2.5, true), '2 小時 30 分');
   assert.equal(formatLeaveAmount(10, true), '10 小時');
   assert.equal(formatLeaveAmount(null), '0 天');
+});
+
+test('排班制加班日別：有班表照班表，沒班表退回依行事曆並提示', () => {
+  const tiers = { weekday: [{ fromHours: 0, toHours: 2, multiplier: 1.34 }], rest_day: [{ fromHours: 0, toHours: 2, multiplier: 1.34 }], holiday: [{ fromHours: 0, toHours: null, multiplier: 2 }] };
+  const weekdayOt = { id: 1, date: '2026-10-27', startTime: '19:00', hours: 2, onHoliday: false, holidayName: null };
+  const sundayOt = { id: 2, date: '2026-11-01', startTime: '10:00', hours: 2, onHoliday: true, holidayName: null };
+  const holidayOt = { id: 3, date: '2026-10-10', startTime: '10:00', hours: 2, onHoliday: true, holidayName: '國慶日' };
+
+  // 沒班表、沒考勤：依行事曆，照常計入並留提示
+  const r = calculateOvertimePay([weekdayOt], tiers, 100, (a) => classifyScheduledOrCalendar(null, a));
+  assert.deepEqual([r.lines[0].dayType, r.hours, r.warnings.length], ['weekday', 2, 1]);
+  assert.match(r.warnings[0], /沒有班表或考勤，依行事曆判斷為平日計入/);
+  assert.deepEqual(['rest_day', 'holiday'], [sundayOt, holidayOt].map((a) => calculateOvertimePay([a], tiers, 100, (x) => classifyScheduledOrCalendar(null, x)).lines[0].dayType));
+
+  // 有班表：照排班，不看行事曆，也沒有提示（週日排上班＝平日；平日排休息日＝休息日）
+  const worked = calculateOvertimePay([sundayOt], tiers, 100, (a) => classifyScheduledOrCalendar({ status: 'scheduled', note: null }, a));
+  assert.deepEqual([worked.lines[0].dayType, worked.warnings.length], ['weekday', 0]);
+  const off = calculateOvertimePay([weekdayOt], tiers, 100, (a) => classifyScheduledOrCalendar({ status: 'day_off', note: '休息日' }, a));
+  assert.deepEqual([off.lines[0].dayType, off.warnings.length], ['rest_day', 0]);
 });

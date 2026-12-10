@@ -75,10 +75,16 @@ export function calculateOvertimePay(applications, tiersByDay, hourlyWage, class
     list.sort((a, b) => String(a.startTime).localeCompare(String(b.startTime)));
     let offset = 0;
     for (const a of list) {
-      const dayType = classify(a);
+      // classify 可回傳日別字串，或 { dayType, inferred: true }（沒有班表、考勤時依行事曆推定，照常計入但提示人資確認）
+      const verdict = classify(a);
+      const dayType = verdict && typeof verdict === 'object' ? verdict.dayType : verdict;
       if (!dayType) {
         warnings.push(`${date} 加班 ${a.hours} 小時：找不到該日的排班／考勤資料，無法判斷日別，未計入`);
         continue;
+      }
+      if (verdict && typeof verdict === 'object' && verdict.inferred) {
+        const label = { weekday: '平日', rest_day: '休息日', holiday: '國定假日' }[dayType] ?? dayType;
+        warnings.push(`${date} 加班 ${a.hours} 小時：該日沒有班表或考勤，依行事曆判斷為${label}計入，請確認`);
       }
       const tiers = (tiersByDay[dayType] || []).slice().sort((x, y) => x.fromHours - y.fromHours);
       const { weighted, uncovered } = weightedHours(offset, a.hours, tiers);
@@ -103,6 +109,11 @@ export function classifyScheduledDay(attendanceRow) {
   if (!attendanceRow) return null;
   if (attendanceRow.status !== 'day_off') return 'weekday';
   return ['國定假日', '例假日'].includes(attendanceRow.note) ? 'holiday' : 'rest_day';
+}
+
+// 排班制的加班日別：有班表或考勤就照排班；臨時加班沒有班表時，退回依行事曆判斷（等同固定制），並標記為推定
+export function classifyScheduledOrCalendar(attendanceRow, application) {
+  return classifyScheduledDay(attendanceRow) ?? { dayType: classifyOvertimeDay(application), inferred: true };
 }
 
 export function isoWeekday(dateStr) {
