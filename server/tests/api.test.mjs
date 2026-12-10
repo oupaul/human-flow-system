@@ -1820,3 +1820,29 @@ test('請假分布只統計已核准的請假，待審與駁回不算', async ()
   assert.deepEqual((await detail()).map((r) => Number(r.value)), [0.5]);
   await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
 });
+
+test('排班制臨時加班沒有班表：用行事曆判斷日別照常計入並提示，不會因為缺倍率設定而被擋', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const eid = who.mgrB.eid;
+  const rates = { laborRate: 12.5, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
+  await pool.query("INSERT INTO overtime_pay_rules (dayType, fromHours, toHours, multiplier) VALUES ('weekday', 0, NULL, 1.34), ('rest_day', 0, NULL, 1.34), ('holiday', 0, NULL, 2)");
+  await pool.query('INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage) VALUES (?, ?, 24000, 24000, 24000, 24000)', [eid, '2025-06-01']);
+  await pool.query("UPDATE employees SET scheduleMode = 'rotating' WHERE employeeId = ?", [eid]);
+  // 計薪區間內要有別天的考勤（否則排班制整個月沒資料會被擋）；加班那天沒有班表也沒有考勤
+  await pool.query("INSERT INTO attendance_records (employeeId, date, status) VALUES (?, ?, 'normal')", [eid, `${month}-10`]);
+  const [ot] = await pool.query("INSERT INTO overtime_applications (employeeId, date, startTime, endTime, hours, reason, onHoliday, compensationType, status) VALUES (?, ?, '19:00', '21:00', 2, 't', 0, 'pay', 'approved')", [eid, `${month}-15`]);
+
+  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [eid] }), 201);
+  const item = (await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200)).items.find((i) => i.employeeId === eid);
+  assert.ok(Number(item.overtimePay) > 0, '沒有班表的臨時加班照常計入');
+  assert.equal(JSON.parse(item.variableDetail).overtime[0].dayType, 'weekday');
+  assert.match(item.warnings, /沒有班表或考勤，依行事曆判斷為平日計入/);
+
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+  await pool.query('DELETE FROM overtime_applications WHERE id = ?', [ot.insertId]);
+  await pool.query('DELETE FROM overtime_pay_rules');
+  await pool.query('DELETE FROM attendance_records WHERE employeeId = ?', [eid]);
+  await pool.query("UPDATE employees SET scheduleMode = NULL WHERE employeeId = ?", [eid]);
+  await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate = '2025-06-01'", [eid]);
+});

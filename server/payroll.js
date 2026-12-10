@@ -295,7 +295,8 @@ async function loadVariableInputs(pool, period, employeeList, settings) {
     if (!employeeIds.has(o.employeeId)) continue;
     if (!overtimeByEmployee.has(o.employeeId)) overtimeByEmployee.set(o.employeeId, []);
     overtimeByEmployee.get(o.employeeId).push(o);
-    const dayType = rotatingIds.has(o.employeeId) ? scheduleDay(o.employeeId)(o) : classifyOvertimeDay(o);
+    const verdict = rotatingIds.has(o.employeeId) ? scheduleDay(o.employeeId)(o) : classifyOvertimeDay(o);
+    const dayType = verdict && typeof verdict === 'object' ? verdict.dayType : verdict; // 推定的日別是 { dayType, inferred }
     if (dayType) neededDayTypes.add(dayType);
   }
   const missingTiers = [...neededDayTypes].filter((d) => !tiersByDay[d]);
