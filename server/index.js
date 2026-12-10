@@ -62,6 +62,7 @@ import { dayWorkMinutes, OVERTIME_REMIND_MINUTES } from './workHours.js';
 import { GraceRuleError, getOffsiteSettings, saveOffsiteSettings, loadGrace, evaluateDay, listRules as listGraceRules, createRule as createGraceRule, updateRule as updateGraceRule, deleteRule as deleteGraceRule } from './graceRules.js';
 import { RecordEditError, createRecord as createAttendanceRecord, updateRecord as updateAttendanceRecord, restoreRecord as restoreAttendanceRecord, deleteRecord as deleteAttendanceRecord } from './attendanceRecords.js';
 import { ReconcileError, reconcileRows, applyReconcile, approvedAnnualSum } from './leaveReconcile.js';
+import { formatLeaveAmount } from './leaveFormat.js';
 import { ReviewError, getReviewSettings, saveReviewSettings, reviewAbilities, submitSnapshot, withdrawSnapshot, approveSnapshot, returnSnapshot, nameOfUsers } from './payrollReview.js';
 import { RecordError, listRecords, createRecordService } from './payrollRecords.js';
 import { importAllowed, writeImportLog, importLeaves, importOvertime } from './externalImport.js';
@@ -1574,7 +1575,7 @@ api.post('/leave-grants', requireRole(...STAFF_ROLES), async (req, res) => {
       WHERE lg.id = ?
     `, [result.insertId]);
     await logLeaveAdjustment(pool, req.user, {
-      employeeId, action: 'grant_create', refId: result.insertId, after: `${totalDays} 天`,
+      employeeId, action: 'grant_create', refId: result.insertId, after: formatLeaveAmount(totalDays),
       detail: `${newGrant[0]?.leaveTypeName ?? '假別'}額度核給${deadline ? `，期限 ${deadline}` : ''}${note ? `，備註：${note}` : ''}`,
     });
     res.json(newGrant[0]);
@@ -1602,7 +1603,7 @@ api.delete('/leave-grants/:id', requireRole(...STAFF_ROLES), async (req, res) =>
     }
     await pool.execute('DELETE FROM leave_grants WHERE id = ?', [id]);
     await logLeaveAdjustment(pool, req.user, {
-      employeeId: rows[0].employeeId, action: 'grant_delete', refId: Number(id), before: `${rows[0].totalDays} 天`,
+      employeeId: rows[0].employeeId, action: 'grant_delete', refId: Number(id), before: formatLeaveAmount(rows[0].totalDays),
       detail: `${rows[0].leaveTypeName ?? '假別'}額度核給已刪除`,
     });
     res.json({ message: '核給紀錄已刪除' });
@@ -1717,7 +1718,7 @@ api.post('/leave-applications', async (req, res) => {
     `, [result.insertId]);
 
     const application = newApplication[0];
-    const daysLabel = leaveTypeCode === 'COMP' ? `${application.days} 小時` : `${application.days} 天`;
+    const daysLabel = formatLeaveAmount(application.days, leaveTypeCode === 'COMP');
     sendNotification(
       pool,
       '新的請假申請待審核',
@@ -2196,8 +2197,8 @@ api.post('/leave-periods/:id/settle', requireRole(...SALARY_ROLES), async (req, 
     // 異動記錄刻意不含折現金額
     await logLeaveAdjustment(pool, req.user, {
       employeeId: period.employeeId, action: 'annual_settle', refId: period.id,
-      before: `可用 ${Number(period.grantedDays) + Number(period.carriedInDays)} 天、已休 ${period.usedDays} 天`,
-      after: `折現 ${cashOutDays} 天、遞延 ${carryOverDays} 天`,
+      before: `可用 ${formatLeaveAmount(Number(period.grantedDays) + Number(period.carriedInDays))}、已休 ${formatLeaveAmount(period.usedDays)}`,
+      after: `折現 ${formatLeaveAmount(cashOutDays)}、遞延 ${formatLeaveAmount(carryOverDays)}`,
       detail: `特休週年結算（${period.periodStart} ~ ${period.periodEnd}）`,
     });
 

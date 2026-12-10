@@ -8,6 +8,7 @@ import { translate, translateBody } from '../i18n/translate.js';
 import { beginLoginAttempt, loginSucceeded } from '../loginGuard.js';
 import { reviewBlock } from '../accessControl.js';
 import { randomPassword } from '../passwords.js';
+import { formatLeaveAmount } from '../leaveFormat.js';
 import { normalizeSmbConfig } from '../backupSettings.js';
 
 const MIN = 60 * 1000;
@@ -262,4 +263,16 @@ test('節日福利年資階梯：節日當天到職滿幾個月取最高一階�
   assert.deepEqual(result.rows.map((r) => [r.employeeId, r.amount]), [['B', 1000], ['C', 2000], ['D', 2000], ['E', 3000]]);
   assert.deepEqual([result.notEligible, result.headcount, result.total], [1, 4, 8000]);
   assert.deepEqual(result.summary.map((s) => [s.minMonths, s.count]), [[3, 1], [12, 2], [36, 1]]);
+});
+
+test('請假量文字：天、小時、分，補休以小時', () => {
+  assert.equal(formatLeaveAmount(0.375), '3 小時');
+  assert.equal(formatLeaveAmount(0.5), '4 小時');
+  assert.equal(formatLeaveAmount(1.375), '1 天 3 小時');
+  assert.equal(formatLeaveAmount(2), '2 天');
+  assert.equal(formatLeaveAmount(0.3125), '2 小時 30 分');
+  assert.equal(formatLeaveAmount(0), '0 天');
+  assert.equal(formatLeaveAmount(2.5, true), '2 小時 30 分');
+  assert.equal(formatLeaveAmount(10, true), '10 小時');
+  assert.equal(formatLeaveAmount(null), '0 天');
 });
