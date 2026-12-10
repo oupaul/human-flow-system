@@ -225,6 +225,25 @@
     "earlyMin": "Early {{minutes}} min",
     "byRule": "By location rule “{{rule}}”, grace {{minutes}} min (only the excess counts)",
     "byDefault": "By default grace {{minutes}} min (only the excess counts)",
-    "byOffsite": "Off-site punch (not the office), grace {{minutes}} min"
+    "byOffsite": "Off-site punch (not the office), grace {{minutes}} min",
+    "export": {
+      "date": "Date",
+      "employeeId": "Employee ID",
+      "name": "Name",
+      "department": "Department",
+      "shiftStart": "Shift start",
+      "shiftEnd": "Shift end",
+      "clockIn": "Clock in",
+      "clockOut": "Clock out",
+      "place": "Punch location",
+      "status": "Punch status",
+      "lateMinutes": "Late (min)",
+      "earlyMinutes": "Early leave (min)",
+      "result": "Attendance result",
+      "note": "Note",
+      "edited": "Manually edited",
+      "editReason": "Edit reason"
+    },
+    "joiner": ", "
   }
 }

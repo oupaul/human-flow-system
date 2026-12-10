@@ -225,6 +225,25 @@
     "earlyMin": "早退 {{minutes}} 分",
     "byRule": "依地點規則「{{rule}}」，寬限 {{minutes}} 分（只算超過的部分）",
     "byDefault": "依預設寬限 {{minutes}} 分（只算超過的部分）",
-    "byOffsite": "外出打卡（非辦公室），寬限 {{minutes}} 分"
+    "byOffsite": "外出打卡（非辦公室），寬限 {{minutes}} 分",
+    "export": {
+      "date": "日期",
+      "employeeId": "員工編號",
+      "name": "姓名",
+      "department": "部門",
+      "shiftStart": "班別開始",
+      "shiftEnd": "班別結束",
+      "clockIn": "上班打卡",
+      "clockOut": "下班打卡",
+      "place": "打卡地點",
+      "status": "打卡狀態",
+      "lateMinutes": "遲到分鐘",
+      "earlyMinutes": "早退分鐘",
+      "result": "出勤結果",
+      "note": "備註",
+      "edited": "已手動修改",
+      "editReason": "修改原因"
+    },
+    "joiner": "、"
   }
 }

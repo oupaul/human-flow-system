@@ -68,6 +68,11 @@ const AttendanceRecords = () => {
 
   const graceNote = (rule?: string | null, grace?: number) => (rule === "__offsite__" ? t("reports:attendanceRecords.byOffsite", { minutes: grace ?? 0 }) : rule ? t("reports:attendanceRecords.byRule", { rule, minutes: grace ?? 0 }) : t("reports:attendanceRecords.byDefault", { minutes: grace ?? 0 }));
   const statusLabel = (s: AttendanceStatus) => t(`reports:attendanceRecords.status.${s}`);
+  // 出勤結果：遲到、早退直接寫出（不再同時顯示「正常」），其餘用狀態
+  const resultText = (r: AttendanceRecord) => {
+    const parts = [r.isLate ? t("reports:attendanceRecords.lateMin", { minutes: r.lateMinutes ?? 0 }) : "", r.isEarlyLeave ? t("reports:attendanceRecords.earlyMin", { minutes: r.earlyMinutes ?? 0 }) : ""].filter(Boolean);
+    return parts.length > 0 ? parts.join(t("reports:attendanceRecords.joiner")) : statusLabel(r.status);
+  };
   const openEdit = (r: AttendanceRecord) => setForm({ hourly: r.workMinutes !== null && r.workMinutes !== undefined, workHours: r.workMinutesOverride === null || r.workMinutesOverride === undefined ? "" : String(r.workMinutesOverride / 60), id: r.id, employeeId: r.employeeId, date: String(r.date).slice(0, 10), status: r.status, shiftStart: hhmm(r.shiftStart), shiftEnd: hhmm(r.shiftEnd), clockIn: hhmm(r.clockIn), clockOut: hhmm(r.clockOut), note: r.note ?? "", reason: "" });
 
   const act = async (action: () => Promise<unknown>, success: string) => {
@@ -92,8 +97,9 @@ const AttendanceRecords = () => {
   };
 
   const exportCsv = () => {
-    const header = ["date", "employeeId", "name", "department", "shiftStart", "shiftEnd", "clockIn", "clockOut", "status", "note", "late", "early", "edited", "editReason"];
-    const lines = shown.map((r) => [String(r.date).slice(0, 10), r.employeeId, r.employeeName, r.department, hhmm(r.shiftStart), hhmm(r.shiftEnd), hhmm(r.clockIn), hhmm(r.clockOut), r.status, r.note ?? "", r.isLate ? 1 : 0, r.isEarlyLeave ? 1 : 0, r.manualEdited ? 1 : 0, r.editReason ?? ""]
+    const columns = ["date", "employeeId", "name", "department", "shiftStart", "shiftEnd", "clockIn", "clockOut", "place", "status", "lateMinutes", "earlyMinutes", "result", "note", "edited", "editReason"];
+    const header = columns.map((c) => t(`reports:attendanceRecords.export.${c}`));
+    const lines = shown.map((r) => [String(r.date).slice(0, 10), r.employeeId, r.employeeName, r.department, hhmm(r.shiftStart), hhmm(r.shiftEnd), hhmm(r.clockIn), hhmm(r.clockOut), [r.clockInLocation, r.clockOutLocation && r.clockOutLocation !== r.clockInLocation ? r.clockOutLocation : ""].filter(Boolean).join(" → "), statusLabel(r.status), r.isLate ? r.lateMinutes ?? 0 : 0, r.isEarlyLeave ? r.earlyMinutes ?? 0 : 0, resultText(r), r.note ?? "", r.manualEdited ? t("common:common.yes") : "", r.editReason ?? ""]
       .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
     const url = URL.createObjectURL(new Blob(["﻿" + [header.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = `attendance-records-${month}.csv`; a.click(); URL.revokeObjectURL(url);
@@ -161,9 +167,9 @@ const AttendanceRecords = () => {
                     )}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
-                    <Badge variant={r.status === "missing" ? "destructive" : r.status === "normal" ? "secondary" : "outline"}>{statusLabel(r.status)}</Badge>
-                    {!!r.isLate && <Badge variant="destructive" className="ml-1" title={graceNote(r.lateRule, r.lateGrace)}>{t("reports:attendanceRecords.lateMin", { minutes: r.lateMinutes ?? 0 })}</Badge>}
-                    {!!r.isEarlyLeave && <Badge variant="destructive" className="ml-1" title={graceNote(r.earlyRule, r.earlyGrace)}>{t("reports:attendanceRecords.earlyMin", { minutes: r.earlyMinutes ?? 0 })}</Badge>}
+                    {!r.isLate && !r.isEarlyLeave && <Badge variant={r.status === "missing" ? "destructive" : r.status === "normal" ? "secondary" : "outline"}>{statusLabel(r.status)}</Badge>}
+                    {!!r.isLate && <Badge variant="destructive" title={graceNote(r.lateRule, r.lateGrace)}>{t("reports:attendanceRecords.lateMin", { minutes: r.lateMinutes ?? 0 })}</Badge>}
+                    {!!r.isEarlyLeave && <Badge variant="destructive" className={r.isLate ? "ml-1" : ""} title={graceNote(r.earlyRule, r.earlyGrace)}>{t("reports:attendanceRecords.earlyMin", { minutes: r.earlyMinutes ?? 0 })}</Badge>}
                     {!!r.manualEdited && <Badge variant="outline" className="ml-1 border-amber-400 text-amber-700" title={`${r.editedBy ?? ""}：${r.editReason ?? ""}`}>{t("reports:attendanceRecords.edited")}</Badge>}
                   </TableCell>
                   <TableCell className="max-w-[14rem] truncate text-xs text-muted-foreground" title={r.note ?? ""}>{r.note}</TableCell>

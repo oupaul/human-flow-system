@@ -225,6 +225,25 @@
     "earlyMin": "早退 {{minutes}}分",
     "byRule": "場所ルール「{{rule}}」猶予 {{minutes}}分（超過分のみ）",
     "byDefault": "既定の猶予 {{minutes}}分（超過分のみ）",
-    "byOffsite": "外出打刻（オフィス以外）、猶予 {{minutes}} 分"
+    "byOffsite": "外出打刻（オフィス以外）、猶予 {{minutes}} 分",
+    "export": {
+      "date": "日付",
+      "employeeId": "社員番号",
+      "name": "氏名",
+      "department": "部署",
+      "shiftStart": "シフト開始",
+      "shiftEnd": "シフト終了",
+      "clockIn": "出勤打刻",
+      "clockOut": "退勤打刻",
+      "place": "打刻場所",
+      "status": "打刻状況",
+      "lateMinutes": "遅刻（分）",
+      "earlyMinutes": "早退（分）",
+      "result": "勤怠結果",
+      "note": "備考",
+      "edited": "手動修正",
+      "editReason": "修正理由"
+    },
+    "joiner": "、"
   }
 }
