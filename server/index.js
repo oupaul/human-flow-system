@@ -3423,8 +3423,8 @@ api.get('/dashboard/attendance', requireRole(...STAFF_ROLES), async (req, res) =
   }
 });
 
-// 請假分布統計：正式數位化請假申請（leave_applications）與外部系統匯入的歷史
-// 請假紀錄（imported_leave_records）合併統計，讓匯入資料還沒有的期間也能對得上
+// 請假分布統計：只算已核准的正式請假申請（leave_applications），與外部系統匯入的歷史
+// 請假紀錄（imported_leave_records，狀態「已生效」；新版匯入轉成正式紀錄時會刪掉同一筆舊紀錄，不會重複）合併統計，讓匯入資料還沒有的期間也能對得上
 // 正式申請的數字。imported_leave_records 表可能因為 migration 009 還沒套用而
 // 不存在，這裡失敗時退回只統計正式申請的版本，避免整個報表打不開
 api.get('/dashboard/leaves', requireRole(...STAFF_ROLES), async (req, res) => {
@@ -3440,6 +3440,7 @@ api.get('/dashboard/leaves', requireRole(...STAFF_ROLES), async (req, res) => {
           SELECT lt.name as name, la.days as value, la.startDate as eventDate, la.employeeId as employeeId
           FROM leave_applications la
           LEFT JOIN leave_types lt ON la.leaveTypeId = lt.id
+          WHERE la.status = 'approved'
           UNION ALL
           SELECT ilr.leaveType as name, IFNULL(ilr.days, IFNULL(ilr.hours, ilr.minutes / 60) / 8) as value, DATE(ilr.startDateTime) as eventDate, ilr.employeeId as employeeId
           FROM imported_leave_records ilr
@@ -3458,7 +3459,7 @@ api.get('/dashboard/leaves', requireRole(...STAFF_ROLES), async (req, res) => {
         `SELECT lt.name as name, SUM(la.days) as value
          FROM leave_applications la
          LEFT JOIN leave_types lt ON la.leaveTypeId = lt.id
-         WHERE ${useRange
+         WHERE la.status = 'approved' AND ${useRange
            ? 'la.startDate >= ? AND la.startDate <= ?'
            : 'MONTH(la.startDate) = MONTH(CURRENT_DATE()) AND YEAR(la.startDate) = YEAR(CURRENT_DATE())'}
            AND ${mine.sql.replace('employeeId', 'la.employeeId')}
@@ -3497,7 +3498,7 @@ api.get('/dashboard/leaves/detail', requireRole(...STAFF_ROLES), async (req, res
           FROM leave_applications la
           LEFT JOIN leave_types lt ON la.leaveTypeId = lt.id
           LEFT JOIN employees e ON la.employeeId = e.employeeId
-          WHERE lt.name = ?
+          WHERE lt.name = ? AND la.status = 'approved'
           UNION ALL
           SELECT e.employeeId, e.name as employeeName, e.department,
             DATE(ilr.startDateTime) as eventDate, DATE(ilr.endDateTime) as endDate,
@@ -3518,7 +3519,7 @@ api.get('/dashboard/leaves/detail', requireRole(...STAFF_ROLES), async (req, res
         FROM leave_applications la
         LEFT JOIN leave_types lt ON la.leaveTypeId = lt.id
         LEFT JOIN employees e ON la.employeeId = e.employeeId
-        WHERE lt.name = ? AND ${useRange
+        WHERE lt.name = ? AND la.status = 'approved' AND ${useRange
           ? 'la.startDate >= ? AND la.startDate <= ?'
           : 'MONTH(la.startDate) = MONTH(CURRENT_DATE()) AND YEAR(la.startDate) = YEAR(CURRENT_DATE())'}
         ORDER BY la.startDate DESC`,

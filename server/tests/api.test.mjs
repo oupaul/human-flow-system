@@ -1803,3 +1803,20 @@ test('補休手動核給：只有人資／管理員、需期限與原因，可�
   await expectStatus(as('hr', 'DELETE', `/comp-time-grants/${created.id}`), 404);
   await pool.query("DELETE FROM leave_adjustment_logs WHERE employeeId = ? AND action = 'comp_grant'", [eid]);
 });
+
+test('請假分布只統計已核准的請假，待審與駁回不算', async () => {
+  const [[pl]] = await pool.query("SELECT id, name FROM leave_types WHERE code = 'PL'");
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+  const eid = who.a.eid;
+  const ins = (days, status) => pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, days, reason, status) VALUES (?, ?, ?, ?, ?, 't', ?)", [eid, pl.id, today, today, days, status]);
+  const total = async () => Number((await expectStatus(as('hr', 'GET', '/dashboard/leaves'), 200)).find((r) => r.name === pl.name)?.value ?? 0);
+  const detail = async () => (await expectStatus(as('hr', 'GET', `/dashboard/leaves/detail?name=${encodeURIComponent(pl.name)}`), 200)).filter((r) => r.employeeId === eid);
+  const before = await total();
+  await ins(1, 'pending'); await ins(2, 'rejected');
+  assert.equal(await total(), before, '待審、駁回不算');
+  assert.equal((await detail()).length, 0, '明細也不列');
+  await ins(0.5, 'approved');
+  assert.equal(await total(), before + 0.5);
+  assert.deepEqual((await detail()).map((r) => Number(r.value)), [0.5]);
+  await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
+});
