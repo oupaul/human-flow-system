@@ -112,7 +112,8 @@
         "attendance": "考勤",
         "overtime": "加班"
       }
-    }
+    },
+    "amountText": "請假量（天／小時）"
   },
   "department": {
     "title": "部門數據比較",

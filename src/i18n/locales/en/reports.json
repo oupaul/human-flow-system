@@ -112,7 +112,8 @@
         "attendance": "attendance",
         "overtime": "overtime"
       }
-    }
+    },
+    "amountText": "Leave amount (days / hours)"
   },
   "department": {
     "title": "Department Data Comparison",

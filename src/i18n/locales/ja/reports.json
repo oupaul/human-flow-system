@@ -112,7 +112,8 @@
         "attendance": "勤怠",
         "overtime": "残業"
       }
-    }
+    },
+    "amountText": "休暇量（日／時間）"
   },
   "department": {
     "title": "部門データ比較",

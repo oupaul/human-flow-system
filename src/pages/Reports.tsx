@@ -58,6 +58,7 @@ import { useAttendance } from "@/hooks/useAttendance";
 import { attendanceApi } from "@/services/attendanceApi";
 import { AttendanceRecord } from "@/types/attendance";
 import { toLocalDateStr } from "@/lib/taipeiDate";
+import { useLeaveAmount } from "@/lib/leaveAmount";
 import { useAuth } from "@/contexts/AuthContext";
 
 type DepartmentRange = "currentMonth" | "lastMonth" | "currentQuarter" | "lastQuarter" | "currentYear" | "lastYear";
@@ -99,6 +100,9 @@ const downloadBlob = (blob: Blob, filename: string) => {
 
 const Reports = () => {
   const { t } = useTranslation(["reports", "common"]);
+  const fmtLeave = useLeaveAmount();
+  // 補休以小時計，其餘假別以天計；顯示成「1 天 3 小時」
+  const leaveText = (name: string | null | undefined, value: number | string) => fmtLeave(Number(value), name === "補休");
   const { user } = useAuth();
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -200,8 +204,8 @@ const Reports = () => {
   }, [fetchLeaveDistribution]);
 
   const handleExportLeaveDistribution = () => {
-    const header = `${t("reports:leave.title")},${t("reports:leave.seriesName")}`;
-    const rows = leaveDistribution.map((row) => `${row.name},${row.value}`);
+    const header = `${t("reports:leave.title")},${t("reports:leave.seriesName")},${t("reports:leave.amountText")}`;
+    const rows = leaveDistribution.map((row) => `${row.name},${row.value},${leaveText(row.name, row.value)}`);
     const csvContent = "﻿" + [header, ...rows].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -431,7 +435,7 @@ const Reports = () => {
                           <Cell key={`cell-${index}`} fill={entry.color} />
                         ))}
                       </Pie>
-                      <Tooltip />
+                      <Tooltip formatter={(value, _n, item) => leaveText(item?.payload?.name, value as number)} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
@@ -451,7 +455,7 @@ const Reports = () => {
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis type="number" />
                       <YAxis dataKey="name" type="category" />
-                      <Tooltip />
+                      <Tooltip formatter={(value, _n, item) => leaveText(item?.payload?.name, value as number)} />
                       <Bar
                         dataKey="value"
                         name={t("reports:leave.seriesName")}
@@ -567,7 +571,7 @@ const Reports = () => {
                     <TableCell>{row.employeeName}（{row.employeeId}）</TableCell>
                     <TableCell>{row.department}</TableCell>
                     <TableCell>{row.eventDate === row.endDate ? row.eventDate : `${row.eventDate} ~ ${row.endDate}`}</TableCell>
-                    <TableCell>{row.value}</TableCell>
+                    <TableCell>{leaveText(selectedLeaveType, row.value)}</TableCell>
                     <TableCell>{row.source === "imported" ? t("reports:leave.detailColumns.sourceImported") : t("reports:leave.detailColumns.sourceApplication")}</TableCell>
                   </TableRow>
                 ))}
