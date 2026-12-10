@@ -41,6 +41,7 @@ import { CheckCircle2, Clock, Loader2, Paperclip, Plus, XCircle } from "lucide-r
 import { useAuth } from "@/contexts/AuthContext";
 import PunchCard from "@/components/PunchCard";
 import PunchExtras from "@/components/PunchExtras";
+import AttendanceConfirmCard from "@/components/AttendanceConfirmCard";
 import ApprovalInbox from "@/components/approvals/ApprovalInbox";
 import { useLeaveManagement } from "@/hooks/useLeaveManagement";
 import { useOvertimeApplications } from "@/hooks/useOvertimeApplications";
@@ -373,6 +374,8 @@ const MyPortal = () => {
       <ApprovalInbox />
 
       <PunchExtras />
+
+      <AttendanceConfirmCard />
 
       {balance && (
         <Card>

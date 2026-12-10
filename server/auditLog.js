@@ -49,6 +49,14 @@ const CATALOG = {
   'POST /comp-time-grants/:id/settle': ['leave', '補休結算'],
   'POST /comp-time-grants': ['leave', '手動核給補休'],
   'PUT /attendance/grace-settings': ['attendance', '修改外出打卡寬限設定'],
+  'PUT /my-attendance/explanations': ['attendance', '填寫考勤異常說明'],
+  'POST /my-attendance/:month/confirm': ['attendance', '確認本月考勤'],
+  'DELETE /my-attendance/:month/confirm': ['attendance', '取消確認考勤'],
+  'PUT /attendance-confirmations/:employeeId/explanations/:date': ['attendance', '核對考勤異常說明'],
+  'POST /attendance-confirmations/:employeeId/:month/verify': ['attendance', '考勤確認核對完成'],
+  'POST /attendance-confirmations/:employeeId/:month/reopen': ['attendance', '重新開放考勤確認'],
+  'POST /attendance-confirmations/remind': ['attendance', '寄送考勤確認提醒'],
+  'PUT /attendance-confirm-settings': ['attendance', '修改考勤確認設定'],
   'DELETE /comp-time-grants/:id': ['leave', '刪除手動核給的補休'],
 
   'POST /schedule/shift-types': ['schedule', '新增班別'],
@@ -165,7 +173,7 @@ const IGNORED = new Set([
 
 const FIRST_SEGMENT_CATEGORY = {
   employees: 'employee', departments: 'employee', 'leave-types': 'leave', 'leave-grants': 'leave', 'leave-applications': 'leave', 'leave-balances': 'leave',
-  'leave-periods': 'leave', leaves: 'leave', 'overtime-applications': 'leave', 'comp-time-grants': 'leave', schedule: 'schedule',
+  'leave-periods': 'leave', 'my-attendance': 'attendance', 'attendance-confirmations': 'attendance', 'attendance-confirm-settings': 'attendance', leaves: 'leave', 'overtime-applications': 'leave', 'comp-time-grants': 'leave', schedule: 'schedule',
   attendance: 'attendance', 'punch-requests': 'attendance', payroll: 'payroll', compensation: 'payroll', 'seniority-benefits': 'payroll',
   'holiday-benefits': 'payroll', settings: 'settings', branding: 'settings', holidays: 'settings', accounts: 'account', auth: 'account',
 };

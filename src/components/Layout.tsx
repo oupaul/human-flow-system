@@ -51,7 +51,7 @@ const Layout = () => {
 
   const menuItems = [
     { to: "/", icon: <LayoutDashboard className="h-5 w-5" />, label: t("nav.dashboard") },
-    ...(user?.employeeId ? [{ to: "/my-portal", icon: <UserRound className="h-5 w-5" />, label: t("nav.myPortal") }] : []),
+    ...(user?.employeeId ? [{ to: "/my-portal", icon: <UserRound className="h-5 w-5" />, label: t("nav.myPortal") }, { to: "/my-attendance", icon: <ClipboardList className="h-5 w-5" />, label: t("nav.myAttendance") }] : []),
     { to: "/employees", icon: <Users className="h-5 w-5" />, label: t("nav.employees") },
     { to: "/departments", icon: <Building2 className="h-5 w-5" />, label: t("nav.departments") },
     { to: "/leave-management", icon: <Calendar className="h-5 w-5" />, label: t("nav.leaveManagement") },
@@ -62,6 +62,7 @@ const Layout = () => {
     ...(user?.role === "admin" || user?.role === "hr"
       ? [{ to: "/seniority-benefits", icon: <Gift className="h-5 w-5" />, label: t("nav.seniorityBenefits") },
          { to: "/imports", icon: <Upload className="h-5 w-5" />, label: t("nav.imports") },
+         { to: "/attendance-review", icon: <ClipboardList className="h-5 w-5" />, label: t("nav.attendanceReview") },
          { to: "/payroll", icon: <Calculator className="h-5 w-5" />, label: t("nav.payroll") }]
       : []),
     ...(user?.role === "admin"

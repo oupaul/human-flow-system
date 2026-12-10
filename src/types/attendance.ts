@@ -22,6 +22,7 @@ export interface AttendanceRecord {
   canRestore?: boolean;
   clockInLocation?: string | null;
   clockOutLocation?: string | null;
+  exempt?: boolean | number; // 員工說明經人資核對為「接受並免計」：該日遲到、早退不計入
   lateMinutes?: number; // 已扣掉寬限
   earlyMinutes?: number;
   lateRule?: string | null; // 符合的地點規則關鍵字，沒有＝預設寬限

@@ -14,6 +14,8 @@ import Payroll from "./pages/Payroll";
 import Imports from "./pages/Imports";
 import AttendanceRecords from "./pages/AttendanceRecords";
 import PayrollPrint from "./pages/PayrollPrint";
+import MyAttendance from "./pages/MyAttendance";
+import AttendanceReview from "./pages/AttendanceReview";
 import Punch from "./pages/Punch";
 import Schedule from "./pages/Schedule";
 import Settings from "./pages/Settings";
@@ -46,6 +48,7 @@ const App = () => (
               <Route element={<RoleRoute allow={["employee"]} fallback="/" />}>
                 <Route path="/my" element={<EmployeeLayout />}>
                   <Route index element={<MyPortal />} />
+                  <Route path="attendance" element={<MyAttendance />} />
                 </Route>
               </Route>
               <Route element={<RoleRoute allow={["admin", "hr"]} fallback="/" />}>
@@ -55,6 +58,7 @@ const App = () => (
                 <Route path="/" element={<Layout />}>
                   <Route index element={<Dashboard />} />
                   <Route path="my-portal" element={<MyPortal />} />
+                  <Route path="my-attendance" element={<MyAttendance />} />
                   <Route path="employees" element={<Employees />} />
                   <Route path="departments" element={<Departments />} />
                   <Route path="leave-management" element={<LeaveManagement />} />
@@ -66,6 +70,7 @@ const App = () => (
                     <Route path="seniority-benefits" element={<SeniorityBenefits />} />
                     <Route path="payroll" element={<Payroll />} />
                     <Route path="imports" element={<Imports />} />
+                    <Route path="attendance-review" element={<AttendanceReview />} />
                   </Route>
                   <Route element={<RoleRoute allow={["admin"]} fallback="/" />}>
                     <Route path="settings" element={<Settings />} />

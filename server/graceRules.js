@@ -50,6 +50,9 @@ export function graceFor(location, ctx) {
   return { grace: ctx.defaultGrace, exempt: false, rule: null };
 }
 
+// 員工說明經人資核對為「接受並免計」的日子（attendance_explanations.decision = 'exempt'）：查詢考勤時加上這一欄，evaluateDay 就不計遲到、早退
+export const exemptColumn = (alias) => `EXISTS (SELECT 1 FROM attendance_explanations x WHERE x.employeeId = ${alias}.employeeId AND x.date = ${alias}.date AND x.decision = 'exempt') AS exempt`;
+
 // 單日的遲到、早退（分鐘，已扣掉寬限）；只有狀態正常且有班別時間才算
 export function evaluateDay(record, ctx) {
   const result = { lateMinutes: 0, earlyMinutes: 0, lateRaw: 0, earlyRaw: 0, lateRule: null, earlyRule: null, lateGrace: ctx.defaultGrace, earlyGrace: ctx.defaultGrace };
@@ -66,6 +69,7 @@ export function evaluateDay(record, ctx) {
     result.earlyRaw = Math.max(0, raw); result.earlyRule = g.rule; result.earlyGrace = g.grace;
     result.earlyMinutes = g.exempt ? 0 : Math.max(0, raw - g.grace);
   }
+  if (record.exempt) { result.lateMinutes = 0; result.earlyMinutes = 0; result.exempted = true; }
   return result;
 }
 

@@ -1,0 +1,27 @@
+import { apiFetch } from "@/lib/apiClient";
+import { ConfirmList, ConfirmMonthDetail, ExplanationCategory } from "@/types/attendanceConfirm";
+
+export const attendanceConfirmApi = {
+  // 員工：自己的資料
+  mine(month: string): Promise<ConfirmMonthDetail> { return apiFetch(`/my-attendance/${month}`); },
+  saveExplanation(data: { date: string; category: ExplanationCategory; reason: string }): Promise<{ message: string }> {
+    return apiFetch("/my-attendance/explanations", { method: "PUT", body: JSON.stringify(data) });
+  },
+  confirm(month: string): Promise<{ message: string }> { return apiFetch(`/my-attendance/${month}/confirm`, { method: "POST" }); },
+  unconfirm(month: string): Promise<{ message: string }> { return apiFetch(`/my-attendance/${month}/confirm`, { method: "DELETE" }); },
+  // 人資／管理員
+  list(month: string): Promise<ConfirmList> { return apiFetch(`/attendance-confirmations?month=${month}`); },
+  employee(employeeId: string, month: string): Promise<ConfirmMonthDetail> { return apiFetch(`/attendance-confirmations/${employeeId}?month=${month}`); },
+  review(employeeId: string, date: string, decision: "exempt" | "counted" | "returned", note: string): Promise<{ message: string }> {
+    return apiFetch(`/attendance-confirmations/${employeeId}/explanations/${date}`, { method: "PUT", body: JSON.stringify({ decision, note }) });
+  },
+  verify(employeeId: string, month: string): Promise<{ message: string }> { return apiFetch(`/attendance-confirmations/${employeeId}/${month}/verify`, { method: "POST" }); },
+  reopen(employeeId: string, month: string, note: string): Promise<{ message: string }> {
+    return apiFetch(`/attendance-confirmations/${employeeId}/${month}/reopen`, { method: "POST", body: JSON.stringify({ note }) });
+  },
+  remind(month: string): Promise<{ message: string; pending: number; sent: number }> {
+    return apiFetch("/attendance-confirmations/remind", { method: "POST", body: JSON.stringify({ month }) });
+  },
+  settings(): Promise<{ deadlineDays: number }> { return apiFetch("/attendance-confirm-settings"); },
+  saveSettings(deadlineDays: number): Promise<{ message: string }> { return apiFetch("/attendance-confirm-settings", { method: "PUT", body: JSON.stringify({ deadlineDays }) }); },
+};

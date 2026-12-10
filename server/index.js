@@ -59,10 +59,11 @@ import {
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
 import { AccountMapError, parseAccountPairs, parsePastedPairs, previewMapping, applyMapping, suggestForUnmatched, listMissing, setSingle } from './attendanceAccounts.js';
 import { dayWorkMinutes, OVERTIME_REMIND_MINUTES } from './workHours.js';
-import { GraceRuleError, getOffsiteSettings, saveOffsiteSettings, loadGrace, evaluateDay, listRules as listGraceRules, createRule as createGraceRule, updateRule as updateGraceRule, deleteRule as deleteGraceRule } from './graceRules.js';
+import { GraceRuleError, exemptColumn, getOffsiteSettings, saveOffsiteSettings, loadGrace, evaluateDay, listRules as listGraceRules, createRule as createGraceRule, updateRule as updateGraceRule, deleteRule as deleteGraceRule } from './graceRules.js';
 import { RecordEditError, createRecord as createAttendanceRecord, updateRecord as updateAttendanceRecord, restoreRecord as restoreAttendanceRecord, deleteRecord as deleteAttendanceRecord } from './attendanceRecords.js';
 import { ReconcileError, reconcileRows, applyReconcile, approvedAnnualSum } from './leaveReconcile.js';
 import { formatLeaveAmount } from './leaveFormat.js';
+import { registerAttendanceConfirmRoutes, checkConfirmReminders } from './attendanceConfirm.js';
 import { ReviewError, getReviewSettings, saveReviewSettings, reviewAbilities, submitSnapshot, withdrawSnapshot, approveSnapshot, returnSnapshot, nameOfUsers } from './payrollReview.js';
 import { RecordError, listRecords, createRecordService } from './payrollRecords.js';
 import { importAllowed, writeImportLog, importLeaves, importOvertime } from './externalImport.js';
@@ -2795,6 +2796,7 @@ const graceRuleError = (res, error, fallback) => {
 api.get('/attendance/grace-rules', requireRole('admin', 'hr'), async (req, res) => {
   try { res.json(await listGraceRules(pool)); } catch (error) { graceRuleError(res, error, '讀取寬限規則失敗'); }
 });
+registerAttendanceConfirmRoutes(api, { pool, requireRole });
 api.get('/attendance/grace-settings', requireRole('admin', 'hr'), async (req, res) => {
   try { res.json(await getOffsiteSettings(pool)); } catch (error) { graceRuleError(res, error, '讀取外出打卡設定失敗'); }
 });
@@ -2838,7 +2840,7 @@ api.get('/attendance/records', requireRole(...STAFF_ROLES), async (req, res) => 
     }
     const params = [String(year), String(month).padStart(2, '0')];
     let query = `
-      SELECT a.*, e.name as employeeName, e.department
+      SELECT a.*, ${exemptColumn('a')}, e.name as employeeName, e.department
       FROM attendance_records a
       LEFT JOIN employees e ON a.employeeId = e.employeeId
       WHERE DATE_FORMAT(a.date, '%Y-%m') = CONCAT(?, '-', ?)
@@ -2907,7 +2909,7 @@ api.get('/attendance/summary', requireRole(...STAFF_ROLES), async (req, res) => 
     }
     // 遲到、早退依「預設寬限＋打卡地點規則」逐日判定後再統計（與考勤紀錄、薪資一致）
     const [records] = await pool.execute(
-      `SELECT a.*, e.name as employeeName, e.department FROM attendance_records a LEFT JOIN employees e ON a.employeeId = e.employeeId
+      `SELECT a.*, ${exemptColumn('a')}, e.name as employeeName, e.department FROM attendance_records a LEFT JOIN employees e ON a.employeeId = e.employeeId
        WHERE DATE_FORMAT(a.date, '%Y-%m') = CONCAT(?, '-', ?)`, [String(year), String(month).padStart(2, '0')]);
     const grace = await loadGrace(pool);
     const byEmployee = new Map();
@@ -4448,6 +4450,10 @@ app.listen(PORT, () => {
 
   checkLeaveSettlementReminders(pool);
   setInterval(() => checkLeaveSettlementReminders(pool), 24 * 60 * 60 * 1000);
+
+  // 每月考勤確認：月初與截止日提醒還沒確認的員工，截止日隔天通知 HR
+  checkConfirmReminders(pool);
+  setInterval(() => checkConfirmReminders(pool), 6 * 60 * 60 * 1000);
 
   // 缺卡偵測：每天找出該上班卻沒完整打卡的員工（往回檢查最近 3 天），通知 HR
   detectPunchExceptions(pool);

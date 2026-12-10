@@ -15,7 +15,9 @@
     "schedule": "班表管理",
     "auditLogs": "操作紀錄",
     "imports": "資料匯入",
-    "attendanceRecords": "考勤紀錄"
+    "attendanceRecords": "考勤紀錄",
+    "myAttendance": "我的考勤",
+    "attendanceReview": "考勤核對"
   },
   "actions": {
     "save": "儲存",

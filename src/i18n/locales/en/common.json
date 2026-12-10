@@ -15,7 +15,9 @@
     "schedule": "Schedule",
     "auditLogs": "Audit log",
     "imports": "Data import",
-    "attendanceRecords": "Attendance records"
+    "attendanceRecords": "Attendance records",
+    "myAttendance": "My attendance",
+    "attendanceReview": "Attendance review"
   },
   "actions": {
     "save": "Save",

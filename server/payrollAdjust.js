@@ -1,7 +1,7 @@
 // 每月一次性加扣項、遲到時數（自動依打卡計算，可人工覆寫）。
 // 每月固定的加扣項放在員工薪資紀錄的固定項目（有生效日），這裡只放「當月才有」的。
 import { loadHourlyWorkMinutes, minutesToHours } from './workHours.js';
-import { loadGrace, evaluateDay } from './graceRules.js';
+import { loadGrace, evaluateDay, exemptColumn } from './graceRules.js';
 
 const isValidMonth = (month) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(month));
 
@@ -15,7 +15,7 @@ export async function loadAutoLateness(pool, period, employeeIds, _legacyGraceMi
   if (employeeIds.length === 0) return result;
   const grace = await loadGrace(pool);
   const [rows] = await pool.query(
-    `SELECT employeeId, date, status, shiftStart, shiftEnd, clockIn, clockOut, clockInLocation, clockOutLocation FROM attendance_records
+    `SELECT employeeId, date, status, shiftStart, shiftEnd, clockIn, clockOut, clockInLocation, clockOutLocation, ${exemptColumn('attendance_records')} FROM attendance_records
      WHERE employeeId IN (?) AND date BETWEEN ? AND ? AND status = 'normal' AND shiftStart IS NOT NULL AND clockIn IS NOT NULL
      ORDER BY date`,
     [employeeIds, period.start, period.end]

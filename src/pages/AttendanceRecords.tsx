@@ -170,6 +170,7 @@ const AttendanceRecords = () => {
                     {!r.isLate && !r.isEarlyLeave && <Badge variant={r.status === "missing" ? "destructive" : r.status === "normal" ? "secondary" : "outline"}>{statusLabel(r.status)}</Badge>}
                     {!!r.isLate && <Badge variant="destructive" title={graceNote(r.lateRule, r.lateGrace)}>{t("reports:attendanceRecords.lateMin", { minutes: r.lateMinutes ?? 0 })}</Badge>}
                     {!!r.isEarlyLeave && <Badge variant="destructive" className={r.isLate ? "ml-1" : ""} title={graceNote(r.earlyRule, r.earlyGrace)}>{t("reports:attendanceRecords.earlyMin", { minutes: r.earlyMinutes ?? 0 })}</Badge>}
+                    {!!r.exempt && <Badge variant="outline" className="ml-1 border-green-400 text-green-700" title={t("reports:attendanceRecords.exemptHint")}>{t("reports:attendanceRecords.exempt")}</Badge>}
                     {!!r.manualEdited && <Badge variant="outline" className="ml-1 border-amber-400 text-amber-700" title={`${r.editedBy ?? ""}：${r.editReason ?? ""}`}>{t("reports:attendanceRecords.edited")}</Badge>}
                   </TableCell>
                   <TableCell className="max-w-[14rem] truncate text-xs text-muted-foreground" title={r.note ?? ""}>{r.note}</TableCell>
