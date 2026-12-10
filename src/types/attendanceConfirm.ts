@@ -14,6 +14,16 @@ export interface Explanation {
   reviewedAt: string | null;
 }
 
+export interface Correction {
+  id: number;
+  clockIn: string | null;
+  clockOut: string | null;
+  reason: string;
+  status: "pending" | "approved" | "rejected";
+  reviewNote: string | null;
+  reviewedAt: string | null;
+}
+
 export interface ConfirmDay {
   date: string;
   status: string;
@@ -26,6 +36,7 @@ export interface ConfirmDay {
   lateMinutes: number;
   earlyMinutes: number;
   kinds: AbnormalKind[];
+  correction: Correction | null;
   explanation: Explanation | null;
 }
 
@@ -36,6 +47,7 @@ export interface ConfirmPerson {
   abnormalDays: number;
   unexplained: number;
   pendingReview: number;
+  pendingCorrections: number;
   accepted: number;
   status: ConfirmStatus;
   confirmedAt: string | null;

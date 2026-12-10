@@ -1051,3 +1051,19 @@ CREATE TABLE IF NOT EXISTS attendance_confirm_settings (
   deadlineDays INT NOT NULL DEFAULT 3,                  -- 月底後幾天內要確認完
   lastRemindedOn DATE NULL                              -- 排程提醒最後執行的日期，避免重啟後同一天重複寄
 );
+
+-- 員工更正打卡申請
+CREATE TABLE IF NOT EXISTS attendance_corrections (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  employeeId VARCHAR(50) NOT NULL,
+  date DATE NOT NULL,
+  clockIn TIME NULL,                       -- 申請改成的上班時間，空＝不改
+  clockOut TIME NULL,
+  reason VARCHAR(255) NOT NULL,
+  status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+  reviewNote VARCHAR(255) NULL,
+  reviewedBy VARCHAR(100) NULL,
+  reviewedAt DATETIME NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_emp_date (employeeId, date)
+);

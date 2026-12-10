@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import AttendanceDayTable from "@/components/AttendanceDayTable";
+import { correctionText } from "@/lib/correctionText";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,6 +32,7 @@ const MyAttendance = () => {
   const [drafts, setDrafts] = useState<Record<string, { category: ExplanationCategory; reason: string }>>({});
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [fix, setFix] = useState<{ date: string; clockIn: string; clockOut: string; reason: string } | null>(null);
   const back = user?.role === "employee" ? "/my" : "/my-portal";
 
   const load = useCallback(async () => {
@@ -81,7 +84,16 @@ const MyAttendance = () => {
                   renderAction={(d) => {
                     if (d.kinds.length === 0) return null;
                     const draft = draftOf(d);
-                    if (!editable) return <span className="text-sm">{t(`reports:attendanceConfirm.category.${d.explanation?.category ?? "other"}`)}：{d.explanation?.reason}{d.explanation?.reviewNote ? `（${d.explanation.reviewNote}）` : ""}</span>;
+                    const c = d.correction;
+                    const correction = c && (
+                      <div className="flex w-full flex-wrap items-center gap-2 text-xs">
+                        <Badge variant={c.status === "approved" ? "default" : c.status === "rejected" ? "destructive" : "outline"}>{t(`reports:attendanceConfirm.correction.${c.status}`)}</Badge>
+                        <span>{t("reports:attendanceConfirm.correction.requested", { times: correctionText(c) })}</span>
+                        {c.status === "rejected" && c.reviewNote && <span className="text-red-600">{c.reviewNote}</span>}
+                        {c.status === "pending" && editable && <Button size="sm" variant="ghost" className="h-6 px-2" disabled={busy} onClick={() => act(() => attendanceConfirmApi.cancelCorrection(c.id), t("reports:attendanceConfirm.correction.cancelled"))}>{t("reports:attendanceConfirm.correction.cancel")}</Button>}
+                      </div>
+                    );
+                    if (!editable) return <div className="space-y-1"><span className="text-sm">{t(`reports:attendanceConfirm.category.${d.explanation?.category ?? "other"}`)}：{d.explanation?.reason}{d.explanation?.reviewNote ? `（${d.explanation.reviewNote}）` : ""}</span>{correction}</div>;
                     return (
                       <div className="flex min-w-[22rem] flex-wrap items-center gap-2">
                         <Select value={draft.category} onValueChange={(v) => setDrafts({ ...drafts, [d.date]: { ...draft, category: v as ExplanationCategory } })}>
@@ -90,7 +102,9 @@ const MyAttendance = () => {
                         </Select>
                         <Input className="w-56" value={draft.reason} placeholder={t("reports:attendanceConfirm.reasonPlaceholder")} onChange={(e) => setDrafts({ ...drafts, [d.date]: { ...draft, reason: e.target.value } })} />
                         <Button size="sm" variant="outline" disabled={busy || !draft.reason.trim()} onClick={() => act(() => attendanceConfirmApi.saveExplanation({ date: d.date, ...draft }), t("common:common.saveSuccess"))}>{t("common:actions.save")}</Button>
+                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setFix({ date: d.date, clockIn: d.clockIn ? String(d.clockIn).slice(0, 5) : "", clockOut: d.clockOut ? String(d.clockOut).slice(0, 5) : "", reason: "" })}>{t("reports:attendanceConfirm.correction.button")}</Button>
                         {d.explanation?.status === "returned" && <span className="w-full text-xs text-red-600">{t("reports:attendanceConfirm.returnedNote", { note: d.explanation.reviewNote ?? "" })}</span>}
+                        {correction}
                       </div>
                     );
                   }}
@@ -106,6 +120,27 @@ const MyAttendance = () => {
           )}
         </CardContent>
       </Card>
+      <Dialog open={!!fix} onOpenChange={(o) => !o && setFix(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("reports:attendanceConfirm.correction.title", { date: fix?.date })}</DialogTitle>
+            <DialogDescription>{t("reports:attendanceConfirm.correction.hint")}</DialogDescription>
+          </DialogHeader>
+          {fix && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1"><Label>{t("reports:attendanceConfirm.correction.clockIn")}</Label><Input type="time" value={fix.clockIn} onChange={(e) => setFix({ ...fix, clockIn: e.target.value })} /></div>
+                <div className="space-y-1"><Label>{t("reports:attendanceConfirm.correction.clockOut")}</Label><Input type="time" value={fix.clockOut} onChange={(e) => setFix({ ...fix, clockOut: e.target.value })} /></div>
+              </div>
+              <div className="space-y-1"><Label>{t("reports:attendanceConfirm.correction.reason")}</Label><Input value={fix.reason} placeholder={t("reports:attendanceConfirm.correction.reasonPlaceholder")} onChange={(e) => setFix({ ...fix, reason: e.target.value })} /></div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setFix(null)}>{t("common:actions.cancel")}</Button>
+                <Button disabled={busy || !fix.reason.trim() || (!fix.clockIn && !fix.clockOut)} onClick={() => { const body = fix; setFix(null); act(() => attendanceConfirmApi.requestCorrection(body), t("reports:attendanceConfirm.correction.sent")); }}>{t("reports:attendanceConfirm.correction.submit")}</Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

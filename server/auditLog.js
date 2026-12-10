@@ -57,6 +57,10 @@ const CATALOG = {
   'POST /attendance-confirmations/:employeeId/:month/reopen': ['attendance', '重新開放考勤確認'],
   'POST /attendance-confirmations/remind': ['attendance', '寄送考勤確認提醒'],
   'PUT /attendance-confirm-settings': ['attendance', '修改考勤確認設定'],
+  'POST /my-attendance/corrections': ['attendance', '提出考勤更正申請'],
+  'DELETE /my-attendance/corrections/:id': ['attendance', '取消考勤更正申請'],
+  'POST /attendance-confirmations/corrections/:id/approve': ['attendance', '核可考勤更正申請'],
+  'POST /attendance-confirmations/corrections/:id/reject': ['attendance', '駁回考勤更正申請'],
   'DELETE /comp-time-grants/:id': ['leave', '刪除手動核給的補休'],
 
   'POST /schedule/shift-types': ['schedule', '新增班別'],

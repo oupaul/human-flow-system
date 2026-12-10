@@ -310,6 +310,27 @@
     "reopen": "重新開放",
     "reopened": "已重新開放，員工可以修改後再確認",
     "verify": "核對完成",
-    "verified": "核對完成"
+    "verified": "核對完成",
+    "correction": {
+      "button": "申請更正打卡",
+      "title": "申請更正 {{date}} 的打卡",
+      "hint": "填寫正確的上班或下班時間（沒要改的留空）。人資核可後，考勤紀錄會更新成這個時間。",
+      "clockIn": "上班時間",
+      "clockOut": "下班時間",
+      "reason": "更正原因",
+      "reasonPlaceholder": "例如：打卡機沒讀到、在客戶現場未打卡",
+      "submit": "送出申請",
+      "sent": "已送出更正申請",
+      "pending": "更正待核可",
+      "approved": "更正已核可",
+      "rejected": "更正被駁回",
+      "requested": "申請改為 {{times}}（上班／下班）",
+      "cancel": "取消申請",
+      "cancelled": "已取消更正申請",
+      "pendingColumn": "待處理更正",
+      "approve": "核可並套用",
+      "reject": "駁回",
+      "approvedDone": "已核可，考勤紀錄已更新"
+    }
   }
 }

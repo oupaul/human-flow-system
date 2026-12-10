@@ -310,6 +310,27 @@
     "reopen": "再開",
     "reopened": "再開しました。従業員が修正して再確認できます",
     "verify": "確認完了",
-    "verified": "確認が完了しました"
+    "verified": "確認が完了しました",
+    "correction": {
+      "button": "打刻の訂正を申請",
+      "title": "{{date}} の打刻訂正を申請",
+      "hint": "正しい出勤または退勤の時刻を入力してください（変更しない方は空欄）。人事が承認すると、勤怠記録がこの時刻に更新されます。",
+      "clockIn": "出勤時刻",
+      "clockOut": "退勤時刻",
+      "reason": "訂正の理由",
+      "reasonPlaceholder": "例：打刻機が読み取れなかった、客先で打刻できなかった",
+      "submit": "申請する",
+      "sent": "訂正申請を送信しました",
+      "pending": "訂正承認待ち",
+      "approved": "訂正承認済み",
+      "rejected": "訂正却下",
+      "requested": "{{times}}（出勤／退勤）への訂正を申請",
+      "cancel": "申請を取り消す",
+      "cancelled": "訂正申請を取り消しました",
+      "pendingColumn": "訂正待ち",
+      "approve": "承認して反映",
+      "reject": "却下",
+      "approvedDone": "承認しました。勤怠記録を更新しました"
+    }
   }
 }

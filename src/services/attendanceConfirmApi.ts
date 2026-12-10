@@ -7,6 +7,12 @@ export const attendanceConfirmApi = {
   saveExplanation(data: { date: string; category: ExplanationCategory; reason: string }): Promise<{ message: string }> {
     return apiFetch("/my-attendance/explanations", { method: "PUT", body: JSON.stringify(data) });
   },
+  requestCorrection(data: { date: string; clockIn: string; clockOut: string; reason: string }): Promise<{ id: number; message: string }> {
+    return apiFetch("/my-attendance/corrections", { method: "POST", body: JSON.stringify(data) });
+  },
+  cancelCorrection(id: number): Promise<{ message: string }> { return apiFetch(`/my-attendance/corrections/${id}`, { method: "DELETE" }); },
+  approveCorrection(id: number, note: string): Promise<{ message: string }> { return apiFetch(`/attendance-confirmations/corrections/${id}/approve`, { method: "POST", body: JSON.stringify({ note }) }); },
+  rejectCorrection(id: number, note: string): Promise<{ message: string }> { return apiFetch(`/attendance-confirmations/corrections/${id}/reject`, { method: "POST", body: JSON.stringify({ note }) }); },
   confirm(month: string): Promise<{ message: string }> { return apiFetch(`/my-attendance/${month}/confirm`, { method: "POST" }); },
   unconfirm(month: string): Promise<{ message: string }> { return apiFetch(`/my-attendance/${month}/confirm`, { method: "DELETE" }); },
   // 人資／管理員

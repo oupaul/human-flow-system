@@ -310,6 +310,27 @@
     "reopen": "Reopen",
     "reopened": "Reopened; the employee can edit and confirm again",
     "verify": "Complete verification",
-    "verified": "Verification complete"
+    "verified": "Verification complete",
+    "correction": {
+      "button": "Request punch correction",
+      "title": "Request a correction for {{date}}",
+      "hint": "Enter the correct clock-in or clock-out time (leave blank what is not changing). After HR approves it, the attendance record is updated to this time.",
+      "clockIn": "Clock-in time",
+      "clockOut": "Clock-out time",
+      "reason": "Reason",
+      "reasonPlaceholder": "e.g. the device did not register it, at a customer site without punching",
+      "submit": "Submit request",
+      "sent": "Correction request submitted",
+      "pending": "Correction pending",
+      "approved": "Correction approved",
+      "rejected": "Correction rejected",
+      "requested": "Requested {{times}} (in / out)",
+      "cancel": "Cancel request",
+      "cancelled": "Correction request cancelled",
+      "pendingColumn": "Pending corrections",
+      "approve": "Approve and apply",
+      "reject": "Reject",
+      "approvedDone": "Approved; the attendance record has been updated"
+    }
   }
 }

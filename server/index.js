@@ -64,6 +64,7 @@ import { RecordEditError, createRecord as createAttendanceRecord, updateRecord a
 import { ReconcileError, reconcileRows, applyReconcile, approvedAnnualSum } from './leaveReconcile.js';
 import { formatLeaveAmount } from './leaveFormat.js';
 import { registerAttendanceConfirmRoutes, checkConfirmReminders } from './attendanceConfirm.js';
+import { registerAttendanceCorrectionRoutes } from './attendanceCorrections.js';
 import { ReviewError, getReviewSettings, saveReviewSettings, reviewAbilities, submitSnapshot, withdrawSnapshot, approveSnapshot, returnSnapshot, nameOfUsers } from './payrollReview.js';
 import { RecordError, listRecords, createRecordService } from './payrollRecords.js';
 import { importAllowed, writeImportLog, importLeaves, importOvertime } from './externalImport.js';
@@ -2797,6 +2798,7 @@ api.get('/attendance/grace-rules', requireRole('admin', 'hr'), async (req, res) 
   try { res.json(await listGraceRules(pool)); } catch (error) { graceRuleError(res, error, '讀取寬限規則失敗'); }
 });
 registerAttendanceConfirmRoutes(api, { pool, requireRole });
+registerAttendanceCorrectionRoutes(api, { pool, requireRole });
 api.get('/attendance/grace-settings', requireRole('admin', 'hr'), async (req, res) => {
   try { res.json(await getOffsiteSettings(pool)); } catch (error) { graceRuleError(res, error, '讀取外出打卡設定失敗'); }
 });

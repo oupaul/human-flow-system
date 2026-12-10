@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import AttendanceDayTable from "@/components/AttendanceDayTable";
+import { correctionText } from "@/lib/correctionText";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,7 +52,7 @@ const AttendanceReview = () => {
 
   const badge = (s: ConfirmPerson["status"]) => s === "verified" ? <Badge>{t("reports:attendanceConfirm.statusVerified")}</Badge> : s === "confirmed" ? <Badge variant="secondary">{t("reports:attendanceConfirm.statusConfirmed")}</Badge> : <Badge variant="outline">{t("reports:attendanceConfirm.statusOpen")}</Badge>;
   const count = (s: ConfirmPerson["status"]) => list?.rows.filter((r) => r.status === s).length ?? 0;
-  const allReviewed = detail ? detail.days.filter((d) => d.kinds.length > 0).every((d) => d.explanation?.status === "accepted") : false;
+  const allReviewed = detail ? detail.days.filter((d) => d.kinds.length > 0).every((d) => d.explanation?.status === "accepted") && detail.pendingCorrections === 0 : false;
 
   return (
     <div className="space-y-4">
@@ -76,17 +77,18 @@ const AttendanceReview = () => {
             <Table>
               <TableHeader><TableRow>
                 <TableHead>{t("reports:attendanceConfirm.employee")}</TableHead><TableHead>{t("reports:attendanceConfirm.department")}</TableHead>
-                <TableHead className="text-right">{t("reports:attendanceConfirm.abnormalDays")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.todoReview")}</TableHead>
+                <TableHead className="text-right">{t("reports:attendanceConfirm.abnormalDays")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.todoReview")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.correction.pendingColumn")}</TableHead>
                 <TableHead>{t("reports:attendanceConfirm.status")}</TableHead><TableHead className="text-right">{t("common:table.actions")}</TableHead>
               </TableRow></TableHeader>
               <TableBody>
-                {(list?.rows ?? []).length === 0 && <TableRow><TableCell colSpan={6} className="h-20 text-center text-muted-foreground">{t("reports:attendanceConfirm.noRecords")}</TableCell></TableRow>}
+                {(list?.rows ?? []).length === 0 && <TableRow><TableCell colSpan={7} className="h-20 text-center text-muted-foreground">{t("reports:attendanceConfirm.noRecords")}</TableCell></TableRow>}
                 {(list?.rows ?? []).map((p) => (
                   <TableRow key={p.employeeId}>
                     <TableCell className="font-medium">{p.employeeName}<span className="ml-1 text-xs text-muted-foreground">{p.employeeId}</span></TableCell>
                     <TableCell>{p.department}</TableCell>
                     <TableCell className="text-right tabular-nums">{p.abnormalDays}</TableCell>
                     <TableCell className={`text-right tabular-nums ${p.pendingReview > 0 ? "font-medium text-amber-700" : ""}`}>{p.pendingReview}</TableCell>
+                    <TableCell className={`text-right tabular-nums ${p.pendingCorrections > 0 ? "font-medium text-amber-700" : ""}`}>{p.pendingCorrections}</TableCell>
                     <TableCell>{badge(p.status)}</TableCell>
                     <TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => open(p)}>{t("reports:attendanceConfirm.review")}</Button></TableCell>
                   </TableRow>
@@ -112,9 +114,27 @@ const AttendanceReview = () => {
                 actionHeader={t("reports:attendanceConfirm.explanation")}
                 renderAction={(d) => {
                   const x = d.explanation;
-                  if (!x) return <span className="text-xs text-muted-foreground">{t("reports:attendanceConfirm.notExplained")}</span>;
+                  const c = d.correction;
+                  const correction = c && (
+                    <div className="space-y-1 rounded border border-amber-200 bg-amber-50/60 p-2 text-sm">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={c.status === "approved" ? "default" : c.status === "rejected" ? "destructive" : "outline"}>{t(`reports:attendanceConfirm.correction.${c.status}`)}</Badge>
+                        <span>{t("reports:attendanceConfirm.correction.requested", { times: correctionText(c) })}</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{c.reason}{c.reviewNote ? `（${c.reviewNote}）` : ""}</p>
+                      {c.status === "pending" && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Input className="h-8 w-40" placeholder={t("reports:attendanceConfirm.notePlaceholder")} value={notes[`c${c.id}`] ?? ""} onChange={(e) => setNotes({ ...notes, [`c${c.id}`]: e.target.value })} />
+                          <Button size="sm" disabled={busy} onClick={() => act(() => attendanceConfirmApi.approveCorrection(c.id, notes[`c${c.id}`] ?? ""), t("reports:attendanceConfirm.correction.approvedDone"))}>{t("reports:attendanceConfirm.correction.approve")}</Button>
+                          <Button size="sm" variant="outline" disabled={busy || !(notes[`c${c.id}`] ?? "").trim()} title={t("reports:attendanceConfirm.returnNeedsNote")} onClick={() => act(() => attendanceConfirmApi.rejectCorrection(c.id, notes[`c${c.id}`] ?? ""), t("common:common.saveSuccess"))}>{t("reports:attendanceConfirm.correction.reject")}</Button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                  if (!x) return <div className="space-y-1"><span className="text-xs text-muted-foreground">{t("reports:attendanceConfirm.notExplained")}</span>{correction}</div>;
                   return (
                     <div className="min-w-[20rem] space-y-1">
+                      {correction}
                       <p className="text-sm">{t(`reports:attendanceConfirm.category.${x.category}`)}：{x.reason}</p>
                       {x.reviewNote && <p className="text-xs text-muted-foreground">{t("reports:attendanceConfirm.reviewNote", { note: x.reviewNote })}</p>}
                       <div className="flex flex-wrap items-center gap-2">

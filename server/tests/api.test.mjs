@@ -1975,3 +1975,76 @@ test('每月考勤確認：員工說明異常並確認、人資核對，免計�
   await pool.query('DELETE FROM attendance_confirm_settings');
   await expectStatus(as('hr', 'PUT', '/payroll/settings', originalSettings), 200);
 });
+
+test('員工更正打卡申請：異常日才能申請，人資核可後套用到紀錄（可還原），駁回要原因，待處理的擋住核對完成，鎖定月份不能套用', async () => {
+  const eid = who.a.eid;
+  const rec = (date, inTime, outTime, status = 'normal') => pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status) VALUES (?, ?, '09:00', '18:00', ?, ?, ?)", [eid, date, inTime, outTime, status]);
+  await rec('2025-04-02', '09:30', '18:00');          // 遲到 30 分
+  await rec('2025-04-03', '09:00', '17:00');          // 早退 60 分
+  await rec('2025-04-04', null, null, 'missing');     // 缺卡
+  await rec('2025-04-07', '09:00', '18:00');          // 正常
+  const request = (body) => as('a', 'POST', '/my-attendance/corrections', { reason: '打卡機沒讀到', ...body });
+  const detail = async () => (await expectStatus(as('a', 'GET', '/my-attendance/2025-04'), 200)).days;
+  const record = async (date) => (await pool.query('SELECT clockIn, clockOut, status, manualEdited, editReason FROM attendance_records WHERE employeeId = ? AND date = ?', [eid, date]))[0][0];
+
+  // 驗證
+  await expectStatus(request({ date: '2025-04-07', clockIn: '08:55' }), 400);       // 正常的日子不能申請
+  await expectStatus(request({ date: '2025-04-02' }), 400);                           // 沒填時間
+  await expectStatus(request({ date: '2025-04-02', clockIn: '25:00' }), 400);
+  await expectStatus(request({ date: '2025-04-02', clockIn: '08:55', reason: ' ' }), 400);
+  await expectStatus(as('hr', 'POST', '/attendance-confirmations/corrections/1/approve', {}), 404);
+
+  const first = (await expectStatus(request({ date: '2025-04-02', clockIn: '08:55' }), 201)).id;
+  const replaced = (await expectStatus(request({ date: '2025-04-02', clockIn: '08:50', reason: '重送' }), 201)).id;
+  assert.notEqual(first, replaced);
+  assert.equal((await detail()).find((d) => d.date === '2025-04-02').correction.id, replaced, '重送取代待處理的申請');
+  const list = await expectStatus(as('hr', 'GET', '/attendance-confirmations?month=2025-04'), 200);
+  assert.equal(list.rows.find((r) => r.employeeId === eid).pendingCorrections, 1);
+
+  // 權限與別人的申請
+  await expectStatus(as('a', 'POST', `/attendance-confirmations/corrections/${replaced}/approve`, {}), 403);
+  await expectStatus(as('b', 'DELETE', `/my-attendance/corrections/${replaced}`), 404);
+
+  // 待處理的更正擋住「核對完成」
+  await expectStatus(as('a', 'PUT', '/my-attendance/explanations', { date: '2025-04-02', category: 'system', reason: '打卡機異常' }), 200);
+  await expectStatus(as('a', 'PUT', '/my-attendance/explanations', { date: '2025-04-03', category: 'outing', reason: '外出' }), 200);
+  await expectStatus(as('a', 'PUT', '/my-attendance/explanations', { date: '2025-04-04', category: 'forgot', reason: '忘了' }), 200);
+  await expectStatus(as('a', 'POST', '/my-attendance/2025-04/confirm'), 200);
+  await expectStatus(request({ date: '2025-04-03', clockOut: '18:00' }), 409);        // 已確認不能再申請
+  for (const d of ['2025-04-02', '2025-04-03', '2025-04-04']) await expectStatus(as('hr', 'PUT', `/attendance-confirmations/${eid}/explanations/${d}`, { decision: 'counted' }), 200);
+  await expectStatus(as('hr', 'POST', `/attendance-confirmations/${eid}/2025-04/verify`), 400);
+
+  // 核可：套用到考勤紀錄（遲到消失、標示已手動修改，原因含申請原因）
+  await expectStatus(as('hr', 'POST', `/attendance-confirmations/corrections/${replaced}/approve`, { note: '核對打卡機紀錄' }), 200);
+  await expectStatus(as('hr', 'POST', `/attendance-confirmations/corrections/${replaced}/approve`, {}), 409);
+  const fixed = await record('2025-04-02');
+  assert.deepEqual([String(fixed.clockIn), String(fixed.clockOut), fixed.status, !!fixed.manualEdited], ['08:50:00', '18:00:00', 'normal', true]);
+  assert.match(fixed.editReason, /員工更正申請核可：重送/);
+  assert.equal((await expectStatus(as('hr', 'GET', '/attendance/records?year=2025&month=4'), 200)).find((r) => String(r.date).slice(0, 10) === '2025-04-02' && r.employeeId === eid).isLate, false);
+  await expectStatus(as('hr', 'POST', `/attendance-confirmations/${eid}/2025-04/verify`), 200);
+
+  // 重新開放後：缺卡補上下班（兩邊都有 → 正常）；駁回要原因；員工可取消待處理的
+  await expectStatus(as('hr', 'POST', `/attendance-confirmations/${eid}/2025-04/reopen`, { note: '補更正' }), 200);
+  const missing = (await expectStatus(request({ date: '2025-04-04', clockIn: '09:00', clockOut: '18:00' }), 201)).id;
+  const early = (await expectStatus(request({ date: '2025-04-03', clockOut: '18:00' }), 201)).id;
+  await expectStatus(as('hr', 'POST', `/attendance-confirmations/corrections/${missing}/approve`, {}), 200);
+  assert.deepEqual([String((await record('2025-04-04')).clockIn), (await record('2025-04-04')).status], ['09:00:00', 'normal']);
+  await expectStatus(as('hr', 'POST', `/attendance-confirmations/corrections/${early}/reject`, {}), 400);
+  await expectStatus(as('hr', 'POST', `/attendance-confirmations/corrections/${early}/reject`, { note: '紀錄顯示 17:00 就離開' }), 200);
+  assert.equal((await detail()).find((d) => d.date === '2025-04-03').correction.status, 'rejected');
+  assert.equal(String((await record('2025-04-03')).clockOut), '17:00:00', '駁回不改紀錄');
+  const again = (await expectStatus(request({ date: '2025-04-03', clockOut: '18:00', reason: '補充證明' }), 201)).id;
+  await expectStatus(as('a', 'DELETE', `/my-attendance/corrections/${again}`), 200);
+  await expectStatus(as('a', 'DELETE', `/my-attendance/corrections/${again}`), 404);
+
+  // 鎖定的薪資月份不能套用
+  const locked = (await expectStatus(request({ date: '2025-04-03', clockOut: '18:00', reason: '再申請' }), 201)).id;
+  await pool.query("INSERT INTO payroll_snapshots (month, status, headcount) VALUES ('2025-04', 'locked', 0)");
+  await expectStatus(as('hr', 'POST', `/attendance-confirmations/corrections/${locked}/approve`, {}), 409);
+  await pool.query("DELETE FROM payroll_snapshots WHERE month = '2025-04'");
+
+  await pool.query('DELETE FROM attendance_corrections WHERE employeeId = ?', [eid]);
+  await pool.query('DELETE FROM attendance_explanations WHERE employeeId = ?', [eid]);
+  await pool.query('DELETE FROM attendance_confirmations WHERE employeeId = ?', [eid]);
+  await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2025-04-%'", [eid]);
+});

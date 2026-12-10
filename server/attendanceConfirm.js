@@ -33,7 +33,7 @@ export async function saveConfirmSettings(pool, body) {
 const deadlineOf = async (pool, month) => addDays(monthRange(month).to, (await getConfirmSettings(pool)).deadlineDays);
 
 // 這一天落在已鎖定（或待覆核）的薪資月份，說明與核對結果都不能再動
-async function assertNotLocked(pool, date) {
+export async function assertNotLocked(pool, date) {
   const [rows] = await pool.execute(
     `SELECT month FROM payroll_snapshots WHERE status IN ('locked', 'pending_review') AND ((periodStart <= ? AND periodEnd >= ?) OR month = ?) LIMIT 1`,
     [date, date, date.slice(0, 7)]);
@@ -54,6 +54,8 @@ async function loadMonth(pool, month, employeeIds = null) {
   if (ids.length === 0) return { people: [], confirmations: new Map() };
   const [explanations] = await pool.query('SELECT * FROM attendance_explanations WHERE employeeId IN (?) AND date BETWEEN ? AND ?', [ids, from, to]);
   const explainedBy = new Map(explanations.map((x) => [`${x.employeeId}|${day(x.date)}`, x]));
+  const [corrections] = await pool.query('SELECT * FROM attendance_corrections WHERE employeeId IN (?) AND date BETWEEN ? AND ? ORDER BY id', [ids, from, to]);
+  const correctionBy = new Map(corrections.map((c) => [`${c.employeeId}|${day(c.date)}`, c])); // 同一天取最新一筆
   const [confirms] = await pool.query('SELECT * FROM attendance_confirmations WHERE employeeId IN (?) AND month = ?', [ids, month]);
   const confirmations = new Map(confirms.map((c) => [c.employeeId, c]));
   const grace = await loadGrace(pool);
@@ -66,10 +68,12 @@ async function loadMonth(pool, month, employeeIds = null) {
     if (g.lateMinutes > 0) kinds.push('late');
     if (g.earlyMinutes > 0) kinds.push('early');
     const x = explainedBy.get(`${r.employeeId}|${day(r.date)}`);
+    const c = correctionBy.get(`${r.employeeId}|${day(r.date)}`);
     byEmployee.get(r.employeeId).push({
       date: day(r.date), status: r.status, shiftStart: r.shiftStart, shiftEnd: r.shiftEnd, clockIn: r.clockIn, clockOut: r.clockOut,
       clockInLocation: r.clockInLocation ?? null, clockOutLocation: r.clockOutLocation ?? null,
       lateMinutes: g.lateMinutes, earlyMinutes: g.earlyMinutes, kinds,
+      correction: c ? { id: c.id, clockIn: c.clockIn, clockOut: c.clockOut, reason: c.reason, status: c.status, reviewNote: c.reviewNote, reviewedAt: c.reviewedAt } : null,
       explanation: x ? { category: x.category, reason: x.reason, status: x.status, decision: x.decision, reviewNote: x.reviewNote, submittedAt: x.submittedAt, reviewedBy: x.reviewedBy, reviewedAt: x.reviewedAt } : null,
     });
   }
@@ -81,6 +85,7 @@ async function loadMonth(pool, month, employeeIds = null) {
       ...meta.get(id), days, abnormalDays: abnormal.length,
       unexplained: abnormal.filter((d) => !d.explanation || has(d, 'returned')).length,
       pendingReview: abnormal.filter((d) => has(d, 'pending')).length,
+      pendingCorrections: days.filter((d) => d.correction?.status === 'pending').length,
       accepted: abnormal.filter((d) => has(d, 'accepted')).length,
       status: confirmations.get(id)?.status ?? 'open',
       confirmedAt: confirmations.get(id)?.confirmedAt ?? null, verifiedBy: confirmations.get(id)?.verifiedBy ?? null, verifiedAt: confirmations.get(id)?.verifiedAt ?? null,
@@ -89,13 +94,13 @@ async function loadMonth(pool, month, employeeIds = null) {
   return { people, confirmations };
 }
 
-const personDetail = async (pool, employeeId, month) => {
+export const personDetail = async (pool, employeeId, month) => {
   const { people } = await loadMonth(pool, month, [employeeId]);
   const person = people[0];
   const deadline = await deadlineOf(pool, month);
   if (!person) {
     const [[emp]] = await pool.query('SELECT employeeId, name AS employeeName, department FROM employees WHERE employeeId = ?', [employeeId]);
-    return { month, deadline, ...(emp ?? { employeeId }), days: [], abnormalDays: 0, unexplained: 0, pendingReview: 0, accepted: 0, status: 'open', confirmedAt: null, verifiedBy: null, verifiedAt: null };
+    return { month, deadline, ...(emp ?? { employeeId }), days: [], abnormalDays: 0, unexplained: 0, pendingReview: 0, pendingCorrections: 0, accepted: 0, status: 'open', confirmedAt: null, verifiedBy: null, verifiedAt: null };
   }
   return { month, deadline, ...person };
 };
@@ -184,6 +189,7 @@ export async function verifyMonth(pool, actor, employeeId, month) {
   if (detail.status === 'open') throw new ConfirmError(409, '員工還沒確認這個月的考勤');
   if (detail.status === 'verified') throw new ConfirmError(409, '這個月已經核對完成');
   const todo = detail.days.filter((d) => d.kinds.length > 0 && d.explanation?.status !== 'accepted').map((d) => d.date);
+  if (detail.pendingCorrections > 0) throw new ConfirmError(400, '還有打卡更正申請沒處理，請先核可或駁回');
   if (todo.length > 0) throw new ConfirmError(400, `還有異常沒有核對：${todo.join('、')}`);
   await pool.execute("UPDATE attendance_confirmations SET status = 'verified', verifiedBy = ?, verifiedAt = NOW() WHERE employeeId = ? AND month = ?", [actor.username, employeeId, month]);
 }
