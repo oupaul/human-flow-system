@@ -28,7 +28,7 @@ const emptyAllowance = { name: "", weekdays: [6, 7] as number[], includeNational
 
 const PayrollRulesPanel = () => {
   const { t } = useTranslation(["payroll", "common"]);
-  const [settings, setSettings] = useState<PayrollSettings>({ cutoffDay: 25, daysPerMonth: 30, hoursPerDay: 8, defaultScheduleMode: "fixed", lateEnabled: false, lateGraceMinutes: 0, prorateLabor: true, prorateHealth: true, prorateRetirement: true });
+  const [settings, setSettings] = useState<PayrollSettings>({ cutoffDay: 25, daysPerMonth: 30, hoursPerDay: 8, defaultScheduleMode: "fixed", lateEnabled: false, lateGraceMinutes: 0, prorateLabor: true, prorateHealth: true, prorateRetirement: true, hourlyRounding: "none" });
   const [rules, setRules] = useState<OvertimeRule[]>([]);
   const [deductions, setDeductions] = useState<LeaveDeduction[]>([]);
   const [ratioInputs, setRatioInputs] = useState<Record<number, string>>({});
@@ -148,6 +148,18 @@ const PayrollRulesPanel = () => {
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">{t("payroll:rules.scheduleModeHint")}</p>
+          </div>
+          <div className="mt-3 space-y-1 border-t pt-3 md:max-w-xl">
+            <Label>{t("payroll:rules.hourlyRounding")}</Label>
+            <Select value={settings.hourlyRounding} onValueChange={(v) => setSettings({ ...settings, hourlyRounding: v as PayrollSettings["hourlyRounding"] })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">{t("payroll:rules.roundingNone")}</SelectItem>
+                <SelectItem value="round">{t("payroll:rules.roundingRound")}</SelectItem>
+                <SelectItem value="ceil">{t("payroll:rules.roundingCeil")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">{t("payroll:rules.hourlyRoundingHint")}</p>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-4 border-t pt-3">
             <label className="flex items-center gap-2 text-sm">

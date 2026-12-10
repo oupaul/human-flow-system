@@ -296,3 +296,14 @@ test('排班制加班日別：有班表照班表，沒班表退回依行事曆�
   const off = calculateOvertimePay([weekdayOt], tiers, 100, (a) => classifyScheduledOrCalendar({ status: 'day_off', note: '休息日' }, a));
   assert.deepEqual([off.lines[0].dayType, off.warnings.length], ['rest_day', 0]);
 });
+
+test('每小時工資額進位方式', async () => {
+  const { roundHourlyWage } = await import('../payrollVariable.js');
+  const h = 38000 / 30 / 8;
+  assert.equal(roundHourlyWage(h, 'none'), h);
+  assert.equal(roundHourlyWage(h, undefined), h);
+  assert.equal(roundHourlyWage(h, 'round'), 158);
+  assert.equal(roundHourlyWage(h, 'ceil'), 159);
+  assert.equal(roundHourlyWage(187.5, 'round'), 188);
+  assert.equal(roundHourlyWage(158.00000000001, 'ceil'), 158, '浮點誤差不要多進一元');
+});

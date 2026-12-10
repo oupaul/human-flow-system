@@ -1016,3 +1016,6 @@ CREATE TABLE IF NOT EXISTS late_grace_settings (
   offsiteExempt BOOLEAN NOT NULL DEFAULT TRUE, -- 外出打卡不算遲到、早退
   offsiteGraceMinutes INT NOT NULL DEFAULT 0   -- 不是「不算」時，外出打卡的寬限分鐘
 );
+
+-- 每小時工資額進位方式
+ALTER TABLE payroll_settings ADD COLUMN IF NOT EXISTS hourlyRounding VARCHAR(10) NOT NULL DEFAULT 'none';

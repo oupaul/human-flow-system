@@ -10,7 +10,7 @@ import { fixedTotals } from './compensation.js';
 import { loadHourlyWorkMinutes, minutesToHours } from './workHours.js';
 import { loadAutoLateness, loadLateOverrides, loadAdjustments, loadWorkHours } from './payrollAdjust.js';
 import {
-  getSettings, payPeriodFor, classifyOvertimeDay, classifyScheduledDay, classifyScheduledOrCalendar, calculateOvertimePay, calculateLeaveDeduction,
+  getSettings, payPeriodFor, classifyOvertimeDay, classifyScheduledDay, classifyScheduledOrCalendar, roundHourlyWage, calculateOvertimePay, calculateLeaveDeduction,
   calculateAllowance, listAllowanceRules, ruleAppliesTo,
 } from './payrollVariable.js';
 import { getScheduleMap, OFF_LABELS } from './schedule.js';
@@ -464,7 +464,7 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
     if (comp && (ot.length > 0 || lv.length > 0)) {
       // 時薪基礎＝月薪＋勾選「計入時薪基礎」的固定津貼（例如伙食費、職務加給；電腦補助不計入）
       const daily = item.hourlyBase / settings.daysPerMonth;
-      const hourly = daily / settings.hoursPerDay;
+      const hourly = roundHourlyWage(daily / settings.hoursPerDay, settings.hourlyRounding);
       const o = calculateOvertimePay(ot, variable.tiersByDay, hourly, rotating ? variable.scheduleDay(e.employeeId) : undefined);
       // 時薪人員依工時計薪，請假的時數本來就不在工時內，不另扣款
       const l = hourlyPay ? { days: 0, deduction: 0, lines: [], warnings: lv.length > 0 ? ['時薪人員依工時計薪，請假不另扣款'] : [] } : calculateLeaveDeduction(lv, variable.ratioByType, daily, period);
@@ -483,7 +483,7 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
       item.warnings.push('時薪人員依工時計薪，遲到不另扣款');
     } else if (lateHours > 0) {
       if (comp) {
-        const hourlyWage = item.hourlyBase / settings.daysPerMonth / settings.hoursPerDay;
+        const hourlyWage = roundHourlyWage(item.hourlyBase / settings.daysPerMonth / settings.hoursPerDay, settings.hourlyRounding);
         item.lateHours = lateHours; item.lateDeduction = Math.round(lateHours * hourlyWage);
         detailParts.late = { hours: lateHours, source: manualLate ? 'manual' : 'auto', autoHours, note: manualLate?.note ?? null, days: auto?.days ?? [] };
       } else item.warnings.push('有遲到時數，但找不到薪資紀錄，遲到扣薪未計算');

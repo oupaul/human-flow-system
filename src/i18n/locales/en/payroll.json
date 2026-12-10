@@ -218,7 +218,12 @@
     "prorateLabor": "Labor insurance",
     "prorateHealth": "Health insurance",
     "prorateRetirement": "Pension",
-    "prorateHint": "Monthly salary, fixed additions and the meal allowance are always pro-rated by days in service (days per month above, default 30); fixed monthly deductions are not. Labor insurance, health insurance and pension can each be pro-rated or not; confirm the rules with your accountant."
+    "prorateHint": "Monthly salary, fixed additions and the meal allowance are always pro-rated by days in service (days per month above, default 30); fixed monthly deductions are not. Labor insurance, health insurance and pension can each be pro-rated or not; confirm the rules with your accountant.",
+    "hourlyRounding": "Hourly wage rounding",
+    "roundingNone": "No rounding, keep decimals (default; never underpays)",
+    "roundingRound": "Round to a whole number (matches the Ministry of Labor calculator)",
+    "roundingCeil": "Always round up to a whole number",
+    "hourlyRoundingHint": "Affects overtime pay and lateness deductions: the hourly wage is handled this way before multiplying by the rate or hours. For example, a 38,000 monthly salary has an hourly wage of 158.33; 2 weekday overtime hours: no rounding = 424, rounding (hourly 158) = 423. The law forbids underpaying, so “no rounding” is the safest; leave deductions use the daily wage and are not affected."
   },
   "weekdays": {
     "1": "Mon",

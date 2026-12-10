@@ -1846,3 +1846,33 @@ test('排班制臨時加班沒有班表：用行事曆判斷日別照常計入�
   await pool.query("UPDATE employees SET scheduleMode = NULL WHERE employeeId = ?", [eid]);
   await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate = '2025-06-01'", [eid]);
 });
+
+test('每小時工資額進位方式：預設不進位，可切換成四捨五入或無條件進位，影響加班費與遲到扣款', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const eid = who.mgrB.eid;
+  const rates = { laborRate: 12.5, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
+  await pool.query("INSERT INTO overtime_pay_rules (dayType, fromHours, toHours, multiplier) VALUES ('weekday', 0, NULL, 1.34), ('rest_day', 0, NULL, 1.34), ('holiday', 0, NULL, 2)");
+  await pool.query('INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage) VALUES (?, ?, 38000, 38000, 38000, 38000)', [eid, '2025-07-01']);
+  const [ot] = await pool.query("INSERT INTO overtime_applications (employeeId, date, startTime, endTime, hours, reason, onHoliday, compensationType, status) VALUES (?, ?, '18:00', '20:00', 2, 't', 0, 'pay', 'approved')", [eid, `${month}-15`]);
+  const original = (await expectStatus(as('hr', 'GET', '/payroll/rules'), 200)).settings;
+  assert.equal(original.hourlyRounding, 'none', '預設不進位');
+  const overtimeWith = async (mode) => {
+    await expectStatus(as('hr', 'PUT', '/payroll/settings', { ...original, hourlyRounding: mode }), 200);
+    await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [eid] }), 201);
+    const item = (await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200)).items.find((i) => i.employeeId === eid);
+    await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+    return Number(item.overtimePay);
+  };
+  assert.equal(await overtimeWith('none'), 424, '158.33 × 1.34 × 2 ＝ 424.33');
+  assert.equal(await overtimeWith('round'), 423, '時薪先取 158：158 × 1.34 × 2 ＝ 423.44');
+  assert.equal(await overtimeWith('ceil'), 426, '時薪先進位 159：159 × 1.34 × 2 ＝ 426.12');
+  assert.equal((await expectStatus(as('hr', 'GET', '/payroll/rules'), 200)).settings.hourlyRounding, 'ceil');
+  await expectStatus(as('hr', 'PUT', '/payroll/settings', { ...original, hourlyRounding: 'weird' }), 200);
+  assert.equal((await expectStatus(as('hr', 'GET', '/payroll/rules'), 200)).settings.hourlyRounding, 'none', '不認得的值退回不進位');
+
+  await expectStatus(as('hr', 'PUT', '/payroll/settings', { ...original, hourlyRounding: original.hourlyRounding }), 200);
+  await pool.query('DELETE FROM overtime_applications WHERE id = ?', [ot.insertId]);
+  await pool.query('DELETE FROM overtime_pay_rules');
+  await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate = '2025-07-01'", [eid]);
+});

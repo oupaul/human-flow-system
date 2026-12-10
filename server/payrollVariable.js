@@ -174,10 +174,17 @@ export function calculateLeaveDeduction(applications, ratioByType, dailyWage, pe
 
 // ---- 規則維護 -------------------------------------------------------------------------
 
+// 每小時工資額的進位方式（加班費、遲到扣款）：none＝保留小數，round＝四捨五入到整數，ceil＝無條件進位到整數
+export function roundHourlyWage(hourly, mode) {
+  if (mode === 'round') return Math.round(hourly);
+  if (mode === 'ceil') return Math.ceil(hourly - 1e-9); // 容忍浮點誤差，158.0000000001 不要被進成 159
+  return hourly;
+}
+
 export async function getSettings(pool) {
-  const [rows] = await pool.execute('SELECT cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode, lateEnabled, lateGraceMinutes, prorateLabor, prorateHealth, prorateRetirement FROM payroll_settings WHERE id = 1');
-  const s = rows[0] || { cutoffDay: 25, daysPerMonth: 30, hoursPerDay: 8, defaultScheduleMode: 'fixed', lateEnabled: 0, lateGraceMinutes: 0, prorateLabor: 1, prorateHealth: 1, prorateRetirement: 1 };
-  return { ...s, lateEnabled: !!s.lateEnabled, lateGraceMinutes: Number(s.lateGraceMinutes), prorateLabor: !!s.prorateLabor, prorateHealth: !!s.prorateHealth, prorateRetirement: !!s.prorateRetirement };
+  const [rows] = await pool.execute('SELECT cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode, lateEnabled, lateGraceMinutes, prorateLabor, prorateHealth, prorateRetirement, hourlyRounding FROM payroll_settings WHERE id = 1');
+  const s = rows[0] || { cutoffDay: 25, daysPerMonth: 30, hoursPerDay: 8, defaultScheduleMode: 'fixed', lateEnabled: 0, lateGraceMinutes: 0, prorateLabor: 1, prorateHealth: 1, prorateRetirement: 1, hourlyRounding: 'none' };
+  return { ...s, lateEnabled: !!s.lateEnabled, lateGraceMinutes: Number(s.lateGraceMinutes), prorateLabor: !!s.prorateLabor, prorateHealth: !!s.prorateHealth, prorateRetirement: !!s.prorateRetirement, hourlyRounding: ['round', 'ceil'].includes(s.hourlyRounding) ? s.hourlyRounding : 'none' };
 }
 
 export async function saveSettings(pool, body) {
@@ -190,14 +197,15 @@ export async function saveSettings(pool, body) {
   if (!Number.isInteger(hoursPerDay) || hoursPerDay < 1 || hoursPerDay > 12) throw new Error('每日工時必須是 1 到 12 的整數');
   const lateGraceMinutes = Number(body.lateGraceMinutes ?? 0);
   if (!Number.isInteger(lateGraceMinutes) || lateGraceMinutes < 0 || lateGraceMinutes > 120) throw new Error('遲到寬限分鐘必須是 0 到 120 的整數');
+  const hourlyRounding = ['round', 'ceil'].includes(body.hourlyRounding) ? body.hourlyRounding : 'none';
   await pool.execute(
-    `INSERT INTO payroll_settings (id, cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode, lateEnabled, lateGraceMinutes, prorateLabor, prorateHealth, prorateRetirement) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO payroll_settings (id, cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode, lateEnabled, lateGraceMinutes, prorateLabor, prorateHealth, prorateRetirement, hourlyRounding) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE cutoffDay = VALUES(cutoffDay), daysPerMonth = VALUES(daysPerMonth),
        hoursPerDay = VALUES(hoursPerDay), defaultScheduleMode = VALUES(defaultScheduleMode),
        lateEnabled = VALUES(lateEnabled), lateGraceMinutes = VALUES(lateGraceMinutes),
-       prorateLabor = VALUES(prorateLabor), prorateHealth = VALUES(prorateHealth), prorateRetirement = VALUES(prorateRetirement)`,
+       prorateLabor = VALUES(prorateLabor), prorateHealth = VALUES(prorateHealth), prorateRetirement = VALUES(prorateRetirement), hourlyRounding = VALUES(hourlyRounding)`,
     [cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode, body.lateEnabled ? 1 : 0, lateGraceMinutes,
-      body.prorateLabor === false ? 0 : 1, body.prorateHealth === false ? 0 : 1, body.prorateRetirement === false ? 0 : 1]
+      body.prorateLabor === false ? 0 : 1, body.prorateHealth === false ? 0 : 1, body.prorateRetirement === false ? 0 : 1, hourlyRounding]
   );
 }
 
