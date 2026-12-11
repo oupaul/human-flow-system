@@ -2257,3 +2257,24 @@ test('值班津貼計算區間：預設用計薪區間，可改成整個日曆�
   await expectStatus(as('hr', 'DELETE', `/payroll/allowance-rules/${rule.id}`), 200);
   await pool.query('DELETE FROM work_schedules WHERE shiftTypeId = ?', [shiftRow.insertId]);
 });
+
+test('遲到早退扣掉午休：13:00 才到的上午假剛好抵銷，下午才到或中午前離開不多算午休那一小時', async () => {
+  const eid = who.a.eid;
+  const [[pl]] = await pool.query("SELECT id FROM leave_types WHERE code = 'PL'");
+  const rec = (date, inTime, outTime) => pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status) VALUES (?, ?, '09:00', '18:00', ?, ?, 'normal')", [eid, date, inTime, outTime]);
+  await rec('2025-09-01', '13:00', '18:00');   // 少上上午 3 小時；請上午 3 小時的假 → 0
+  await rec('2025-09-02', '13:30', '18:00');   // 沒請假：少上 3.5 小時（不是 4.5）
+  await rec('2025-09-03', '09:00', '12:30');   // 12:30 就走：少上 12:30–18:00 扣午休 30 分 ＝ 300
+  await rec('2025-09-04', '11:18', '18:00');   // 午休之前到：138 分，不受影響
+  await rec('2025-09-05', '09:00', '14:00');   // 14:00 走：少 4 小時（午休已過，不扣）
+  await pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, days, reason, status) VALUES (?, ?, '2025-09-01', '2025-09-01', 0.375, 't', 'approved')", [eid, pl.id]);
+  const rows = (await expectStatus(as('hr', 'GET', '/attendance/records?year=2025&month=9'), 200)).filter((r) => r.employeeId === eid);
+  const at = (d) => rows.find((r) => String(r.date).slice(0, 10) === d);
+  assert.equal(at('2025-09-01').lateMinutes, 0, '13:00 到班 ＋ 上午請假 3 小時＝不算遲到（少上上午 3 小時，剛好被請假抵銷）');
+  assert.equal(at('2025-09-02').lateMinutes, 210);
+  assert.equal(at('2025-09-03').earlyMinutes, 300);
+  assert.equal(at('2025-09-04').lateMinutes, 138);
+  assert.equal(at('2025-09-05').earlyMinutes, 240);
+  await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
+  await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2025-09-%'", [eid]);
+});

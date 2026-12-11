@@ -86,18 +86,24 @@ export async function attachLeave(pool, rows) {
 }
 
 // 單日的遲到、早退（分鐘，已扣掉寬限）；只有狀態正常且有班別時間才算
+// 午休 12:00–13:00 不是工作時間（請假時數計算也是這樣扣）。遲到、早退算的是「實際少上的工作時間」，所以要扣掉與午休重疊的部分：
+// 例如 09:00 班、13:00 才到，少上的是上午 3 小時（不是 4 小時）；請上午 3 小時的假就剛好抵銷
+const LUNCH_START = 12 * 60;
+const LUNCH_END = 13 * 60;
+const lunchOverlap = (from, to) => Math.max(0, Math.min(to, LUNCH_END) - Math.max(from, LUNCH_START));
+
 export function evaluateDay(record, ctx) {
   const result = { lateMinutes: 0, earlyMinutes: 0, lateRaw: 0, earlyRaw: 0, lateRule: null, earlyRule: null, lateGrace: ctx.defaultGrace, earlyGrace: ctx.defaultGrace };
   if (record.status !== 'normal') return result;
   if (record.shiftStart && record.clockIn) {
     const g = graceFor(record.clockInLocation, ctx);
-    const raw = toMinutes(record.clockIn) - toMinutes(record.shiftStart);
+    const raw = toMinutes(record.clockIn) - toMinutes(record.shiftStart) - lunchOverlap(toMinutes(record.shiftStart), toMinutes(record.clockIn));
     result.lateRaw = Math.max(0, raw); result.lateRule = g.rule; result.lateGrace = g.grace;
     result.lateMinutes = g.exempt ? 0 : Math.max(0, raw - g.grace);
   }
   if (record.shiftEnd && record.shiftStart && toMinutes(record.shiftEnd) > toMinutes(record.shiftStart) && record.clockOut) {
     const g = graceFor(record.clockOutLocation, ctx);
-    const raw = toMinutes(record.shiftEnd) - toMinutes(record.clockOut);
+    const raw = toMinutes(record.shiftEnd) - toMinutes(record.clockOut) - lunchOverlap(toMinutes(record.clockOut), toMinutes(record.shiftEnd));
     result.earlyRaw = Math.max(0, raw); result.earlyRule = g.rule; result.earlyGrace = g.grace;
     result.earlyMinutes = g.exempt ? 0 : Math.max(0, raw - g.grace);
   }
