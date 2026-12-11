@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import AttendanceDayTable from "@/components/AttendanceDayTable";
 import { correctionText } from "@/lib/correctionText";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -31,15 +33,19 @@ const AttendanceReview = () => {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [reopenNote, setReopenNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pickedDays, setPickedDays] = useState<Set<string>>(new Set());
+  const [bulkNote, setBulkNote] = useState("");
+  const [confirmExempt, setConfirmExempt] = useState(false);
+  const [pickedPeople, setPickedPeople] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
-    try { const l = await attendanceConfirmApi.list(month); setList(l); setDeadlineDays(String(l.deadlineDays)); }
+    try { const l = await attendanceConfirmApi.list(month); setList(l); setDeadlineDays(String(l.deadlineDays)); setPickedPeople(new Set()); }
     catch (error) { setList(null); toast.error(t("common:common.loadFailed"), { description: errorText(error) }); }
   }, [month, t]);
   useEffect(() => { load(); }, [load]);
 
   const loadDetail = useCallback(async (p: ConfirmPerson) => {
-    try { setDetail(await attendanceConfirmApi.employee(p.employeeId, month)); setNotes({}); }
+    try { setDetail(await attendanceConfirmApi.employee(p.employeeId, month)); setNotes({}); setPickedDays(new Set()); }
     catch (error) { toast.error(t("common:common.loadFailed"), { description: errorText(error) }); }
   }, [month, t]);
   const open = (p: ConfirmPerson) => { setTarget(p); setDetail(null); setReopenNote(""); loadDetail(p); };
@@ -52,6 +58,32 @@ const AttendanceReview = () => {
 
   const badge = (s: ConfirmPerson["status"]) => s === "verified" ? <Badge>{t("reports:attendanceConfirm.statusVerified")}</Badge> : s === "confirmed" ? <Badge variant="secondary">{t("reports:attendanceConfirm.statusConfirmed")}</Badge> : <Badge variant="outline">{t("reports:attendanceConfirm.statusOpen")}</Badge>;
   const count = (s: ConfirmPerson["status"]) => list?.rows.filter((r) => r.status === s).length ?? 0;
+  const runBulk = async (decision: "exempt" | "counted" | "returned") => {
+    if (!detail) return;
+    try {
+      setBusy(true);
+      const r = await attendanceConfirmApi.reviewBatch(detail.employeeId, { dates: [...pickedDays], decision, note: bulkNote });
+      toast.success(t("reports:attendanceConfirm.bulk.reviewed", { count: r.reviewed }));
+      if (r.skipped.length > 0) toast.info(t("reports:attendanceConfirm.bulk.skipped", { count: r.skipped.length }), { description: r.skipped.map((s) => `${s.date.slice(5)}：${s.reason}`).join("\n"), duration: 10000 });
+      setBulkNote("");
+      await load();
+      if (target) await loadDetail(target);
+    } catch (error) { toast.error(t("common:common.saveFailed"), { description: errorText(error) }); }
+    finally { setBusy(false); }
+  };
+  const runVerifyBatch = async () => {
+    try {
+      setBusy(true);
+      const r = await attendanceConfirmApi.verifyBatch(month, [...pickedPeople]);
+      toast.success(t("reports:attendanceConfirm.bulk.verifiedMany", { count: r.verified }));
+      if (r.skipped.length > 0) {
+        const names = new Map((list?.rows ?? []).map((p) => [p.employeeId, p.employeeName]));
+        toast.info(t("reports:attendanceConfirm.bulk.skippedPeople", { count: r.skipped.length }), { description: r.skipped.map((s) => `${names.get(s.employeeId) ?? s.employeeId}：${s.reason}`).join("\n"), duration: 12000 });
+      }
+      await load();
+    } catch (error) { toast.error(t("common:common.saveFailed"), { description: errorText(error) }); }
+    finally { setBusy(false); }
+  };
   const allReviewed = detail ? detail.days.filter((d) => d.kinds.length > 0).every((d) => d.explanation?.status === "accepted") && detail.pendingCorrections === 0 : false;
 
   return (
@@ -68,6 +100,7 @@ const AttendanceReview = () => {
             <div className="space-y-1"><Label>{t("reports:attendanceConfirm.deadlineDays")}</Label>
               <div className="flex gap-2"><Input type="number" min={0} max={30} className="w-20" value={deadlineDays} onChange={(e) => setDeadlineDays(e.target.value)} />
                 <Button variant="outline" disabled={busy} onClick={() => act(() => attendanceConfirmApi.saveSettings(Number(deadlineDays)), t("common:common.saveSuccess"))}>{t("common:actions.save")}</Button></div></div>
+            <Button disabled={busy || pickedPeople.size === 0} onClick={runVerifyBatch}>{t("reports:attendanceConfirm.bulk.verifyMany", { count: pickedPeople.size })}</Button>
             <Button variant="outline" disabled={busy || count("open") === 0} onClick={() => act(async () => { const r = await attendanceConfirmApi.remind(month); toast.info(t("reports:attendanceConfirm.reminded", { pending: r.pending, sent: r.sent })); }, t("reports:attendanceConfirm.remindDone"))}>{t("reports:attendanceConfirm.remind")}</Button>
           </div>
           {list && <CardDescription>{t("reports:attendanceConfirm.progress", { open: count("open"), confirmed: count("confirmed"), verified: count("verified") })}</CardDescription>}
@@ -76,14 +109,16 @@ const AttendanceReview = () => {
           <div className="overflow-x-auto rounded-md border">
             <Table>
               <TableHeader><TableRow>
+                <TableHead className="w-8"><Checkbox aria-label={t("reports:attendanceConfirm.selectAll")} checked={(list?.rows.length ?? 0) > 0 && pickedPeople.size === list?.rows.length} onCheckedChange={(v) => setPickedPeople(v === true ? new Set((list?.rows ?? []).map((p) => p.employeeId)) : new Set())} /></TableHead>
                 <TableHead>{t("reports:attendanceConfirm.employee")}</TableHead><TableHead>{t("reports:attendanceConfirm.department")}</TableHead>
                 <TableHead className="text-right">{t("reports:attendanceConfirm.abnormalDays")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.todoReview")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.correction.pendingColumn")}</TableHead>
                 <TableHead>{t("reports:attendanceConfirm.status")}</TableHead><TableHead className="text-right">{t("common:table.actions")}</TableHead>
               </TableRow></TableHeader>
               <TableBody>
-                {(list?.rows ?? []).length === 0 && <TableRow><TableCell colSpan={7} className="h-20 text-center text-muted-foreground">{t("reports:attendanceConfirm.noRecords")}</TableCell></TableRow>}
+                {(list?.rows ?? []).length === 0 && <TableRow><TableCell colSpan={8} className="h-20 text-center text-muted-foreground">{t("reports:attendanceConfirm.noRecords")}</TableCell></TableRow>}
                 {(list?.rows ?? []).map((p) => (
                   <TableRow key={p.employeeId}>
+                    <TableCell className="w-8"><Checkbox checked={pickedPeople.has(p.employeeId)} onCheckedChange={() => setPickedPeople((s) => { const n = new Set(s); if (n.has(p.employeeId)) n.delete(p.employeeId); else n.add(p.employeeId); return n; })} /></TableCell>
                     <TableCell className="font-medium">{p.employeeName}<span className="ml-1 text-xs text-muted-foreground">{p.employeeId}</span></TableCell>
                     <TableCell>{p.department}</TableCell>
                     <TableCell className="text-right tabular-nums">{p.abnormalDays}</TableCell>
@@ -109,7 +144,20 @@ const AttendanceReview = () => {
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-sm">{badge(detail.status)}{detail.status === "open" && <span className="text-muted-foreground">{t("reports:attendanceConfirm.notConfirmedYet")}</span>}</div>
               {detail.days.filter((d) => d.kinds.length > 0).length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">{t("reports:attendanceConfirm.noAbnormal")}</p>}
+              <div className="flex flex-wrap items-end gap-2 rounded-md border bg-muted/30 p-3">
+                <span className="pb-2 text-sm font-medium">{t("reports:attendanceConfirm.bulk.reviewTitle", { count: pickedDays.size })}</span>
+                <Input className="w-56" placeholder={t("reports:attendanceConfirm.bulk.notePlaceholder")} value={bulkNote} onChange={(e) => setBulkNote(e.target.value)} />
+                <Button size="sm" disabled={busy || pickedDays.size === 0 || detail.status === "verified"} onClick={() => setConfirmExempt(true)}>{t("reports:attendanceConfirm.acceptExempt")}</Button>
+                <Button size="sm" variant="outline" disabled={busy || pickedDays.size === 0 || detail.status === "verified"} onClick={() => runBulk("counted")}>{t("reports:attendanceConfirm.acceptCounted")}</Button>
+                <Button size="sm" variant="outline" disabled={busy || pickedDays.size === 0 || detail.status === "verified" || !bulkNote.trim()} title={t("reports:attendanceConfirm.returnNeedsNote")} onClick={() => runBulk("returned")}>{t("reports:attendanceConfirm.returnIt")}</Button>
+              </div>
               <AttendanceDayTable
+                selection={{
+                  selected: pickedDays,
+                  canSelect: (d) => !!d.explanation && detail.status !== "verified",
+                  onToggle: (date) => setPickedDays((s) => { const n = new Set(s); if (n.has(date)) n.delete(date); else n.add(date); return n; }),
+                  onToggleAll: (checked) => setPickedDays(checked ? new Set(detail.days.filter((d) => d.kinds.length > 0 && !!d.explanation).map((d) => d.date)) : new Set()),
+                }}
                 days={detail.days.filter((d) => d.kinds.length > 0)}
                 actionHeader={t("reports:attendanceConfirm.explanation")}
                 renderAction={(d) => {
@@ -158,6 +206,19 @@ const AttendanceReview = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={confirmExempt} onOpenChange={setConfirmExempt}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("reports:attendanceConfirm.bulk.exemptTitle", { count: pickedDays.size })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("reports:attendanceConfirm.bulk.exemptBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common:actions.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { setConfirmExempt(false); runBulk("exempt"); }}>{t("common:actions.confirm")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

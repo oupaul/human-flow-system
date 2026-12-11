@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ConfirmDay } from "@/types/attendanceConfirm";
 
@@ -24,19 +25,32 @@ const explanationBadge = (day: ConfirmDay, t: (k: string, o?: Record<string, unk
   return <Badge variant={x.decision === "exempt" ? "default" : "secondary"} title={x.reviewNote ?? ""}>{t(x.decision === "exempt" ? "reports:attendanceConfirm.acceptedExempt" : "reports:attendanceConfirm.acceptedCounted")}</Badge>;
 };
 
+interface Selection {
+  selected: Set<string>;
+  canSelect: (day: ConfirmDay) => boolean;
+  onToggle: (date: string) => void;
+  onToggleAll: (checked: boolean) => void;
+}
+
 interface Props {
+  selection?: Selection;
   days: ConfirmDay[];
   actionHeader: string;
   renderAction: (day: ConfirmDay) => ReactNode;
 }
 
-const AttendanceDayTable = ({ days, actionHeader, renderAction }: Props) => {
+const AttendanceDayTable = ({ days, actionHeader, renderAction, selection }: Props) => {
   const { t } = useTranslation(["reports", "common"]);
   return (
     <div className="overflow-x-auto rounded-md border">
       <Table>
         <TableHeader>
           <TableRow>
+            {selection && (() => {
+              const selectable = days.filter(selection.canSelect);
+              const all = selectable.length > 0 && selectable.every((d) => selection.selected.has(d.date));
+              return <TableHead className="w-8"><Checkbox aria-label={t("reports:attendanceConfirm.selectAll")} checked={all} disabled={selectable.length === 0} onCheckedChange={(v) => selection.onToggleAll(v === true)} /></TableHead>;
+            })()}
             <TableHead>{t("reports:attendanceConfirm.date")}</TableHead>
             <TableHead>{t("reports:attendanceRecords.shift")}</TableHead>
             <TableHead>{t("reports:attendanceRecords.clockIn")}</TableHead>
@@ -48,6 +62,7 @@ const AttendanceDayTable = ({ days, actionHeader, renderAction }: Props) => {
         <TableBody>
           {days.map((d) => (
             <TableRow key={d.date} className={d.kinds.length > 0 ? "bg-red-50/40" : ""}>
+              {selection && <TableCell className="w-8">{selection.canSelect(d) && <Checkbox checked={selection.selected.has(d.date)} onCheckedChange={() => selection.onToggle(d.date)} />}</TableCell>}
               <TableCell className="whitespace-nowrap">{d.date.slice(5)}</TableCell>
               <TableCell className="whitespace-nowrap tabular-nums">{hhmm(d.shiftStart)}–{hhmm(d.shiftEnd)}</TableCell>
               <TableCell className="tabular-nums" title={d.clockInLocation ?? ""}>{hhmm(d.clockIn)}</TableCell>

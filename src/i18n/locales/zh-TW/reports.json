@@ -331,6 +331,21 @@
       "approve": "核可並套用",
       "reject": "駁回",
       "approvedDone": "已核可，考勤紀錄已更新"
+    },
+    "selectAll": "全選",
+    "bulk": {
+      "title": "已勾選 {{count}} 天：套用同一說明",
+      "apply": "套用到已勾選",
+      "done": "已套用 {{count}} 天的說明",
+      "skipped": "有 {{count}} 筆略過",
+      "skippedPeople": "有 {{count}} 位略過",
+      "reviewTitle": "已勾選 {{count}} 筆：批次核對",
+      "notePlaceholder": "備註／退回原因（共用）",
+      "reviewed": "已核對 {{count}} 筆",
+      "verifyMany": "批次核對完成（{{count}}）",
+      "verifiedMany": "已完成 {{count}} 位的核對",
+      "exemptTitle": "將有 {{count}} 筆免計遲到早退",
+      "exemptBody": "這些日子的遲到、早退會從薪資、考勤紀錄與報表統計中排除。確定要批次接受並免計嗎？"
     }
   }
 }

@@ -2126,3 +2126,62 @@ test('不列入薪資計算：標記後不進試算與人員清單，只有人�
   await pool.query('UPDATE employees SET excludeFromPayroll = FALSE WHERE employeeId = ?', [eid]);
   assert.ok((await names()).includes(eid), '取消標記後回來');
 });
+
+test('考勤確認批次：員工一次套用同一說明、人資批次核對（免計／仍計／退回共用原因）與批次核對完成，不符合的略過並回報', async () => {
+  const month = '2025-07';
+  const eid = who.a.eid;
+  const rec = (date, inTime, status = 'normal') => pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status) VALUES (?, ?, '09:00', '18:00', ?, ?, ?)", [eid, date, status === 'missing' ? null : inTime, status === 'missing' ? null : '18:00', status]);
+  await rec('2025-07-01', '09:20'); await rec('2025-07-02', '09:30'); await rec('2025-07-03', null, 'missing'); await rec('2025-07-04', '09:00');
+  const mineBatch = (body) => as('a', 'PUT', '/my-attendance/explanations-batch', body);
+  const reviewBatch = (body) => as('hr', 'POST', `/attendance-confirmations/${eid}/review-batch`, body);
+  const detail = async () => (await expectStatus(as('a', 'GET', `/my-attendance/${month}`), 200)).days;
+  const lateOf = async (date) => (await expectStatus(as('hr', 'GET', '/attendance/records?year=2025&month=7'), 200)).find((r) => r.employeeId === eid && String(r.date).slice(0, 10) === date).lateMinutes;
+
+  // 員工批次：驗證與略過
+  await expectStatus(mineBatch({ dates: [], category: 'traffic', reason: 'x' }), 400);
+  await expectStatus(mineBatch({ dates: ['2025-07-01'], category: 'oops', reason: 'x' }), 400);
+  await expectStatus(mineBatch({ dates: ['2025-07-01'], category: 'traffic', reason: ' ' }), 400);
+  const first = await expectStatus(mineBatch({ dates: ['2025-07-01', '2025-07-02', '2025-07-03', '2025-07-04'], category: 'outing', reason: '拜訪客戶' }), 200);
+  assert.deepEqual([first.saved, first.skipped.map((s) => s.date)], [3, ['2025-07-04']], '正常的日子略過');
+  assert.ok((await detail()).filter((d) => d.kinds.length > 0).every((d) => d.explanation?.reason === '拜訪客戶' && d.explanation.status === 'pending'));
+
+  // 人資先單筆接受一天；員工再批次時，已接受的不覆蓋
+  await expectStatus(as('hr', 'PUT', `/attendance-confirmations/${eid}/explanations/2025-07-03`, { decision: 'counted' }), 200);
+  const second = await expectStatus(mineBatch({ dates: ['2025-07-01', '2025-07-02', '2025-07-03'], category: 'traffic', reason: '改過的說明' }), 200);
+  assert.deepEqual([second.saved, second.skipped.map((s) => s.date)], [2, ['2025-07-03']]);
+  assert.equal((await detail()).find((d) => d.date === '2025-07-03').explanation.reason, '拜訪客戶', '已接受的說明沒被蓋掉');
+  await expectStatus(as('a', 'POST', `/my-attendance/${month}/confirm`), 200);
+  await expectStatus(mineBatch({ dates: ['2025-07-01'], category: 'traffic', reason: '確認後不能改' }), 200); // 回傳 200，但整筆被略過
+  assert.equal((await detail()).find((d) => d.date === '2025-07-01').explanation.reason, '改過的說明');
+
+  // 人資批次：權限、驗證、免計、退回共用原因
+  await expectStatus(as('a', 'POST', `/attendance-confirmations/${eid}/review-batch`, { dates: ['2025-07-01'], decision: 'exempt' }), 403);
+  await expectStatus(reviewBatch({ dates: [], decision: 'exempt' }), 400);
+  await expectStatus(reviewBatch({ dates: ['2025-07-01'], decision: 'oops' }), 400);
+  await expectStatus(reviewBatch({ dates: ['2025-07-01'], decision: 'returned' }), 400);
+  assert.equal(await lateOf('2025-07-01'), 20);
+  const exempt = await expectStatus(reviewBatch({ dates: ['2025-07-01', '2025-07-02', '2025-07-08'], decision: 'exempt', note: '公務外出' }), 200);
+  assert.deepEqual([exempt.reviewed, exempt.skipped.map((s) => s.date)], [2, ['2025-07-08']], '沒有說明的日子略過');
+  assert.deepEqual([await lateOf('2025-07-01'), await lateOf('2025-07-02')], [0, 0], '批次免計：這兩天不計遲到');
+  const back = await expectStatus(reviewBatch({ dates: ['2025-07-01', '2025-07-02'], decision: 'returned', note: '請寫明客戶名稱' }), 200);
+  assert.equal(back.reviewed, 2);
+  const after = await detail();
+  assert.deepEqual(['2025-07-01', '2025-07-02'].map((d) => after.find((x) => x.date === d).explanation.status), ['returned', 'returned']);
+  assert.equal((await expectStatus(as('a', 'GET', `/my-attendance/${month}`), 200)).status, 'open', '退回後確認被撤銷');
+  assert.deepEqual([await lateOf('2025-07-01'), await lateOf('2025-07-02')], [20, 30], '退回後免計失效');
+
+  // 批次核對完成：符合的完成，不符合的略過並回報
+  await expectStatus(as('a', 'PUT', '/my-attendance/explanations-batch', { dates: ['2025-07-01', '2025-07-02'], category: 'outing', reason: '客戶是某某公司' }), 200);
+  await expectStatus(as('a', 'POST', `/my-attendance/${month}/confirm`), 200);
+  await expectStatus(reviewBatch({ dates: ['2025-07-01', '2025-07-02'], decision: 'counted' }), 200);
+  const verify = (employeeIds) => as('hr', 'POST', '/attendance-confirmations/verify-batch', { month, employeeIds });
+  await expectStatus(verify([]), 400);
+  await expectStatus(as('a', 'POST', '/attendance-confirmations/verify-batch', { month, employeeIds: [eid] }), 403);
+  const done = await expectStatus(verify([eid, who.b.eid]), 200);
+  assert.deepEqual([done.verified, done.skipped.map((s) => s.employeeId)], [1, [who.b.eid]], '沒確認的人略過，不影響其他人');
+  assert.equal((await expectStatus(as('a', 'GET', `/my-attendance/${month}`), 200)).status, 'verified');
+
+  await pool.query('DELETE FROM attendance_explanations WHERE employeeId = ?', [eid]);
+  await pool.query('DELETE FROM attendance_confirmations WHERE employeeId = ?', [eid]);
+  await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2025-07-%'", [eid]);
+});

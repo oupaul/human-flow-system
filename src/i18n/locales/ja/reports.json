@@ -331,6 +331,21 @@
       "approve": "承認して反映",
       "reject": "却下",
       "approvedDone": "承認しました。勤怠記録を更新しました"
+    },
+    "selectAll": "すべて選択",
+    "bulk": {
+      "title": "{{count}} 日を選択中：同じ説明を適用",
+      "apply": "選択分に適用",
+      "done": "{{count}} 日分の説明を適用しました",
+      "skipped": "{{count}} 件をスキップ",
+      "skippedPeople": "{{count}} 名をスキップ",
+      "reviewTitle": "{{count}} 件を選択中：一括確認",
+      "notePlaceholder": "メモ／差し戻し理由（共通）",
+      "reviewed": "{{count}} 件を確認しました",
+      "verifyMany": "確認完了（{{count}}）",
+      "verifiedMany": "{{count}} 名の確認を完了しました",
+      "exemptTitle": "{{count}} 件を免除します",
+      "exemptBody": "これらの日の遅刻・早退は給与・勤怠記録・集計から除外されます。まとめて承認して免除しますか？"
     }
   }
 }

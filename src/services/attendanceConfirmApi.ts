@@ -7,6 +7,15 @@ export const attendanceConfirmApi = {
   saveExplanation(data: { date: string; category: ExplanationCategory; reason: string }): Promise<{ message: string }> {
     return apiFetch("/my-attendance/explanations", { method: "PUT", body: JSON.stringify(data) });
   },
+  saveExplanationsBatch(data: { dates: string[]; category: ExplanationCategory; reason: string }): Promise<{ saved: number; skipped: { date: string; reason: string }[] }> {
+    return apiFetch("/my-attendance/explanations-batch", { method: "PUT", body: JSON.stringify(data) });
+  },
+  reviewBatch(employeeId: string, data: { dates: string[]; decision: "exempt" | "counted" | "returned"; note: string }): Promise<{ reviewed: number; skipped: { date: string; reason: string }[] }> {
+    return apiFetch(`/attendance-confirmations/${employeeId}/review-batch`, { method: "POST", body: JSON.stringify(data) });
+  },
+  verifyBatch(month: string, employeeIds: string[]): Promise<{ verified: number; skipped: { employeeId: string; reason: string }[] }> {
+    return apiFetch("/attendance-confirmations/verify-batch", { method: "POST", body: JSON.stringify({ month, employeeIds }) });
+  },
   requestCorrection(data: { date: string; clockIn: string; clockOut: string; reason: string }): Promise<{ id: number; message: string }> {
     return apiFetch("/my-attendance/corrections", { method: "POST", body: JSON.stringify(data) });
   },

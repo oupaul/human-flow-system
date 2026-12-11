@@ -32,11 +32,13 @@ const MyAttendance = () => {
   const [drafts, setDrafts] = useState<Record<string, { category: ExplanationCategory; reason: string }>>({});
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulk, setBulk] = useState<{ category: ExplanationCategory; reason: string }>({ category: "forgot", reason: "" });
   const [fix, setFix] = useState<{ date: string; clockIn: string; clockOut: string; reason: string } | null>(null);
   const back = user?.role === "employee" ? "/my" : "/my-portal";
 
   const load = useCallback(async () => {
-    try { setDetail(await attendanceConfirmApi.mine(month)); setDrafts({}); }
+    try { setDetail(await attendanceConfirmApi.mine(month)); setDrafts({}); setPicked(new Set()); }
     catch (error) { setDetail(null); toast.error(t("common:common.loadFailed"), { description: errorText(error) }); }
   }, [month, t]);
   useEffect(() => { load(); }, [load]);
@@ -77,8 +79,34 @@ const MyAttendance = () => {
             <>
               <p className="text-sm">{t("reports:attendanceConfirm.summary", { abnormal: detail.abnormalDays, todo: detail.unexplained })}</p>
               {days.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">{t("reports:attendanceConfirm.noAbnormal")}</p>}
+              {days.length > 0 && editable && (
+                <div className="flex flex-wrap items-end gap-2 rounded-md border bg-muted/30 p-3">
+                  <span className="pb-2 text-sm font-medium">{t("reports:attendanceConfirm.bulk.title", { count: picked.size })}</span>
+                  <Select value={bulk.category} onValueChange={(v) => setBulk({ ...bulk, category: v as ExplanationCategory })}>
+                    <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+                    <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c} value={c}>{t(`reports:attendanceConfirm.category.${c}`)}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Input className="w-64" value={bulk.reason} placeholder={t("reports:attendanceConfirm.reasonPlaceholder")} onChange={(e) => setBulk({ ...bulk, reason: e.target.value })} />
+                  <Button disabled={busy || picked.size === 0 || !bulk.reason.trim()} onClick={async () => {
+                    try {
+                      setBusy(true);
+                      const r = await attendanceConfirmApi.saveExplanationsBatch({ dates: [...picked], ...bulk });
+                      toast.success(t("reports:attendanceConfirm.bulk.done", { count: r.saved }));
+                      if (r.skipped.length > 0) toast.info(t("reports:attendanceConfirm.bulk.skipped", { count: r.skipped.length }), { description: r.skipped.map((s) => `${s.date.slice(5)}：${s.reason}`).join("\n"), duration: 10000 });
+                      await load();
+                    } catch (error) { toast.error(t("common:common.saveFailed"), { description: errorText(error) }); }
+                    finally { setBusy(false); }
+                  }}>{t("reports:attendanceConfirm.bulk.apply")}</Button>
+                </div>
+              )}
               {days.length > 0 && (
                 <AttendanceDayTable
+                  selection={editable ? {
+                    selected: picked,
+                    canSelect: (d) => d.kinds.length > 0 && d.explanation?.status !== "accepted",
+                    onToggle: (date) => setPicked((s) => { const n = new Set(s); if (n.has(date)) n.delete(date); else n.add(date); return n; }),
+                    onToggleAll: (checked) => setPicked(checked ? new Set(days.filter((d) => d.kinds.length > 0 && d.explanation?.status !== "accepted").map((d) => d.date)) : new Set()),
+                  } : undefined}
                   days={days}
                   actionHeader={t("reports:attendanceConfirm.explanation")}
                   renderAction={(d) => {

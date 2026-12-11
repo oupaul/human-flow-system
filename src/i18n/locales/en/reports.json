@@ -331,6 +331,21 @@
       "approve": "Approve and apply",
       "reject": "Reject",
       "approvedDone": "Approved; the attendance record has been updated"
+    },
+    "selectAll": "Select all",
+    "bulk": {
+      "title": "{{count}} days selected: apply one explanation",
+      "apply": "Apply to selected",
+      "done": "Explanation applied to {{count}} days",
+      "skipped": "{{count}} skipped",
+      "skippedPeople": "{{count}} people skipped",
+      "reviewTitle": "{{count}} selected: batch review",
+      "notePlaceholder": "Note / return reason (shared)",
+      "reviewed": "{{count}} reviewed",
+      "verifyMany": "Complete verification ({{count}})",
+      "verifiedMany": "Verification completed for {{count}} people",
+      "exemptTitle": "{{count}} days will be waived",
+      "exemptBody": "Lateness and early leave on these days will be excluded from payroll, attendance records and statistics. Accept and waive them all?"
     }
   }
 }

@@ -165,7 +165,7 @@ export const employeeMonth = (pool, employeeId, month) => { checkMonth(month); r
 
 const emailOf = async (pool, employeeId) => (await pool.query('SELECT email FROM employees WHERE employeeId = ?', [employeeId]))[0][0]?.email;
 
-export async function reviewExplanation(pool, actor, employeeId, date, body) {
+export async function reviewExplanation(pool, actor, employeeId, date, body, { notify = true } = {}) {
   const decision = String(body.decision ?? '');
   if (!['exempt', 'counted', 'returned'].includes(decision)) throw new ConfirmError(400, '請選擇核對結果');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new ConfirmError(400, '日期格式必須是 YYYY-MM-DD');
@@ -177,10 +177,84 @@ export async function reviewExplanation(pool, actor, employeeId, date, body) {
   if (decision === 'returned') {
     await pool.execute("UPDATE attendance_explanations SET status = 'returned', decision = NULL, reviewNote = ?, reviewedBy = ?, reviewedAt = NOW() WHERE id = ?", [note, actor.username, x.id]);
     await pool.execute('DELETE FROM attendance_confirmations WHERE employeeId = ? AND month = ?', [employeeId, date.slice(0, 7)]); // 退回就要重填、重新確認
-    await sendPersonal(pool, [await emailOf(pool, employeeId)], `考勤說明被退回：${date}`, `${date} 的考勤說明被退回，原因：${note}。請到系統「我的考勤」修改後重新確認。`);
+    if (notify) await sendPersonal(pool, [await emailOf(pool, employeeId)], `考勤說明被退回：${date}`, `${date} 的考勤說明被退回，原因：${note}。請到系統「我的考勤」修改後重新確認。`);
   } else {
     await pool.execute("UPDATE attendance_explanations SET status = 'accepted', decision = ?, reviewNote = ?, reviewedBy = ?, reviewedAt = NOW() WHERE id = ?", [decision, note || null, actor.username, x.id]);
   }
+}
+
+const cleanDates = (dates) => {
+  const list = [...new Set(Array.isArray(dates) ? dates.map(String) : [])];
+  if (list.length === 0) throw new ConfirmError(400, '請先勾選要處理的日子');
+  if (list.length > 62) throw new ConfirmError(400, '一次最多處理 62 筆');
+  return list;
+};
+const messageOf = (error) => (error instanceof ConfirmError ? error.message : '處理失敗');
+
+// 員工批次套用同一個原因與說明：已被人資接受的日子不覆蓋，沒有異常、已確認或已鎖定的略過並回報原因
+export async function saveExplanationsBatch(pool, user, body) {
+  const dates = cleanDates(body.dates);
+  const done = [];
+  const skipped = [];
+  const cache = new Map();
+  for (const date of dates) {
+    try {
+      const month = date.slice(0, 7);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ConfirmError(400, '日期格式必須是 YYYY-MM-DD');
+      if (!cache.has(month)) cache.set(month, await personDetail(pool, requireEmployee(user), month));
+      const day0 = cache.get(month).days.find((d) => d.date === date);
+      if (day0?.explanation?.status === 'accepted') throw new ConfirmError(409, '人資已經接受這一天的說明，不會被覆蓋');
+      await saveExplanation(pool, user, { date, category: body.category, reason: body.reason });
+      done.push(date);
+    } catch (error) {
+      if (!(error instanceof ConfirmError)) throw error;
+      // 選項本身錯誤（類別、說明）整批都會一樣，直接回報，不要每筆重複
+      if (/原因類別|請填寫說明|沒有對應的員工/.test(error.message)) throw error;
+      skipped.push({ date, reason: error.message });
+    }
+  }
+  return { saved: done.length, skipped };
+}
+
+// 人資批次核對同一位員工的多筆說明（接受並免計／接受但仍計／退回，備註共用）；退回只寄一封信
+export async function reviewExplanationsBatch(pool, actor, employeeId, body) {
+  const dates = cleanDates(body.dates);
+  const decision = String(body.decision ?? '');
+  if (!['exempt', 'counted', 'returned'].includes(decision)) throw new ConfirmError(400, '請選擇核對結果');
+  if (decision === 'returned' && !String(body.note ?? '').trim()) throw new ConfirmError(400, '退回請填寫原因');
+  const done = [];
+  const skipped = [];
+  for (const date of dates) {
+    try {
+      await reviewExplanation(pool, actor, employeeId, date, { decision, note: body.note }, { notify: false });
+      done.push(date);
+    } catch (error) {
+      if (!(error instanceof ConfirmError)) throw error;
+      skipped.push({ date, reason: error.message });
+    }
+  }
+  if (decision === 'returned' && done.length > 0) {
+    await sendPersonal(pool, [await emailOf(pool, employeeId)], `考勤說明被退回（${done.length} 筆）`, `以下日期的考勤說明被退回：${done.join('、')}。原因：${String(body.note).trim()}。請到系統「我的考勤」修改後重新確認。`);
+  }
+  return { reviewed: done.length, skipped };
+}
+
+// 批次核對完成：不符合條件的略過並回報原因，不會因為一位不符合就整批失敗
+export async function verifyMonthsBatch(pool, actor, month, employeeIds) {
+  checkMonth(month);
+  const ids = [...new Set(Array.isArray(employeeIds) ? employeeIds.map(String) : [])];
+  if (ids.length === 0) throw new ConfirmError(400, '請先勾選要處理的員工');
+  if (ids.length > 200) throw new ConfirmError(400, '一次最多處理 200 位');
+  const verified = [];
+  const skipped = [];
+  for (const employeeId of ids) {
+    try { await verifyMonth(pool, actor, employeeId, month); verified.push(employeeId); }
+    catch (error) {
+      if (!(error instanceof ConfirmError)) throw error;
+      skipped.push({ employeeId, reason: error.message });
+    }
+  }
+  return { verified: verified.length, skipped };
 }
 
 export async function verifyMonth(pool, actor, employeeId, month) {
@@ -247,6 +321,9 @@ export function registerAttendanceConfirmRoutes(api, { pool, requireRole }) {
   api.post('/my-attendance/:month/confirm', async (req, res) => { try { await confirmMonth(pool, req.user, req.params.month); res.json({ message: '已確認本月考勤' }); } catch (e) { fail(res, e, '確認考勤失敗'); } });
   api.delete('/my-attendance/:month/confirm', async (req, res) => { try { await unconfirmMonth(pool, req.user, req.params.month); res.json({ message: '已取消確認' }); } catch (e) { fail(res, e, '取消確認失敗'); } });
 
+  api.put('/my-attendance/explanations-batch', async (req, res) => { try { res.json({ message: '已套用說明', ...(await saveExplanationsBatch(pool, req.user, req.body)) }); } catch (e) { fail(res, e, '批次儲存說明失敗'); } });
+  api.post('/attendance-confirmations/verify-batch', hr, async (req, res) => { try { res.json({ message: '批次核對完成', ...(await verifyMonthsBatch(pool, req.user, String(req.body.month ?? ''), req.body.employeeIds)) }); } catch (e) { fail(res, e, '批次核對完成失敗'); } });
+  api.post('/attendance-confirmations/:employeeId/review-batch', hr, async (req, res) => { try { res.json({ message: '已記錄核對結果', ...(await reviewExplanationsBatch(pool, req.user, req.params.employeeId, req.body)) }); } catch (e) { fail(res, e, '批次核對失敗'); } });
   api.get('/attendance-confirm-settings', hr, async (req, res) => { try { res.json(await getConfirmSettings(pool)); } catch (e) { fail(res, e, '讀取設定失敗'); } });
   api.put('/attendance-confirm-settings', hr, async (req, res) => { try { await saveConfirmSettings(pool, req.body); res.json({ message: '考勤確認設定已儲存' }); } catch (e) { fail(res, e, '儲存設定失敗'); } });
   api.get('/attendance-confirmations', hr, async (req, res) => { try { res.json(await listMonth(pool, String(req.query.month ?? ''))); } catch (e) { fail(res, e, '讀取考勤確認清單失敗'); } });
