@@ -46,7 +46,19 @@ const toMin = (t) => { const [h, m] = String(t).split(':').map(Number); return h
 function leaveMismatch(r) {
   if (!r.leave) return null;
   if (r.leave.full) return r.clockIn || r.clockOut ? 'fullDayPunched' : null;
-  if (r.leave.minutes >= 60 && r.shiftStart && r.shiftEnd && r.clockIn && r.clockOut && toMin(r.clockIn) <= toMin(r.shiftStart) && toMin(r.clockOut) >= toMin(r.shiftEnd)) return 'wholeShiftPresent';
+  // 有請假時段：請假在班別開頭，上班卻在請假結束前打卡；請假在班別結尾，下班卻在請假開始後才打卡（容許 15 分鐘）。中間時段請假不要求打卡，無法判斷
+  if (r.leave.windows?.length > 0 && r.shiftStart && r.shiftEnd) {
+    const ss = toMin(r.shiftStart);
+    const se = toMin(r.shiftEnd);
+    for (const w of r.leave.windows) {
+      const ws = toMin(w.start);
+      const we = toMin(w.end);
+      if (ws <= ss && r.clockIn && toMin(r.clockIn) < we - 15) return 'presentDuringLeave';
+      if (we >= se && r.clockOut && toMin(r.clockOut) > ws + 15) return 'presentDuringLeave';
+    }
+    if (!(r.leave.offsetMinutes > 0)) return null;
+  }
+  if ((r.leave.offsetMinutes ?? r.leave.minutes) >= 60 && r.shiftStart && r.shiftEnd && r.clockIn && r.clockOut && toMin(r.clockIn) <= toMin(r.shiftStart) && toMin(r.clockOut) >= toMin(r.shiftEnd)) return 'wholeShiftPresent';
   return null;
 }
 

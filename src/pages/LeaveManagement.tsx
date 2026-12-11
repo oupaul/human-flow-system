@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import LeaveBalanceBoard from "@/components/LeaveBalanceBoard";
 import LeaveReconcileDialog from "@/components/LeaveReconcileDialog";
 import LeaveAmountInput from "@/components/LeaveAmountInput";
+import LeavePeriodFields from "@/components/LeavePeriodFields";
 import { useLeaveAmount } from "@/lib/leaveAmount";
 import ReviewBlockNote from "@/components/ReviewBlockNote";
 import ApprovalProgressNote from "@/components/approvals/ApprovalProgressNote";
@@ -232,6 +233,8 @@ const LeaveManagement = () => {
       return;
     }
     if (selectedLeaveTypeIsComp) {
+      if (!formData.startTime || !formData.endTime) return;
+    } else if (formData.unit && formData.unit !== 'day') {
       if (!formData.startTime || !formData.endTime) return;
     } else if (!formData.endDate) {
       return;
@@ -578,42 +581,7 @@ const LeaveManagement = () => {
                 </>
               ) : (
                 <>
-                  <div className="space-y-2">
-                    <Label htmlFor="unit">{t("leaveManagement:applications.applyDialog.unit")}</Label>
-                    <Select
-                      value={formData.unit}
-                      onValueChange={(value: 'day' | 'halfDay' | 'hour') => setFormData({...formData, unit: value})}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder={t("leaveManagement:applications.applyDialog.unitPlaceholder")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="day">{t("leaveManagement:applications.applyDialog.unitDay")}</SelectItem>
-                        <SelectItem value="halfDay">{t("leaveManagement:applications.applyDialog.unitHalfDay")}</SelectItem>
-                        <SelectItem value="hour">{t("leaveManagement:applications.applyDialog.unitHour")}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="startDate">{t("leaveManagement:applications.applyDialog.startDate")}</Label>
-                      <Input
-                        id="startDate"
-                        type="date"
-                        value={formData.startDate || ''}
-                        onChange={(e) => setFormData({...formData, startDate: e.target.value})}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="endDate">{t("leaveManagement:applications.applyDialog.endDate")}</Label>
-                      <Input
-                        id="endDate"
-                        type="date"
-                        value={formData.endDate || ''}
-                        onChange={(e) => setFormData({...formData, endDate: e.target.value})}
-                      />
-                    </div>
-                  </div>
+                  <LeavePeriodFields idPrefix="apply" value={{ unit: formData.unit ?? "day", startDate: formData.startDate, endDate: formData.endDate, startTime: formData.startTime, endTime: formData.endTime }} onChange={(patch) => setFormData({ ...formData, ...patch })} />
                 </>
               )}
               <div className="space-y-2">
@@ -717,7 +685,7 @@ const LeaveManagement = () => {
                         <TableCell>{application.type}</TableCell>
                         <TableCell>{application.startDate}</TableCell>
                         <TableCell>{application.endDate}</TableCell>
-                        <TableCell>{fmtLeave(application.days, application.type === '補休')}</TableCell>
+                        <TableCell>{fmtLeave(application.days, application.type === '補休')}{application.startTime && application.endTime && <span className="ml-1 text-xs text-muted-foreground">{String(application.startTime).slice(0, 5)}–{String(application.endTime).slice(0, 5)}</span>}</TableCell>
                         <TableCell>
                           <div className="flex items-center">
                             {getStatusDisplay(application.status)}

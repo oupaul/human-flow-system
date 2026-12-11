@@ -4,6 +4,7 @@
 // 另可設定「辦公室地點關鍵字」：沒符合任何例外規則時，地點不含辦公室關鍵字的打卡視為外出，套用外出處理
 // （不算遲到早退，或指定寬限）；地點空白視為辦公室。沒填辦公室關鍵字就不啟用。
 import { getSettings } from './payrollVariable.js';
+import { toHHMM, workingMinutes } from './leaveTime.js';
 
 export class GraceRuleError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -56,31 +57,38 @@ export const exemptColumn = (alias) => `EXISTS (SELECT 1 FROM attendance_explana
   EXISTS (SELECT 1 FROM employee_compensation c WHERE c.employeeId = ${alias}.employeeId AND c.payType = 'hourly' AND c.hourlyMode = 'flex'
     AND c.effectiveDate = (SELECT MAX(c2.effectiveDate) FROM employee_compensation c2 WHERE c2.employeeId = c.employeeId AND c2.effectiveDate <= ${alias}.date)) AS flexHourly`;
 
-// 把當天已核准的請假附在每筆考勤上（record.leave）：{ full, minutes }。
-// 系統的請假申請（補休除外）只記日期與天數、沒有時段，所以用「請假時數抵銷遲到早退」：
-// 整天請假（跨多天、或單日滿 8 小時）那天不列異常；部分時數請假，遲到加早退的分鐘數先被請假時數抵銷，超出的才算。補休的數字是小時。
+// 把當天已核准的請假附在每筆考勤上（record.leave）：{ full, minutes, windows, offsetMinutes }。
+// 有起訖時間的請假（補休、外部匯入、半天與小時請假）記成時段 windows：遲到早退只免除落在請假時段內的那段時間；
+// 沒有時段的部分時數請假（舊資料）退回「請假時數抵銷遲到早退」（offsetMinutes）。
+// 整天請假（跨多天、或單日滿 8 小時）那天不列異常。補休沒有時段時，數字是小時。
 export async function attachLeave(pool, rows) {
   if (rows.length === 0) return rows;
   const ids = [...new Set(rows.map((r) => r.employeeId))];
   const dates = rows.map((r) => String(r.date).slice(0, 10)).sort();
   const [leaves] = await pool.query(
-    `SELECT la.employeeId, la.startDate, la.endDate, la.days, lt.code FROM leave_applications la JOIN leave_types lt ON lt.id = la.leaveTypeId
+    `SELECT la.employeeId, la.startDate, la.endDate, la.startTime, la.endTime, la.days, lt.code FROM leave_applications la JOIN leave_types lt ON lt.id = la.leaveTypeId
      WHERE la.employeeId IN (?) AND la.status = 'approved' AND la.startDate <= ? AND la.endDate >= ?`, [ids, dates.at(-1), dates[0]]);
   const byEmployee = new Map();
   for (const l of leaves) { if (!byEmployee.has(l.employeeId)) byEmployee.set(l.employeeId, []); byEmployee.get(l.employeeId).push(l); }
   for (const r of rows) {
     const d = String(r.date).slice(0, 10);
     let full = false;
-    let minutes = 0;
+    let offset = 0;
+    const windows = [];
     for (const l of byEmployee.get(r.employeeId) ?? []) {
       const s = String(l.startDate).slice(0, 10);
       const e = String(l.endDate).slice(0, 10);
       if (d < s || d > e) continue;
       if (s !== e) { full = true; continue; }
-      minutes += Number(l.days) * (l.code === 'COMP' ? 60 : 480);
+      if (l.startTime && l.endTime) {
+        const start = toMinutes(l.startTime);
+        const end = toMinutes(l.endTime);
+        windows.push({ start: toHHMM(start), end: toHHMM(end), minutes: workingMinutes(start, end) });
+      } else offset += Number(l.days) * (l.code === 'COMP' ? 60 : 480);
     }
-    if (minutes >= 480) full = true;
-    r.leave = full || minutes > 0 ? { full, minutes: full ? 480 : Math.round(minutes) } : null;
+    const total = windows.reduce((sum, w) => sum + w.minutes, 0) + offset;
+    if (total >= 480) full = true;
+    r.leave = full || total > 0 ? { full, minutes: full ? 480 : Math.round(total), windows: full ? [] : windows, offsetMinutes: full ? 0 : Math.round(offset) } : null;
   }
   return rows;
 }
@@ -90,27 +98,39 @@ export async function attachLeave(pool, rows) {
 // 例如 09:00 班、13:00 才到，少上的是上午 3 小時（不是 4 小時）；請上午 3 小時的假就剛好抵銷
 const LUNCH_START = 12 * 60;
 const LUNCH_END = 13 * 60;
-const lunchOverlap = (from, to) => Math.max(0, Math.min(to, LUNCH_END) - Math.max(from, LUNCH_START));
+
+// 從 from 到 to 之間實際少上的工作分鐘數：扣掉午休與請假時段（兩者重疊的部分只扣一次）
+function uncoveredMinutes(from, to, windows = []) {
+  if (to <= from) return 0;
+  const blocked = [[LUNCH_START, LUNCH_END], ...windows.map((w) => [toMinutes(w.start), toMinutes(w.end)])].sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const [s, e] of blocked) {
+    const last = merged.at(-1);
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e); else merged.push([s, e]);
+  }
+  const covered = merged.reduce((sum, [s, e]) => sum + Math.max(0, Math.min(to, e) - Math.max(from, s)), 0);
+  return to - from - covered;
+}
 
 export function evaluateDay(record, ctx) {
   const result = { lateMinutes: 0, earlyMinutes: 0, lateRaw: 0, earlyRaw: 0, lateRule: null, earlyRule: null, lateGrace: ctx.defaultGrace, earlyGrace: ctx.defaultGrace };
   if (record.status !== 'normal') return result;
   if (record.shiftStart && record.clockIn) {
     const g = graceFor(record.clockInLocation, ctx);
-    const raw = toMinutes(record.clockIn) - toMinutes(record.shiftStart) - lunchOverlap(toMinutes(record.shiftStart), toMinutes(record.clockIn));
+    const raw = uncoveredMinutes(toMinutes(record.shiftStart), toMinutes(record.clockIn), record.leave?.windows);
     result.lateRaw = Math.max(0, raw); result.lateRule = g.rule; result.lateGrace = g.grace;
     result.lateMinutes = g.exempt ? 0 : Math.max(0, raw - g.grace);
   }
   if (record.shiftEnd && record.shiftStart && toMinutes(record.shiftEnd) > toMinutes(record.shiftStart) && record.clockOut) {
     const g = graceFor(record.clockOutLocation, ctx);
-    const raw = toMinutes(record.shiftEnd) - toMinutes(record.clockOut) - lunchOverlap(toMinutes(record.clockOut), toMinutes(record.shiftEnd));
+    const raw = uncoveredMinutes(toMinutes(record.clockOut), toMinutes(record.shiftEnd), record.leave?.windows);
     result.earlyRaw = Math.max(0, raw); result.earlyRule = g.rule; result.earlyGrace = g.grace;
     result.earlyMinutes = g.exempt ? 0 : Math.max(0, raw - g.grace);
   }
   if (record.leave) {
     if (record.leave.full) { result.lateMinutes = 0; result.earlyMinutes = 0; }
     else {
-      let remain = record.leave.minutes;
+      let remain = record.leave.offsetMinutes ?? record.leave.minutes; // 沒有時段的部分時數請假，用時數抵銷
       const lateAbsorbed = Math.min(result.lateMinutes, remain);
       result.lateMinutes -= lateAbsorbed; remain -= lateAbsorbed;
       result.earlyMinutes -= Math.min(result.earlyMinutes, remain);

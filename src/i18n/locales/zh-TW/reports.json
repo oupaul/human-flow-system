@@ -353,7 +353,9 @@
     "mismatchNotice": "有 {{count}} 天的請假與打卡不一致，請確認是請假填錯、還是當天其實有上班；必要時請人資調整請假，或申請更正打卡。",
     "mismatch": {
       "fullDayPunched": "整天請假，但當天有打卡",
-      "wholeShiftPresent": "有請假，但上下班打卡涵蓋整個班別"
-    }
+      "wholeShiftPresent": "有請假，但上下班打卡涵蓋整個班別",
+      "presentDuringLeave": "請假時段內有上下班打卡"
+    },
+    "leaveWindow": "請假 {{times}}（{{amount}}）"
   }
 }

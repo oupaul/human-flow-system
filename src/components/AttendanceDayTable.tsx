@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useLeaveAmount } from "@/lib/leaveAmount";
+import { leaveWindowText } from "@/lib/leaveWindowText";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ConfirmDay } from "@/types/attendanceConfirm";
 
@@ -71,7 +72,7 @@ const AttendanceDayTable = ({ days, actionHeader, renderAction, selection }: Pro
               <TableCell className="tabular-nums" title={d.clockOutLocation ?? ""}>{hhmm(d.clockOut)}</TableCell>
               <TableCell>
                 <div className="whitespace-nowrap">{kindBadges(d, t)} {explanationBadge(d, t)}</div>
-                {d.leave && <Badge variant="outline" className="mt-1 border-sky-300 text-sky-700">{d.leave.full ? t("reports:attendanceConfirm.leaveFull") : t("reports:attendanceConfirm.leavePart", { amount: fmt(d.leave.minutes / 480) })}</Badge>}
+                {d.leave && <Badge variant="outline" className="mt-1 border-sky-300 text-sky-700">{d.leave.full ? t("reports:attendanceConfirm.leaveFull") : leaveWindowText(d.leave) ? t("reports:attendanceConfirm.leaveWindow", { times: leaveWindowText(d.leave), amount: fmt(d.leave.minutes / 480) }) : t("reports:attendanceConfirm.leavePart", { amount: fmt(d.leave.minutes / 480) })}</Badge>}
                 {d.mismatch && <p className="mt-1 max-w-xs text-xs text-amber-700">{t(`reports:attendanceConfirm.mismatch.${d.mismatch}`)}</p>}
               </TableCell>
               <TableCell>{renderAction(d)}</TableCell>

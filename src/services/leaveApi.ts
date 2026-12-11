@@ -7,6 +7,10 @@ export const leaveApi = {
     return apiFetch<LeaveType[]>("/leave-types");
   },
 
+  async getLeaveTimePresets(): Promise<{ am: { start: string; end: string; hours: number }; pm: { start: string; end: string; hours: number }; lunch: { start: string; end: string }; slotMinutes: number }> {
+    return apiFetch("/leave-time-presets");
+  },
+
   async getLeaveLimits(year?: number): Promise<LeaveLimitRow[]> {
     return apiFetch<LeaveLimitRow[]>(`/leave-limits${year ? `?year=${year}` : ""}`);
   },

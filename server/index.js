@@ -63,6 +63,7 @@ import { GraceRuleError, exemptColumn, attachLeave, getOffsiteSettings, saveOffs
 import { RecordEditError, createRecord as createAttendanceRecord, updateRecord as updateAttendanceRecord, restoreRecord as restoreAttendanceRecord, deleteRecord as deleteAttendanceRecord } from './attendanceRecords.js';
 import { ReconcileError, reconcileRows, applyReconcile, approvedAnnualSum } from './leaveReconcile.js';
 import { formatLeaveAmount } from './leaveFormat.js';
+import { halfDayPresets, parsePartialLeave, LeaveTimeError } from './leaveTime.js';
 import { registerAttendanceConfirmRoutes, checkConfirmReminders } from './attendanceConfirm.js';
 import { registerAttendanceCorrectionRoutes } from './attendanceCorrections.js';
 import { ReviewError, getReviewSettings, saveReviewSettings, reviewAbilities, submitSnapshot, withdrawSnapshot, approveSnapshot, returnSnapshot, nameOfUsers } from './payrollReview.js';
@@ -1662,11 +1663,17 @@ api.get('/leave-applications', async (req, res) => {
   }
 });
 
+// 半天（上午、下午）的時間與午休，請假表單用它帶入時間並告訴同仁區間
+api.get('/leave-time-presets', async (req, res) => {
+  try { res.json(halfDayPresets(await getAttendanceSettings(pool))); } catch (error) { res.status(500).json({ error: '讀取請假時段失敗', detail: error.message }); }
+});
+
 api.post('/leave-applications', async (req, res) => {
   try {
     // employee 角色只能為自己申請，強制以登入帳號綁定的 employeeId 覆蓋前端傳入值
     const employeeId = req.user.role === 'employee' ? req.user.employeeId : req.body.employeeId;
-    const { leaveTypeId, startDate, endDate, startTime, endTime, reason, deputy } = req.body;
+    const { leaveTypeId, startDate, endDate, reason, deputy } = req.body;
+    let { startTime, endTime } = req.body;
 
     await assertInScope(pool, req.user, employeeId);
 
@@ -1695,10 +1702,19 @@ api.post('/leave-applications', async (req, res) => {
       }
       daysDiff = Math.round(hoursDiff * 10) / 10;
     } else {
-      const start = new Date(startDate);
-      const end = new Date(endDate);
-      const timeDiff = end.getTime() - start.getTime();
-      daysDiff = Math.ceil(timeDiff / (1000 * 3600 * 24)) + 1;
+      // 半天、小時請假：同一天的起訖時間（半天由系統帶入上午或下午，小時以 30 分鐘為一格），扣午休後換算成天；整天請假不記時間
+      let partial = null;
+      try { partial = parsePartialLeave(req.body, await getAttendanceSettings(pool)); }
+      catch (error) { if (error instanceof LeaveTimeError) return res.status(400).json({ error: error.message }); throw error; }
+      if (partial) {
+        daysDiff = partial.days; startTime = partial.startTime; endTime = partial.endTime;
+      } else {
+        const start = new Date(startDate);
+        const end = new Date(endDate);
+        const timeDiff = end.getTime() - start.getTime();
+        daysDiff = Math.ceil(timeDiff / (1000 * 3600 * 24)) + 1;
+        startTime = null; endTime = null;
+      }
     }
 
     // 若該員工此假別有尚未到期、還有剩餘天數的核給紀錄，自動關聯（同一事由分次請假用）

@@ -353,7 +353,9 @@
     "mismatchNotice": "休暇と打刻が一致しない日が {{count}} 日あります。休暇の入力ミスか、実際に出勤していたかを確認し、必要なら人事に休暇の調整、または打刻の訂正を依頼してください。",
     "mismatch": {
       "fullDayPunched": "終日休暇ですが、その日に打刻があります",
-      "wholeShiftPresent": "休暇ありですが、打刻がシフト全体をカバーしています"
-    }
+      "wholeShiftPresent": "休暇ありですが、打刻がシフト全体をカバーしています",
+      "presentDuringLeave": "休暇時間内に打刻があります"
+    },
+    "leaveWindow": "休暇 {{times}}（{{amount}}）"
   }
 }

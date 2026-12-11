@@ -1,4 +1,5 @@
 import LeaveBalanceBoard from "@/components/LeaveBalanceBoard";
+import LeavePeriodFields from "@/components/LeavePeriodFields";
 import { useLeaveAmount } from "@/lib/leaveAmount";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -107,6 +108,8 @@ const MyPortal = () => {
       return;
     }
     if (selectedLeaveTypeIsComp) {
+      if (!leaveForm.startTime || !leaveForm.endTime) return;
+    } else if (leaveForm.unit && leaveForm.unit !== "day") {
       if (!leaveForm.startTime || !leaveForm.endTime) return;
     } else if (!leaveForm.endDate) {
       return;
@@ -308,26 +311,7 @@ const MyPortal = () => {
                     <p className="text-xs text-muted-foreground">{t("myPortal:lunchBreakHint")}</p>
                   </>
                 ) : (
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="startDate">{t("myPortal:leaveDialog.startDateLabel")}</Label>
-                      <Input
-                        id="startDate"
-                        type="date"
-                        value={leaveForm.startDate || ""}
-                        onChange={(e) => setLeaveForm({ ...leaveForm, startDate: e.target.value })}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="endDate">{t("myPortal:leaveDialog.endDateLabel")}</Label>
-                      <Input
-                        id="endDate"
-                        type="date"
-                        value={leaveForm.endDate || ""}
-                        onChange={(e) => setLeaveForm({ ...leaveForm, endDate: e.target.value })}
-                      />
-                    </div>
-                  </div>
+                  <LeavePeriodFields idPrefix="my" value={{ unit: leaveForm.unit ?? "day", startDate: leaveForm.startDate, endDate: leaveForm.endDate, startTime: leaveForm.startTime, endTime: leaveForm.endTime }} onChange={(patch) => setLeaveForm({ ...leaveForm, ...patch })} />
                 )}
                 <div className="space-y-2">
                   <Label htmlFor="reason">{t("myPortal:leaveDialog.reasonLabel")}</Label>
@@ -462,7 +446,7 @@ const MyPortal = () => {
                       <TableCell>{application.type}</TableCell>
                       <TableCell>{application.startDate}</TableCell>
                       <TableCell>{application.endDate}</TableCell>
-                      <TableCell>{fmtLeave(application.days, application.type === '補休')}</TableCell>
+                      <TableCell>{fmtLeave(application.days, application.type === '補休')}{application.startTime && application.endTime && <span className="ml-1 text-xs text-muted-foreground">{String(application.startTime).slice(0, 5)}–{String(application.endTime).slice(0, 5)}</span>}</TableCell>
                       <TableCell>
                         {getStatusDisplay(application.status, t)}
                         {application.reviewNote && (

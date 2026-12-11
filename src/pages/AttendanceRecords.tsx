@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch } from "@/lib/apiClient";
 import { useLeaveAmount } from "@/lib/leaveAmount";
+import { leaveWindowText } from "@/lib/leaveWindowText";
 import { attendanceApi } from "@/services/attendanceApi";
 import { AttendanceRecord, AttendanceStatus } from "@/types/attendance";
 
@@ -172,7 +173,7 @@ const AttendanceRecords = () => {
                     {!r.isLate && !r.isEarlyLeave && <Badge variant={r.status === "missing" ? "destructive" : r.status === "normal" ? "secondary" : "outline"}>{statusLabel(r.status)}</Badge>}
                     {!!r.isLate && <Badge variant="destructive" title={graceNote(r.lateRule, r.lateGrace)}>{t("reports:attendanceRecords.lateMin", { minutes: r.lateMinutes ?? 0 })}</Badge>}
                     {!!r.isEarlyLeave && <Badge variant="destructive" className={r.isLate ? "ml-1" : ""} title={graceNote(r.earlyRule, r.earlyGrace)}>{t("reports:attendanceRecords.earlyMin", { minutes: r.earlyMinutes ?? 0 })}</Badge>}
-                    {!!r.leave && <Badge variant="outline" className="ml-1 border-sky-300 text-sky-700">{r.leave.full ? t("reports:attendanceConfirm.leaveFull") : t("reports:attendanceConfirm.leavePart", { amount: fmtLeave(r.leave.minutes / 480) })}</Badge>}
+                    {!!r.leave && <Badge variant="outline" className="ml-1 border-sky-300 text-sky-700">{r.leave.full ? t("reports:attendanceConfirm.leaveFull") : leaveWindowText(r.leave) ? t("reports:attendanceConfirm.leaveWindow", { times: leaveWindowText(r.leave), amount: fmtLeave(r.leave.minutes / 480) }) : t("reports:attendanceConfirm.leavePart", { amount: fmtLeave(r.leave.minutes / 480) })}</Badge>}
                     {!!r.exempt && <Badge variant="outline" className="ml-1 border-green-400 text-green-700" title={t("reports:attendanceRecords.exemptHint")}>{t("reports:attendanceRecords.exempt")}</Badge>}
                     {!!r.manualEdited && <Badge variant="outline" className="ml-1 border-amber-400 text-amber-700" title={`${r.editedBy ?? ""}：${r.editReason ?? ""}`}>{t("reports:attendanceRecords.edited")}</Badge>}
                   </TableCell>

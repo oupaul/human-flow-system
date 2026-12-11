@@ -36,7 +36,15 @@
       "deputy": "職務代理人",
       "deputyPlaceholder": "請輸入職務代理人",
       "attachment": "證明文件（此假別建議檢附證明文件）",
-      "lunchBreakHint": "系統會自動扣除與中午 12:00–13:00 午休時段重疊的時間，不列入時數計算。"
+      "lunchBreakHint": "系統會自動扣除與中午 12:00–13:00 午休時段重疊的時間，不列入時數計算。",
+      "singleDate": "請假日期",
+      "half": {
+        "am": "上午 {{start}}–{{end}}（{{amount}}）",
+        "pm": "下午 {{start}}–{{end}}（{{amount}}）"
+      },
+      "halfHint": "半天的時間由系統帶入（依公司預設班別）；中午 {{start}}–{{end}} 是午休，不算請假時數。上午和下午的時數不同。要請其他時段請改選「小時」。",
+      "hourHint": "請假時間以 30 分鐘為一格；中午 {{start}}–{{end}} 的午休不算請假時數。",
+      "total": "請假 {{start}}–{{end}}，共 {{amount}}"
     },
     "listTitle": "請假申請列表",
     "listDescription": "所有員工的請假申請紀錄和審核狀態",

@@ -36,7 +36,15 @@
       "deputy": "Deputy",
       "deputyPlaceholder": "Enter deputy",
       "attachment": "Supporting Document (recommended for this leave type)",
-      "lunchBreakHint": "The system automatically excludes any time that overlaps with the 12:00–13:00 lunch break from the calculated hours."
+      "lunchBreakHint": "The system automatically excludes any time that overlaps with the 12:00–13:00 lunch break from the calculated hours.",
+      "singleDate": "Leave date",
+      "half": {
+        "am": "Morning {{start}}–{{end}} ({{amount}})",
+        "pm": "Afternoon {{start}}–{{end}} ({{amount}})"
+      },
+      "halfHint": "The half-day times are filled in by the system (company default shift); the lunch break {{start}}–{{end}} does not count as leave. Morning and afternoon have different hours. For any other period choose “hour”.",
+      "hourHint": "Leave times are in 30-minute steps; the lunch break {{start}}–{{end}} does not count as leave hours.",
+      "total": "Leave {{start}}–{{end}}, {{amount}} in total"
     },
     "listTitle": "Leave Application List",
     "listDescription": "Leave application records and review status for all employees",

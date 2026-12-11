@@ -22,7 +22,7 @@ export interface AttendanceRecord {
   canRestore?: boolean;
   clockInLocation?: string | null;
   clockOutLocation?: string | null;
-  leave?: { full: boolean; minutes: number } | null; // 當天已核准的請假
+  leave?: { full: boolean; minutes: number; windows?: { start: string; end: string; minutes: number }[]; offsetMinutes?: number } | null; // 當天已核准的請假
   exempt?: boolean | number; // 員工說明經人資核對為「接受並免計」：該日遲到、早退不計入
   lateMinutes?: number; // 已扣掉寬限
   earlyMinutes?: number;

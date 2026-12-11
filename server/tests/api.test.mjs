@@ -2205,7 +2205,7 @@ test('請假比對：部分時數請假抵銷遲到早退、整天請假不算�
   assert.deepEqual([(await at('2025-08-04')).lateMinutes, (await at('2025-08-05')).lateMinutes], [30, 0], '請假 1 小時抵銷遲到 30 分');
   const six = await at('2025-08-06');
   assert.deepEqual([six.lateMinutes, six.earlyMinutes], [30, 60], '遲到先抵銷：90−60＝30，早退不變');
-  assert.deepEqual((await at('2025-08-05')).leave, { full: false, minutes: 60 });
+  assert.deepEqual((await at('2025-08-05')).leave, { full: false, minutes: 60, windows: [], offsetMinutes: 60 }, '沒有時段的舊資料用時數抵銷');
   assert.equal((await at('2025-08-07')).leave.full, true);
 
   // 統計與薪資自動遲到用同一套：只剩 8/4 的 30 分與 8/6 的 30 分
@@ -2277,4 +2277,55 @@ test('遲到早退扣掉午休：13:00 才到的上午假剛好抵銷，下午�
   assert.equal(at('2025-09-05').earlyMinutes, 240);
   await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
   await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2025-09-%'", [eid]);
+});
+
+test('部分時數請假：半天由系統帶入上午下午、小時 30 分鐘一格並記時段；有時段的請假精確免除遲到早退與判斷打卡不一致', async () => {
+  const eid = who.a.eid;
+  const [[pl]] = await pool.query("SELECT id FROM leave_types WHERE code = 'PL'");
+  const apply = (body) => as('a', 'POST', '/leave-applications', { employeeId: eid, leaveTypeId: pl.id, reason: '測試', startDate: '2025-10-06', endDate: '2025-10-06', ...body });
+  const stored = async (id) => (await pool.query('SELECT days, startTime, endTime FROM leave_applications WHERE id = ?', [id]))[0][0];
+
+  const presets = await expectStatus(as('a', 'GET', '/leave-time-presets'), 200);
+  assert.deepEqual([presets.am, presets.pm, presets.slotMinutes], [{ start: '09:00', end: '12:00', hours: 3 }, { start: '13:00', end: '18:00', hours: 5 }, 30]);
+
+  // 半天：只能選上午或下午
+  const am = await expectStatus(apply({ unit: 'halfDay', startTime: '09:00', endTime: '12:00' }), 200);
+  assert.deepEqual([Number((await stored(am.id)).days), String((await stored(am.id)).startTime)], [0.375, '09:00:00'], '上午 3 小時＝0.375 天');
+  const pm = await expectStatus(apply({ unit: 'halfDay', startTime: '13:00', endTime: '18:00', startDate: '2025-10-07', endDate: '2025-10-07' }), 200);
+  assert.equal(Number((await stored(pm.id)).days), 0.625, '下午 5 小時＝0.625 天');
+  await expectStatus(apply({ unit: 'halfDay', startTime: '09:00', endTime: '13:00' }), 400);
+  // 小時：30 分鐘一格、同一天、扣午休
+  const hour = await expectStatus(apply({ unit: 'hour', startTime: '10:00', endTime: '11:30', startDate: '2025-10-08', endDate: '2025-10-08' }), 200);
+  assert.equal(Number((await stored(hour.id)).days), 0.188, '1.5 小時 ≒ 0.188 天（三位小數）');
+  const span = await expectStatus(apply({ unit: 'hour', startTime: '11:00', endTime: '13:30', startDate: '2025-10-09', endDate: '2025-10-09' }), 200);
+  assert.equal(Number((await stored(span.id)).days), 0.188, '跨午休：11:00–12:00＋13:00–13:30＝1.5 小時');
+  await expectStatus(apply({ unit: 'hour', startTime: '10:10', endTime: '11:00' }), 400);
+  await expectStatus(apply({ unit: 'hour', startTime: '11:00', endTime: '10:00' }), 400);
+  await expectStatus(apply({ unit: 'hour', startTime: '12:00', endTime: '13:00' }), 400);
+  await expectStatus(apply({ unit: 'hour', startTime: '07:00', endTime: '20:00' }), 400);
+  await expectStatus(apply({ unit: 'hour', startTime: '10:00', endTime: '11:00', endDate: '2025-10-07' }), 400);
+  await expectStatus(apply({ unit: 'hour' }), 400);
+  const whole = await expectStatus(apply({ unit: 'day', startTime: '10:00', endTime: '11:00' }), 200);
+  assert.deepEqual([Number((await stored(whole.id)).days), (await stored(whole.id)).startTime], [1, null], '整天請假不記時間');
+  await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
+
+  // 有時段的請假：遲到早退只免除落在請假時段內的部分
+  const rec = (date, inTime, outTime) => pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status) VALUES (?, ?, '09:00', '18:00', ?, ?, 'normal')", [eid, date, inTime, outTime]);
+  const leave = (date, start, end, days) => pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, startTime, endTime, days, reason, status) VALUES (?, ?, ?, ?, ?, ?, ?, 't', 'approved')", [eid, pl.id, date, date, start, end, days]);
+  await rec('2025-10-13', '10:20', '18:00'); await leave('2025-10-13', '09:00:00', '10:00:00', 0.125);   // 請 09–10，10:20 到 → 遲到 20
+  await rec('2025-10-14', '10:00', '18:00'); await leave('2025-10-14', '09:00:00', '10:00:00', 0.125);   // 剛好 → 0
+  await rec('2025-10-15', '13:00', '18:00'); await leave('2025-10-15', '09:00:00', '12:00:00', 0.375);   // 上午假 13:00 到 → 0
+  await rec('2025-10-16', '09:10', '18:00'); await leave('2025-10-16', '14:00:00', '16:00:00', 0.25);    // 下午中段請假，早上遲到 10 → 照算
+  await rec('2025-10-17', '09:30', '18:00'); await leave('2025-10-17', '09:00:00', '10:00:00', 0.125);   // 請 09–10 卻 09:30 就打卡 → 不一致
+  await rec('2025-10-20', '09:00', '15:30'); await leave('2025-10-20', '16:00:00', '18:00:00', 0.25);    // 請 16–18，15:30 下班 → 早退 30 分被免除？（15:30–16:00 仍算）
+  const rows = (await expectStatus(as('hr', 'GET', '/attendance/records?year=2025&month=10'), 200)).filter((r) => r.employeeId === eid);
+  const at = (d) => rows.find((r) => String(r.date).slice(0, 10) === d);
+  assert.deepEqual(['2025-10-13', '2025-10-14', '2025-10-15', '2025-10-16'].map((d) => at(d).lateMinutes), [20, 0, 0, 10]);
+  assert.equal(at('2025-10-20').earlyMinutes, 30, '請假時段之外的 15:30–16:00 照算早退');
+  assert.deepEqual(at('2025-10-13').leave.windows, [{ start: '09:00', end: '10:00', minutes: 60 }]);
+  const mine = await expectStatus(as('a', 'GET', '/my-attendance/2025-10'), 200);
+  assert.deepEqual(mine.days.filter((d) => d.mismatch).map((d) => [d.date, d.mismatch]), [['2025-10-17', 'presentDuringLeave']]);
+
+  await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
+  await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2025-10-%'", [eid]);
 });
