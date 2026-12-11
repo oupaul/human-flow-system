@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/contexts/AuthContext";
 import ChangePasswordDialog from "@/components/ChangePasswordDialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 
 const NAV_COLLAPSED_KEY = "hrms.navCollapsed";
@@ -161,27 +162,6 @@ const Layout = () => {
             );
           })}
         </nav>
-
-        <div className="shrink-0 border-t border-white/10 p-3">
-          <div className="space-y-1">
-            <Button
-              variant="ghost"
-              className="w-full justify-start text-gray-300 hover:bg-hrms-dark hover:text-white"
-              onClick={() => setIsChangePasswordOpen(true)}
-            >
-              <KeyRound className="mr-2 h-5 w-5" />
-              {t("actions.changePassword")}
-            </Button>
-            <Button
-              variant="ghost"
-              className="w-full justify-start text-gray-300 hover:bg-hrms-dark hover:text-white"
-              onClick={handleLogout}
-            >
-              <LogOut className="mr-2 h-5 w-5" />
-              {t("actions.logout")}
-            </Button>
-          </div>
-        </div>
       </div>
 
       {/* Main Content */}
@@ -199,16 +179,31 @@ const Layout = () => {
 
           <div className="flex items-center gap-2">
             <LanguageSwitcher />
-            <div className="relative">
-              <Button variant="ghost" size="sm" className="flex items-center">
-                <img
-                  src={`https://ui-avatars.com/api/?name=${encodeURIComponent(user?.username ?? "User")}&background=0D8ABC&color=fff`}
-                  alt="Profile"
-                  className="mr-2 h-8 w-8 rounded-full"
-                />
-                <span>{user?.username ?? "User"}</span>
-              </Button>
-            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="flex items-center">
+                  <img
+                    src={`https://ui-avatars.com/api/?name=${encodeURIComponent(user?.employeeName || user?.username || "User")}&background=0D8ABC&color=fff`}
+                    alt="Profile"
+                    className="mr-2 h-8 w-8 rounded-full"
+                  />
+                  <span className="max-w-[12rem] truncate">{user?.employeeName || user?.username || "User"}</span>
+                  <ChevronDown className="ml-1 h-4 w-4 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{user?.username}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setIsChangePasswordOpen(true)}>
+                  <KeyRound className="mr-2 h-4 w-4" />
+                  {t("actions.changePassword")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleLogout}>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  {t("actions.logout")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 
