@@ -56,6 +56,35 @@ export const exemptColumn = (alias) => `EXISTS (SELECT 1 FROM attendance_explana
   EXISTS (SELECT 1 FROM employee_compensation c WHERE c.employeeId = ${alias}.employeeId AND c.payType = 'hourly' AND c.hourlyMode = 'flex'
     AND c.effectiveDate = (SELECT MAX(c2.effectiveDate) FROM employee_compensation c2 WHERE c2.employeeId = c.employeeId AND c2.effectiveDate <= ${alias}.date)) AS flexHourly`;
 
+// 把當天已核准的請假附在每筆考勤上（record.leave）：{ full, minutes }。
+// 系統的請假申請（補休除外）只記日期與天數、沒有時段，所以用「請假時數抵銷遲到早退」：
+// 整天請假（跨多天、或單日滿 8 小時）那天不列異常；部分時數請假，遲到加早退的分鐘數先被請假時數抵銷，超出的才算。補休的數字是小時。
+export async function attachLeave(pool, rows) {
+  if (rows.length === 0) return rows;
+  const ids = [...new Set(rows.map((r) => r.employeeId))];
+  const dates = rows.map((r) => String(r.date).slice(0, 10)).sort();
+  const [leaves] = await pool.query(
+    `SELECT la.employeeId, la.startDate, la.endDate, la.days, lt.code FROM leave_applications la JOIN leave_types lt ON lt.id = la.leaveTypeId
+     WHERE la.employeeId IN (?) AND la.status = 'approved' AND la.startDate <= ? AND la.endDate >= ?`, [ids, dates.at(-1), dates[0]]);
+  const byEmployee = new Map();
+  for (const l of leaves) { if (!byEmployee.has(l.employeeId)) byEmployee.set(l.employeeId, []); byEmployee.get(l.employeeId).push(l); }
+  for (const r of rows) {
+    const d = String(r.date).slice(0, 10);
+    let full = false;
+    let minutes = 0;
+    for (const l of byEmployee.get(r.employeeId) ?? []) {
+      const s = String(l.startDate).slice(0, 10);
+      const e = String(l.endDate).slice(0, 10);
+      if (d < s || d > e) continue;
+      if (s !== e) { full = true; continue; }
+      minutes += Number(l.days) * (l.code === 'COMP' ? 60 : 480);
+    }
+    if (minutes >= 480) full = true;
+    r.leave = full || minutes > 0 ? { full, minutes: full ? 480 : Math.round(minutes) } : null;
+  }
+  return rows;
+}
+
 // 單日的遲到、早退（分鐘，已扣掉寬限）；只有狀態正常且有班別時間才算
 export function evaluateDay(record, ctx) {
   const result = { lateMinutes: 0, earlyMinutes: 0, lateRaw: 0, earlyRaw: 0, lateRule: null, earlyRule: null, lateGrace: ctx.defaultGrace, earlyGrace: ctx.defaultGrace };
@@ -71,6 +100,15 @@ export function evaluateDay(record, ctx) {
     const raw = toMinutes(record.shiftEnd) - toMinutes(record.clockOut);
     result.earlyRaw = Math.max(0, raw); result.earlyRule = g.rule; result.earlyGrace = g.grace;
     result.earlyMinutes = g.exempt ? 0 : Math.max(0, raw - g.grace);
+  }
+  if (record.leave) {
+    if (record.leave.full) { result.lateMinutes = 0; result.earlyMinutes = 0; }
+    else {
+      let remain = record.leave.minutes;
+      const lateAbsorbed = Math.min(result.lateMinutes, remain);
+      result.lateMinutes -= lateAbsorbed; remain -= lateAbsorbed;
+      result.earlyMinutes -= Math.min(result.earlyMinutes, remain);
+    }
   }
   if (record.exempt) { result.lateMinutes = 0; result.earlyMinutes = 0; result.exempted = true; }
   else if (record.flexHourly) { result.lateMinutes = 0; result.earlyMinutes = 0; }

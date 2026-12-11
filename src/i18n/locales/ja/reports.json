@@ -346,6 +346,14 @@
       "verifiedMany": "{{count}} 名の確認を完了しました",
       "exemptTitle": "{{count}} 件を免除します",
       "exemptBody": "これらの日の遅刻・早退は給与・勤怠記録・集計から除外されます。まとめて承認して免除しますか？"
+    },
+    "leaveFull": "休暇（終日）",
+    "leavePart": "休暇 {{amount}}",
+    "mismatchColumn": "休暇不一致",
+    "mismatchNotice": "休暇と打刻が一致しない日が {{count}} 日あります。休暇の入力ミスか、実際に出勤していたかを確認し、必要なら人事に休暇の調整、または打刻の訂正を依頼してください。",
+    "mismatch": {
+      "fullDayPunched": "終日休暇ですが、その日に打刻があります",
+      "wholeShiftPresent": "休暇ありですが、打刻がシフト全体をカバーしています"
     }
   }
 }

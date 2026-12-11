@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useLeaveAmount } from "@/lib/leaveAmount";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ConfirmDay } from "@/types/attendanceConfirm";
 
@@ -41,6 +42,7 @@ interface Props {
 
 const AttendanceDayTable = ({ days, actionHeader, renderAction, selection }: Props) => {
   const { t } = useTranslation(["reports", "common"]);
+  const fmt = useLeaveAmount();
   return (
     <div className="overflow-x-auto rounded-md border">
       <Table>
@@ -67,7 +69,11 @@ const AttendanceDayTable = ({ days, actionHeader, renderAction, selection }: Pro
               <TableCell className="whitespace-nowrap tabular-nums">{hhmm(d.shiftStart)}–{hhmm(d.shiftEnd)}</TableCell>
               <TableCell className="tabular-nums" title={d.clockInLocation ?? ""}>{hhmm(d.clockIn)}</TableCell>
               <TableCell className="tabular-nums" title={d.clockOutLocation ?? ""}>{hhmm(d.clockOut)}</TableCell>
-              <TableCell className="whitespace-nowrap">{kindBadges(d, t)} {explanationBadge(d, t)}</TableCell>
+              <TableCell>
+                <div className="whitespace-nowrap">{kindBadges(d, t)} {explanationBadge(d, t)}</div>
+                {d.leave && <Badge variant="outline" className="mt-1 border-sky-300 text-sky-700">{d.leave.full ? t("reports:attendanceConfirm.leaveFull") : t("reports:attendanceConfirm.leavePart", { amount: fmt(d.leave.minutes / 480) })}</Badge>}
+                {d.mismatch && <p className="mt-1 max-w-xs text-xs text-amber-700">{t(`reports:attendanceConfirm.mismatch.${d.mismatch}`)}</p>}
+              </TableCell>
               <TableCell>{renderAction(d)}</TableCell>
             </TableRow>
           ))}

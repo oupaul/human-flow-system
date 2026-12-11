@@ -1,7 +1,7 @@
 // 每月一次性加扣項、遲到時數（自動依打卡計算，可人工覆寫）。
 // 每月固定的加扣項放在員工薪資紀錄的固定項目（有生效日），這裡只放「當月才有」的。
 import { loadHourlyWorkMinutes, minutesToHours } from './workHours.js';
-import { loadGrace, evaluateDay, exemptColumn } from './graceRules.js';
+import { loadGrace, evaluateDay, exemptColumn, attachLeave } from './graceRules.js';
 
 const isValidMonth = (month) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(month));
 
@@ -20,15 +20,10 @@ export async function loadAutoLateness(pool, period, employeeIds, _legacyGraceMi
      ORDER BY date`,
     [employeeIds, period.start, period.end]
   );
-  // 當天有已核准的請假（例如請上午半天、下午才到）不算遲到，避免把請假時段當成遲到
-  const [leaves] = await pool.query(
-    `SELECT employeeId, startDate, endDate FROM leave_applications WHERE employeeId IN (?) AND status = 'approved' AND startDate <= ? AND endDate >= ?`,
-    [employeeIds, period.end, period.start]
-  );
-  const onLeave = (employeeId, date) => leaves.some((l) => l.employeeId === employeeId && String(l.startDate).slice(0, 10) <= date && String(l.endDate).slice(0, 10) >= date);
+  // 已核准的請假：整天請假不算遲到，部分時數請假先抵銷遲到分鐘（見 graceRules.attachLeave），避免請假時段又被當成遲到扣款
+  await attachLeave(pool, rows);
   for (const r of rows) {
     const date = String(r.date).slice(0, 10);
-    if (onLeave(r.employeeId, date)) continue;
     const day = evaluateDay(r, grace);
     if (day.lateMinutes <= 0) continue;
     const entry = result.get(r.employeeId) ?? { minutes: 0, days: [] };

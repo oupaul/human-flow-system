@@ -59,7 +59,7 @@ import {
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
 import { AccountMapError, parseAccountPairs, parsePastedPairs, previewMapping, applyMapping, suggestForUnmatched, listMissing, setSingle } from './attendanceAccounts.js';
 import { dayWorkMinutes, OVERTIME_REMIND_MINUTES } from './workHours.js';
-import { GraceRuleError, exemptColumn, getOffsiteSettings, saveOffsiteSettings, loadGrace, evaluateDay, listRules as listGraceRules, createRule as createGraceRule, updateRule as updateGraceRule, deleteRule as deleteGraceRule } from './graceRules.js';
+import { GraceRuleError, exemptColumn, attachLeave, getOffsiteSettings, saveOffsiteSettings, loadGrace, evaluateDay, listRules as listGraceRules, createRule as createGraceRule, updateRule as updateGraceRule, deleteRule as deleteGraceRule } from './graceRules.js';
 import { RecordEditError, createRecord as createAttendanceRecord, updateRecord as updateAttendanceRecord, restoreRecord as restoreAttendanceRecord, deleteRecord as deleteAttendanceRecord } from './attendanceRecords.js';
 import { ReconcileError, reconcileRows, applyReconcile, approvedAnnualSum } from './leaveReconcile.js';
 import { formatLeaveAmount } from './leaveFormat.js';
@@ -2877,6 +2877,7 @@ api.get('/attendance/records', requireRole(...STAFF_ROLES), async (req, res) => 
       for (const c of comps) rules.set(c.employeeId, { mode: c.hourlyMode === 'shift' ? 'shift' : 'flex', breakMinutes: Number(c.hourlyBreakMinutes) || 0 });
     }
     const grace = await loadGrace(pool);
+    await attachLeave(pool, rows);
     res.json(rows.map(({ originalSnapshot, ...r }) => {
       const rule = rules.get(r.employeeId);
       const work = rule ? dayWorkMinutes(r, rule) : null;
@@ -2923,6 +2924,7 @@ api.get('/attendance/summary', requireRole(...STAFF_ROLES), async (req, res) => 
       `SELECT a.*, ${exemptColumn('a')}, e.name as employeeName, e.department FROM attendance_records a LEFT JOIN employees e ON a.employeeId = e.employeeId
        WHERE DATE_FORMAT(a.date, '%Y-%m') = CONCAT(?, '-', ?)`, [String(year), String(month).padStart(2, '0')]);
     const grace = await loadGrace(pool);
+    await attachLeave(pool, records);
     const byEmployee = new Map();
     for (const r of records) {
       const s = byEmployee.get(r.employeeId) ?? { employeeId: r.employeeId, employeeName: r.employeeName, department: r.department, totalDays: 0, normalDays: 0, missingDays: 0, dayOffDays: 0, leaveDays: 0, lateCount: 0, earlyLeaveCount: 0 };

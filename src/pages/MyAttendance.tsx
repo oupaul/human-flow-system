@@ -44,7 +44,7 @@ const MyAttendance = () => {
   useEffect(() => { load(); }, [load]);
 
   const editable = detail?.status === "open";
-  const days = useMemo(() => (detail?.days ?? []).filter((d) => showAll || d.kinds.length > 0), [detail, showAll]);
+  const days = useMemo(() => (detail?.days ?? []).filter((d) => showAll || d.kinds.length > 0 || !!d.mismatch), [detail, showAll]);
   const draftOf = (d: ConfirmDay) => drafts[d.date] ?? { category: d.explanation?.category ?? "forgot", reason: d.explanation?.reason ?? "" };
 
   const act = async (action: () => Promise<unknown>, success: string) => {
@@ -78,6 +78,7 @@ const MyAttendance = () => {
           {detail && detail.days.length > 0 && (
             <>
               <p className="text-sm">{t("reports:attendanceConfirm.summary", { abnormal: detail.abnormalDays, todo: detail.unexplained })}</p>
+              {detail.mismatchDays > 0 && <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-800">{t("reports:attendanceConfirm.mismatchNotice", { count: detail.mismatchDays })}</p>}
               {days.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">{t("reports:attendanceConfirm.noAbnormal")}</p>}
               {days.length > 0 && editable && (
                 <div className="flex flex-wrap items-end gap-2 rounded-md border bg-muted/30 p-3">

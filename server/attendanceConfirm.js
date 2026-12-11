@@ -1,7 +1,7 @@
 // 每月考勤確認：員工在系統上逐筆說明異常（遲到、早退、缺卡）並確認整個月，再由人資核對。
 // 核對時可選「接受並免計」（該日遲到、早退不計入薪資與統計）、「接受但仍計」或「退回」。
 // 以日曆月為單位（與考勤紀錄頁、外部匯出一致）；要等該月結束後才能確認。已鎖定的薪資月份不能再改說明或核對結果。
-import { loadGrace, evaluateDay, exemptColumn } from './graceRules.js';
+import { loadGrace, evaluateDay, exemptColumn, attachLeave } from './graceRules.js';
 import { sendPersonal, sendNotification } from './notifications.js';
 
 export class ConfirmError extends Error {
@@ -40,6 +40,16 @@ export async function assertNotLocked(pool, date) {
   if (rows[0]) throw new ConfirmError(409, `${rows[0].month} 的薪資已鎖定，不能再修改這一天的說明或核對結果`);
 }
 
+const toMin = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
+
+// 請假與打卡不一致：整天請假卻有打卡；請了 1 小時以上的部分時數假，上下班打卡卻涵蓋整個班別（可能是請假填錯，或當天其實有上班）。只提示，不自動判定哪邊才對
+function leaveMismatch(r) {
+  if (!r.leave) return null;
+  if (r.leave.full) return r.clockIn || r.clockOut ? 'fullDayPunched' : null;
+  if (r.leave.minutes >= 60 && r.shiftStart && r.shiftEnd && r.clockIn && r.clockOut && toMin(r.clockIn) <= toMin(r.shiftStart) && toMin(r.clockOut) >= toMin(r.shiftEnd)) return 'wholeShiftPresent';
+  return null;
+}
+
 // 一次載入某月（指定員工或全部有紀錄的在職員工）的逐日資料、異常判定、說明與確認狀態
 async function loadMonth(pool, month, employeeIds = null) {
   const { from, to } = monthRange(month);
@@ -59,12 +69,13 @@ async function loadMonth(pool, month, employeeIds = null) {
   const [confirms] = await pool.query('SELECT * FROM attendance_confirmations WHERE employeeId IN (?) AND month = ?', [ids, month]);
   const confirmations = new Map(confirms.map((c) => [c.employeeId, c]));
   const grace = await loadGrace(pool);
+  await attachLeave(pool, records);
   const meta = new Map();
   for (const r of records) {
     meta.set(r.employeeId, { employeeId: r.employeeId, employeeName: r.employeeName, department: r.department });
     const g = evaluateDay({ ...r, exempt: false }, grace);
     const kinds = [];
-    if (r.status === 'missing') kinds.push('missing');
+    if (r.status === 'missing' && !r.leave?.full) kinds.push('missing'); // 整天請假就不用打卡
     if (g.lateMinutes > 0) kinds.push('late');
     if (g.earlyMinutes > 0) kinds.push('early');
     const x = explainedBy.get(`${r.employeeId}|${day(r.date)}`);
@@ -73,6 +84,7 @@ async function loadMonth(pool, month, employeeIds = null) {
       date: day(r.date), status: r.status, shiftStart: r.shiftStart, shiftEnd: r.shiftEnd, clockIn: r.clockIn, clockOut: r.clockOut,
       clockInLocation: r.clockInLocation ?? null, clockOutLocation: r.clockOutLocation ?? null,
       lateMinutes: g.lateMinutes, earlyMinutes: g.earlyMinutes, kinds,
+      leave: r.leave ?? null, mismatch: leaveMismatch(r),
       correction: c ? { id: c.id, clockIn: c.clockIn, clockOut: c.clockOut, reason: c.reason, status: c.status, reviewNote: c.reviewNote, reviewedAt: c.reviewedAt } : null,
       explanation: x ? { category: x.category, reason: x.reason, status: x.status, decision: x.decision, reviewNote: x.reviewNote, submittedAt: x.submittedAt, reviewedBy: x.reviewedBy, reviewedAt: x.reviewedAt } : null,
     });
@@ -86,6 +98,7 @@ async function loadMonth(pool, month, employeeIds = null) {
       unexplained: abnormal.filter((d) => !d.explanation || has(d, 'returned')).length,
       pendingReview: abnormal.filter((d) => has(d, 'pending')).length,
       pendingCorrections: days.filter((d) => d.correction?.status === 'pending').length,
+      mismatchDays: days.filter((d) => d.mismatch).length,
       accepted: abnormal.filter((d) => has(d, 'accepted')).length,
       status: confirmations.get(id)?.status ?? 'open',
       confirmedAt: confirmations.get(id)?.confirmedAt ?? null, verifiedBy: confirmations.get(id)?.verifiedBy ?? null, verifiedAt: confirmations.get(id)?.verifiedAt ?? null,
@@ -100,7 +113,7 @@ export const personDetail = async (pool, employeeId, month) => {
   const deadline = await deadlineOf(pool, month);
   if (!person) {
     const [[emp]] = await pool.query('SELECT employeeId, name AS employeeName, department FROM employees WHERE employeeId = ?', [employeeId]);
-    return { month, deadline, ...(emp ?? { employeeId }), days: [], abnormalDays: 0, unexplained: 0, pendingReview: 0, pendingCorrections: 0, accepted: 0, status: 'open', confirmedAt: null, verifiedBy: null, verifiedAt: null };
+    return { month, deadline, ...(emp ?? { employeeId }), days: [], abnormalDays: 0, unexplained: 0, pendingReview: 0, pendingCorrections: 0, mismatchDays: 0, accepted: 0, status: 'open', confirmedAt: null, verifiedBy: null, verifiedAt: null };
   }
   return { month, deadline, ...person };
 };

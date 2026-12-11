@@ -1469,13 +1469,13 @@ test('遲到早退寬限：預設寬限、只算超過的部分、依考勤地�
   const rule = (body) => as('hr', 'POST', '/attendance/grace-rules', body);
 
   // 規則維護：驗證與權限
-  await expectStatus(as('mgr', 'POST', '/attendance/grace-rules', { keyword: '保特', graceMinutes: 30 }), 403);
+  await expectStatus(as('mgr', 'POST', '/attendance/grace-rules', { keyword: '甲公司', graceMinutes: 30 }), 403);
   await expectStatus(rule({ keyword: '', graceMinutes: 30 }), 400);
   await expectStatus(rule({ keyword: 'x', graceMinutes: -1 }), 400);
   await expectStatus(rule({ keyword: 'x', graceMinutes: 30, priority: 'a' }), 400);
-  const partner = (await expectStatus(rule({ keyword: '保特', graceMinutes: 30, priority: 10 }), 201)).id;
+  const partner = (await expectStatus(rule({ keyword: '甲公司', graceMinutes: 30, priority: 10 }), 201)).id;
   const client = (await expectStatus(rule({ keyword: '客戶', exempt: true, priority: 20 }), 201)).id;
-  assert.deepEqual((await expectStatus(as('hr', 'GET', '/attendance/grace-rules'), 200)).map((r) => [r.keyword, r.graceMinutes, r.exempt]), [['保特', 30, true === false], ['客戶', 0, true]]);
+  assert.deepEqual((await expectStatus(as('hr', 'GET', '/attendance/grace-rules'), 200)).map((r) => [r.keyword, r.graceMinutes, r.exempt]), [['甲公司', 30, true === false], ['客戶', 0, true]]);
 
   const original = (await expectStatus(as('hr', 'GET', '/payroll/rules'), 200)).settings;
   const save = (patch) => expectStatus(as('hr', 'PUT', '/payroll/settings', { ...original, ...patch }), 200);
@@ -1483,18 +1483,18 @@ test('遲到早退寬限：預設寬限、只算超過的部分、依考勤地�
 
   const d = (n) => `${month}-${String(n).padStart(2, '0')}`;
   const rec = (date, inTime, inPlace, out, outPlace) => pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status, clockInLocation, clockOutLocation) VALUES (?, ?, '09:00', '18:00', ?, ?, 'normal', ?, ?)", [eid, date, inTime, out, inPlace, outPlace]);
-  await rec(d(2), '09:15', '群兆辦公室', '18:00', '群兆辦公室');       // 預設寬限 0：遲到 15 分
-  await rec(d(3), '09:15', '保特保險經紀人', '18:00', '群兆辦公室');   // 規則「保特」寬限 30：不算
-  await rec(d(4), '09:45', '保特保險經紀人', '18:00', '群兆辦公室');   // 超過寬限 30 的部分：15 分
-  await rec(d(5), '09:20', '客戶現場', '18:00', '群兆辦公室');          // 規則「客戶」不算遲到
-  await rec(d(6), '09:00', '群兆辦公室', '17:40', '群兆辦公室');        // 早退 20 分
-  await rec(d(7), '09:00', '群兆辦公室', '17:40', '保特保險經紀人');     // 下班地點符合「保特」，寬限 30：不算早退
+  await rec(d(2), '09:15', '總公司辦公室', '18:00', '總公司辦公室');       // 預設寬限 0：遲到 15 分
+  await rec(d(3), '09:15', '甲公司股份有限公司', '18:00', '總公司辦公室');   // 規則「甲公司」寬限 30：不算
+  await rec(d(4), '09:45', '甲公司股份有限公司', '18:00', '總公司辦公室');   // 超過寬限 30 的部分：15 分
+  await rec(d(5), '09:20', '客戶現場', '18:00', '總公司辦公室');          // 規則「客戶」不算遲到
+  await rec(d(6), '09:00', '總公司辦公室', '17:40', '總公司辦公室');        // 早退 20 分
+  await rec(d(7), '09:00', '總公司辦公室', '17:40', '甲公司股份有限公司');     // 下班地點符合「甲公司」，寬限 30：不算早退
 
   const rows = (await expectStatus(as('hr', 'GET', `/attendance/records?year=${yy}&month=${mm}`), 200)).filter((r) => r.employeeId === eid);
   const at = (n) => rows.find((r) => String(r.date).slice(0, 10) === d(n));
   assert.deepEqual([2, 3, 4, 5].map((n) => at(n).lateMinutes), [15, 0, 15, 0]);
   assert.deepEqual([6, 7].map((n) => at(n).earlyMinutes), [20, 0]);
-  assert.deepEqual([at(3).lateRule, at(2).lateRule], ['保特', null]);
+  assert.deepEqual([at(3).lateRule, at(2).lateRule], ['甲公司', null]);
   assert.equal(at(4).isLate, true);
   assert.equal(at(3).isLate, false);
 
@@ -1507,7 +1507,7 @@ test('遲到早退寬限：預設寬限、只算超過的部分、依考勤地�
   await save({ lateEnabled: true, lateGraceMinutes: 20 });
   const again = (await expectStatus(as('hr', 'GET', `/attendance/records?year=${yy}&month=${mm}`), 200)).filter((r) => r.employeeId === eid);
   assert.deepEqual([2, 3, 4].map((n) => again.find((r) => String(r.date).slice(0, 10) === d(n)).lateMinutes), [0, 0, 15]);
-  await expectStatus(as('hr', 'PUT', `/attendance/grace-rules/${partner}`, { keyword: '保特', graceMinutes: 30, priority: 10, active: false }), 200);
+  await expectStatus(as('hr', 'PUT', `/attendance/grace-rules/${partner}`, { keyword: '甲公司', graceMinutes: 30, priority: 10, active: false }), 200);
   const off = (await expectStatus(as('hr', 'GET', `/attendance/records?year=${yy}&month=${mm}`), 200)).filter((r) => r.employeeId === eid);
   assert.equal(off.find((r) => String(r.date).slice(0, 10) === d(4)).lateMinutes, 25, '停用規則後用預設寬限 20 分：晚 45 分算 25 分');
 
@@ -1518,16 +1518,16 @@ test('遲到早退寬限：預設寬限、只算超過的部分、依考勤地�
   await expectStatus(offsite({ officeKeywords: Array.from({ length: 21 }, (_, i) => `k${i}`), exempt: true }), 400);
   await rec(d(8), '09:50', '某某公司大樓', '18:00', '某某公司大樓');
   await rec(d(9), '09:30', null, '18:00', null);
-  await rec(d(10), '09:45', '某某公司大樓', '18:00', '群兆辦公室');
+  await rec(d(10), '09:45', '某某公司大樓', '18:00', '總公司辦公室');
   const lateOf = async (n) => (await expectStatus(as('hr', 'GET', `/attendance/records?year=${yy}&month=${mm}`), 200)).filter((r) => r.employeeId === eid).find((r) => String(r.date).slice(0, 10) === d(n));
   assert.equal((await lateOf(8)).lateMinutes, 30, '沒設辦公室關鍵字＝不啟用，照預設寬限 20 分：晚 50 分算 30 分');
-  await expectStatus(offsite({ officeKeywords: '群兆辦公室', exempt: true }), 200);
-  assert.deepEqual((await expectStatus(as('hr', 'GET', '/attendance/grace-settings'), 200)), { officeKeywords: ['群兆辦公室'], exempt: true, graceMinutes: 0 });
+  await expectStatus(offsite({ officeKeywords: '總公司辦公室', exempt: true }), 200);
+  assert.deepEqual((await expectStatus(as('hr', 'GET', '/attendance/grace-settings'), 200)), { officeKeywords: ['總公司辦公室'], exempt: true, graceMinutes: 0 });
   assert.deepEqual([(await lateOf(8)).lateMinutes, (await lateOf(8)).lateRule], [0, '__offsite__'], '非辦公室地點＝外出，不算遲到');
   assert.equal((await lateOf(9)).lateMinutes, 10, '地點空白視為辦公室，用預設寬限 20 分：晚 30 分算 10 分');
   assert.equal((await lateOf(2)).lateMinutes, 0, '辦公室地點照預設寬限 20 分');
   assert.equal((await lateOf(5)).lateRule, '客戶', '關鍵字例外規則優先於外出判斷');
-  await expectStatus(offsite({ officeKeywords: ['群兆辦公室'], exempt: false, graceMinutes: 5 }), 200);
+  await expectStatus(offsite({ officeKeywords: ['總公司辦公室'], exempt: false, graceMinutes: 5 }), 200);
   assert.equal((await lateOf(10)).lateMinutes, 40, '外出寬限 5 分：晚 45 分算 40 分');
   assert.equal((await lateOf(10)).earlyMinutes, 0);
   await pool.query('DELETE FROM late_grace_settings');
@@ -1538,11 +1538,11 @@ test('遲到早退寬限：預設寬限、只算超過的部分、依考勤地�
   const header = ['部門', '人員帳號', '人員姓名', '出勤日期', '出勤時段', '打卡時間', '考勤地點名稱', '打卡地址', '打卡照片', '打卡說明', '異常', '備註'];
   const line = (punch, place) => ['部', 'EXT-A', 'x', '2027-07-05', '09:00-18:00', punch, place, '', '', '', '', ''];
   const form = new FormData();
-  form.append('file', new Blob([sheet([header, line('簽到：09:10', '保特保險經紀人'), line('簽退：18:00', '群兆辦公室')])]), 'x.xlsx');
+  form.append('file', new Blob([sheet([header, line('簽到：09:10', '甲公司股份有限公司'), line('簽退：18:00', '總公司辦公室')])]), 'x.xlsx');
   const res = await fetch('http://127.0.0.1:3001/api/attendance/import', { method: 'POST', headers: { Authorization: `Bearer ${who.hr.token}` }, body: form });
   assert.equal(res.status, 200);
   const stored = (await pool.query("SELECT clockInLocation a, clockOutLocation b FROM attendance_records WHERE employeeId = ? AND date = '2027-07-05'", [who.a.eid]))[0][0];
-  assert.deepEqual([stored.a, stored.b], ['保特保險經紀人', '群兆辦公室']);
+  assert.deepEqual([stored.a, stored.b], ['甲公司股份有限公司', '總公司辦公室']);
 
   // 刪除規則
   await expectStatus(as('hr', 'DELETE', `/attendance/grace-rules/${partner}`), 200);
@@ -2184,4 +2184,45 @@ test('考勤確認批次：員工一次套用同一說明、人資批次核對�
   await pool.query('DELETE FROM attendance_explanations WHERE employeeId = ?', [eid]);
   await pool.query('DELETE FROM attendance_confirmations WHERE employeeId = ?', [eid]);
   await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2025-07-%'", [eid]);
+});
+
+test('請假比對：部分時數請假抵銷遲到早退、整天請假不算異常，薪資自動遲到一致，請假與打卡不一致會標示', async () => {
+  const eid = who.a.eid;
+  const [[al]] = await pool.query("SELECT id FROM leave_types WHERE code = 'PL'");
+  const rec = (date, inTime, outTime, status = 'normal') => pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status) VALUES (?, ?, '09:00', '18:00', ?, ?, ?)", [eid, date, inTime, outTime, status]);
+  const leave = (start, end, days) => pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, days, reason, status) VALUES (?, ?, ?, ?, ?, 't', 'approved')", [eid, al.id, start, end, days]);
+  await rec('2025-08-04', '09:30', '18:00');   // 遲到 30 分，沒請假
+  await rec('2025-08-05', '09:30', '18:00');   // 遲到 30 分，請 1 小時 → 抵銷
+  await rec('2025-08-06', '10:30', '17:00');   // 遲到 90＋早退 60，請 1 小時 → 剩遲到 30、早退 60
+  await rec('2025-08-07', null, null, 'missing'); // 缺卡，整天請假 → 不算異常
+  await rec('2025-08-08', '09:00', '18:00');   // 整天請假卻有打卡 → 不一致
+  await rec('2025-08-11', '09:00', '18:00');   // 請 2 小時卻整個班別都在 → 不一致
+  await leave('2025-08-05', '2025-08-05', 0.125); await leave('2025-08-06', '2025-08-06', 0.125);
+  await leave('2025-08-07', '2025-08-07', 1); await leave('2025-08-08', '2025-08-08', 1); await leave('2025-08-11', '2025-08-11', 0.25);
+  const rows = async () => (await expectStatus(as('hr', 'GET', '/attendance/records?year=2025&month=8'), 200)).filter((r) => r.employeeId === eid);
+  const at = async (d) => (await rows()).find((r) => String(r.date).slice(0, 10) === d);
+
+  assert.deepEqual([(await at('2025-08-04')).lateMinutes, (await at('2025-08-05')).lateMinutes], [30, 0], '請假 1 小時抵銷遲到 30 分');
+  const six = await at('2025-08-06');
+  assert.deepEqual([six.lateMinutes, six.earlyMinutes], [30, 60], '遲到先抵銷：90−60＝30，早退不變');
+  assert.deepEqual((await at('2025-08-05')).leave, { full: false, minutes: 60 });
+  assert.equal((await at('2025-08-07')).leave.full, true);
+
+  // 統計與薪資自動遲到用同一套：只剩 8/4 的 30 分與 8/6 的 30 分
+  const summary = (await expectStatus(as('hr', 'GET', '/attendance/summary?year=2025&month=8'), 200)).find((s) => s.employeeId === eid);
+  assert.deepEqual([Number(summary.lateCount), Number(summary.earlyLeaveCount)], [2, 1]);
+  const late = (await import('../payrollAdjust.js')).loadAutoLateness;
+  const auto = (await late(pool, { start: '2025-08-01', end: '2025-08-31' }, [eid])).get(eid);
+  assert.deepEqual([auto.minutes, auto.days.map((d) => d.date)], [60, ['2025-08-04', '2025-08-06']]);
+
+  // 考勤確認：整天請假的缺卡不列異常；請假但有打卡、請假又整個班別都在，標示不一致
+  const mine = await expectStatus(as('a', 'GET', '/my-attendance/2025-08'), 200);
+  assert.deepEqual(mine.days.filter((d) => d.kinds.length > 0).map((d) => d.date), ['2025-08-04', '2025-08-06']);
+  assert.deepEqual(mine.days.filter((d) => d.mismatch).map((d) => [d.date, d.mismatch]), [['2025-08-08', 'fullDayPunched'], ['2025-08-11', 'wholeShiftPresent']]);
+  assert.equal(mine.mismatchDays, 2);
+  const list = await expectStatus(as('hr', 'GET', '/attendance-confirmations?month=2025-08'), 200);
+  assert.equal(list.rows.find((r) => r.employeeId === eid).mismatchDays, 2);
+
+  await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
+  await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2025-08-%'", [eid]);
 });

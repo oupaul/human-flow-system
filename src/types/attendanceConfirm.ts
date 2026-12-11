@@ -36,6 +36,8 @@ export interface ConfirmDay {
   lateMinutes: number;
   earlyMinutes: number;
   kinds: AbnormalKind[];
+  leave: { full: boolean; minutes: number } | null; // 當天已核准的請假（部分時數或整天）
+  mismatch: "fullDayPunched" | "wholeShiftPresent" | null; // 請假與打卡不一致
   correction: Correction | null;
   explanation: Explanation | null;
 }
@@ -48,6 +50,7 @@ export interface ConfirmPerson {
   unexplained: number;
   pendingReview: number;
   pendingCorrections: number;
+  mismatchDays: number;
   accepted: number;
   status: ConfirmStatus;
   confirmedAt: string | null;

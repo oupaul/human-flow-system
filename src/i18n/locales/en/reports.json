@@ -346,6 +346,14 @@
       "verifiedMany": "Verification completed for {{count}} people",
       "exemptTitle": "{{count}} days will be waived",
       "exemptBody": "Lateness and early leave on these days will be excluded from payroll, attendance records and statistics. Accept and waive them all?"
+    },
+    "leaveFull": "On leave (full day)",
+    "leavePart": "Leave {{amount}}",
+    "mismatchColumn": "Leave mismatch",
+    "mismatchNotice": "{{count}} day(s) have leave that does not match the punches. Check whether the leave was entered wrongly or you actually worked; ask HR to adjust the leave or request a punch correction if needed.",
+    "mismatch": {
+      "fullDayPunched": "Full-day leave, but there are punches that day",
+      "wholeShiftPresent": "Leave taken, but the punches cover the whole shift"
     }
   }
 }

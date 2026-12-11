@@ -111,11 +111,11 @@ const AttendanceReview = () => {
               <TableHeader><TableRow>
                 <TableHead className="w-8"><Checkbox aria-label={t("reports:attendanceConfirm.selectAll")} checked={(list?.rows.length ?? 0) > 0 && pickedPeople.size === list?.rows.length} onCheckedChange={(v) => setPickedPeople(v === true ? new Set((list?.rows ?? []).map((p) => p.employeeId)) : new Set())} /></TableHead>
                 <TableHead>{t("reports:attendanceConfirm.employee")}</TableHead><TableHead>{t("reports:attendanceConfirm.department")}</TableHead>
-                <TableHead className="text-right">{t("reports:attendanceConfirm.abnormalDays")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.todoReview")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.correction.pendingColumn")}</TableHead>
+                <TableHead className="text-right">{t("reports:attendanceConfirm.abnormalDays")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.todoReview")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.correction.pendingColumn")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.mismatchColumn")}</TableHead>
                 <TableHead>{t("reports:attendanceConfirm.status")}</TableHead><TableHead className="text-right">{t("common:table.actions")}</TableHead>
               </TableRow></TableHeader>
               <TableBody>
-                {(list?.rows ?? []).length === 0 && <TableRow><TableCell colSpan={8} className="h-20 text-center text-muted-foreground">{t("reports:attendanceConfirm.noRecords")}</TableCell></TableRow>}
+                {(list?.rows ?? []).length === 0 && <TableRow><TableCell colSpan={9} className="h-20 text-center text-muted-foreground">{t("reports:attendanceConfirm.noRecords")}</TableCell></TableRow>}
                 {(list?.rows ?? []).map((p) => (
                   <TableRow key={p.employeeId}>
                     <TableCell className="w-8"><Checkbox checked={pickedPeople.has(p.employeeId)} onCheckedChange={() => setPickedPeople((s) => { const n = new Set(s); if (n.has(p.employeeId)) n.delete(p.employeeId); else n.add(p.employeeId); return n; })} /></TableCell>
@@ -124,6 +124,7 @@ const AttendanceReview = () => {
                     <TableCell className="text-right tabular-nums">{p.abnormalDays}</TableCell>
                     <TableCell className={`text-right tabular-nums ${p.pendingReview > 0 ? "font-medium text-amber-700" : ""}`}>{p.pendingReview}</TableCell>
                     <TableCell className={`text-right tabular-nums ${p.pendingCorrections > 0 ? "font-medium text-amber-700" : ""}`}>{p.pendingCorrections}</TableCell>
+                    <TableCell className={`text-right tabular-nums ${p.mismatchDays > 0 ? "font-medium text-amber-700" : ""}`}>{p.mismatchDays}</TableCell>
                     <TableCell>{badge(p.status)}</TableCell>
                     <TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => open(p)}>{t("reports:attendanceConfirm.review")}</Button></TableCell>
                   </TableRow>
@@ -158,7 +159,7 @@ const AttendanceReview = () => {
                   onToggle: (date) => setPickedDays((s) => { const n = new Set(s); if (n.has(date)) n.delete(date); else n.add(date); return n; }),
                   onToggleAll: (checked) => setPickedDays(checked ? new Set(detail.days.filter((d) => d.kinds.length > 0 && !!d.explanation).map((d) => d.date)) : new Set()),
                 }}
-                days={detail.days.filter((d) => d.kinds.length > 0)}
+                days={detail.days.filter((d) => d.kinds.length > 0 || !!d.mismatch)}
                 actionHeader={t("reports:attendanceConfirm.explanation")}
                 renderAction={(d) => {
                   const x = d.explanation;

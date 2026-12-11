@@ -346,6 +346,14 @@
       "verifiedMany": "已完成 {{count}} 位的核對",
       "exemptTitle": "將有 {{count}} 筆免計遲到早退",
       "exemptBody": "這些日子的遲到、早退會從薪資、考勤紀錄與報表統計中排除。確定要批次接受並免計嗎？"
+    },
+    "leaveFull": "請假（整天）",
+    "leavePart": "請假 {{amount}}",
+    "mismatchColumn": "請假不一致",
+    "mismatchNotice": "有 {{count}} 天的請假與打卡不一致，請確認是請假填錯、還是當天其實有上班；必要時請人資調整請假，或申請更正打卡。",
+    "mismatch": {
+      "fullDayPunched": "整天請假，但當天有打卡",
+      "wholeShiftPresent": "有請假，但上下班打卡涵蓋整個班別"
     }
   }
 }
