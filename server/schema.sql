@@ -1082,3 +1082,16 @@ ALTER TABLE leave_types ADD COLUMN IF NOT EXISTS category VARCHAR(12) NOT NULL D
 UPDATE leave_types SET category = 'statutory' WHERE code IN ('AL', 'PL', 'SL', 'MSL', 'ML', 'OL', 'BL') AND category = 'other';
 UPDATE leave_types SET category = 'comp' WHERE code = 'COMP' AND category = 'other';
 UPDATE leave_types SET category = 'company' WHERE code = 'WALK' AND category = 'other';
+
+-- 薪資單
+ALTER TABLE payroll_snapshots ADD COLUMN IF NOT EXISTS publishedAt DATETIME NULL;
+ALTER TABLE payroll_snapshots ADD COLUMN IF NOT EXISTS publishedBy VARCHAR(100) NULL;
+ALTER TABLE payroll_snapshots ADD COLUMN IF NOT EXISTS payDate DATE NULL;
+
+CREATE TABLE IF NOT EXISTS payslip_views (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  employeeId VARCHAR(50) NOT NULL,
+  month CHAR(7) NOT NULL,
+  viewedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_view (month, employeeId)
+);

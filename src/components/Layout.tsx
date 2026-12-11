@@ -18,7 +18,7 @@ import {
   CalendarRange,
   Settings as SettingsIcon,
   UserCog,
-  ScrollText, UserRound, Upload, ClipboardList, ClipboardCheck, ChevronDown } from "lucide-react";
+  ScrollText, UserRound, Upload, ClipboardList, ClipboardCheck, ChevronDown, Receipt } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -63,7 +63,7 @@ const Layout = () => {
   const menuGroups: { key: string; items: { to: string; icon: ReactNode; label: string }[] }[] = [
     { key: "me", items: [
       { to: "/", icon: <LayoutDashboard className="h-5 w-5" />, label: t("nav.dashboard") },
-      ...(user?.employeeId ? [{ to: "/my-portal", icon: <UserRound className="h-5 w-5" />, label: t("nav.myPortal") }, { to: "/my-attendance", icon: <ClipboardList className="h-5 w-5" />, label: t("nav.myAttendance") }] : []),
+      ...(user?.employeeId ? [{ to: "/my-portal", icon: <UserRound className="h-5 w-5" />, label: t("nav.myPortal") }, { to: "/my-attendance", icon: <ClipboardList className="h-5 w-5" />, label: t("nav.myAttendance") }, { to: "/my-payslips", icon: <Receipt className="h-5 w-5" />, label: t("nav.myPayslips") }] : []),
       { to: "/punch", icon: <Fingerprint className="h-5 w-5" />, label: t("nav.punch") },
     ] },
     { key: "people", items: [

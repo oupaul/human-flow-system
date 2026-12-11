@@ -2445,3 +2445,59 @@ test('請假與加班申請列表：依狀態、員工、假別、日期篩選�
   await pool.query("DELETE FROM leave_applications WHERE reason = 'filter-test'");
   await pool.query("DELETE FROM overtime_applications WHERE reason = 'filter-test'");
 });
+
+test('薪資單：鎖定後才能發布、員工要再驗證身分才能看自己的、實領對得起來、撤回與解除鎖定會收回', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const eid = who.a.eid;
+  const rates = { laborRate: 12.5, laborEmploymentRate: 1, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0.445, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
+  await pool.query("INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage, fixedItems) VALUES (?, '2025-10-01', 40000, 40100, 40100, 40100, ?)", [eid, JSON.stringify([{ name: '自備筆電', amount: 1500, kind: 'add', includeInInsured: true, includeInHourly: false, taxable: true }])]);
+  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [eid] }), 201);
+
+  // 還沒鎖定不能發布；只有人資與管理員能發布
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/publish`, {}), 409);
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/lock`), 200);
+  await expectStatus(as('a', 'POST', `/payroll/snapshots/${month}/publish`, {}), 403);
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/publish`, { payDate: 'oops' }), 400);
+
+  // 發布前員工看不到
+  assert.deepEqual((await expectStatus(as('a', 'GET', '/my-payslips'), 200)).payslips, []);
+  await expectStatus(as('a', 'POST', `/my-payslips/${month}/open`), 403, '沒驗證身分不能開');
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/publish`, { payDate: `${month}-05` }), 200);
+  const list = await expectStatus(as('a', 'GET', '/my-payslips'), 200);
+  assert.deepEqual([list.payslips.map((p) => p.month), list.payslips[0].payDate, list.unlocked], [[month], `${month}-05`, false]);
+
+  // 再驗證身分：密碼錯誤、正確
+  await expectStatus(as('a', 'POST', '/my-payslips/unlock', { password: 'wrong' }), 403);
+  await expectStatus(as('a', 'POST', '/my-payslips/unlock', { password: PASSWORD }), 200);
+  assert.equal((await expectStatus(as('a', 'GET', '/my-payslips'), 200)).unlocked, true);
+
+  // 薪資單內容：自己的、不含雇主負擔、實領＝應領合計－扣項合計
+  const slip = await expectStatus(as('a', 'POST', `/my-payslips/${month}/open`), 200);
+  assert.equal(slip.employeeId, eid);
+  assert.ok(slip.earnings.some((e) => e.key === 'salary' && e.amount === 40000) && slip.earnings.some((e) => e.key === 'fixed' && e.label === '自備筆電' && e.amount === 1500));
+  assert.ok(slip.deductions.some((d) => d.key === 'labor') && slip.deductions.some((d) => d.key === 'health'));
+  assert.equal(slip.totalEarnings - slip.totalDeductions, slip.net, '實領對得起來');
+  const text = JSON.stringify(slip);
+  assert.ok(!/laborEmployer|healthEmployer|pensionEmployer|reportedSalary|totalCost/.test(text), '不含雇主負擔與申報薪資');
+  // 別人不能看別人的：沒有該員工項目的帳號開不出來
+  await expectStatus(as('a', 'POST', '/my-payslips/2020-01/open'), 404);
+
+  // 人資看得到誰看過
+  const status = await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}/payslip-status`), 200);
+  assert.deepEqual([status.rows.find((r) => r.employeeId === eid).views >= 1, !!status.publishedAt], [true, true]);
+  await expectStatus(as('a', 'GET', `/payroll/snapshots/${month}/payslip-status`), 403);
+
+  // 撤回後員工看不到；解除鎖定也會收回發布
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/unpublish`), 200);
+  assert.deepEqual((await expectStatus(as('a', 'GET', '/my-payslips'), 200)).payslips, []);
+  await expectStatus(as('a', 'POST', `/my-payslips/${month}/open`), 404);
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/unpublish`), 409);
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/publish`, {}), 200);
+  await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/unlock`), 200);
+  assert.deepEqual((await expectStatus(as('a', 'GET', '/my-payslips'), 200)).payslips, [], '解除鎖定就收回發布');
+
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+  await pool.query('DELETE FROM payslip_views WHERE employeeId = ?', [eid]);
+  await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate = '2025-10-01'", [eid]);
+});

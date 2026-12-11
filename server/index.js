@@ -64,6 +64,7 @@ import { RecordEditError, createRecord as createAttendanceRecord, updateRecord a
 import { ReconcileError, reconcileRows, applyReconcile, approvedAnnualSum } from './leaveReconcile.js';
 import { formatLeaveAmount } from './leaveFormat.js';
 import { payrollChecklist } from './payrollChecklist.js';
+import { PayslipError, publish as publishPayslips, unpublish as unpublishPayslips, viewStatus as payslipViewStatus, listMine as listMyPayslips, unlock as unlockPayslips, openMine as openMyPayslip, isUnlocked as payslipsUnlocked } from './payslips.js';
 import { searchLeaveApplications, searchOvertimeApplications, pendingCounts } from './applicationSearch.js';
 import { halfDayPresets, parsePartialLeave, LeaveTimeError } from './leaveTime.js';
 import { registerAttendanceConfirmRoutes, checkConfirmReminders } from './attendanceConfirm.js';
@@ -733,7 +734,7 @@ app.post('/api/auth/login', async (req, res) => {
 
     // mcp＝尚須修改密碼：這種 token 只能呼叫「查自己」與「改密碼」，其他 API 一律擋下（見 api 的 gate）
     const token = jwt.sign(
-      { sub: user.id, username: user.username, role: user.role, employeeId: user.employee_id, mcp: !!user.mustChangePassword },
+      { sub: user.id, username: user.username, role: user.role, employeeId: user.employee_id, mcp: !!user.mustChangePassword, via: 'password' },
       JWT_SECRET,
       { expiresIn: JWT_EXPIRES_IN }
     );
@@ -802,7 +803,7 @@ app.post('/api/auth/microsoft/token', async (req, res) => {
     if (!user) throw new SsoError('no_account', '找不到對應的系統帳號');
 
     const token = jwt.sign(
-      { sub: user.id, username: user.username, role: user.role, employeeId: user.employee_id },
+      { sub: user.id, username: user.username, role: user.role, employeeId: user.employee_id, via: 'sso' },
       JWT_SECRET,
       { expiresIn: JWT_EXPIRES_IN }
     );
@@ -998,7 +999,7 @@ api.put('/auth/change-password', async (req, res) => {
 
     // 核發不帶「必須改密碼」標記的新 token，讓前端換掉舊的
     const token = jwt.sign(
-      { sub: user.id, username: user.username, role: user.role, employeeId: user.employee_id, mcp: false },
+      { sub: user.id, username: user.username, role: user.role, employeeId: user.employee_id, mcp: false, via: req.user.via ?? 'password' },
       JWT_SECRET,
       { expiresIn: JWT_EXPIRES_IN }
     );
@@ -4382,6 +4383,31 @@ api.get('/payroll/checklist', requireRole(...SALARY_ROLES), async (req, res) => 
     handlePayrollError(res, error, '產生月結檢查失敗');
   }
 });
+// 薪資單：鎖定後由人資發布，員工在「我的薪資單」查看自己的（開啟前再驗證身分）
+const payslipFail = (res, error, fallback) => {
+  if (error instanceof PayslipError) return res.status(error.status).json({ error: error.message, code: error.code });
+  console.error(fallback, error);
+  return res.status(500).json({ error: fallback, detail: error.message });
+};
+api.post('/payroll/snapshots/:month/publish', requireRole(...SALARY_ROLES), async (req, res) => {
+  try { res.json({ message: '薪資單已發布', ...(await publishPayslips(pool, req.user, req.params.month, req.body.payDate)) }); } catch (error) { payslipFail(res, error, '發布薪資單失敗'); }
+});
+api.post('/payroll/snapshots/:month/unpublish', requireRole(...SALARY_ROLES), async (req, res) => {
+  try { await unpublishPayslips(pool, req.params.month); res.json({ message: '已撤回薪資單' }); } catch (error) { payslipFail(res, error, '撤回薪資單失敗'); }
+});
+api.get('/payroll/snapshots/:month/payslip-status', requireRole(...SALARY_ROLES), async (req, res) => {
+  try { res.json(await payslipViewStatus(pool, req.params.month)); } catch (error) { payslipFail(res, error, '讀取薪資單查看狀況失敗'); }
+});
+api.get('/my-payslips', async (req, res) => {
+  try { res.json({ unlocked: payslipsUnlocked(req.user), via: req.user.via ?? 'password', payslips: await listMyPayslips(pool, req.user) }); } catch (error) { payslipFail(res, error, '讀取薪資單清單失敗'); }
+});
+api.post('/my-payslips/unlock', async (req, res) => {
+  try { res.json({ message: '驗證成功', ...(await unlockPayslips(pool, req.user, req.body.password)) }); } catch (error) { payslipFail(res, error, '驗證失敗'); }
+});
+api.post('/my-payslips/:month/open', async (req, res) => {
+  try { res.json(await openMyPayslip(pool, req.user, req.params.month)); } catch (error) { payslipFail(res, error, '開啟薪資單失敗'); }
+});
+
 api.get('/payroll/snapshots/:month/export', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
     if (!isValidMonth(req.params.month)) return res.status(400).json({ error: '月份格式不正確' });

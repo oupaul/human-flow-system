@@ -25,7 +25,8 @@
       "payroll": "薪資與福利",
       "analytics": "分析",
       "system": "系統"
-    }
+    },
+    "myPayslips": "我的薪資單"
   },
   "actions": {
     "save": "儲存",

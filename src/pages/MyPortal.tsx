@@ -46,6 +46,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import PunchCard from "@/components/PunchCard";
 import PunchExtras from "@/components/PunchExtras";
 import AttendanceConfirmCard from "@/components/AttendanceConfirmCard";
+import PayslipLinkCard from "@/components/PayslipLinkCard";
 import ApprovalInbox from "@/components/approvals/ApprovalInbox";
 import { useLeaveManagement } from "@/hooks/useLeaveManagement";
 import { useOvertimeApplications } from "@/hooks/useOvertimeApplications";
@@ -366,6 +367,8 @@ const MyPortal = () => {
       <PunchExtras />
 
       <AttendanceConfirmCard />
+
+      <PayslipLinkCard />
 
       {balance && (
         <Card>

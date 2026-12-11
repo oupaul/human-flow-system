@@ -15,6 +15,8 @@ import Imports from "./pages/Imports";
 import AttendanceRecords from "./pages/AttendanceRecords";
 import PayrollPrint from "./pages/PayrollPrint";
 import MyAttendance from "./pages/MyAttendance";
+import MyPayslips from "./pages/MyPayslips";
+import PayslipPrint from "./pages/PayslipPrint";
 import AttendanceReview from "./pages/AttendanceReview";
 import Punch from "./pages/Punch";
 import Schedule from "./pages/Schedule";
@@ -49,8 +51,10 @@ const App = () => (
                 <Route path="/my" element={<EmployeeLayout />}>
                   <Route index element={<MyPortal />} />
                   <Route path="attendance" element={<MyAttendance />} />
+                  <Route path="payslips" element={<MyPayslips />} />
                 </Route>
               </Route>
+              <Route path="/print/payslip/:month" element={<PayslipPrint />} />
               <Route element={<RoleRoute allow={["admin", "hr"]} fallback="/" />}>
                 <Route path="/print/payroll/:month" element={<PayrollPrint />} />
               </Route>
@@ -59,6 +63,7 @@ const App = () => (
                   <Route index element={<Dashboard />} />
                   <Route path="my-portal" element={<MyPortal />} />
                   <Route path="my-attendance" element={<MyAttendance />} />
+                  <Route path="my-payslips" element={<MyPayslips />} />
                   <Route path="employees" element={<Employees />} />
                   <Route path="departments" element={<Departments />} />
                   <Route path="leave-management" element={<LeaveManagement />} />

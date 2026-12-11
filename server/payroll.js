@@ -620,7 +620,7 @@ export async function setSnapshotLock(pool, month, lock, username) {
   if (lock) {
     await pool.execute(`UPDATE payroll_snapshots SET status = 'locked', lockedAt = NOW(), lockedBy = ? WHERE id = ?`, [username, rows[0].id]);
   } else {
-    await pool.execute(`UPDATE payroll_snapshots SET status = 'draft', lockedAt = NULL, lockedBy = NULL, submittedBy = NULL, submittedAt = NULL, reviewedBy = NULL, reviewedAt = NULL, reviewNote = NULL WHERE id = ?`, [rows[0].id]);
+    await pool.execute(`UPDATE payroll_snapshots SET status = 'draft', lockedAt = NULL, lockedBy = NULL, submittedBy = NULL, submittedAt = NULL, reviewedBy = NULL, reviewedAt = NULL, reviewNote = NULL, publishedAt = NULL, publishedBy = NULL, payDate = NULL WHERE id = ?`, [rows[0].id]);
   }
 }
 

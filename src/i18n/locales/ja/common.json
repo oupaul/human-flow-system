@@ -25,7 +25,8 @@
       "payroll": "給与・福利",
       "analytics": "分析",
       "system": "システム"
-    }
+    },
+    "myPayslips": "自分の給与明細"
   },
   "actions": {
     "save": "保存",

@@ -25,7 +25,8 @@
       "payroll": "Payroll & benefits",
       "analytics": "Analytics",
       "system": "System"
-    }
+    },
+    "myPayslips": "My payslips"
   },
   "actions": {
     "save": "Save",

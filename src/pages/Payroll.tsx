@@ -29,6 +29,7 @@ import MonthInputsGrid from "@/components/payroll/MonthInputsGrid";
 import { holidayBenefitApi, DueBenefits } from "@/services/holidayBenefitApi";
 import InlineInputsPopover from "@/components/payroll/InlineInputsPopover";
 import PayrollChecklist from "@/components/payroll/PayrollChecklist";
+import PublishPayslipsPanel from "@/components/payroll/PublishPayslipsPanel";
 import InlineRecordsDialog from "@/components/payroll/InlineRecordsDialog";
 import { AllowanceDetailLine, FixedDetailLine, LateDetail, AdjustDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
@@ -319,6 +320,7 @@ const Payroll = () => {
                     {detail.status === "draft" && detail.returnNote && <p className="font-medium text-amber-700">{t("payroll:review.returnedMeta", { by: detail.names?.returnedBy ?? detail.returnedBy, at: detail.returnedAt ?? "—", note: detail.returnNote })}</p>}
                   </div>
                 )}
+                {detail.status === "locked" && <PublishPayslipsPanel month={detail.month} />}
                 {detail.review && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {detail.review.canSubmit && <Button size="sm" onClick={() => setConfirm({ kind: "submit", month: detail.month })}><Send className="mr-1 h-4 w-4" />{t("payroll:review.submit")}</Button>}
