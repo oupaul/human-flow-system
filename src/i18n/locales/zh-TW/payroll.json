@@ -145,7 +145,8 @@
     "healthEmployerShare": "健保 雇主負擔比例（%）",
     "healthAvgDependents": "健保 平均眷屬人數（雇主負擔用，政府公告）",
     "healthDependentCap": "健保 眷屬計費人數上限",
-    "pensionEmployerRate": "勞退 雇主提繳率（%）"
+    "pensionEmployerRate": "勞退 雇主提繳率（%）",
+    "laborEmploymentRate": "勞保 就業保險費率（%，選填；有填就依勞保局方式分開進位，金額與繳款單一致）"
   },
   "bracketTypes": {
     "labor": "勞保",

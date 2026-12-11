@@ -32,7 +32,7 @@ import InlineRecordsDialog from "@/components/payroll/InlineRecordsDialog";
 import { AllowanceDetailLine, FixedDetailLine, LateDetail, AdjustDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 const RATE_KEYS = [
-  "laborRate", "laborEmployeeShare", "laborEmployerShare", "laborEmployerOnlyRate",
+  "laborRate", "laborEmploymentRate", "laborEmployeeShare", "laborEmployerShare", "laborEmployerOnlyRate",
   "healthRate", "healthEmployeeShare", "healthEmployerShare", "healthAvgDependents", "healthDependentCap",
   "pensionEmployerRate",
 ] as const;

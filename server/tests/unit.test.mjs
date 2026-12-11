@@ -10,6 +10,7 @@ import { reviewBlock } from '../accessControl.js';
 import { randomPassword } from '../passwords.js';
 import { formatLeaveAmount } from '../leaveFormat.js';
 import { calculateOvertimePay, classifyScheduledOrCalendar } from '../payrollVariable.js';
+import { calculateItem } from '../insuranceCalc.js';
 import { normalizeSmbConfig } from '../backupSettings.js';
 
 const MIN = 60 * 1000;
@@ -181,7 +182,7 @@ test('官方費率：日期取自說明文字', () => {
 
 test('官方費率：勞保直接取費率、反推負擔比例', () => {
   const { items } = parseLaborShare(laborCsv(), '2026-01-01');
-  assert.deepEqual(items.map((i) => [i.key, i.value, i.basis]), [['laborRate', 12.5, 'direct'], ['laborEmployeeShare', 20, 'derived'], ['laborEmployerShare', 70, 'derived']]);
+  assert.deepEqual(items.map((i) => [i.key, i.value, i.basis]), [['laborRate', 12.5, 'direct'], ['laborEmploymentRate', 1, 'direct'], ['laborEmployeeShare', 20, 'derived'], ['laborEmployerShare', 70, 'derived']]);
   // 116 年版：普通事故 12%、就業保險 1%
   assert.equal(parseLaborShare(laborCsv(12), '2027-01-01').items[0].value, 13);
 });
@@ -306,4 +307,24 @@ test('每小時工資額進位方式', async () => {
   assert.equal(roundHourlyWage(h, 'ceil'), 159);
   assert.equal(roundHourlyWage(187.5, 'round'), 188);
   assert.equal(roundHourlyWage(158.00000000001, 'ceil'), 158, '浮點誤差不要多進一元');
+});
+
+test('勞保：普通事故與就業保險分開四捨五入（與勞保局繳款單一致），沒設就業保險費率就退回合併計算', () => {
+  const rates = { laborRate: 12.5, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0.11, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  const comp = (salary, extra = {}) => ({ monthlySalary: 0, laborInsuredSalary: salary, healthInsuredSalary: null, pensionWage: null, fixedItems: null, payType: 'hourly', ...extra });
+  // 12,540：普通事故 288＋就保 25＝313；單位 1009＋88＝1097，另加職災等 14
+  const split = calculateItem(comp(12540), { ...rates, laborEmploymentRate: 1 });
+  assert.deepEqual([split.laborEmployee, split.laborEmployer], [313, 1097 + 14]);
+  // 沒有就業保險費率：合併 313.5 一次進位成 314
+  assert.equal(calculateItem(comp(12540), rates).laborEmployee, 314);
+  // 40,100：922＋80＝1002（合併算是 1002.5 進位成 1003）
+  assert.equal(calculateItem(comp(40100), { ...rates, laborEmploymentRate: 1 }).laborEmployee, 1002);
+  // 部分工時的較低級距：時薪人員填 11,100／12,540 不算「不在級距表內」，月薪人員或其他金額仍提示
+  const brackets = { labor: [29500, 30300, 31800] };
+  assert.ok(!calculateItem(comp(12540), rates, brackets).warnings.some((w) => w.includes('不在級距表內')));
+  assert.ok(calculateItem(comp(12600), rates, brackets).warnings.some((w) => w.includes('勞保投保薪資 12600 不在級距表內')));
+  assert.ok(calculateItem(comp(12540, { payType: 'monthly', monthlySalary: 40000 }), rates, brackets).warnings.some((w) => w.includes('勞保投保薪資 12540 不在級距表內')));
+  // 時薪人員沒填健保＝沒加保，不提示；月薪人員仍提示
+  assert.ok(!split.warnings.some((w) => w.includes('健保')));
+  assert.ok(calculateItem(comp(40100, { payType: 'monthly', monthlySalary: 40000 }), rates).warnings.some((w) => w.includes('未填健保投保薪資')));
 });

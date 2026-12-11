@@ -5,7 +5,7 @@
 import * as XLSX from 'xlsx';
 import { parseCsv } from './csv.js';
 import { taipeiNow } from './punch.js';
-import { RATE_KEYS, BRACKET_TYPES, calculateItem, suggestBracket } from './insuranceCalc.js';
+import { RATE_KEYS, OPTIONAL_RATE_KEYS, BRACKET_TYPES, calculateItem, suggestBracket } from './insuranceCalc.js';
 import { fixedTotals } from './compensation.js';
 import { loadHourlyWorkMinutes, minutesToHours } from './workHours.js';
 import { loadAutoLateness, loadLateOverrides, loadAdjustments, loadWorkHours } from './payrollAdjust.js';
@@ -131,7 +131,7 @@ export async function loadRatesForMonth(pool, month) {
   const rates = {};
   const effective = {};
   for (const r of rows) { rates[r.rateKey] = Number(r.value); effective[r.rateKey] = r.effectiveDate; }
-  const missing = Object.keys(RATE_KEYS).filter((k) => !(k in rates));
+  const missing = Object.keys(RATE_KEYS).filter((k) => !(k in rates) && !OPTIONAL_RATE_KEYS.includes(k));
   return { rates, effective, missing };
 }
 

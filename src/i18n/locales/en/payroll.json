@@ -145,7 +145,8 @@
     "healthEmployerShare": "Health: employer share (%)",
     "healthAvgDependents": "Health: average dependents (for employer share, announced by the government)",
     "healthDependentCap": "Health: maximum dependents charged",
-    "pensionEmployerRate": "Pension: employer contribution rate (%)"
+    "pensionEmployerRate": "Pension: employer contribution rate (%)",
+    "laborEmploymentRate": "Labor insurance: employment insurance rate (%, optional; when set, the two insurances are rounded separately like the Bureau of Labor Insurance bill)"
   },
   "bracketTypes": {
     "labor": "Labor",

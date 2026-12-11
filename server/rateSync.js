@@ -101,6 +101,7 @@ export function parseLaborShare(csv, effectiveDate) {
     effectiveDate,
     items: [
       { key: 'laborRate', value: clean(normalRate + employmentRate), basis: 'direct', evidence: `普通事故 ${normalRate}% ＋ 就業保險 ${employmentRate}%` },
+      { key: 'laborEmploymentRate', value: employmentRate, basis: 'direct', evidence: '勞就保保險費分擔金額表的就保費率欄' },
       { key: 'laborEmployeeShare', value: workerShare, basis: 'derived', evidence },
       { key: 'laborEmployerShare', value: employerShare, basis: 'derived', evidence },
     ],

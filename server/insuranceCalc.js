@@ -6,6 +6,7 @@ import { fixedTotals } from './compensation.js';
 
 export const RATE_KEYS = {
   laborRate: '勞保費率（普通事故＋就業保險合計，%）',
+  laborEmploymentRate: '勞保 就業保險費率（%，其中一部分；有填就會把普通事故與就業保險分開四捨五入，金額與勞保局繳款單一致）',
   laborEmployeeShare: '勞保 勞工負擔比例（%）',
   laborEmployerShare: '勞保 雇主負擔比例（%）',
   laborEmployerOnlyRate: '勞保 雇主全額負擔費率（職災保險、工資墊償基金等合計，%；沒有請填 0）',
@@ -18,6 +19,10 @@ export const RATE_KEYS = {
 };
 
 export const BRACKET_TYPES = ['labor', 'health', 'pension'];
+// 勞保「部分工時」勞工專用的較低級距（低於基本工資者適用），官方級距表的全時級距從基本工資起算，不含這兩級；時薪人員填這兩級不算異常
+export const PART_TIME_LABOR_TIERS = [11100, 12540];
+// 選填：沒有也能試算（退回合併費率一次進位）；有填才會精確到元
+export const OPTIONAL_RATE_KEYS = ['laborEmploymentRate'];
 
 const round = (n) => Math.round(n);
 
@@ -56,12 +61,15 @@ export function calculateItem(comp, rates, brackets = {}) {
     return item;
   }
 
-  // 勞保：員工與雇主各依負擔比例，雇主另加全額負擔的費率
+  // 勞保：員工與雇主各依負擔比例，雇主另加全額負擔的費率。
+  // 勞保局的繳款金額是普通事故、就業保險「分別」四捨五入後相加；有設定就業保險費率就照這個算，沒有就用合併費率一次進位
   if (comp.laborInsuredSalary) {
-    const base = comp.laborInsuredSalary * rates.laborRate / 100;
-    item.laborEmployee = round(base * rates.laborEmployeeShare / 100);
-    item.laborEmployer = round(base * rates.laborEmployerShare / 100)
-      + round(comp.laborInsuredSalary * rates.laborEmployerOnlyRate / 100);
+    const s = comp.laborInsuredSalary;
+    const employmentRate = rates.laborEmploymentRate;
+    const parts = Number.isFinite(employmentRate) ? [rates.laborRate - employmentRate, employmentRate] : [rates.laborRate];
+    const share = (percent) => parts.reduce((sum, rate) => sum + round(s * rate / 100 * percent / 100), 0);
+    item.laborEmployee = share(rates.laborEmployeeShare);
+    item.laborEmployer = share(rates.laborEmployerShare) + round(s * rates.laborEmployerOnlyRate / 100);
   } else warnings.push('未填勞保投保薪資，勞保未試算');
 
   // 健保：員工 = 本人＋眷屬（最多計上限人數）；雇主 = 乘上（1＋平均眷屬數）
@@ -70,7 +78,7 @@ export function calculateItem(comp, rates, brackets = {}) {
     const charged = Math.min(comp.healthDependents ?? 0, rates.healthDependentCap);
     item.healthEmployee = round(base * rates.healthEmployeeShare / 100 * (1 + charged));
     item.healthEmployer = round(base * rates.healthEmployerShare / 100 * (1 + rates.healthAvgDependents));
-  } else warnings.push('未填健保投保薪資，健保未試算');
+  } else if (comp.payType !== 'hourly') warnings.push('未填健保投保薪資，健保未試算'); // 時薪人員不一定要投保健保，沒填就是沒加保
 
   // 勞退：雇主強制提繳；員工自願提繳依自提率
   if (comp.pensionWage) {
@@ -86,7 +94,8 @@ export function calculateItem(comp, rates, brackets = {}) {
   ];
   for (const [label, value, amounts] of checks) {
     if (!value || !amounts || amounts.length === 0) continue;
-    if (!amounts.includes(value)) warnings.push(`${label} ${value} 不在級距表內`);
+    const partTimeTier = comp.payType === 'hourly' && label === '勞保投保薪資' && PART_TIME_LABOR_TIERS.includes(value);
+    if (!amounts.includes(value) && !partTimeTier) warnings.push(`${label} ${value} 不在級距表內`);
     if (comp.payType === 'hourly') continue; // 時薪人員的投保金額由 HR 依實際約定填寫，不與參考月薪比較
     const base = comp.monthlySalary + fixed.insured; // 月薪＋計入投保的固定津貼
     const suggested = suggestBracket(base, amounts);

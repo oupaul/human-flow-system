@@ -145,7 +145,8 @@
     "healthEmployerShare": "健康保険：事業主負担割合（%）",
     "healthAvgDependents": "健康保険：平均被扶養者数（事業主負担用、政府発表）",
     "healthDependentCap": "健康保険：被扶養者の計算上限人数",
-    "pensionEmployerRate": "年金：事業主拠出率（%）"
+    "pensionEmployerRate": "年金：事業主拠出率（%）",
+    "laborEmploymentRate": "労働保険：雇用保険料率（%、任意。設定すると保険ごとに端数処理し、労働保険局の請求額と一致します）"
   },
   "bracketTypes": {
     "labor": "労働",
