@@ -17,7 +17,15 @@
     "imports": "Data import",
     "attendanceRecords": "Attendance records",
     "myAttendance": "My attendance",
-    "attendanceReview": "Attendance review"
+    "attendanceReview": "Attendance review",
+    "groups": {
+      "me": "Me",
+      "people": "People & leave",
+      "attendance": "Attendance",
+      "payroll": "Payroll & benefits",
+      "analytics": "Analytics",
+      "system": "System"
+    }
   },
   "actions": {
     "save": "Save",

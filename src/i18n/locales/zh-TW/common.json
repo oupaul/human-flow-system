@@ -17,7 +17,15 @@
     "imports": "資料匯入",
     "attendanceRecords": "考勤紀錄",
     "myAttendance": "我的考勤",
-    "attendanceReview": "考勤核對"
+    "attendanceReview": "考勤核對",
+    "groups": {
+      "me": "我的",
+      "people": "人員與假勤",
+      "attendance": "考勤",
+      "payroll": "薪資與福利",
+      "analytics": "分析",
+      "system": "系統"
+    }
   },
   "actions": {
     "save": "儲存",

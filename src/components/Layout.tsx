@@ -1,6 +1,6 @@
 
-import { useState } from "react";
-import { Outlet, NavLink, useNavigate } from "react-router-dom";
+import { ReactNode, useState } from "react";
+import { Outlet, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   LayoutDashboard,
@@ -18,7 +18,7 @@ import {
   CalendarRange,
   Settings as SettingsIcon,
   UserCog,
-  ScrollText, UserRound, Upload, ClipboardList } from "lucide-react";
+  ScrollText, UserRound, Upload, ClipboardList, ClipboardCheck, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -26,8 +26,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import ChangePasswordDialog from "@/components/ChangePasswordDialog";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 
+const NAV_COLLAPSED_KEY = "hrms.navCollapsed";
+const readCollapsed = (): Record<string, boolean> => {
+  try { return JSON.parse(localStorage.getItem(NAV_COLLAPSED_KEY) ?? "{}") ?? {}; } catch { return {}; }
+};
+
 const Layout = () => {
   const { t } = useTranslation("common");
+  const location = useLocation();
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(readCollapsed);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const isMobile = useIsMobile();
@@ -49,28 +56,43 @@ const Layout = () => {
     }
   };
 
-  const menuItems = [
-    { to: "/", icon: <LayoutDashboard className="h-5 w-5" />, label: t("nav.dashboard") },
-    ...(user?.employeeId ? [{ to: "/my-portal", icon: <UserRound className="h-5 w-5" />, label: t("nav.myPortal") }, { to: "/my-attendance", icon: <ClipboardList className="h-5 w-5" />, label: t("nav.myAttendance") }] : []),
-    { to: "/employees", icon: <Users className="h-5 w-5" />, label: t("nav.employees") },
-    { to: "/departments", icon: <Building2 className="h-5 w-5" />, label: t("nav.departments") },
-    { to: "/leave-management", icon: <Calendar className="h-5 w-5" />, label: t("nav.leaveManagement") },
-    { to: "/punch", icon: <Fingerprint className="h-5 w-5" />, label: t("nav.punch") },
-    { to: "/schedule", icon: <CalendarRange className="h-5 w-5" />, label: t("nav.schedule") },
-    { to: "/attendance-records", icon: <ClipboardList className="h-5 w-5" />, label: t("nav.attendanceRecords") },
-    { to: "/reports", icon: <BarChart3 className="h-5 w-5" />, label: t("nav.reports") },
-    ...(user?.role === "admin" || user?.role === "hr"
-      ? [{ to: "/seniority-benefits", icon: <Gift className="h-5 w-5" />, label: t("nav.seniorityBenefits") },
-         { to: "/imports", icon: <Upload className="h-5 w-5" />, label: t("nav.imports") },
-         { to: "/attendance-review", icon: <ClipboardList className="h-5 w-5" />, label: t("nav.attendanceReview") },
-         { to: "/payroll", icon: <Calculator className="h-5 w-5" />, label: t("nav.payroll") }]
-      : []),
-    ...(user?.role === "admin"
-      ? [{ to: "/accounts", icon: <UserCog className="h-5 w-5" />, label: t("nav.accounts") },
-         { to: "/audit-logs", icon: <ScrollText className="h-5 w-5" />, label: t("nav.auditLogs") },
-         { to: "/settings", icon: <SettingsIcon className="h-5 w-5" />, label: t("nav.settings") }]
-      : []),
-  ];
+  const staff = user?.role === "admin" || user?.role === "hr";
+  const isAdmin = user?.role === "admin";
+  // 選單分組：沒有任何項目的組不顯示；組標題可收合（收合時仍保留目前所在頁面的那一項）
+  const menuGroups: { key: string; items: { to: string; icon: ReactNode; label: string }[] }[] = [
+    { key: "me", items: [
+      { to: "/", icon: <LayoutDashboard className="h-5 w-5" />, label: t("nav.dashboard") },
+      ...(user?.employeeId ? [{ to: "/my-portal", icon: <UserRound className="h-5 w-5" />, label: t("nav.myPortal") }, { to: "/my-attendance", icon: <ClipboardList className="h-5 w-5" />, label: t("nav.myAttendance") }] : []),
+      { to: "/punch", icon: <Fingerprint className="h-5 w-5" />, label: t("nav.punch") },
+    ] },
+    { key: "people", items: [
+      { to: "/employees", icon: <Users className="h-5 w-5" />, label: t("nav.employees") },
+      { to: "/departments", icon: <Building2 className="h-5 w-5" />, label: t("nav.departments") },
+      { to: "/leave-management", icon: <Calendar className="h-5 w-5" />, label: t("nav.leaveManagement") },
+      { to: "/schedule", icon: <CalendarRange className="h-5 w-5" />, label: t("nav.schedule") },
+    ] },
+    { key: "attendance", items: [
+      { to: "/attendance-records", icon: <ClipboardList className="h-5 w-5" />, label: t("nav.attendanceRecords") },
+      ...(staff ? [{ to: "/attendance-review", icon: <ClipboardCheck className="h-5 w-5" />, label: t("nav.attendanceReview") }, { to: "/imports", icon: <Upload className="h-5 w-5" />, label: t("nav.imports") }] : []),
+    ] },
+    { key: "payroll", items: staff ? [
+      { to: "/payroll", icon: <Calculator className="h-5 w-5" />, label: t("nav.payroll") },
+      { to: "/seniority-benefits", icon: <Gift className="h-5 w-5" />, label: t("nav.seniorityBenefits") },
+    ] : [] },
+    { key: "analytics", items: [{ to: "/reports", icon: <BarChart3 className="h-5 w-5" />, label: t("nav.reports") }] },
+    { key: "system", items: isAdmin ? [
+      { to: "/accounts", icon: <UserCog className="h-5 w-5" />, label: t("nav.accounts") },
+      { to: "/audit-logs", icon: <ScrollText className="h-5 w-5" />, label: t("nav.auditLogs") },
+      { to: "/settings", icon: <SettingsIcon className="h-5 w-5" />, label: t("nav.settings") },
+    ] : [] },
+  ].filter((g) => g.items.length > 0);
+
+  const isActivePath = (to: string) => (to === "/" ? location.pathname === "/" : location.pathname === to || location.pathname.startsWith(`${to}/`));
+  const toggleGroup = (key: string) => setCollapsed((c) => {
+    const next = { ...c, [key]: !c[key] };
+    try { localStorage.setItem(NAV_COLLAPSED_KEY, JSON.stringify(next)); } catch { /* 無痕模式存不了就算了 */ }
+    return next;
+  });
 
   return (
     <div className="flex h-screen overflow-hidden bg-gray-100">
@@ -85,11 +107,11 @@ const Layout = () => {
       {/* Sidebar */}
       <div
         className={cn(
-          "fixed inset-y-0 left-0 z-30 w-64 transform bg-hrms-primary text-white transition-transform duration-300 ease-in-out lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-30 flex w-64 transform flex-col bg-hrms-primary text-white transition-transform duration-300 ease-in-out lg:static lg:translate-x-0",
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        <div className="flex h-16 items-center justify-between px-4">
+        <div className="flex h-16 shrink-0 items-center justify-between px-4">
           <h1 className="text-xl font-bold">{t("appName")}</h1>
           {isMobile && (
             <Button variant="ghost" size="icon" onClick={toggleSidebar} className="text-white">
@@ -98,31 +120,49 @@ const Layout = () => {
           )}
         </div>
 
-        <nav className="mt-6 px-2">
-          <ul className="space-y-1">
-            {menuItems.map((item) => (
-              <li key={item.to}>
-                <NavLink
-                  to={item.to}
-                  onClick={closeSidebarIfMobile}
-                  className={({ isActive }) =>
-                    cn(
-                      "flex items-center rounded-md px-4 py-3 text-sm font-medium transition-colors",
-                      isActive
-                        ? "bg-hrms-secondary text-white"
-                        : "text-gray-300 hover:bg-hrms-dark hover:text-white"
-                    )
-                  }
+        <nav className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+          {menuGroups.map((group) => {
+            const isCollapsed = !!collapsed[group.key];
+            const visible = isCollapsed ? group.items.filter((item) => isActivePath(item.to)) : group.items;
+            return (
+              <div key={group.key} className="mb-1">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.key)}
+                  aria-expanded={!isCollapsed}
+                  className="flex w-full items-center justify-between rounded-md px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400 hover:text-white"
                 >
-                  {item.icon}
-                  <span className="ml-3">{item.label}</span>
-                </NavLink>
-              </li>
-            ))}
-          </ul>
+                  {t(`nav.groups.${group.key}`)}
+                  <ChevronDown className={cn("h-4 w-4 transition-transform", isCollapsed && "-rotate-90")} />
+                </button>
+                <ul className="space-y-0.5">
+                  {visible.map((item) => (
+                    <li key={item.to}>
+                      <NavLink
+                        to={item.to}
+                        end={item.to === "/"}
+                        onClick={closeSidebarIfMobile}
+                        className={({ isActive }) =>
+                          cn(
+                            "flex items-center rounded-md px-4 py-2 text-sm font-medium transition-colors",
+                            isActive
+                              ? "bg-hrms-secondary text-white"
+                              : "text-gray-300 hover:bg-hrms-dark hover:text-white"
+                          )
+                        }
+                      >
+                        {item.icon}
+                        <span className="ml-3">{item.label}</span>
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </nav>
 
-        <div className="absolute bottom-0 w-full p-4">
+        <div className="shrink-0 border-t border-white/10 p-3">
           <div className="space-y-1">
             <Button
               variant="ghost"

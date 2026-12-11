@@ -17,7 +17,15 @@
     "imports": "データ取込",
     "attendanceRecords": "勤怠記録",
     "myAttendance": "自分の勤怠",
-    "attendanceReview": "勤怠確認"
+    "attendanceReview": "勤怠確認",
+    "groups": {
+      "me": "マイ",
+      "people": "人事・休暇",
+      "attendance": "勤怠",
+      "payroll": "給与・福利",
+      "analytics": "分析",
+      "system": "システム"
+    }
   },
   "actions": {
     "save": "保存",
