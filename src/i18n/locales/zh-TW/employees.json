@@ -199,6 +199,9 @@
     "hourlyMode": "工時計算方式",
     "modeShift": "固定班別（只算班別時間內）",
     "modeFlex": "彈性（整段打卡都算）",
-    "hourlyBreak": "休息扣除（分鐘）"
+    "hourlyBreak": "休息扣除（分鐘）",
+    "hourlyWithMode": "時薪 {{rate}}・{{mode}}",
+    "modeShiftShort": "固定班別",
+    "modeFlexShort": "彈性"
   }
 }

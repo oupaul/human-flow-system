@@ -199,6 +199,9 @@
     "hourlyMode": "勤務時間の計算方法",
     "modeShift": "固定シフト（シフト内のみ）",
     "modeFlex": "フレキシブル（打刻全体）",
-    "hourlyBreak": "休憩控除（分）"
+    "hourlyBreak": "休憩控除（分）",
+    "hourlyWithMode": "時給 {{rate}}・{{mode}}",
+    "modeShiftShort": "固定シフト",
+    "modeFlexShort": "フレックス"
   }
 }

@@ -199,6 +199,9 @@
     "hourlyMode": "How hours are counted",
     "modeShift": "Fixed shift (only within the shift)",
     "modeFlex": "Flexible (all punched time)",
-    "hourlyBreak": "Break deduction (minutes)"
+    "hourlyBreak": "Break deduction (minutes)",
+    "hourlyWithMode": "hourly {{rate}} · {{mode}}",
+    "modeShiftShort": "fixed shift",
+    "modeFlexShort": "flexible"
   }
 }

@@ -338,7 +338,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
                     {r.effectiveDate > today && <Badge variant="outline" className="ml-2">{t("employees:compensation.scheduled")}</Badge>}
                   </TableCell>
                   <TableCell className="font-medium">
-                    {r.payType === "hourly" ? t("employees:compensation.hourlyShort", { rate: r.hourlyRate }) : money(r.monthlySalary)}
+                    {r.payType === "hourly" ? t("employees:compensation.hourlyWithMode", { rate: r.hourlyRate, mode: t(r.hourlyMode === "shift" ? "employees:compensation.modeShiftShort" : "employees:compensation.modeFlexShort") }) : money(r.monthlySalary)}
                     {r.mealExempt ? <span className="block text-xs font-normal text-muted-foreground">{t("employees:compensation.mealIncluded", { amount: r.mealExempt.toLocaleString() })}</span> : null}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs">
