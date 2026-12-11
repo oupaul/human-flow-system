@@ -28,6 +28,7 @@ import DetailHover from "@/components/payroll/DetailHover";
 import MonthInputsGrid from "@/components/payroll/MonthInputsGrid";
 import { holidayBenefitApi, DueBenefits } from "@/services/holidayBenefitApi";
 import InlineInputsPopover from "@/components/payroll/InlineInputsPopover";
+import PayrollChecklist from "@/components/payroll/PayrollChecklist";
 import InlineRecordsDialog from "@/components/payroll/InlineRecordsDialog";
 import { AllowanceDetailLine, FixedDetailLine, LateDetail, AdjustDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
@@ -62,6 +63,11 @@ const Payroll = () => {
   const [detailItem, setDetailItem] = useState<PayrollItem | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ kind: "lock" | "unlock" | "delete" | "regenerate" | "submit" | "withdraw"; month: string } | null>(null);
+  const [confirmCheck, setConfirmCheck] = useState<{ errors: number; warnings: number } | null>(null);
+  useEffect(() => {
+    setConfirmCheck(null);
+    if (confirm && (confirm.kind === "submit" || confirm.kind === "lock")) payrollApi.checklist(confirm.month).then((c) => setConfirmCheck({ errors: c.errors, warnings: c.warnings })).catch(() => setConfirmCheck(null));
+  }, [confirm]);
 
   const [rates, setRates] = useState<InsuranceRate[]>([]);
   const [brackets, setBrackets] = useState<BracketSet[]>([]);
@@ -226,6 +232,8 @@ const Payroll = () => {
               <Button variant="outline" onClick={() => setGridOpen((v) => !v)} disabled={!month}>{gridOpen ? t("payroll:grid.hide") : t("payroll:grid.show")}</Button>
             </CardContent>
           </Card>
+
+          {month && <PayrollChecklist month={month} refreshKey={snapshots.length + (detail ? 1 : 0)} />}
 
           {month && gridOpen && <MonthInputsGrid month={month} busy={busy} onRecalculate={(ids) => generate(month, ids)} />}
 
@@ -709,7 +717,15 @@ const Payroll = () => {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{confirm ? t(`payroll:confirm.${confirm.kind}Title`, { month: confirm.month }) : ""}</AlertDialogTitle>
-            <AlertDialogDescription>{confirm ? t(`payroll:confirm.${confirm.kind}Body`) : ""}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {confirm ? t(`payroll:confirm.${confirm.kind}Body`) : ""}
+              {confirmCheck && (confirmCheck.errors > 0 || confirmCheck.warnings > 0) && (
+                <span className="mt-2 block font-medium text-amber-700">{t("payroll:checklist.confirmWarning", { count: confirmCheck.errors + confirmCheck.warnings })}</span>
+              )}
+              {confirmCheck && confirmCheck.errors === 0 && confirmCheck.warnings === 0 && (
+                <span className="mt-2 block text-green-700">{t("payroll:checklist.confirmClear")}</span>
+              )}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common:actions.cancel")}</AlertDialogCancel>

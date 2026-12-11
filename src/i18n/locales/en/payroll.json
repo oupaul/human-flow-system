@@ -489,5 +489,91 @@
     "signLabels": "Signature boxes on the printout",
     "signLabelsHint": "Separate with “、”, at most 8; boxes whose name contains Prepared/Review are filled with the name and date automatically, the rest are left for hand signing.",
     "companyName": "Company name on the printout"
+  },
+  "checklist": {
+    "title": "{{month}} month-end checklist",
+    "hint": "Before submitting or locking, everything unfinished or possibly wrong is listed here. It is only a hint and never blocks you.",
+    "refresh": "Re-check",
+    "errors": "{{count}} must be fixed",
+    "warnings": "{{count}} to review",
+    "allClear": "All clear",
+    "go": "Go",
+    "more": "{{count}} more…",
+    "passed": "{{count}} passed",
+    "confirmWarning": "The month-end checklist still has {{count}} open item(s); consider handling them before continuing.",
+    "confirmClear": "The month-end checklist is all clear.",
+    "snapshotState": {
+      "none": "No estimate generated for this month yet",
+      "draft": "Estimate: draft (generated {{at}})",
+      "pending_review": "Estimate: pending review",
+      "locked": "Estimate: locked"
+    },
+    "items": {
+      "rates": {
+        "title": "Required rates are missing",
+        "hint": "The estimate cannot be generated without them; import them in Rates & Brackets.",
+        "short": "Rates"
+      },
+      "missingCompensation": {
+        "title": "Employees without a compensation record",
+        "hint": "Salary cannot be calculated without one. For people who are not paid through payroll (e.g. the owner) turn on “Exclude from payroll”.",
+        "short": "Compensation"
+      },
+      "pendingLeave": {
+        "title": "Pending leave in the pay period",
+        "hint": "Approving it changes this month’s leave deduction; review it before calculating or submitting.",
+        "short": "Pending leave"
+      },
+      "pendingOvertime": {
+        "title": "Pending overtime in the pay period",
+        "hint": "Approving it changes overtime pay; review it before calculating or submitting.",
+        "short": "Pending overtime"
+      },
+      "attendanceUnconfirmed": {
+        "title": "Employees with anomalies who have not confirmed attendance",
+        "hint": "They have not explained anomalies and confirmed yet, so lateness may still change.",
+        "short": "Attendance confirmation"
+      },
+      "attendanceUnreviewed": {
+        "title": "Confirmed but not yet reviewed by HR",
+        "hint": "Reviewing may waive lateness or return explanations, which affects pay.",
+        "short": "Attendance review"
+      },
+      "pendingCorrections": {
+        "title": "Pending punch correction requests",
+        "hint": "Approving them changes the records, and lateness and hours change with them.",
+        "short": "Corrections"
+      },
+      "mismatch": {
+        "title": "Days where leave and punches disagree",
+        "hint": "For information: leave and punches contradict each other; the leave may be wrong or the person worked.",
+        "short": "Leave vs punches"
+      },
+      "benefitsDue": {
+        "title": "Due benefits not marked as paid",
+        "hint": "Benefits to pay this month are not marked yet; mark them in Benefit Reminders once paid.",
+        "short": "Benefits"
+      },
+      "movers": {
+        "title": "Joiners and leavers this month",
+        "hint": "For information: their salary, fixed items and insurance are pro-rated by days in service; take a look.",
+        "short": "Joiners/leavers"
+      },
+      "snapshotWarnings": {
+        "title": "Estimate warnings",
+        "hint": "Employees with warnings in the estimate, e.g. missing insured salary, not in the bracket table, no schedule.",
+        "short": "Estimate warnings"
+      },
+      "bigLate": {
+        "title": "Days with lateness over 2 hours",
+        "hint": "These are usually wrong punch times or shifts; check them before submitting to avoid over-deducting.",
+        "short": "Large lateness"
+      },
+      "staleDraft": {
+        "title": "Data changed after the draft was generated",
+        "hint": "Recalculate, otherwise the estimate is not up to date.",
+        "short": "Draft up to date"
+      }
+    }
   }
 }

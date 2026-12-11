@@ -763,6 +763,7 @@ export const MESSAGES = [
   ['請假時間以 30 分鐘為一格', 'Leave times are in 30-minute steps', '休暇の時刻は30分単位です'],
   ['請假時數超過一天，請改選「天」', 'The leave is longer than a day; choose “day” instead', '休暇が1日を超えています。「日」を選択してください'],
   ['讀取請假時段失敗', 'Failed to load the leave time presets', '休暇時間の読み込みに失敗しました'],
+  ['產生月結檢查失敗', 'Failed to build the month-end checklist', '月次チェックの作成に失敗しました'],
   ['月薪必須是大於 0 的整數', 'Monthly salary must be a positive integer', '月給は正の整数です'],
   ['投保薪資與提繳工資必須是 0 以上的整數', 'Insured wages must be integers of 0 or more', '標準報酬は0以上の整数です'],
   ['自願提繳率必須介於 0 到 6（%）', 'Voluntary pension rate must be 0–6%', '任意拠出率は0〜6%です'],

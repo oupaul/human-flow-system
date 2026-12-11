@@ -63,6 +63,7 @@ import { GraceRuleError, exemptColumn, attachLeave, getOffsiteSettings, saveOffs
 import { RecordEditError, createRecord as createAttendanceRecord, updateRecord as updateAttendanceRecord, restoreRecord as restoreAttendanceRecord, deleteRecord as deleteAttendanceRecord } from './attendanceRecords.js';
 import { ReconcileError, reconcileRows, applyReconcile, approvedAnnualSum } from './leaveReconcile.js';
 import { formatLeaveAmount } from './leaveFormat.js';
+import { payrollChecklist } from './payrollChecklist.js';
 import { halfDayPresets, parsePartialLeave, LeaveTimeError } from './leaveTime.js';
 import { registerAttendanceConfirmRoutes, checkConfirmReminders } from './attendanceConfirm.js';
 import { registerAttendanceCorrectionRoutes } from './attendanceCorrections.js';
@@ -4334,6 +4335,15 @@ api.get('/payroll/snapshots/:month', requireRole(...SALARY_ROLES), async (req, r
   }
 });
 
+// 月結檢查：送審、鎖定前列出還沒處理或可能出錯的事（只提示、不阻擋）
+api.get('/payroll/checklist', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    if (!isValidMonth(req.query.month)) return res.status(400).json({ error: '月份格式不正確' });
+    res.json(await payrollChecklist(pool, String(req.query.month)));
+  } catch (error) {
+    handlePayrollError(res, error, '產生月結檢查失敗');
+  }
+});
 api.get('/payroll/snapshots/:month/export', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
     if (!isValidMonth(req.params.month)) return res.status(400).json({ error: '月份格式不正確' });

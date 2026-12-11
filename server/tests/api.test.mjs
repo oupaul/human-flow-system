@@ -2329,3 +2329,49 @@ test('部分時數請假：半天由系統帶入上午下午、小時 30 分鐘�
   await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
   await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2025-10-%'", [eid]);
 });
+
+test('月結檢查：列出待審請假加班、缺薪資紀錄，草稿產生後的資料變動；只有人資與管理員能看', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const [y, m] = month.split('-').map(Number);
+  const prev = new Date(Date.UTC(y, m - 2, 1));
+  const date = `${prev.getUTCFullYear()}-${String(prev.getUTCMonth() + 1).padStart(2, '0')}-28`; // 計薪區間內
+  const k = 'mgrB';
+  const eid = who[k].eid;
+  const [[pl]] = await pool.query("SELECT id FROM leave_types WHERE code = 'PL'");
+  const rates = { laborRate: 12.5, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
+  const check = async () => expectStatus(as('hr', 'GET', `/payroll/checklist?month=${month}`), 200);
+  const itemOf = (c, key) => c.items.find((i) => i.key === key);
+
+  await expectStatus(as('mgr', 'GET', `/payroll/checklist?month=${month}`), 403);
+  await expectStatus(as('hr', 'GET', '/payroll/checklist?month=oops'), 400);
+
+  // 沒有薪資紀錄的員工（排除已標記不列入薪資的）
+  assert.ok(itemOf(await check(), 'missingCompensation').details.some((d) => d.includes(eid)), '沒有薪資紀錄會被列出');
+  await pool.query('UPDATE employees SET excludeFromPayroll = TRUE WHERE employeeId = ?', [eid]);
+  assert.ok(!itemOf(await check(), 'missingCompensation').details.some((d) => d.includes(eid)), '標記不列入薪資的不列');
+  await pool.query('UPDATE employees SET excludeFromPayroll = FALSE WHERE employeeId = ?', [eid]);
+
+  // 待審請假與加班
+  await pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, days, reason, status) VALUES (?, ?, ?, ?, 1, 't', 'pending')", [eid, pl.id, date, date]);
+  const [ot] = await pool.query("INSERT INTO overtime_applications (employeeId, date, startTime, endTime, hours, reason, onHoliday, compensationType, status) VALUES (?, ?, '19:00', '21:00', 2, 't', 0, 'pay', 'pending')", [eid, date]);
+  const c1 = await check();
+  assert.ok(itemOf(c1, 'pendingLeave').count >= 1 && itemOf(c1, 'pendingLeave').details.some((d) => d.includes(date.slice(5))));
+  assert.ok(itemOf(c1, 'pendingOvertime').count >= 1);
+  assert.ok(c1.warnings >= 2);
+
+  // 產生草稿後，資料又有變動 → 提示重新計算
+  await pool.query('INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage) VALUES (?, ?, 30000, 30300, 30300, 30300)', [eid, '2025-09-01']);
+  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [eid] }), 201);
+  assert.equal(itemOf(await check(), 'staleDraft').count, 0, '剛產生的草稿沒有過期');
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  await pool.query("UPDATE leave_applications SET status = 'approved' WHERE employeeId = ? AND startDate = ?", [eid, date]);
+  const stale = itemOf(await check(), 'staleDraft');
+  assert.ok(stale.count >= 1 && stale.details.some((d) => d.startsWith('請假')), '核准請假後，草稿提示要重新計算');
+  assert.equal(itemOf(await check(), 'snapshot').status, 'draft');
+
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+  await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
+  await pool.query('DELETE FROM overtime_applications WHERE id = ?', [ot.insertId]);
+  await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate = '2025-09-01'", [eid]);
+});

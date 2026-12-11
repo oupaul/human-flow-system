@@ -71,6 +71,9 @@ export interface LeaveDetailLine { id: number; date: string; endDate: string; da
 export interface ReviewAbilities { required: boolean; canSubmit: boolean; canWithdraw: boolean; canReview: boolean; isReviewer: boolean; directLock: boolean }
 export interface ReviewSettings { reviewers: { employeeId: string; name: string; email: string | null; username: string | null; role: string | null }[]; signLabels: string[]; companyName: string; siteTitle?: string }
 
+export interface ChecklistItem { key: string; level: "error" | "warn" | "info" | "ok"; count: number; details: string[]; more: number; link: string | null; status?: SnapshotStatus | null; generatedAt?: string | null }
+export interface PayrollChecklistResult { month: string; errors: number; warnings: number; items: ChecklistItem[] }
+
 export interface PayrollSnapshotDetail extends Omit<PayrollSnapshotSummary, "salary" | "overtimePay" | "allowancePay" | "leaveDeduction" | "employeeTotal" | "employerTotal" | "netTotal" | "totalCost"> {
   submittedBy?: string | null; submittedAt?: string | null; reviewedBy?: string | null; reviewedAt?: string | null; reviewNote?: string | null;
   returnedBy?: string | null; returnedAt?: string | null; returnNote?: string | null;
