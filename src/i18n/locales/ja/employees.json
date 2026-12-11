@@ -204,6 +204,13 @@
     "hourlyBreak": "休憩控除（分）",
     "hourlyWithMode": "時給 {{rate}}・{{mode}}",
     "modeShiftShort": "固定シフト",
-    "modeFlexShort": "フレックス"
+    "modeFlexShort": "フレックス",
+    "insuredChangedBase": "保険の基準額（給与＋保険対象の手当）が {{before}} から {{after}} に変わったため、保険の標準報酬も調整されました：{{changes}}",
+    "insuredChangedSame": "前回の記録と標準報酬が異なります：{{changes}}",
+    "insuredShort": {
+      "labor": "労保",
+      "health": "健保",
+      "pension": "年金"
+    }
   }
 }

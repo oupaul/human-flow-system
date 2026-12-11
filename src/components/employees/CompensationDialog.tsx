@@ -197,6 +197,26 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
     }
   };
 
+  // 新增紀錄時，和上一筆比較：投保基準（月薪＋計入投保的津貼）或投保金額變了，明確告訴人資變了什麼、為什麼
+  const insuredBase = (salary: number, list: { kind?: string; amount: number | string; includeInInsured?: boolean }[]) =>
+    salary + list.filter((i) => i.kind === "add" && i.includeInInsured).reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+  const previous = !editingId && form && form.payType !== "hourly" ? records[0] : undefined;
+  const insuredChange = previous && previous.payType !== "hourly" ? (() => {
+    const labels: [keyof typeof emptyForm, "laborInsuredSalary" | "healthInsuredSalary" | "pensionWage", string][] = [
+      ["laborInsuredSalary", "laborInsuredSalary", t("employees:compensation.insuredShort.labor")],
+      ["healthInsuredSalary", "healthInsuredSalary", t("employees:compensation.insuredShort.health")],
+      ["pensionWage", "pensionWage", t("employees:compensation.insuredShort.pension")],
+    ];
+    const changes = labels
+      .map(([formKey, recKey, label]) => ({ label, before: previous[recKey], after: form[formKey] === "" ? null : Number(form[formKey]) }))
+      .filter((c) => c.before !== null && c.after !== null && c.before !== c.after)
+      .map((c) => `${c.label} ${Number(c.before).toLocaleString()} → ${Number(c.after).toLocaleString()}`);
+    if (changes.length === 0) return null;
+    const before = insuredBase(Number(previous.monthlySalary), previous.fixedItems as { kind?: string; amount: number; includeInInsured?: boolean }[]);
+    const after = insuredBase(Number(form.monthlySalary) || 0, cleanItems() as { kind?: string; amount: number; includeInInsured?: boolean }[]);
+    return { changes: changes.join("、"), before, after };
+  })() : null;
+
   const field = (key: keyof typeof emptyForm, label: string, props: React.ComponentProps<typeof Input> = {}) => (
     <div className="space-y-1">
       <Label>{label}</Label>
@@ -297,6 +317,13 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
               <span>{suggestion ? t("employees:compensation.autoFilled", { base: suggestion.base.toLocaleString() }) : t("employees:compensation.autoFillOff")}</span>
               {suggestion && <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={resetToSuggestion}>{t("employees:compensation.refill")}</Button>}
             </div>
+            {insuredChange && (
+              <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800">
+                {insuredChange.before !== insuredChange.after
+                  ? t("employees:compensation.insuredChangedBase", { before: insuredChange.before.toLocaleString(), after: insuredChange.after.toLocaleString(), changes: insuredChange.changes })
+                  : t("employees:compensation.insuredChangedSame", { changes: insuredChange.changes })}
+              </p>
+            )}
             <p className="text-xs text-muted-foreground">{t("employees:compensation.formHint")}</p>
             <div className="space-y-1">
               <Label>{t("common:table.note")}</Label>

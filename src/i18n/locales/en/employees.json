@@ -204,6 +204,13 @@
     "hourlyBreak": "Break deduction (minutes)",
     "hourlyWithMode": "hourly {{rate}} · {{mode}}",
     "modeShiftShort": "fixed shift",
-    "modeFlexShort": "flexible"
+    "modeFlexShort": "flexible",
+    "insuredChangedBase": "The insured base (salary + allowances counted for insurance) changed from {{before}} to {{after}}, so the insured amounts were adjusted: {{changes}}",
+    "insuredChangedSame": "Insured amounts differ from the previous record: {{changes}}",
+    "insuredShort": {
+      "labor": "Labor",
+      "health": "Health",
+      "pension": "Pension"
+    }
   }
 }

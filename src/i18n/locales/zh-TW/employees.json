@@ -204,6 +204,13 @@
     "hourlyBreak": "休息扣除（分鐘）",
     "hourlyWithMode": "時薪 {{rate}}・{{mode}}",
     "modeShiftShort": "固定班別",
-    "modeFlexShort": "彈性"
+    "modeFlexShort": "彈性",
+    "insuredChangedBase": "投保基準（月薪＋計入投保的津貼）由 {{before}} 變成 {{after}}，投保金額跟著調整：{{changes}}",
+    "insuredChangedSame": "投保金額和上一筆不同：{{changes}}",
+    "insuredShort": {
+      "labor": "勞保",
+      "health": "健保",
+      "pension": "勞退"
+    }
   }
 }
