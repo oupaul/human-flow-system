@@ -2092,3 +2092,21 @@ test('免打卡（出勤來源 none）：不進排班、考勤確認，薪資照
   await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate IN ('2025-08-01', '2026-01-01')", [eid]);
   await pool.query("UPDATE employees SET scheduleMode = NULL, attendanceSource = 'import' WHERE employeeId = ?", [eid]);
 });
+
+test('彈性工時的時薪人員不判定遲到早退（只有缺卡算異常），固定班別的仍照班別判定', async () => {
+  const eid = who.a.eid;
+  await pool.query("INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage, payType, hourlyRate, hourlyMode) VALUES (?, '2025-01-01', 28800, 29500, 29500, 29500, 'hourly', 120, 'flex')", [eid]);
+  await pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status) VALUES (?, '2025-06-03', '09:00', '18:00', '11:05', '14:50', 'normal'), (?, '2025-06-04', '09:00', '18:00', NULL, NULL, 'missing')", [eid, eid]);
+  const row = async () => (await expectStatus(as('hr', 'GET', '/attendance/records?year=2025&month=6'), 200)).find((r) => r.employeeId === eid && String(r.date).slice(0, 10) === '2025-06-03');
+  assert.deepEqual([(await row()).lateMinutes, (await row()).earlyMinutes, (await row()).isLate], [0, 0, false], '彈性：沒有固定上下班時間');
+  const summary = async () => (await expectStatus(as('hr', 'GET', '/attendance/summary?year=2025&month=6'), 200)).find((s) => s.employeeId === eid);
+  assert.deepEqual([Number((await summary()).lateCount), Number((await summary()).earlyLeaveCount), Number((await summary()).missingDays)], [0, 0, 1], '統計只剩缺卡');
+  const mine = await expectStatus(as('a', 'GET', '/my-attendance/2025-06'), 200);
+  assert.deepEqual(mine.days.filter((d) => d.kinds.length > 0).map((d) => [d.date, d.kinds]), [['2025-06-04', ['missing']]], '考勤確認只列缺卡');
+
+  await pool.query("UPDATE employee_compensation SET hourlyMode = 'shift' WHERE employeeId = ? AND effectiveDate = '2025-01-01'", [eid]);
+  assert.equal((await row()).lateMinutes, 125, '固定班別仍照班別判定');
+
+  await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2025-06-%'", [eid]);
+  await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate = '2025-01-01'", [eid]);
+});

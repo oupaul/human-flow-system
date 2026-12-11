@@ -51,7 +51,10 @@ export function graceFor(location, ctx) {
 }
 
 // 員工說明經人資核對為「接受並免計」的日子（attendance_explanations.decision = 'exempt'）：查詢考勤時加上這一欄，evaluateDay 就不計遲到、早退
-export const exemptColumn = (alias) => `EXISTS (SELECT 1 FROM attendance_explanations x WHERE x.employeeId = ${alias}.employeeId AND x.date = ${alias}.date AND x.decision = 'exempt') AS exempt`;
+// 另一欄 flexHourly：當天適用的薪資紀錄是時薪制且工時用「彈性」計算——沒有固定上下班時間，不判定遲到、早退（只有缺卡算異常）
+export const exemptColumn = (alias) => `EXISTS (SELECT 1 FROM attendance_explanations x WHERE x.employeeId = ${alias}.employeeId AND x.date = ${alias}.date AND x.decision = 'exempt') AS exempt,
+  EXISTS (SELECT 1 FROM employee_compensation c WHERE c.employeeId = ${alias}.employeeId AND c.payType = 'hourly' AND c.hourlyMode = 'flex'
+    AND c.effectiveDate = (SELECT MAX(c2.effectiveDate) FROM employee_compensation c2 WHERE c2.employeeId = c.employeeId AND c2.effectiveDate <= ${alias}.date)) AS flexHourly`;
 
 // 單日的遲到、早退（分鐘，已扣掉寬限）；只有狀態正常且有班別時間才算
 export function evaluateDay(record, ctx) {
@@ -70,6 +73,7 @@ export function evaluateDay(record, ctx) {
     result.earlyMinutes = g.exempt ? 0 : Math.max(0, raw - g.grace);
   }
   if (record.exempt) { result.lateMinutes = 0; result.earlyMinutes = 0; result.exempted = true; }
+  else if (record.flexHourly) { result.lateMinutes = 0; result.earlyMinutes = 0; }
   return result;
 }
 

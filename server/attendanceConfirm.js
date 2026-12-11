@@ -1,7 +1,7 @@
 // 每月考勤確認：員工在系統上逐筆說明異常（遲到、早退、缺卡）並確認整個月，再由人資核對。
 // 核對時可選「接受並免計」（該日遲到、早退不計入薪資與統計）、「接受但仍計」或「退回」。
 // 以日曆月為單位（與考勤紀錄頁、外部匯出一致）；要等該月結束後才能確認。已鎖定的薪資月份不能再改說明或核對結果。
-import { loadGrace, evaluateDay } from './graceRules.js';
+import { loadGrace, evaluateDay, exemptColumn } from './graceRules.js';
 import { sendPersonal, sendNotification } from './notifications.js';
 
 export class ConfirmError extends Error {
@@ -47,7 +47,7 @@ async function loadMonth(pool, month, employeeIds = null) {
   let filter = '';
   if (employeeIds) { filter = ' AND a.employeeId IN (?)'; params.push(employeeIds); }
   const [records] = await pool.query(
-    `SELECT a.*, e.name AS employeeName, e.department FROM attendance_records a JOIN employees e ON e.employeeId = a.employeeId
+    `SELECT a.*, ${exemptColumn('a')}, e.name AS employeeName, e.department FROM attendance_records a JOIN employees e ON e.employeeId = a.employeeId
      WHERE a.date BETWEEN ? AND ? AND e.active = TRUE AND e.attendanceSource <> 'none'${filter} ORDER BY a.employeeId, a.date`, params);
   const ids = [...new Set(records.map((r) => r.employeeId))];
   const byEmployee = new Map(ids.map((id) => [id, []]));
