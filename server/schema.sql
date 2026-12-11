@@ -1070,3 +1070,6 @@ CREATE TABLE IF NOT EXISTS attendance_corrections (
 
 -- 出勤來源：免打卡
 ALTER TABLE employees MODIFY COLUMN attendanceSource ENUM('import', 'system', 'none') NOT NULL DEFAULT 'import';
+
+-- 不列入薪資計算
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS excludeFromPayroll BOOLEAN NOT NULL DEFAULT FALSE;

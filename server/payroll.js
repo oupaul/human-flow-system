@@ -324,7 +324,7 @@ async function eligibleEmployees(pool, month) {
   const { start, end } = monthRange(month);
   const [employees] = await pool.execute(
     `SELECT employeeId, name, department, position, joinDate, terminationDate, scheduleMode, attendanceSource FROM employees
-     WHERE joinDate <= ? AND (active = TRUE OR (terminationDate IS NOT NULL AND terminationDate >= ?))
+     WHERE joinDate <= ? AND (active = TRUE OR (terminationDate IS NOT NULL AND terminationDate >= ?)) AND excludeFromPayroll = FALSE
      ORDER BY employeeId`,
     [end, start]
   );

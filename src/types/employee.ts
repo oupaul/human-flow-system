@@ -27,6 +27,7 @@ export interface Employee {
   attendanceSource?: "import" | "system" | "none";
   attendanceSourceSince?: string | null;
   punchIpExempt?: boolean;
+  excludeFromPayroll?: boolean;
   attendanceAccount?: string | null;
   created_at?: string;
   updated_at?: string;
@@ -58,6 +59,7 @@ export interface EmployeeFormData {
   attendanceSource: "import" | "system" | "none";
   attendanceSourceSince: string; // 改用系統的啟用日（之前的資料仍可由外部匯入）
   punchIpExempt: boolean;
+  excludeFromPayroll: boolean; // 不列入薪資計算（例如老闆），只有 admin/hr 能設定
   attendanceAccount: string;
   // 僅新增員工時使用：系統上線時導入既有員工，登記他們在此之前已休掉的特休天數
   initialAnnualLeaveUsed?: number | null;
@@ -94,6 +96,7 @@ export const emptyFormData: EmployeeFormData = {
   attendanceSource: "import",
   attendanceSourceSince: "",
   punchIpExempt: false,
+  excludeFromPayroll: false,
   attendanceAccount: "",
   initialAnnualLeaveUsed: null,
   initialCarriedInDays: null,
@@ -123,6 +126,7 @@ export const employeeToFormData = (employee: Employee): EmployeeFormData => {
     attendanceSource: employee.attendanceSource || "import",
     attendanceSourceSince: employee.attendanceSourceSince ? String(employee.attendanceSourceSince).slice(0, 10) : "",
     punchIpExempt: !!employee.punchIpExempt,
+    excludeFromPayroll: !!employee.excludeFromPayroll,
     attendanceAccount: employee.attendanceAccount || "",
   };
 };

@@ -2110,3 +2110,19 @@ test('彈性工時的時薪人員不判定遲到早退（只有缺卡算異常�
   await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2025-06-%'", [eid]);
   await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate = '2025-01-01'", [eid]);
 });
+
+test('不列入薪資計算：標記後不進試算與人員清單，只有人資與管理員能設定', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const k = 'mgrB';
+  const eid = who[k].eid;
+  const names = async () => (await expectStatus(as('hr', 'GET', `/payroll/employees?month=${month}`), 200)).employees?.map((e) => e.employeeId) ?? [];
+  assert.ok((await names()).includes(eid), '預設會列入');
+  await expectStatus(as('admin', 'PUT', `/employees/${who[k].id}`, await employeeBody(k, { excludeFromPayroll: true })), 200);
+  assert.equal(!!(await pool.query('SELECT excludeFromPayroll x FROM employees WHERE employeeId = ?', [eid]))[0][0].x, true);
+  assert.ok(!(await names()).includes(eid), '標記後不在人員清單');
+  // 主管送來的表單不能改這個欄位（不論主管能不能編輯這位員工，旗標都不會被改掉）
+  await as('mgr', 'PUT', `/employees/${who[k].id}`, await employeeBody(k, { excludeFromPayroll: false }));
+  assert.equal(!!(await pool.query('SELECT excludeFromPayroll x FROM employees WHERE employeeId = ?', [eid]))[0][0].x, true, '主管改不動');
+  await pool.query('UPDATE employees SET excludeFromPayroll = FALSE WHERE employeeId = ?', [eid]);
+  assert.ok((await names()).includes(eid), '取消標記後回來');
+});

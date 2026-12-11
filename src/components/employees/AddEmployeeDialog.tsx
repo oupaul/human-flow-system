@@ -238,6 +238,15 @@ const AddEmployeeDialog = ({
             )}
           </div>
           {canSeeSalary && (
+            <div className="flex items-center justify-between rounded-md border p-3">
+              <div>
+                <Label>{t("employees:form.excludeFromPayroll")}</Label>
+                <p className="text-xs text-muted-foreground">{t("employees:form.excludeFromPayrollHint")}</p>
+              </div>
+              <Switch checked={formData.excludeFromPayroll} onCheckedChange={(checked) => onSwitchChange("excludeFromPayroll", checked)} />
+            </div>
+          )}
+          {canSeeSalary && (
             <div className="space-y-2">
               <Label htmlFor="monthlySalary">{t("employees:form.monthlySalary")}</Label>
               <Input

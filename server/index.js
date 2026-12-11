@@ -371,6 +371,7 @@ async function createEmployeeRecord(data, { canSetSalary = false, changedBy = nu
     'INSERT INTO employees (name, employeeId, department, position, email, phone, joinDate, active, address, notes, monthlySalary, gender, attendanceAccount, scheduleMode, attendanceSource, punchIpExempt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [name, employeeId, department, position, email, phone || null, joinDate, active !== undefined ? active : true, address || null, notes || null, (canSetSalary && monthlySalary) || null, gender || null, attendanceAccount || null, normalizeScheduleMode(scheduleMode), attendanceSource === 'system' ? 'system' : attendanceSource === 'none' ? 'none' : 'import', !!punchIpExempt]
   );
+  if (canSetSalary && data.excludeFromPayroll !== undefined) await pool.execute('UPDATE employees SET excludeFromPayroll = ? WHERE employeeId = ?', [!!data.excludeFromPayroll, employeeId]); // 只有 admin/hr 能設定
   if (attendanceSource === 'system') await pool.execute('UPDATE employees SET attendanceSourceSince = ? WHERE employeeId = ?', [/^\d{4}-\d{2}-\d{2}$/.test(String(data.attendanceSourceSince || '')) ? data.attendanceSourceSince : joinDate, employeeId]);
 
   if (workTime) {
@@ -1273,6 +1274,7 @@ api.put('/employees/:id', requireRole(...STAFF_ROLES), async (req, res) => {
     if (workTime) {
       await pool.execute('UPDATE employees SET workTimeMode = ?, workTimeCycleStart = ? WHERE id = ?', [workTime.mode, workTime.cycleStart, id]);
     }
+    if (SALARY_ROLES.includes(req.user.role) && req.body.excludeFromPayroll !== undefined) await pool.execute('UPDATE employees SET excludeFromPayroll = ? WHERE id = ?', [!!req.body.excludeFromPayroll, id]); // 只有 admin/hr 能改
     // 出勤來源的「系統啟用日」：改用系統時預設今天（可由表單指定），改回外部匯入就清除
     if (attendanceSource === 'import' || attendanceSource === 'none') await pool.execute('UPDATE employees SET attendanceSourceSince = NULL WHERE id = ?', [id]);
     else if (attendanceSource === 'system') {

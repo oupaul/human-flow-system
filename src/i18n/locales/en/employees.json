@@ -107,7 +107,9 @@
     "attendanceSourceSince": "System start date",
     "attendanceSourceSinceHint": "From this date on, attendance, leave and overtime come from this system and external imports are skipped; earlier data can still be imported. Leave blank for the day you save.",
     "attendanceSourceNone": "No punch (no schedule or attendance needed)",
-    "attendanceSourceNoneHint": "People who do not punch (owner, certain senior managers) are not scheduled, have no missed-punch checks, attendance confirmation or attendance import; payroll, leave and benefits work as usual, and overtime pay is counted only when an approved overtime request exists. Not available for hourly staff."
+    "attendanceSourceNoneHint": "People who do not punch (owner, certain senior managers) are not scheduled, have no missed-punch checks, attendance confirmation or attendance import; payroll, leave and benefits work as usual, and overtime pay is counted only when an approved overtime request exists. Not available for hourly staff.",
+    "excludeFromPayroll": "Exclude from payroll",
+    "excludeFromPayrollHint": "For example the owner: not included in monthly payroll estimates or the people list, and no missing-compensation warning. Leave, benefit reminders and other features are unaffected."
   },
   "addDialog": {
     "title": "Add Employee",
