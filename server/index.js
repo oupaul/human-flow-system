@@ -64,6 +64,7 @@ import { RecordEditError, createRecord as createAttendanceRecord, updateRecord a
 import { ReconcileError, reconcileRows, applyReconcile, approvedAnnualSum } from './leaveReconcile.js';
 import { formatLeaveAmount } from './leaveFormat.js';
 import { payrollChecklist } from './payrollChecklist.js';
+import { searchLeaveApplications, searchOvertimeApplications, pendingCounts } from './applicationSearch.js';
 import { halfDayPresets, parsePartialLeave, LeaveTimeError } from './leaveTime.js';
 import { registerAttendanceConfirmRoutes, checkConfirmReminders } from './attendanceConfirm.js';
 import { registerAttendanceCorrectionRoutes } from './attendanceCorrections.js';
@@ -1645,6 +1646,29 @@ api.delete('/leave-grants/:id', requireRole(...STAFF_ROLES), async (req, res) =>
 // year 為選填的年度篩選（依請假開始日期），供「我的入口」的個人紀錄依年度
 // 查詢用，避免年資累積後整頁紀錄無止盡拉長；不帶這個參數時維持原本回傳全部
 // 紀錄的行為，「假別管理」給 HR/主管看全公司紀錄的用法不受影響
+// 管理端列表：篩選＋分頁（原本的整批列表留給「我的入口」等只看自己紀錄的地方）
+api.get('/leave-applications/search', async (req, res) => {
+  try {
+    const result = await searchLeaveApplications(pool, req.user, req.query);
+    res.json({ ...result, rows: await approvals.annotate(req.user, 'leave', result.rows) });
+  } catch (error) {
+    console.error('Error searching leave applications:', error);
+    res.status(500).json({ error: '查詢請假紀錄失敗', detail: error.message });
+  }
+});
+api.get('/overtime-applications/search', async (req, res) => {
+  try {
+    const result = await searchOvertimeApplications(pool, req.user, req.query);
+    res.json({ ...result, rows: await approvals.annotate(req.user, 'overtime', result.rows) });
+  } catch (error) {
+    console.error('Error searching overtime applications:', error);
+    res.status(500).json({ error: '查詢加班紀錄失敗', detail: error.message });
+  }
+});
+api.get('/applications/pending-counts', async (req, res) => {
+  try { res.json(await pendingCounts(pool, req.user)); } catch (error) { res.status(500).json({ error: '讀取待審筆數失敗', detail: error.message }); }
+});
+
 api.get('/leave-applications', async (req, res) => {
   try {
     // employee 角色只能看到自己的請假紀錄，其餘角色可看全公司

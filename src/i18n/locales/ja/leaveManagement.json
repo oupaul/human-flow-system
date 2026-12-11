@@ -412,5 +412,24 @@
     "canSplit": "分割可",
     "grantHint": "証明書が必要な休暇は「残日数・精算 → 付与」で日数と期限を付与すると、以降の申請から自動で差し引かれます。",
     "compHint": "代休は残業からの振替、または人事が代休明細で手動付与します。"
+  },
+  "filters": {
+    "allStatus": "すべての状態",
+    "searchPlaceholder": "氏名または社員番号",
+    "allDepartments": "すべての部署",
+    "allTypes": "すべての休暇",
+    "from": "開始日",
+    "to": "終了日",
+    "reset": "条件をクリア",
+    "count": "{{count}} 件",
+    "rangeHint": "（日付未指定：{{from}} 以降のみ）",
+    "rangeHintPending": "（承認待ちは日付制限なし）",
+    "prev": "前へ",
+    "next": "次へ",
+    "page": "{{page}} / {{pages}} ページ",
+    "empty": "条件に一致する記録はありません",
+    "grantAvailable": "残りあり",
+    "grantUsed": "使い切り",
+    "grantExpired": "期限切れ（残りあり）"
   }
 }

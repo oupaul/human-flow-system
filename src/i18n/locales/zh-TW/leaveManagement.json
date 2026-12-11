@@ -412,5 +412,24 @@
     "canSplit": "可以分次",
     "grantHint": "需要證明文件的假別，由「餘額與結算 → 額度核給」核給天數與期限，之後的申請會自動從額度扣抵。",
     "compHint": "補休額度來自加班換補休，或由人資在補休明細手動核給。"
+  },
+  "filters": {
+    "allStatus": "全部狀態",
+    "searchPlaceholder": "員工姓名或編號",
+    "allDepartments": "全部部門",
+    "allTypes": "全部假別",
+    "from": "起日",
+    "to": "迄日",
+    "reset": "清除條件",
+    "count": "共 {{count}} 筆",
+    "rangeHint": "（未指定日期：只看 {{from}} 之後）",
+    "rangeHintPending": "（待審不限日期）",
+    "prev": "上一頁",
+    "next": "下一頁",
+    "page": "第 {{page}} / {{pages}} 頁",
+    "empty": "沒有符合條件的紀錄",
+    "grantAvailable": "還有剩餘",
+    "grantUsed": "已用完",
+    "grantExpired": "已逾期有剩餘"
   }
 }

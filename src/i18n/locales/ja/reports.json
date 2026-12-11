@@ -356,6 +356,10 @@
       "wholeShiftPresent": "休暇ありですが、打刻がシフト全体をカバーしています",
       "presentDuringLeave": "休暇時間内に打刻があります"
     },
-    "leaveWindow": "休暇 {{times}}（{{amount}}）"
+    "leaveWindow": "休暇 {{times}}（{{amount}}）",
+    "searchPlaceholder": "従業員・番号・部署",
+    "filterAll": "すべての状態",
+    "filterAttention": "要対応（確認待ち・訂正・不一致）",
+    "shownCount": "{{count}} 名を表示"
   }
 }

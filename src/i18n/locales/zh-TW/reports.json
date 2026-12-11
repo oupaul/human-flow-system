@@ -356,6 +356,10 @@
       "wholeShiftPresent": "有請假，但上下班打卡涵蓋整個班別",
       "presentDuringLeave": "請假時段內有上下班打卡"
     },
-    "leaveWindow": "請假 {{times}}（{{amount}}）"
+    "leaveWindow": "請假 {{times}}（{{amount}}）",
+    "searchPlaceholder": "員工、編號或部門",
+    "filterAll": "全部狀態",
+    "filterAttention": "有待處理（待核對、更正、不一致）",
+    "shownCount": "顯示 {{count}} 位"
   }
 }

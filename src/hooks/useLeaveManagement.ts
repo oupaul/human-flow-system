@@ -9,7 +9,9 @@ import { leavePeriodApi } from "@/services/leavePeriodApi";
 // year 為選填的請假紀錄年度篩選（只影響 leaveApplications，不影響假別類型/
 // 餘額）；不帶時維持原本回傳全部紀錄的行為，供「假別管理」HR 檢視全公司歷史
 // 紀錄使用，「我的入口」則會帶入年度，避免年資累積後個人紀錄無止盡拉長
-export const useLeaveManagement = (year?: number) => {
+export const useLeaveManagement = (year?: number, options?: { applications?: boolean }) => {
+  const withApplications = options?.applications !== false; // 管理端的申請列表改用篩選＋分頁查詢，這裡不再整批載入
+  const [version, setVersion] = useState(0);
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([]);
   const [leaveApplications, setLeaveApplications] = useState<LeaveApplication[]>([]);
   const [leaveBalances, setLeaveBalances] = useState<LeaveBalance[]>([]);
@@ -25,13 +27,14 @@ export const useLeaveManagement = (year?: number) => {
       setLoading(true);
       const [types, applications, balances] = await Promise.all([
         leaveApi.getLeaveTypes(),
-        leaveApi.getLeaveApplications(year),
+        withApplications ? leaveApi.getLeaveApplications(year) : Promise.resolve([] as LeaveApplication[]),
         leaveApi.getLeaveBalances(),
       ]);
       
       setLeaveTypes(types);
       setLeaveApplications(applications);
       setLeaveBalances(balances);
+      setVersion((v) => v + 1);
     } catch (error) {
       console.error('Failed to load leave data:', error);
       toast.error(i18n.t("toast:leaveLoadFailed"), {
@@ -129,6 +132,7 @@ export const useLeaveManagement = (year?: number) => {
     leaveTypes,
     leaveApplications,
     leaveBalances,
+    version,
     loading,
     createLeaveApplication,
     updateApplicationStatus,

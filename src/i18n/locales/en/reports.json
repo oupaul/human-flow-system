@@ -356,6 +356,10 @@
       "wholeShiftPresent": "Leave taken, but the punches cover the whole shift",
       "presentDuringLeave": "Punches fall inside the leave period"
     },
-    "leaveWindow": "Leave {{times}} ({{amount}})"
+    "leaveWindow": "Leave {{times}} ({{amount}})",
+    "searchPlaceholder": "Employee, ID or department",
+    "filterAll": "All statuses",
+    "filterAttention": "Needs attention (review, corrections, mismatch)",
+    "shownCount": "{{count}} shown"
   }
 }

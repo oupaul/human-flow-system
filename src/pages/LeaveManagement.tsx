@@ -5,6 +5,9 @@ import LeaveReconcileDialog from "@/components/LeaveReconcileDialog";
 import LeaveAmountInput from "@/components/LeaveAmountInput";
 import LeavePeriodFields from "@/components/LeavePeriodFields";
 import LeaveTypesTab from "@/components/leave/LeaveTypesTab";
+import ApplicationFilterBar from "@/components/leave/ApplicationFilterBar";
+import { ApplicationFilters, buildQuery, defaultFilters, useApplicationSearch } from "@/hooks/useApplicationSearch";
+import { apiFetch } from "@/lib/apiClient";
 import { groupLeaveTypes } from "@/lib/leaveTypeGroups";
 import { useLeaveAmount } from "@/lib/leaveAmount";
 import ReviewBlockNote from "@/components/ReviewBlockNote";
@@ -88,7 +91,6 @@ const LeaveManagement = () => {
 
   const {
     leaveTypes,
-    leaveApplications,
     leaveBalances,
     loading,
     createLeaveApplication,
@@ -96,10 +98,11 @@ const LeaveManagement = () => {
     recalculateAnnualLeave,
     adjustLeaveBalance,
     loadAllData,
-  } = useLeaveManagement();
+    version: leaveVersion,
+  } = useLeaveManagement(undefined, { applications: false });
 
   const {
-    overtimeApplications,
+    version: overtimeVersion,
     createOvertimeApplication,
     updateOvertimeStatus,
   } = useOvertimeApplications();
@@ -135,14 +138,54 @@ const LeaveManagement = () => {
     setSearchParams(value === "applications" ? {} : { tab: value });
   };
 
-  const pendingLeaveCount = useMemo(
-    () => leaveApplications.filter((application) => application.status === "pending").length,
-    [leaveApplications]
-  );
-  const pendingOvertimeCount = useMemo(
-    () => overtimeApplications.filter((application) => application.status === "pending").length,
-    [overtimeApplications]
-  );
+  // 申請列表：依篩選條件向後端查詢並分頁（預設待審、最近 3 個月；待審不限日期）
+  const [leaveFilters, setLeaveFilters] = useState<ApplicationFilters>(defaultFilters());
+  const [overtimeFilters, setOvertimeFilters] = useState<ApplicationFilters>(defaultFilters());
+  const leaveSearch = useApplicationSearch<LeaveApplication>("/leave-applications/search", leaveFilters, leaveVersion);
+  const overtimeSearch = useApplicationSearch<OvertimeApplication>("/overtime-applications/search", overtimeFilters, overtimeVersion);
+  const leaveApplications = leaveSearch.rows;
+  const overtimeApplications = overtimeSearch.rows;
+  // 待審筆數（不受篩選影響），給群組按鈕與分頁標籤的徽章用
+  const [pendingCounts, setPendingCounts] = useState({ leave: 0, overtime: 0 });
+  useEffect(() => { apiFetch<{ leave: number; overtime: number }>("/applications/pending-counts").then(setPendingCounts).catch(() => undefined); }, [leaveVersion, overtimeVersion]);
+  const pendingLeaveCount = pendingCounts.leave;
+  const pendingOvertimeCount = pendingCounts.overtime;
+  const departments = useMemo(() => [...new Set(employees.map((e) => e.department).filter(Boolean))].sort(), [employees]);
+  // 餘額表與額度核給的篩選（筆數少，在畫面上篩）
+  const [balanceQuery, setBalanceQuery] = useState("");
+  const [balanceDept, setBalanceDept] = useState("");
+  const departmentOf = useMemo(() => new Map(employees.map((e) => [e.employeeId, e.department])), [employees]);
+  const shownBalances = useMemo(() => leaveBalances.filter((b) =>
+    (!balanceQuery.trim() || `${b.employee}${b.employeeId}`.toLowerCase().includes(balanceQuery.trim().toLowerCase())) && (!balanceDept || departmentOf.get(b.employeeId) === balanceDept)), [leaveBalances, balanceQuery, balanceDept, departmentOf]);
+  const [grantQuery, setGrantQuery] = useState("");
+  const todayKey = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
+  const [grantStatus, setGrantStatus] = useState<"all" | "available" | "used" | "expired">("all");
+  const shownGrants = useMemo(() => leaveGrants.filter((g) => {
+    const remaining = Number(g.totalDays) - Number(g.usedDays);
+    const expired = !!g.deadline && String(g.deadline).slice(0, 10) < todayKey;
+    const matchQ = !grantQuery.trim() || `${g.employee}${g.employeeId}${g.leaveTypeName}`.toLowerCase().includes(grantQuery.trim().toLowerCase());
+    const matchStatus = grantStatus === "all" || (grantStatus === "available" && remaining > 0 && !expired) || (grantStatus === "used" && remaining <= 0) || (grantStatus === "expired" && expired && remaining > 0);
+    return matchQ && matchStatus;
+  }), [leaveGrants, grantQuery, grantStatus, todayKey]);
+  const downloadCsv = (name: string, header: string[], rows: (string | number | null | undefined)[][]) => {
+    const body = rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + [header.join(","), ...body].join("\n")], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
+  };
+  const exportLeave = async () => {
+    try {
+      const data = await apiFetch<{ rows: LeaveApplication[] }>(`/leave-applications/search?${buildQuery(leaveFilters, { export: "1", page: "1" })}`);
+      downloadCsv("leave-applications.csv", ["employeeId", "name", "type", "startDate", "endDate", "startTime", "endTime", "days", "status", "reason"],
+        data.rows.map((r) => [r.employeeId, r.employee, r.type, String(r.startDate).slice(0, 10), String(r.endDate).slice(0, 10), r.startTime ?? "", r.endTime ?? "", r.days, t(`common:status.${r.status}`), r.reason]));
+    } catch (error) { toast.error(error instanceof Error ? error.message : String(error)); }
+  };
+  const exportOvertime = async () => {
+    try {
+      const data = await apiFetch<{ rows: OvertimeApplication[] }>(`/overtime-applications/search?${buildQuery(overtimeFilters, { export: "1", page: "1" })}`);
+      downloadCsv("overtime-applications.csv", ["employeeId", "name", "date", "startTime", "endTime", "hours", "compensation", "status", "reason"],
+        data.rows.map((r) => [r.employeeId, r.employee, String(r.date).slice(0, 10), r.startTime, r.endTime, r.hours, r.compensationType, t(`common:status.${r.status}`), r.reason]));
+    } catch (error) { toast.error(error instanceof Error ? error.message : String(error)); }
+  };
 
   useEffect(() => {
     employeeApi.getEmployees().then(setEmployees).catch(() => setEmployees([]));
@@ -689,7 +732,8 @@ const LeaveManagement = () => {
                 {t("leaveManagement:applications.listDescription")}
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-3">
+              <ApplicationFilterBar filters={leaveFilters} onChange={setLeaveFilters} total={leaveSearch.total} departments={departments} leaveTypes={leaveTypes} onExport={exportLeave} showEmployeeFilters={user?.role !== "employee"} />
               <div className="rounded-md border">
                 <Table>
                   <TableHeader>
@@ -706,6 +750,9 @@ const LeaveManagement = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
+                    {leaveApplications.length === 0 && !leaveSearch.loading && (
+                      <TableRow><TableCell colSpan={9} className="h-20 text-center text-muted-foreground">{t("leaveManagement:filters.empty")}</TableCell></TableRow>
+                    )}
                     {leaveApplications.map((application) => (
                       <TableRow key={application.id}>
                         <TableCell>{application.employeeId}</TableCell>
@@ -859,7 +906,8 @@ const LeaveManagement = () => {
                 {t("leaveManagement:overtime.listDescription")}
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-3">
+              <ApplicationFilterBar filters={overtimeFilters} onChange={setOvertimeFilters} total={overtimeSearch.total} departments={departments} onExport={exportOvertime} showEmployeeFilters={user?.role !== "employee"} />
               <div className="rounded-md border">
                 <Table>
                   <TableHeader>
@@ -876,6 +924,9 @@ const LeaveManagement = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
+                    {overtimeApplications.length === 0 && !overtimeSearch.loading && (
+                      <TableRow><TableCell colSpan={10} className="h-20 text-center text-muted-foreground">{t("leaveManagement:filters.empty")}</TableCell></TableRow>
+                    )}
                     {overtimeApplications.map((application) => (
                       <TableRow key={application.id}>
                         <TableCell>{application.employeeId}</TableCell>
@@ -1011,9 +1062,20 @@ const LeaveManagement = () => {
                 )}
               </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Input className="w-48" value={balanceQuery} placeholder={t("leaveManagement:filters.searchPlaceholder")} onChange={(e) => setBalanceQuery(e.target.value)} />
+                <Select value={balanceDept || "__all"} onValueChange={(v) => setBalanceDept(v === "__all" ? "" : v)}>
+                  <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all">{t("leaveManagement:filters.allDepartments")}</SelectItem>
+                    {departments.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <span className="text-xs text-muted-foreground">{t("leaveManagement:filters.count", { count: shownBalances.length })}</span>
+              </div>
               <LeaveBalanceBoard
-                balances={leaveBalances}
+                balances={shownBalances}
                 renderActions={(balance) => (
                   <>
                     <Button variant="ghost" size="sm" onClick={() => setViewingCompLedgerFor(balance)}>
@@ -1491,7 +1553,20 @@ const LeaveManagement = () => {
                 <CardTitle>{t("leaveManagement:grants.recordsTitle")}</CardTitle>
                 <CardDescription>{t("leaveManagement:grants.recordsDescription")}</CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input className="w-48" value={grantQuery} placeholder={t("leaveManagement:filters.searchPlaceholder")} onChange={(e) => setGrantQuery(e.target.value)} />
+                  <Select value={grantStatus} onValueChange={(v) => setGrantStatus(v as typeof grantStatus)}>
+                    <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">{t("leaveManagement:filters.allStatus")}</SelectItem>
+                      <SelectItem value="available">{t("leaveManagement:filters.grantAvailable")}</SelectItem>
+                      <SelectItem value="used">{t("leaveManagement:filters.grantUsed")}</SelectItem>
+                      <SelectItem value="expired">{t("leaveManagement:filters.grantExpired")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <span className="text-xs text-muted-foreground">{t("leaveManagement:filters.count", { count: shownGrants.length })}</span>
+                </div>
                 <div className="rounded-md border">
                   <Table>
                     <TableHeader>
@@ -1507,8 +1582,8 @@ const LeaveManagement = () => {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {leaveGrants.length > 0 ? (
-                        leaveGrants.map((grant) => (
+                      {shownGrants.length > 0 ? (
+                        shownGrants.map((grant) => (
                           <TableRow key={grant.id}>
                             <TableCell>{grant.employee}（{grant.employeeId}）</TableCell>
                             <TableCell>{grant.leaveTypeName}</TableCell>

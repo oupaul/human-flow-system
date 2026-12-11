@@ -5,7 +5,9 @@ import { OvertimeApplication, OvertimeApplicationFormData } from "@/types/overti
 import { overtimeApi } from "@/services/overtimeApi";
 
 // year 為選填的加班紀錄年度篩選，用途同 useLeaveManagement 的 year 參數
-export const useOvertimeApplications = (year?: number) => {
+export const useOvertimeApplications = (year?: number, options?: { list?: boolean }) => {
+  const withList = options?.list !== false; // 管理端的列表改用篩選＋分頁查詢，這裡不再整批載入
+  const [version, setVersion] = useState(0);
   const [overtimeApplications, setOvertimeApplications] = useState<OvertimeApplication[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -17,8 +19,9 @@ export const useOvertimeApplications = (year?: number) => {
   const loadOvertimeApplications = async () => {
     try {
       setLoading(true);
-      const data = await overtimeApi.getOvertimeApplications(year);
+      const data = withList ? await overtimeApi.getOvertimeApplications(year) : [];
       setOvertimeApplications(data);
+      setVersion((v) => v + 1);
     } catch (error) {
       console.error("Failed to load overtime applications:", error);
       toast.error(i18n.t("toast:overtimeLoadFailed"), {
@@ -61,6 +64,7 @@ export const useOvertimeApplications = (year?: number) => {
 
   return {
     overtimeApplications,
+    version,
     loading,
     createOvertimeApplication,
     updateOvertimeStatus,

@@ -412,5 +412,24 @@
     "canSplit": "Can be split",
     "grantHint": "For leave types that need proof, grant the days and deadline under Balances & settlement → Grants; later requests are deducted from the grant automatically.",
     "compHint": "Comp time comes from overtime converted to comp time, or is granted manually by HR in the comp time ledger."
+  },
+  "filters": {
+    "allStatus": "All statuses",
+    "searchPlaceholder": "Employee name or ID",
+    "allDepartments": "All departments",
+    "allTypes": "All leave types",
+    "from": "From",
+    "to": "To",
+    "reset": "Clear filters",
+    "count": "{{count}} records",
+    "rangeHint": "(no date set: only since {{from}})",
+    "rangeHintPending": "(pending requests have no date limit)",
+    "prev": "Previous",
+    "next": "Next",
+    "page": "Page {{page}} / {{pages}}",
+    "empty": "No records match",
+    "grantAvailable": "Has remaining",
+    "grantUsed": "Used up",
+    "grantExpired": "Expired with remaining"
   }
 }

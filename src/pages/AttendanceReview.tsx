@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { attendanceConfirmApi } from "@/services/attendanceConfirmApi";
 import { ConfirmList, ConfirmMonthDetail, ConfirmPerson } from "@/types/attendanceConfirm";
@@ -33,6 +34,8 @@ const AttendanceReview = () => {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [reopenNote, setReopenNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [listQuery, setListQuery] = useState("");
+  const [listStatus, setListStatus] = useState<"all" | "open" | "confirmed" | "verified" | "attention">("all");
   const [pickedDays, setPickedDays] = useState<Set<string>>(new Set());
   const [bulkNote, setBulkNote] = useState("");
   const [confirmExempt, setConfirmExempt] = useState(false);
@@ -84,6 +87,9 @@ const AttendanceReview = () => {
     } catch (error) { toast.error(t("common:common.saveFailed"), { description: errorText(error) }); }
     finally { setBusy(false); }
   };
+  const shownRows = (list?.rows ?? []).filter((p) =>
+    (!listQuery.trim() || `${p.employeeName}${p.employeeId}${p.department ?? ""}`.toLowerCase().includes(listQuery.trim().toLowerCase()))
+    && (listStatus === "all" || (listStatus === "attention" ? p.pendingReview + p.pendingCorrections + p.mismatchDays > 0 : p.status === listStatus)));
   const allReviewed = detail ? detail.days.filter((d) => d.kinds.length > 0).every((d) => d.explanation?.status === "accepted") && detail.pendingCorrections === 0 : false;
 
   return (
@@ -103,6 +109,20 @@ const AttendanceReview = () => {
             <Button disabled={busy || pickedPeople.size === 0} onClick={runVerifyBatch}>{t("reports:attendanceConfirm.bulk.verifyMany", { count: pickedPeople.size })}</Button>
             <Button variant="outline" disabled={busy || count("open") === 0} onClick={() => act(async () => { const r = await attendanceConfirmApi.remind(month); toast.info(t("reports:attendanceConfirm.reminded", { pending: r.pending, sent: r.sent })); }, t("reports:attendanceConfirm.remindDone"))}>{t("reports:attendanceConfirm.remind")}</Button>
           </div>
+          <div className="flex flex-wrap items-center gap-2 pt-2">
+            <Input className="w-48" value={listQuery} placeholder={t("reports:attendanceConfirm.searchPlaceholder")} onChange={(e) => setListQuery(e.target.value)} />
+            <Select value={listStatus} onValueChange={(v) => setListStatus(v as typeof listStatus)}>
+              <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("reports:attendanceConfirm.filterAll")}</SelectItem>
+                <SelectItem value="open">{t("reports:attendanceConfirm.statusOpen")}</SelectItem>
+                <SelectItem value="confirmed">{t("reports:attendanceConfirm.statusConfirmed")}</SelectItem>
+                <SelectItem value="verified">{t("reports:attendanceConfirm.statusVerified")}</SelectItem>
+                <SelectItem value="attention">{t("reports:attendanceConfirm.filterAttention")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <span className="text-xs text-muted-foreground">{t("reports:attendanceConfirm.shownCount", { count: shownRows.length })}</span>
+          </div>
           {list && <CardDescription>{t("reports:attendanceConfirm.progress", { open: count("open"), confirmed: count("confirmed"), verified: count("verified") })}</CardDescription>}
         </CardHeader>
         <CardContent>
@@ -115,8 +135,8 @@ const AttendanceReview = () => {
                 <TableHead>{t("reports:attendanceConfirm.status")}</TableHead><TableHead className="text-right">{t("common:table.actions")}</TableHead>
               </TableRow></TableHeader>
               <TableBody>
-                {(list?.rows ?? []).length === 0 && <TableRow><TableCell colSpan={9} className="h-20 text-center text-muted-foreground">{t("reports:attendanceConfirm.noRecords")}</TableCell></TableRow>}
-                {(list?.rows ?? []).map((p) => (
+                {shownRows.length === 0 && <TableRow><TableCell colSpan={9} className="h-20 text-center text-muted-foreground">{t("reports:attendanceConfirm.noRecords")}</TableCell></TableRow>}
+                {shownRows.map((p) => (
                   <TableRow key={p.employeeId}>
                     <TableCell className="w-8"><Checkbox checked={pickedPeople.has(p.employeeId)} onCheckedChange={() => setPickedPeople((s) => { const n = new Set(s); if (n.has(p.employeeId)) n.delete(p.employeeId); else n.add(p.employeeId); return n; })} /></TableCell>
                     <TableCell className="font-medium">{p.employeeName}<span className="ml-1 text-xs text-muted-foreground">{p.employeeId}</span></TableCell>

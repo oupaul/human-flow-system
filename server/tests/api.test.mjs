@@ -2397,3 +2397,51 @@ test('假別分類：既有假別有預設分類、列表依分類排序、可�
   assert.equal(noCat.category, 'other', '沒帶分類就是其他');
   await pool.query("DELETE FROM leave_types WHERE code IN ('CAT1', 'CAT2')");
 });
+
+test('請假與加班申請列表：依狀態、員工、假別、日期篩選並分頁，待審排最前，員工只看到自己的', async () => {
+  const [[pl]] = await pool.query("SELECT id FROM leave_types WHERE code = 'PL'");
+  const [[sl]] = await pool.query("SELECT id FROM leave_types WHERE code = 'SL'");
+  const ins = (eid, typeId, date, status) => pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, days, reason, status) VALUES (?, ?, ?, ?, 1, 'filter-test', ?)", [eid, typeId, date, date, status]);
+  await ins(who.a.eid, pl.id, '2031-01-05', 'approved'); await ins(who.a.eid, pl.id, '2031-02-10', 'pending'); await ins(who.a.eid, sl.id, '2031-03-15', 'rejected');
+  await ins(who.b.eid, pl.id, '2031-02-20', 'pending'); await ins(who.b.eid, sl.id, '2031-04-01', 'approved');
+  const search = (user, qs) => {
+    const params = new URLSearchParams({ from: '2031-01-01', to: '2031-12-31' });
+    for (const [k, v] of new URLSearchParams(qs)) params.set(k, v); // 後面的條件覆蓋預設的日期範圍
+    return expectStatus(as(user, 'GET', `/leave-applications/search?${params}`), 200);
+  };
+
+  const all = await search('hr', 'pageSize=100');
+  assert.equal(all.total, 5);
+  assert.deepEqual(all.rows.slice(0, 2).map((r) => r.status), ['pending', 'pending'], '待審排最前面');
+  assert.equal((await search('hr', 'status=pending')).total, 2);
+  assert.equal((await search('hr', 'status=approved')).total, 2);
+  assert.equal((await search('hr', `status=pending&q=${encodeURIComponent(who.a.eid)}`)).total, 1, '員工編號搜尋');
+  assert.equal((await search('hr', `leaveTypeId=${sl.id}`)).total, 2);
+  assert.equal((await search('hr', 'from=2031-03-01&to=2031-03-31')).total, 1, '日期範圍：只剩 3 月那筆');
+  const dept = (await pool.query('SELECT department FROM employees WHERE employeeId = ?', [who.a.eid]))[0][0].department;
+  assert.ok((await search('hr', `department=${encodeURIComponent(dept)}`)).rows.every((r) => r.department === dept));
+
+  // 分頁
+  const p1 = await search('hr', 'pageSize=2&page=1');
+  const p3 = await search('hr', 'pageSize=2&page=3');
+  assert.deepEqual([p1.rows.length, p1.total, p1.pageSize, p3.rows.length], [2, 5, 2, 1]);
+  assert.equal((await search('hr', 'export=1')).rows.length, 5, '匯出一次給全部');
+
+  // 員工只看到自己的；待審筆數
+  const mine = await search('a', 'pageSize=100');
+  assert.deepEqual([mine.total, mine.rows.every((r) => r.employeeId === who.a.eid)], [3, true]);
+  const counts = await expectStatus(as('hr', 'GET', '/applications/pending-counts'), 200);
+  assert.ok(counts.leave >= 2 && Number.isInteger(counts.overtime));
+  assert.equal((await expectStatus(as('a', 'GET', '/applications/pending-counts'), 200)).leave, 1, '員工只算自己的待審');
+
+  // 加班
+  const ot = (eid, date, status) => pool.query("INSERT INTO overtime_applications (employeeId, date, startTime, endTime, hours, reason, onHoliday, compensationType, status) VALUES (?, ?, '19:00', '21:00', 2, 'filter-test', 0, 'pay', ?)", [eid, date, status]);
+  await ot(who.a.eid, '2031-05-05', 'pending'); await ot(who.b.eid, '2031-05-06', 'approved');
+  const otAll = await expectStatus(as('hr', 'GET', '/overtime-applications/search?from=2031-05-01&to=2031-05-31'), 200);
+  assert.deepEqual([otAll.total, otAll.rows[0].status], [2, 'pending']);
+  assert.equal((await expectStatus(as('hr', 'GET', `/overtime-applications/search?from=2031-05-01&to=2031-05-31&q=${encodeURIComponent(who.b.eid)}`), 200)).total, 1);
+  assert.equal((await expectStatus(as('a', 'GET', '/overtime-applications/search?from=2031-05-01&to=2031-05-31'), 200)).total, 1);
+
+  await pool.query("DELETE FROM leave_applications WHERE reason = 'filter-test'");
+  await pool.query("DELETE FROM overtime_applications WHERE reason = 'filter-test'");
+});
