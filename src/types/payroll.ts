@@ -80,7 +80,7 @@ export interface PayrollSnapshotDetail extends Omit<PayrollSnapshotSummary, "sal
   totals: { salary: number; fixedAllowance: number; overtimePay: number; allowancePay: number; leaveDeduction: number; lateDeduction: number; adjustmentAdd: number; adjustmentDeduct: number; reportedSalary: number; gross: number; employee: number; employer: number; net: number; totalCost: number };
 }
 
-export interface PayrollSettings { cutoffDay: number; daysPerMonth: number; hoursPerDay: number; defaultScheduleMode: "fixed" | "rotating"; lateEnabled: boolean; lateGraceMinutes: number; prorateLabor: boolean; prorateHealth: boolean; prorateRetirement: boolean; hourlyRounding: "none" | "round" | "ceil" }
+export interface PayrollSettings { cutoffDay: number; daysPerMonth: number; hoursPerDay: number; defaultScheduleMode: "fixed" | "rotating"; lateEnabled: boolean; lateGraceMinutes: number; prorateLabor: boolean; prorateHealth: boolean; prorateRetirement: boolean; hourlyRounding: "none" | "round" | "ceil"; allowancePeriod: "payPeriod" | "calendar" }
 export interface OvertimeRule { dayType: "weekday" | "rest_day" | "holiday"; fromHours: number; toHours: number | null; multiplier: number }
 export interface LeaveDeduction { leaveTypeId: number; name: string; isPaid: boolean; deductRatio: number | null }
 export interface AllowanceRule {

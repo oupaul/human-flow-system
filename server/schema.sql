@@ -1073,3 +1073,6 @@ ALTER TABLE employees MODIFY COLUMN attendanceSource ENUM('import', 'system', 'n
 
 -- 不列入薪資計算
 ALTER TABLE employees ADD COLUMN IF NOT EXISTS excludeFromPayroll BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- 值班津貼計算區間
+ALTER TABLE payroll_settings ADD COLUMN IF NOT EXISTS allowancePeriod VARCHAR(12) NOT NULL DEFAULT 'payPeriod';

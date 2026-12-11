@@ -28,7 +28,7 @@ const emptyAllowance = { name: "", weekdays: [6, 7] as number[], includeNational
 
 const PayrollRulesPanel = () => {
   const { t } = useTranslation(["payroll", "common"]);
-  const [settings, setSettings] = useState<PayrollSettings>({ cutoffDay: 25, daysPerMonth: 30, hoursPerDay: 8, defaultScheduleMode: "fixed", lateEnabled: false, lateGraceMinutes: 0, prorateLabor: true, prorateHealth: true, prorateRetirement: true, hourlyRounding: "none" });
+  const [settings, setSettings] = useState<PayrollSettings>({ cutoffDay: 25, daysPerMonth: 30, hoursPerDay: 8, defaultScheduleMode: "fixed", lateEnabled: false, lateGraceMinutes: 0, prorateLabor: true, prorateHealth: true, prorateRetirement: true, hourlyRounding: "none", allowancePeriod: "payPeriod" });
   const [rules, setRules] = useState<OvertimeRule[]>([]);
   const [deductions, setDeductions] = useState<LeaveDeduction[]>([]);
   const [ratioInputs, setRatioInputs] = useState<Record<number, string>>({});
@@ -148,6 +148,17 @@ const PayrollRulesPanel = () => {
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">{t("payroll:rules.scheduleModeHint")}</p>
+          </div>
+          <div className="mt-3 space-y-1 border-t pt-3 md:max-w-xl">
+            <Label>{t("payroll:rules.allowancePeriod")}</Label>
+            <Select value={settings.allowancePeriod} onValueChange={(v) => setSettings({ ...settings, allowancePeriod: v as PayrollSettings["allowancePeriod"] })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="calendar">{t("payroll:rules.allowanceCalendar")}</SelectItem>
+                <SelectItem value="payPeriod">{t("payroll:rules.allowancePayPeriod")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">{t("payroll:rules.allowancePeriodHint")}</p>
           </div>
           <div className="mt-3 space-y-1 border-t pt-3 md:max-w-xl">
             <Label>{t("payroll:rules.hourlyRounding")}</Label>

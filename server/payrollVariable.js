@@ -182,9 +182,9 @@ export function roundHourlyWage(hourly, mode) {
 }
 
 export async function getSettings(pool) {
-  const [rows] = await pool.execute('SELECT cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode, lateEnabled, lateGraceMinutes, prorateLabor, prorateHealth, prorateRetirement, hourlyRounding FROM payroll_settings WHERE id = 1');
-  const s = rows[0] || { cutoffDay: 25, daysPerMonth: 30, hoursPerDay: 8, defaultScheduleMode: 'fixed', lateEnabled: 0, lateGraceMinutes: 0, prorateLabor: 1, prorateHealth: 1, prorateRetirement: 1, hourlyRounding: 'none' };
-  return { ...s, lateEnabled: !!s.lateEnabled, lateGraceMinutes: Number(s.lateGraceMinutes), prorateLabor: !!s.prorateLabor, prorateHealth: !!s.prorateHealth, prorateRetirement: !!s.prorateRetirement, hourlyRounding: ['round', 'ceil'].includes(s.hourlyRounding) ? s.hourlyRounding : 'none' };
+  const [rows] = await pool.execute('SELECT cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode, lateEnabled, lateGraceMinutes, prorateLabor, prorateHealth, prorateRetirement, hourlyRounding, allowancePeriod FROM payroll_settings WHERE id = 1');
+  const s = rows[0] || { cutoffDay: 25, daysPerMonth: 30, hoursPerDay: 8, defaultScheduleMode: 'fixed', lateEnabled: 0, lateGraceMinutes: 0, prorateLabor: 1, prorateHealth: 1, prorateRetirement: 1, hourlyRounding: 'none', allowancePeriod: 'payPeriod' };
+  return { ...s, lateEnabled: !!s.lateEnabled, lateGraceMinutes: Number(s.lateGraceMinutes), prorateLabor: !!s.prorateLabor, prorateHealth: !!s.prorateHealth, prorateRetirement: !!s.prorateRetirement, hourlyRounding: ['round', 'ceil'].includes(s.hourlyRounding) ? s.hourlyRounding : 'none', allowancePeriod: s.allowancePeriod === 'calendar' ? 'calendar' : 'payPeriod' };
 }
 
 export async function saveSettings(pool, body) {
@@ -198,14 +198,15 @@ export async function saveSettings(pool, body) {
   const lateGraceMinutes = Number(body.lateGraceMinutes ?? 0);
   if (!Number.isInteger(lateGraceMinutes) || lateGraceMinutes < 0 || lateGraceMinutes > 120) throw new Error('遲到寬限分鐘必須是 0 到 120 的整數');
   const hourlyRounding = ['round', 'ceil'].includes(body.hourlyRounding) ? body.hourlyRounding : 'none';
+  const allowancePeriod = body.allowancePeriod === 'calendar' ? 'calendar' : 'payPeriod';
   await pool.execute(
-    `INSERT INTO payroll_settings (id, cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode, lateEnabled, lateGraceMinutes, prorateLabor, prorateHealth, prorateRetirement, hourlyRounding) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO payroll_settings (id, cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode, lateEnabled, lateGraceMinutes, prorateLabor, prorateHealth, prorateRetirement, hourlyRounding, allowancePeriod) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE cutoffDay = VALUES(cutoffDay), daysPerMonth = VALUES(daysPerMonth),
        hoursPerDay = VALUES(hoursPerDay), defaultScheduleMode = VALUES(defaultScheduleMode),
        lateEnabled = VALUES(lateEnabled), lateGraceMinutes = VALUES(lateGraceMinutes),
-       prorateLabor = VALUES(prorateLabor), prorateHealth = VALUES(prorateHealth), prorateRetirement = VALUES(prorateRetirement), hourlyRounding = VALUES(hourlyRounding)`,
+       prorateLabor = VALUES(prorateLabor), prorateHealth = VALUES(prorateHealth), prorateRetirement = VALUES(prorateRetirement), hourlyRounding = VALUES(hourlyRounding), allowancePeriod = VALUES(allowancePeriod)`,
     [cutoffDay, daysPerMonth, hoursPerDay, defaultScheduleMode, body.lateEnabled ? 1 : 0, lateGraceMinutes,
-      body.prorateLabor === false ? 0 : 1, body.prorateHealth === false ? 0 : 1, body.prorateRetirement === false ? 0 : 1, hourlyRounding]
+      body.prorateLabor === false ? 0 : 1, body.prorateHealth === false ? 0 : 1, body.prorateRetirement === false ? 0 : 1, hourlyRounding, allowancePeriod]
   );
 }
 

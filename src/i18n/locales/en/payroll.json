@@ -224,7 +224,11 @@
     "roundingNone": "No rounding, keep decimals (default; never underpays)",
     "roundingRound": "Round to a whole number (matches the Ministry of Labor calculator)",
     "roundingCeil": "Always round up to a whole number",
-    "hourlyRoundingHint": "Affects overtime pay and lateness deductions: the hourly wage is handled this way before multiplying by the rate or hours. For example, a 38,000 monthly salary has an hourly wage of 158.33; 2 weekday overtime hours: no rounding = 424, rounding (hourly 158) = 423. The law forbids underpaying, so “no rounding” is the safest; leave deductions use the daily wage and are not affected."
+    "hourlyRoundingHint": "Affects overtime pay and lateness deductions: the hourly wage is handled this way before multiplying by the rate or hours. For example, a 38,000 monthly salary has an hourly wage of 158.33; 2 weekday overtime hours: no rounding = 424, rounding (hourly 158) = 423. The law forbids underpaying, so “no rounding” is the safest; leave deductions use the daily wage and are not affected.",
+    "allowancePeriod": "Duty allowance period",
+    "allowanceCalendar": "Whole calendar month (same as salary; recommended)",
+    "allowancePayPeriod": "Pay period (same as overtime and leave: 26th of last month to 25th)",
+    "allowancePeriodHint": "Affects only the duty allowance. It is based on the schedule, which is set at the start of the month and needs no month-end processing, so counting the whole month like salary is recommended. Overtime, lateness and leave still use the pay period. When switching from the pay period to the calendar month for the first time, make sure last month was paid through month end so nothing is missed or paid twice."
   },
   "weekdays": {
     "1": "Mon",

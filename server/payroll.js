@@ -195,7 +195,10 @@ export class PayrollError extends Error {
 
 // 載入計薪區間內已核准的加班（領加班費者）與請假，並檢查規則是否齊全：
 // 倍率沒設定、請假用到的假別沒設扣薪比例，都直接報錯，不用預設值代替
-async function loadVariableInputs(pool, period, employeeList, settings) {
+async function loadVariableInputs(pool, period, employeeList, settings, allowanceRange = period) {
+  // 班表、考勤、請假、公出、節日要載入「計薪區間」與「津貼區間」的聯集（津貼可選整個日曆月）；加班日別與津貼各自用自己的區間取用
+  const loadStart = period.start < allowanceRange.start ? period.start : allowanceRange.start;
+  const loadEnd = period.end > allowanceRange.end ? period.end : allowanceRange.end;
   const employeeIds = new Set(employeeList.map((e) => e.employeeId));
   // 排班制員工（員工自己設定，沒設定就用公司預設）：日別與津貼依個人排班判斷
   const rotatingIds = new Set(employeeList.filter((e) => e.attendanceSource !== 'none' && (e.scheduleMode ?? settings.defaultScheduleMode) === 'rotating').map((e) => e.employeeId)); // 免打卡的人沒有班表，一律視為固定制
@@ -237,16 +240,16 @@ async function loadVariableInputs(pool, period, employeeList, settings) {
     const [attendance] = await pool.query(
       `SELECT employeeId, date, shiftStart, status, note FROM attendance_records
        WHERE employeeId IN (?) AND date BETWEEN ? AND ? ORDER BY date`,
-      [ids, period.start, period.end]
+      [ids, loadStart, loadEnd]
     );
-    const schedules = await getScheduleMap(pool, ids, period.start, period.end);
+    const schedules = await getScheduleMap(pool, ids, loadStart, loadEnd);
     const [leaves2] = await pool.query(
       `SELECT employeeId, startDate, endDate FROM leave_applications WHERE status = 'approved' AND employeeId IN (?) AND startDate <= ? AND endDate >= ?`,
-      [ids, period.end, period.start]
+      [ids, loadEnd, loadStart]
     );
     const [outings] = await pool.query(
       `SELECT employeeId, startDate, endDate FROM outing_applications WHERE status = 'approved' AND employeeId IN (?) AND startDate <= ? AND endDate >= ?`,
-      [ids, period.end, period.start]
+      [ids, loadEnd, loadStart]
     );
     const covers = (list, id, date) => list.some((r) => r.employeeId === id && r.startDate <= date && r.endDate >= date);
     const attByKey = new Map(attendance.map((a) => [`${a.employeeId}|${a.date}`, a]));
@@ -279,7 +282,7 @@ async function loadVariableInputs(pool, period, employeeList, settings) {
     }
     const [holidays] = await pool.execute(
       `SELECT date, name FROM holidays WHERE isHoliday = TRUE AND name IS NOT NULL AND name <> '' AND date BETWEEN ? AND ?`,
-      [period.start, period.end]
+      [loadStart, loadEnd]
     );
     for (const h of holidays) holidayNames[h.date] = h.name;
   }
@@ -315,7 +318,7 @@ async function loadVariableInputs(pool, period, employeeList, settings) {
   if (missingLeaveTypes.size > 0) {
     throw new PayrollError(400, `計薪區間內用到的假別尚未設定扣薪比例：${[...missingLeaveTypes.values()].join('、')}。請先到「計薪規則」設定。`);
   }
-  return { overtimeByEmployee, leaveByEmployee, tiersByDay, ratioByType, rotatingIds, attendanceByEmployee, allowanceRules, holidayNames, scheduleDay };
+  return { overtimeByEmployee, leaveByEmployee, tiersByDay, ratioByType, rotatingIds, attendanceByEmployee, allowanceRules, holidayNames, scheduleDay, allowanceRange };
 }
 
 // 產生（或重新產生草稿）某月的試算快照。已鎖定的月份不能重新產生
@@ -396,7 +399,9 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
   // 計薪區間內的加班與請假（底薪、勞健退仍是完整日曆月，只有這兩項取區間）
   const settings = await getSettings(pool);
   const period = payPeriodFor(month, settings.cutoffDay);
-  const variable = await loadVariableInputs(pool, period, employees, settings);
+  // 值班津貼的區間：預設跟加班請假一樣用計薪區間，可在計薪設定改成整個日曆月（跟月薪一樣）
+  const allowanceRange = settings.allowancePeriod === 'calendar' ? monthRange(month) : period;
+  const variable = await loadVariableInputs(pool, period, employees, settings, allowanceRange);
   const employeeIdList = employees.map((e) => e.employeeId);
   const autoLate = settings.lateEnabled ? await loadAutoLateness(pool, period, employeeIdList, settings.lateGraceMinutes) : new Map();
   const lateOverrides = await loadLateOverrides(pool, month);
@@ -453,7 +458,7 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
 
     // 津貼依個人排班（排定在指定日別上班，規則要求時還要有出勤）計算，不需要薪資紀錄。
     // 每條規則可選適用排班制、固定制或全部（固定制的值班人員就是這樣算津貼）
-    const allowanceRows = variable.attendanceByEmployee.get(e.employeeId) ?? [];
+    const allowanceRows = (variable.attendanceByEmployee.get(e.employeeId) ?? []).filter((r) => String(r.date).slice(0, 10) >= variable.allowanceRange.start && String(r.date).slice(0, 10) <= variable.allowanceRange.end);
     const myRules = variable.allowanceRules.filter((r) => ruleAppliesTo(r, rotating));
     if (myRules.length > 0 && (rotating || allowanceRows.length > 0)) {
       const al = calculateAllowance(allowanceRows, myRules, variable.holidayNames);

@@ -2226,3 +2226,34 @@ test('請假比對：部分時數請假抵銷遲到早退、整天請假不算�
   await pool.query('DELETE FROM leave_applications WHERE employeeId = ?', [eid]);
   await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2025-08-%'", [eid]);
 });
+
+test('值班津貼計算區間：預設用計薪區間，可改成整個日曆月，只影響值班津貼', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const [y, m] = month.split('-').map(Number);
+  const pad = (n) => String(n).padStart(2, '0');
+  const prev = new Date(Date.UTC(y, m - 2, 1));
+  const inPeriodOnly = `${prev.getUTCFullYear()}-${pad(prev.getUTCMonth() + 1)}-28`; // 計薪區間內、但不在當月日曆月
+  const inCalendarOnly = `${month}-27`;                                              // 當月日曆月內、但超過 25 日截止
+  const [shiftRow] = await pool.query("INSERT INTO shift_types (name, shortName, startTime, endTime, breakMinutes) VALUES ('津貼區間測試','Q','09:00','18:00',60)");
+  const cell = (date) => pool.query("INSERT INTO work_schedules (employeeId, date, kind, shiftTypeId) VALUES (?, ?, 'shift', ?)", [who.a.eid, date, shiftRow.insertId]);
+  await cell(inPeriodOnly); await cell(inCalendarOnly);
+  const rule = await expectStatus(as('hr', 'POST', '/payroll/allowance-rules', { name: '區間測試津貼', weekdays: [1, 2, 3, 4, 5, 6, 7], includeNationalHolidays: false, amount: 700, requireAttendance: false, active: true, appliesTo: 'all' }), 201);
+  const original = (await expectStatus(as('hr', 'GET', '/payroll/rules'), 200)).settings;
+  assert.equal(original.allowancePeriod, 'payPeriod', '預設維持計薪區間');
+  const datesWith = async (allowancePeriod) => {
+    await expectStatus(as('hr', 'PUT', '/payroll/settings', { ...original, allowancePeriod }), 200);
+    await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [who.a.eid] }), 201);
+    const item = (await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200)).items.find((i) => i.employeeId === who.a.eid);
+    await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+    // 只看這個測試自己建立的兩天（資料庫裡可能有其他測試留下的班表）
+    return JSON.parse(item.variableDetail).allowance.map((l) => l.date).filter((d) => d === inPeriodOnly || d === inCalendarOnly);
+  };
+  assert.deepEqual(await datesWith('payPeriod'), [inPeriodOnly], '計薪區間：只算 26 日以前那一天');
+  assert.deepEqual(await datesWith('calendar'), [inCalendarOnly], '日曆月：只算當月那一天');
+  await expectStatus(as('hr', 'PUT', '/payroll/settings', { ...original, allowancePeriod: 'weird' }), 200);
+  assert.equal((await expectStatus(as('hr', 'GET', '/payroll/rules'), 200)).settings.allowancePeriod, 'payPeriod', '不認得的值退回計薪區間');
+
+  await expectStatus(as('hr', 'PUT', '/payroll/settings', original), 200);
+  await expectStatus(as('hr', 'DELETE', `/payroll/allowance-rules/${rule.id}`), 200);
+  await pool.query('DELETE FROM work_schedules WHERE shiftTypeId = ?', [shiftRow.insertId]);
+});
