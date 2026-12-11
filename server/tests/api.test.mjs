@@ -2048,3 +2048,47 @@ test('員工更正打卡申請：異常日才能申請，人資核可後套用�
   await pool.query('DELETE FROM attendance_confirmations WHERE employeeId = ?', [eid]);
   await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2025-04-%'", [eid]);
 });
+
+test('免打卡（出勤來源 none）：不進排班、考勤確認，薪資照算不被排班制擋下，沒申請加班就沒有加班費，時薪制不能選', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const k = 'mgrB';
+  const eid = who[k].eid;
+  const rates = { laborRate: 12.5, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
+  await pool.query("INSERT INTO overtime_pay_rules (dayType, fromHours, toHours, multiplier) VALUES ('weekday', 0, NULL, 1.34), ('rest_day', 0, NULL, 1.34), ('holiday', 0, NULL, 2)");
+  await pool.query('INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage) VALUES (?, ?, 120000, 45800, 45800, 45800)', [eid, '2025-08-01']);
+  await pool.query("UPDATE employees SET scheduleMode = 'rotating', attendanceSource = 'import' WHERE employeeId = ?", [eid]);
+  const generate = (status) => expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [eid] }), status);
+
+  // 排班制又沒有班表：原本會被擋下
+  await generate(400);
+  // 設成免打卡後：當成固定制，照常算薪
+  await pool.query("UPDATE employees SET attendanceSource = 'none' WHERE employeeId = ?", [eid]);
+  await generate(201);
+  const item = (await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200)).items.find((i) => i.employeeId === eid);
+  assert.equal(Number(item.monthlySalary), 120000);
+  assert.equal(Number(item.overtimePay ?? 0), 0, '沒申請加班就沒有加班費');
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+  // 有核准的加班申請才算（日別依行事曆）
+  const [ot] = await pool.query("INSERT INTO overtime_applications (employeeId, date, startTime, endTime, hours, reason, onHoliday, compensationType, status) VALUES (?, ?, '19:00', '21:00', 2, 't', 0, 'pay', 'approved')", [eid, `${month}-15`]);
+  await generate(201);
+  assert.ok(Number((await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200)).items.find((i) => i.employeeId === eid).overtimePay) > 0);
+  await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
+
+  // 排班頁不列免打卡的人；考勤確認清單也不列
+  assert.ok(!(await expectStatus(as('hr', 'GET', `/schedule?month=${month}`), 200)).employees.some((e) => e.employeeId === eid));
+  await pool.query("INSERT INTO attendance_records (employeeId, date, status) VALUES (?, '2025-05-06', 'missing')", [eid]);
+  assert.ok(!(await expectStatus(as('hr', 'GET', '/attendance-confirmations?month=2025-05'), 200)).rows.some((r) => r.employeeId === eid));
+
+  // 時薪制不能免打卡：薪資紀錄與員工資料兩個方向都擋
+  await expectStatus(as('hr', 'POST', `/employees/${eid}/compensation`, { effectiveDate: '2026-01-01', payType: 'hourly', hourlyRate: 200, laborInsuredSalary: 30000, healthInsuredSalary: 30000, pensionWage: 30000 }), 400);
+  await pool.query("UPDATE employees SET attendanceSource = 'import' WHERE employeeId = ?", [eid]);
+  await expectStatus(as('hr', 'POST', `/employees/${eid}/compensation`, { effectiveDate: '2026-01-01', payType: 'hourly', hourlyRate: 200, hourlyMode: 'flex', laborInsuredSalary: 30000, healthInsuredSalary: 30000, pensionWage: 30000 }), 201);
+  await expectStatus(as('admin', 'PUT', `/employees/${who[k].id}`, await employeeBody(k, { attendanceSource: 'none' })), 400);
+
+  await pool.query('DELETE FROM overtime_applications WHERE id = ?', [ot.insertId]);
+  await pool.query('DELETE FROM overtime_pay_rules');
+  await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date = '2025-05-06'", [eid]);
+  await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate IN ('2025-08-01', '2026-01-01')", [eid]);
+  await pool.query("UPDATE employees SET scheduleMode = NULL, attendanceSource = 'import' WHERE employeeId = ?", [eid]);
+});

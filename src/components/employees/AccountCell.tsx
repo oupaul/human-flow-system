@@ -39,7 +39,7 @@ const AccountCell = ({ employee, canEdit, onChanged }: Props) => {
         onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") { setDraft(current); setEditing(false); } }} />
     );
   }
-  const missing = !current && employee.attendanceSource !== "system" && employee.active;
+  const missing = !current && employee.attendanceSource !== "system" && employee.attendanceSource !== "none" && employee.active;
   const content = current
     ? <span className="font-mono text-xs">{current}</span>
     : missing ? <span className="text-xs font-medium text-red-600">{t("employees:table.accountMissing")}</span> : <span className="text-muted-foreground">—</span>;

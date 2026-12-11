@@ -30,7 +30,7 @@ export interface ScheduleEmployee {
   name: string;
   department: string;
   scheduleMode: "fixed" | "rotating" | null;
-  attendanceSource: "import" | "system";
+  attendanceSource: "import" | "system" | "none";
   workTimeMode: "standard" | "flex2w" | "flex4w" | "flex8w";
   workTimeCycleStart: string | null;
 }

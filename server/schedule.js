@@ -103,7 +103,7 @@ export async function getMonthSchedule(pool, month, department) {
   if (department) { empDept = 'AND department = ?'; empParams.push(department); }
   const [employees] = await pool.execute(
     `SELECT employeeId, name, department, scheduleMode, attendanceSource, workTimeMode, workTimeCycleStart FROM employees
-     WHERE joinDate <= ? AND (active = TRUE OR terminationDate >= ?) ${empDept} ORDER BY employeeId`, empParams
+     WHERE joinDate <= ? AND (active = TRUE OR terminationDate >= ?) AND attendanceSource <> 'none' ${empDept} ORDER BY employeeId`, empParams
   );
   return { employees, rows: rows.map(toRow), shiftTypes: await listShiftTypes(pool) };
 }

@@ -369,7 +369,7 @@ async function createEmployeeRecord(data, { canSetSalary = false, changedBy = nu
 
   const [result] = await pool.execute(
     'INSERT INTO employees (name, employeeId, department, position, email, phone, joinDate, active, address, notes, monthlySalary, gender, attendanceAccount, scheduleMode, attendanceSource, punchIpExempt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [name, employeeId, department, position, email, phone || null, joinDate, active !== undefined ? active : true, address || null, notes || null, (canSetSalary && monthlySalary) || null, gender || null, attendanceAccount || null, normalizeScheduleMode(scheduleMode), attendanceSource === 'system' ? 'system' : 'import', !!punchIpExempt]
+    [name, employeeId, department, position, email, phone || null, joinDate, active !== undefined ? active : true, address || null, notes || null, (canSetSalary && monthlySalary) || null, gender || null, attendanceAccount || null, normalizeScheduleMode(scheduleMode), attendanceSource === 'system' ? 'system' : attendanceSource === 'none' ? 'none' : 'import', !!punchIpExempt]
   );
   if (attendanceSource === 'system') await pool.execute('UPDATE employees SET attendanceSourceSince = ? WHERE employeeId = ?', [/^\d{4}-\d{2}-\d{2}$/.test(String(data.attendanceSourceSince || '')) ? data.attendanceSourceSince : joinDate, employeeId]);
 
@@ -1256,19 +1256,25 @@ api.put('/employees/:id', requireRole(...STAFF_ROLES), async (req, res) => {
       }
     }
 
+    // 時薪制要靠打卡算工時，不能設為免打卡
+    if (attendanceSource === 'none') {
+      const [[comp]] = await pool.query('SELECT payType FROM employee_compensation WHERE employeeId = ? ORDER BY effectiveDate DESC, id DESC LIMIT 1', [previousEmployeeId]);
+      if (comp?.payType === 'hourly') return res.status(400).json({ error: HOURLY_NEEDS_PUNCH });
+    }
+
     // 月薪不在這裡直接寫入：薪資以「薪資異動歷史」為準（employees.monthlySalary 只是快取）。
     // 有薪資權限的角色改了月薪，就在今天建立一筆異動紀錄並同步快取；主管送來的表單不含月薪，一律忽略。
     // 表單把月薪清空視為「不變更」，要調整請到員工的「薪資與投保」管理歷史紀錄
     await pool.execute(
       'UPDATE employees SET name = ?, employeeId = ?, department = ?, position = ?, email = ?, phone = ?, joinDate = ?, active = ?, address = ?, notes = ?, gender = ?, attendanceAccount = ?, scheduleMode = ?, attendanceSource = COALESCE(?, attendanceSource), punchIpExempt = COALESCE(?, punchIpExempt) WHERE id = ?',
       [name, employeeId, department, position, email, phone, joinDate, active, address || '', notes || '', gender || null, attendanceAccount || null, normalizeScheduleMode(scheduleMode),
-        attendanceSource === 'system' || attendanceSource === 'import' ? attendanceSource : null, punchIpExempt === undefined ? null : !!punchIpExempt, id]
+        ['system', 'import', 'none'].includes(attendanceSource) ? attendanceSource : null, punchIpExempt === undefined ? null : !!punchIpExempt, id]
     );
     if (workTime) {
       await pool.execute('UPDATE employees SET workTimeMode = ?, workTimeCycleStart = ? WHERE id = ?', [workTime.mode, workTime.cycleStart, id]);
     }
     // 出勤來源的「系統啟用日」：改用系統時預設今天（可由表單指定），改回外部匯入就清除
-    if (attendanceSource === 'import') await pool.execute('UPDATE employees SET attendanceSourceSince = NULL WHERE id = ?', [id]);
+    if (attendanceSource === 'import' || attendanceSource === 'none') await pool.execute('UPDATE employees SET attendanceSourceSince = NULL WHERE id = ?', [id]);
     else if (attendanceSource === 'system') {
       const since = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body.attendanceSourceSince || '')) ? req.body.attendanceSourceSince : null;
       await pool.execute('UPDATE employees SET attendanceSourceSince = COALESCE(?, attendanceSourceSince, CURDATE()) WHERE id = ?', [since, id]);
@@ -2464,6 +2470,7 @@ api.post('/attendance/import', requireRole(...STAFF_ROLES), companyWide(pool), (
         if (record.name) unmatchedNames.set(record.account, record.name);
         continue;
       }
+      if (employeeById.get(employeeId)?.attendanceSource === 'none') { skippedSystem.add(employeeId); continue; } // 免打卡的人不收打卡資料
       if (!importAllowed(employeeById.get(employeeId), record.date)) {
         skippedSystem.add(employeeId);
         continue;
@@ -3958,12 +3965,16 @@ api.post('/compensation/suggest', requireRole(...SALARY_ROLES), async (req, res)
   }
 });
 
+const HOURLY_NEEDS_PUNCH = '時薪制要靠打卡計算工時，不能設為免打卡，請先把出勤來源改成外部匯入或系統打卡';
+const isAttendanceExempt = async (employeeId) => (await pool.query("SELECT 1 FROM employees WHERE employeeId = ? AND attendanceSource = 'none'", [employeeId]))[0].length > 0;
+
 api.post('/employees/:employeeId/compensation', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
     if (!(await findEmployeeByEmployeeId(req.params.employeeId))) return res.status(404).json({ error: '找不到該員工' });
     const parsed = parseCompensation(req.body, await getPayrollSettings(pool));
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     const v = parsed.values;
+    if (v.payType === 'hourly' && await isAttendanceExempt(req.params.employeeId)) return res.status(400).json({ error: HOURLY_NEEDS_PUNCH });
     try {
       const [result] = await pool.execute(
         `INSERT INTO employee_compensation
@@ -3994,6 +4005,7 @@ api.put('/compensation/:id', requireRole(...SALARY_ROLES), async (req, res) => {
     const parsed = parseCompensation(req.body, await getPayrollSettings(pool));
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     const v = parsed.values;
+    if (v.payType === 'hourly' && await isAttendanceExempt(rows[0].employeeId)) return res.status(400).json({ error: HOURLY_NEEDS_PUNCH });
     try {
       await pool.execute(
         `UPDATE employee_compensation SET effectiveDate = ?, monthlySalary = ?, laborInsuredSalary = ?, healthInsuredSalary = ?,

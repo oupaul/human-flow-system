@@ -744,6 +744,7 @@ export const MESSAGES = [
   ['取消更正申請失敗', 'Failed to cancel the correction request', '訂正申請の取り消しに失敗しました'],
   ['核可更正申請失敗', 'Failed to approve the correction request', '訂正申請の承認に失敗しました'],
   ['駁回更正申請失敗', 'Failed to reject the correction request', '訂正申請の却下に失敗しました'],
+  ['時薪制要靠打卡計算工時，不能設為免打卡，請先把出勤來源改成外部匯入或系統打卡', 'Hourly pay relies on punches to count hours, so it cannot be set to no-punch; switch the attendance source to external import or system punch first', '時給制は打刻で労働時間を計算するため、打刻不要にはできません。先に勤怠の取得元を外部取り込みまたはシステム打刻にしてください'],
   ['月薪必須是大於 0 的整數', 'Monthly salary must be a positive integer', '月給は正の整数です'],
   ['投保薪資與提繳工資必須是 0 以上的整數', 'Insured wages must be integers of 0 or more', '標準報酬は0以上の整数です'],
   ['自願提繳率必須介於 0 到 6（%）', 'Voluntary pension rate must be 0–6%', '任意拠出率は0〜6%です'],

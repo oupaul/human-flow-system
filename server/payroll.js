@@ -198,7 +198,7 @@ export class PayrollError extends Error {
 async function loadVariableInputs(pool, period, employeeList, settings) {
   const employeeIds = new Set(employeeList.map((e) => e.employeeId));
   // 排班制員工（員工自己設定，沒設定就用公司預設）：日別與津貼依個人排班判斷
-  const rotatingIds = new Set(employeeList.filter((e) => (e.scheduleMode ?? settings.defaultScheduleMode) === 'rotating').map((e) => e.employeeId));
+  const rotatingIds = new Set(employeeList.filter((e) => e.attendanceSource !== 'none' && (e.scheduleMode ?? settings.defaultScheduleMode) === 'rotating').map((e) => e.employeeId)); // 免打卡的人沒有班表，一律視為固定制
   const [overtime] = await pool.execute(
     `SELECT o.id, o.employeeId, o.date, o.startTime, o.hours, o.onHoliday, h.name AS holidayName
      FROM overtime_applications o
@@ -323,7 +323,7 @@ async function loadVariableInputs(pool, period, employeeList, settings) {
 async function eligibleEmployees(pool, month) {
   const { start, end } = monthRange(month);
   const [employees] = await pool.execute(
-    `SELECT employeeId, name, department, position, joinDate, terminationDate, scheduleMode FROM employees
+    `SELECT employeeId, name, department, position, joinDate, terminationDate, scheduleMode, attendanceSource FROM employees
      WHERE joinDate <= ? AND (active = TRUE OR (terminationDate IS NOT NULL AND terminationDate >= ?))
      ORDER BY employeeId`,
     [end, start]

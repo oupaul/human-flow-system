@@ -218,9 +218,11 @@ const AddEmployeeDialog = ({
               <SelectContent>
                 <SelectItem value="import">{t("employees:form.attendanceSourceImport")}</SelectItem>
                 <SelectItem value="system">{t("employees:form.attendanceSourceSystem")}</SelectItem>
+                <SelectItem value="none">{t("employees:form.attendanceSourceNone")}</SelectItem>
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">{t("employees:form.attendanceSourceHint")}</p>
+            {formData.attendanceSource === "none" && <p className="text-xs text-amber-700">{t("employees:form.attendanceSourceNoneHint")}</p>}
             {formData.attendanceSource === "system" && (
               <div className="space-y-1">
                 <Label htmlFor="addSince">{t("employees:form.attendanceSourceSince")}</Label>

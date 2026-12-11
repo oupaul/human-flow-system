@@ -1067,3 +1067,6 @@ CREATE TABLE IF NOT EXISTS attendance_corrections (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_emp_date (employeeId, date)
 );
+
+-- 出勤來源：免打卡
+ALTER TABLE employees MODIFY COLUMN attendanceSource ENUM('import', 'system', 'none') NOT NULL DEFAULT 'import';

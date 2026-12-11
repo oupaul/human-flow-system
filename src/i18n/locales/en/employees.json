@@ -105,7 +105,9 @@
     "managerNone": "Not set",
     "managerHint": "Used by the \"direct manager\" step of approval flows.",
     "attendanceSourceSince": "System start date",
-    "attendanceSourceSinceHint": "From this date on, attendance, leave and overtime come from this system and external imports are skipped; earlier data can still be imported. Leave blank for the day you save."
+    "attendanceSourceSinceHint": "From this date on, attendance, leave and overtime come from this system and external imports are skipped; earlier data can still be imported. Leave blank for the day you save.",
+    "attendanceSourceNone": "No punch (no schedule or attendance needed)",
+    "attendanceSourceNoneHint": "People who do not punch (owner, certain senior managers) are not scheduled, have no missed-punch checks, attendance confirmation or attendance import; payroll, leave and benefits work as usual, and overtime pay is counted only when an approved overtime request exists. Not available for hourly staff."
   },
   "addDialog": {
     "title": "Add Employee",

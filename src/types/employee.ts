@@ -24,7 +24,7 @@ export interface Employee {
   workTimeMode?: WorkTimeMode;
   workTimeCycleStart?: string | null;
   managerEmployeeId?: string | null;
-  attendanceSource?: "import" | "system";
+  attendanceSource?: "import" | "system" | "none";
   attendanceSourceSince?: string | null;
   punchIpExempt?: boolean;
   attendanceAccount?: string | null;
@@ -55,7 +55,7 @@ export interface EmployeeFormData {
   workTimeCycleStart: string;
   managerEmployeeId: string; // 直屬主管的員工編號（簽核流程用）
   // 出勤來源：import＝考勤由外部系統匯入；system＝使用系統打卡（匯入時略過）；punchIpExempt＝不受打卡 IP 限制（外勤）
-  attendanceSource: "import" | "system";
+  attendanceSource: "import" | "system" | "none";
   attendanceSourceSince: string; // 改用系統的啟用日（之前的資料仍可由外部匯入）
   punchIpExempt: boolean;
   attendanceAccount: string;

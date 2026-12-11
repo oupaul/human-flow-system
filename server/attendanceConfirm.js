@@ -48,7 +48,7 @@ async function loadMonth(pool, month, employeeIds = null) {
   if (employeeIds) { filter = ' AND a.employeeId IN (?)'; params.push(employeeIds); }
   const [records] = await pool.query(
     `SELECT a.*, e.name AS employeeName, e.department FROM attendance_records a JOIN employees e ON e.employeeId = a.employeeId
-     WHERE a.date BETWEEN ? AND ? AND e.active = TRUE${filter} ORDER BY a.employeeId, a.date`, params);
+     WHERE a.date BETWEEN ? AND ? AND e.active = TRUE AND e.attendanceSource <> 'none'${filter} ORDER BY a.employeeId, a.date`, params);
   const ids = [...new Set(records.map((r) => r.employeeId))];
   const byEmployee = new Map(ids.map((id) => [id, []]));
   if (ids.length === 0) return { people: [], confirmations: new Map() };

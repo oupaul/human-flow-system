@@ -105,7 +105,9 @@
     "managerNone": "未指定",
     "managerHint": "多層簽核的「直屬主管」關卡依此找人。",
     "attendanceSourceSince": "系統啟用日",
-    "attendanceSourceSinceHint": "此日（含）之後的出勤、請假、加班以本系統為準，外部匯入會略過；此日之前的資料仍可匯入。留空代表儲存當天。"
+    "attendanceSourceSinceHint": "此日（含）之後的出勤、請假、加班以本系統為準，外部匯入會略過；此日之前的資料仍可匯入。留空代表儲存當天。",
+    "attendanceSourceNone": "免打卡（不需班表與考勤）",
+    "attendanceSourceNoneHint": "免打卡的人（老闆、特定高階主管）不排班、不打卡，也不出現在缺卡、考勤確認與考勤匯入；薪資、請假、福利照常計算，加班費有核准的加班申請才算。時薪制不能選。"
   },
   "addDialog": {
     "title": "新增員工",
