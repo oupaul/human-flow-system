@@ -385,5 +385,32 @@
     "sick": "Sick leave",
     "yearOption": "{{year}}",
     "hint": "Each cell is used / allowance: annual and comp leave show balances; sick, personal etc. show approved leave this calendar year / yearly limit. Amber when close, red when exceeded."
+  },
+  "groups": {
+    "review": "Requests",
+    "balances": "Balances & settlement",
+    "settings": "Settings"
+  },
+  "category": {
+    "statutory": "Statutory",
+    "company": "Company benefit",
+    "comp": "Comp time",
+    "other": "Other"
+  },
+  "categoryHint": {
+    "statutory": "Required by labor law",
+    "company": "Given by the company",
+    "comp": "Time off earned from overtime",
+    "other": "Uncategorized"
+  },
+  "typeCard": {
+    "description": "Leave types are listed by category. All rules of a leave type are on one card: paid or unpaid, deduction ratio, annual limit, proof and splitting.",
+    "yes": "Yes",
+    "no": "No",
+    "deductRatio": "Deduction ratio",
+    "deductHint": "0 none, 0.5 half pay, 1 full (used for payroll leave deductions)",
+    "canSplit": "Can be split",
+    "grantHint": "For leave types that need proof, grant the days and deadline under Balances & settlement → Grants; later requests are deducted from the grant automatically.",
+    "compHint": "Comp time comes from overtime converted to comp time, or is granted manually by HR in the comp time ledger."
   }
 }

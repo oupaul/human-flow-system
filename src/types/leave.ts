@@ -12,6 +12,7 @@ export interface LeaveType {
   advanceApply: string;
   canSplit: boolean;
   annualLimitDays?: number | null;
+  category?: "statutory" | "company" | "comp" | "other"; // 法定假、公司福利假、補休、其他
   created_at?: string;
   updated_at?: string;
 }
@@ -76,6 +77,7 @@ export interface LeaveLimitRow {
   leaveTypeId: number;
   leaveTypeName: string;
   leaveTypeCode: string;
+  leaveTypeCategory?: string;
   limitDays: number;
   usedDays: number;
   year: number;

@@ -4,6 +4,8 @@ import LeaveBalanceBoard from "@/components/LeaveBalanceBoard";
 import LeaveReconcileDialog from "@/components/LeaveReconcileDialog";
 import LeaveAmountInput from "@/components/LeaveAmountInput";
 import LeavePeriodFields from "@/components/LeavePeriodFields";
+import LeaveTypesTab from "@/components/leave/LeaveTypesTab";
+import { groupLeaveTypes } from "@/lib/leaveTypeGroups";
 import { useLeaveAmount } from "@/lib/leaveAmount";
 import ReviewBlockNote from "@/components/ReviewBlockNote";
 import ApprovalProgressNote from "@/components/approvals/ApprovalProgressNote";
@@ -44,6 +46,8 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
+  SelectLabel,
   SelectItem,
   SelectTrigger,
   SelectValue
@@ -120,6 +124,13 @@ const LeaveManagement = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
   const activeTab = VALID_TABS.includes(tabParam || "") ? tabParam! : "applications";
+  // 分頁依工作性質分三組：日常審核、餘額與結算、設定
+  const TAB_GROUPS = [
+    { key: "review", tabs: ["applications", "overtime"] },
+    { key: "balances", tabs: ["balance", "grants", "settlement"] },
+    { key: "settings", tabs: ["types", "holidays"] },
+  ];
+  const activeGroup = TAB_GROUPS.find((g) => g.tabs.includes(activeTab)) ?? TAB_GROUPS[0];
   const handleTabChange = (value: string) => {
     setSearchParams(value === "applications" ? {} : { tab: value });
   };
@@ -527,10 +538,13 @@ const LeaveManagement = () => {
                       <SelectValue placeholder={t("leaveManagement:applications.applyDialog.leaveTypePlaceholder")} />
                     </SelectTrigger>
                     <SelectContent>
-                      {availableLeaveTypesForApplication.map((type) => (
-                        <SelectItem key={type.id} value={type.id.toString()}>
-                          {type.name}
-                        </SelectItem>
+                      {groupLeaveTypes(availableLeaveTypesForApplication).map((group) => (
+                        <SelectGroup key={group.category}>
+                          <SelectLabel>{t(`leaveManagement:category.${group.category}`)}</SelectLabel>
+                          {group.items.map((type) => (
+                            <SelectItem key={type.id} value={type.id.toString()}>{type.name}</SelectItem>
+                          ))}
+                        </SelectGroup>
                       ))}
                     </SelectContent>
                   </Select>
@@ -629,28 +643,42 @@ const LeaveManagement = () => {
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-        <TabsList className="grid w-full grid-cols-7">
-          <TabsTrigger value="applications">
-            {t("leaveManagement:tabs.applications")}
-            {pendingLeaveCount > 0 && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {TAB_GROUPS.map((g) => (
+            <Button key={g.key} type="button" variant={g.key === activeGroup.key ? "default" : "outline"} onClick={() => handleTabChange(g.tabs[0])}>
+              {t(`leaveManagement:groups.${g.key}`)}
+              {g.key === "review" && pendingLeaveCount + pendingOvertimeCount > 0 && (
+                <span className="ml-1.5 rounded-full bg-hrms-warning px-1.5 py-0.5 text-xs font-semibold text-white">{pendingLeaveCount + pendingOvertimeCount}</span>
+              )}
+            </Button>
+          ))}
+        </div>
+        <TabsList className="flex h-auto w-full flex-wrap justify-start">
+          {activeGroup.tabs.includes("applications") && (
+            <TabsTrigger value="applications">
+              {t("leaveManagement:tabs.applications")}
+              {pendingLeaveCount > 0 && (
               <span className="ml-1.5 rounded-full bg-hrms-warning px-1.5 py-0.5 text-xs font-semibold text-white">
                 {pendingLeaveCount}
               </span>
             )}
-          </TabsTrigger>
-          <TabsTrigger value="overtime">
-            {t("leaveManagement:tabs.overtime")}
-            {pendingOvertimeCount > 0 && (
+            </TabsTrigger>
+          )}
+          {activeGroup.tabs.includes("overtime") && (
+            <TabsTrigger value="overtime">
+              {t("leaveManagement:tabs.overtime")}
+              {pendingOvertimeCount > 0 && (
               <span className="ml-1.5 rounded-full bg-hrms-warning px-1.5 py-0.5 text-xs font-semibold text-white">
                 {pendingOvertimeCount}
               </span>
             )}
-          </TabsTrigger>
-          <TabsTrigger value="balance">{t("leaveManagement:tabs.balance")}</TabsTrigger>
-          <TabsTrigger value="settlement">{t("leaveManagement:tabs.settlement")}</TabsTrigger>
-          <TabsTrigger value="grants">{t("leaveManagement:tabs.grants")}</TabsTrigger>
-          <TabsTrigger value="types">{t("leaveManagement:tabs.types")}</TabsTrigger>
-          <TabsTrigger value="holidays">{t("leaveManagement:tabs.holidays")}</TabsTrigger>
+            </TabsTrigger>
+          )}
+          {activeGroup.tabs.includes("balance") && <TabsTrigger value="balance">{t("leaveManagement:tabs.balance")}</TabsTrigger>}
+          {activeGroup.tabs.includes("grants") && <TabsTrigger value="grants">{t("leaveManagement:tabs.grants")}</TabsTrigger>}
+          {activeGroup.tabs.includes("settlement") && <TabsTrigger value="settlement">{t("leaveManagement:tabs.settlement")}</TabsTrigger>}
+          {activeGroup.tabs.includes("types") && <TabsTrigger value="types">{t("leaveManagement:tabs.types")}</TabsTrigger>}
+          {activeGroup.tabs.includes("holidays") && <TabsTrigger value="holidays">{t("leaveManagement:tabs.holidays")}</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="applications">
@@ -1514,74 +1542,7 @@ const LeaveManagement = () => {
         </TabsContent>
 
         <TabsContent value="types">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("leaveManagement:types.title")}</CardTitle>
-              <CardDescription>
-                {t("leaveManagement:types.description")}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t("leaveManagement:types.columns.name")}</TableHead>
-                      <TableHead>{t("leaveManagement:types.columns.code")}</TableHead>
-                      <TableHead>{t("leaveManagement:types.columns.unit")}</TableHead>
-                      <TableHead>{t("leaveManagement:types.columns.needProof")}</TableHead>
-                      <TableHead>{t("leaveManagement:types.columns.affectAttendance")}</TableHead>
-                      <TableHead>{t("leaveManagement:types.columns.paidStatus")}</TableHead>
-                      <TableHead>{t("leaveManagement:types.columns.maxDays")}</TableHead>
-                      <TableHead>{t("leaveManagement:types.columns.advanceApply")}</TableHead>
-                      <TableHead>{t("leaveManagement:limits.column")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {leaveTypes.map((type) => (
-                      <TableRow key={type.id}>
-                        <TableCell className="font-medium">{type.name}</TableCell>
-                        <TableCell>{type.code}</TableCell>
-                        <TableCell>{type.unit}</TableCell>
-                        <TableCell>
-                          {type.needProof ? (
-                            <CheckCircle2 className="h-4 w-4 text-green-500" />
-                          ) : (
-                            <XCircle className="h-4 w-4 text-red-500" />
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {type.affectAttendance ? (
-                            <CheckCircle2 className="h-4 w-4 text-green-500" />
-                          ) : (
-                            <XCircle className="h-4 w-4 text-red-500" />
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {type.isPaid ? t("leaveManagement:types.paid") : t("leaveManagement:types.unpaid")}
-                        </TableCell>
-                        <TableCell>{type.maxDays}</TableCell>
-                        <TableCell>{type.advanceApply}</TableCell>
-                        <TableCell>
-                          <Input
-                            key={`${type.id}-${type.annualLimitDays ?? ""}`}
-                            className="h-8 w-24" type="number" min={0} step={0.5} disabled={!!user?.restrictedManager}
-                            defaultValue={type.annualLimitDays ?? ""} placeholder={t("leaveManagement:limits.unlimited")}
-                            onBlur={async (e) => {
-                              const raw = e.target.value.trim();
-                              if (raw === String(type.annualLimitDays ?? "")) return;
-                              try { await leaveApi.setLeaveTypeLimit(type.id, raw === "" ? null : Number(raw)); toast.success(t("common:common.saveSuccess")); loadAllData(); }
-                              catch (error) { toast.error(t("common:common.saveFailed"), { description: error instanceof Error ? error.message : undefined }); e.target.value = String(type.annualLimitDays ?? ""); }
-                            }}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
+          <LeaveTypesTab leaveTypes={leaveTypes} canSeePay={canViewSalary(user?.role)} readOnly={!!user?.restrictedManager} onChanged={() => loadAllData()} />
         </TabsContent>
 
         <TabsContent value="holidays">

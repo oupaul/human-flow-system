@@ -1440,7 +1440,7 @@ api.post('/employees/:id/reset-password', requireRole(...STAFF_ROLES), async (re
 
 api.get('/leave-types', async (req, res) => {
   try {
-    const [rows] = await pool.execute('SELECT * FROM leave_types ORDER BY id');
+    const [rows] = await pool.execute("SELECT * FROM leave_types ORDER BY FIELD(category, 'statutory', 'company', 'comp', 'other'), id");
     res.json(rows);
   } catch (error) {
     console.error('Error fetching leave types:', error);
@@ -1451,10 +1451,11 @@ api.get('/leave-types', async (req, res) => {
 api.post('/leave-types', requireRole(...STAFF_ROLES), companyWide(pool), async (req, res) => {
   try {
     const { name, code, unit, needProof, affectAttendance, isPaid, maxDays, advanceApply, canSplit } = req.body;
+    const category = LEAVE_TYPE_CATEGORIES.includes(req.body.category) ? req.body.category : 'other';
 
     const [result] = await pool.execute(
-      'INSERT INTO leave_types (name, code, unit, needProof, affectAttendance, isPaid, maxDays, advanceApply, canSplit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [name, code, unit, needProof, affectAttendance, isPaid, maxDays, advanceApply, canSplit]
+      'INSERT INTO leave_types (name, code, unit, needProof, affectAttendance, isPaid, maxDays, advanceApply, canSplit, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [name, code, unit, needProof, affectAttendance, isPaid, maxDays, advanceApply, canSplit, category]
     );
 
     const [newLeaveType] = await pool.execute('SELECT * FROM leave_types WHERE id = ?', [result.insertId]);
@@ -1462,6 +1463,19 @@ api.post('/leave-types', requireRole(...STAFF_ROLES), companyWide(pool), async (
   } catch (error) {
     console.error('Error creating leave type:', error);
     res.status(500).json({ error: '新增假別類型失敗', detail: error.message });
+  }
+});
+
+// 假別分類：法定假、公司福利假、補休、其他；列表與申請下拉選單依分類分組
+const LEAVE_TYPE_CATEGORIES = ['statutory', 'company', 'comp', 'other'];
+api.put('/leave-types/:id/category', requireRole(...STAFF_ROLES), companyWide(pool), async (req, res) => {
+  try {
+    if (!LEAVE_TYPE_CATEGORIES.includes(req.body.category)) return res.status(400).json({ error: '假別分類不正確' });
+    const [result] = await pool.execute('UPDATE leave_types SET category = ? WHERE id = ?', [req.body.category, req.params.id]);
+    if (result.affectedRows === 0) return res.status(404).json({ error: '找不到該假別' });
+    res.json({ message: '假別分類已更新' });
+  } catch (error) {
+    res.status(500).json({ error: '更新假別分類失敗', detail: error.message });
   }
 });
 
@@ -1485,14 +1499,14 @@ api.get('/leave-limits', async (req, res) => {
     const year = /^\d{4}$/.test(String(req.query.year || '')) ? String(req.query.year) : new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 4);
     const own = req.user.role === 'employee';
     const [rows] = await pool.execute(
-      `SELECT e.employeeId, e.name, lt.id AS leaveTypeId, lt.name AS leaveTypeName, lt.code AS leaveTypeCode, lt.annualLimitDays AS limitDays,
+      `SELECT e.employeeId, e.name, lt.id AS leaveTypeId, lt.name AS leaveTypeName, lt.code AS leaveTypeCode, lt.category AS leaveTypeCategory, lt.annualLimitDays AS limitDays,
               COALESCE((SELECT SUM(la.days) FROM leave_applications la WHERE la.employeeId = e.employeeId AND la.leaveTypeId = lt.id AND la.status = 'approved'
                         AND la.startDate BETWEEN ? AND ?), 0)
                 + COALESCE((SELECT IF(lb.sickLeaveBaseYear = ?, lb.sickLeaveBase, 0) FROM leave_balances lb WHERE lb.employeeId = e.employeeId AND lt.code = 'SL'), 0)
                 + COALESCE((SELECT ub.baseDays FROM leave_used_base ub WHERE ub.employeeId = e.employeeId AND ub.leaveTypeId = lt.id AND ub.year = ? AND lt.code <> 'SL'), 0) AS usedDays
        FROM employees e CROSS JOIN leave_types lt
        WHERE e.active = TRUE AND lt.annualLimitDays IS NOT NULL ${own ? 'AND e.employeeId = ?' : ''}
-       ORDER BY e.employeeId, lt.id`,
+       ORDER BY e.employeeId, FIELD(lt.category, 'statutory', 'company', 'comp', 'other'), lt.id`,
       own ? [`${year}-01-01`, `${year}-12-31`, Number(year), Number(year), req.user.employeeId] : [`${year}-01-01`, `${year}-12-31`, Number(year), Number(year)]
     );
     res.json(rows.map((r) => ({ ...r, limitDays: Number(r.limitDays), usedDays: Number(r.usedDays), year: Number(year) })));

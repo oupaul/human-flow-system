@@ -1,5 +1,6 @@
 import LeaveBalanceBoard from "@/components/LeaveBalanceBoard";
 import LeavePeriodFields from "@/components/LeavePeriodFields";
+import { groupLeaveTypes } from "@/lib/leaveTypeGroups";
 import { useLeaveAmount } from "@/lib/leaveAmount";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,6 +31,8 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
+  SelectLabel,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -263,10 +266,13 @@ const MyPortal = () => {
                       <SelectValue placeholder={t("myPortal:leaveDialog.leaveTypePlaceholder")} />
                     </SelectTrigger>
                     <SelectContent>
-                      {availableLeaveTypesForApplication.map((type) => (
-                        <SelectItem key={type.id} value={type.id.toString()}>
-                          {type.name}
-                        </SelectItem>
+                      {groupLeaveTypes(availableLeaveTypesForApplication).map((group) => (
+                        <SelectGroup key={group.category}>
+                          <SelectLabel>{t(`leaveManagement:category.${group.category}`)}</SelectLabel>
+                          {group.items.map((type) => (
+                            <SelectItem key={type.id} value={type.id.toString()}>{type.name}</SelectItem>
+                          ))}
+                        </SelectGroup>
                       ))}
                     </SelectContent>
                   </Select>

@@ -17,6 +17,9 @@ export const leaveApi = {
   async setLeaveUsed(employeeId: string, leaveTypeId: number, usedDays: number, year?: number): Promise<{ message: string }> {
     return apiFetch(`/leave-used/${employeeId}`, { method: "PUT", body: JSON.stringify({ leaveTypeId, usedDays, year }) });
   },
+  async setLeaveTypeCategory(id: number, category: "statutory" | "company" | "comp" | "other"): Promise<{ message: string }> {
+    return apiFetch(`/leave-types/${id}/category`, { method: "PUT", body: JSON.stringify({ category }) });
+  },
   async setLeaveTypeLimit(id: number, annualLimitDays: number | null): Promise<{ message: string }> {
     return apiFetch(`/leave-types/${id}/limit`, { method: "PUT", body: JSON.stringify({ annualLimitDays }) });
   },

@@ -49,6 +49,7 @@ const CATALOG = {
   'POST /comp-time-grants/:id/settle': ['leave', '補休結算'],
   'POST /comp-time-grants': ['leave', '手動核給補休'],
   'PUT /attendance/grace-settings': ['attendance', '修改外出打卡寬限設定'],
+  'PUT /leave-types/:id/category': ['leave', '修改假別分類'],
   'PUT /my-attendance/explanations': ['attendance', '填寫考勤異常說明'],
   'PUT /my-attendance/explanations-batch': ['attendance', '批次填寫考勤異常說明'],
   'POST /attendance-confirmations/verify-batch': ['attendance', '批次核對完成考勤確認'],

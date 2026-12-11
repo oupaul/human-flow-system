@@ -2375,3 +2375,25 @@ test('月結檢查：列出待審請假加班、缺薪資紀錄，草稿產生�
   await pool.query('DELETE FROM overtime_applications WHERE id = ?', [ot.insertId]);
   await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate = '2025-09-01'", [eid]);
 });
+
+test('假別分類：既有假別有預設分類、列表依分類排序、可修改，不認得的分類擋下', async () => {
+  const types = await expectStatus(as('hr', 'GET', '/leave-types'), 200);
+  const catOf = (code) => types.find((t) => t.code === code)?.category;
+  assert.deepEqual(['AL', 'PL', 'SL', 'BL', 'COMP', 'WALK'].map(catOf), ['statutory', 'statutory', 'statutory', 'statutory', 'comp', 'company']);
+  const order = types.map((t) => ['statutory', 'company', 'comp', 'other'].indexOf(t.category));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), '依分類排序：法定假、公司福利假、補休、其他');
+
+  const walk = types.find((t) => t.code === 'WALK');
+  await expectStatus(as('hr', 'PUT', `/leave-types/${walk.id}/category`, { category: 'oops' }), 400);
+  await expectStatus(as('hr', 'PUT', '/leave-types/999999/category', { category: 'other' }), 404);
+  await expectStatus(as('a', 'PUT', `/leave-types/${walk.id}/category`, { category: 'other' }), 403);
+  await expectStatus(as('hr', 'PUT', `/leave-types/${walk.id}/category`, { category: 'other' }), 200);
+  assert.equal((await expectStatus(as('hr', 'GET', '/leave-types'), 200)).find((t) => t.code === 'WALK').category, 'other');
+  await expectStatus(as('hr', 'PUT', `/leave-types/${walk.id}/category`, { category: 'company' }), 200);
+
+  const created = await expectStatus(as('hr', 'POST', '/leave-types', { name: '分類測試假', code: 'CAT1', unit: '天', needProof: false, affectAttendance: false, isPaid: true, maxDays: '依核給', advanceApply: '當天', canSplit: true, category: 'company' }), 200);
+  assert.equal(created.category, 'company');
+  const noCat = await expectStatus(as('hr', 'POST', '/leave-types', { name: '無分類測試假', code: 'CAT2', unit: '天', needProof: false, affectAttendance: false, isPaid: true, maxDays: '依核給', advanceApply: '當天', canSplit: true }), 200);
+  assert.equal(noCat.category, 'other', '沒帶分類就是其他');
+  await pool.query("DELETE FROM leave_types WHERE code IN ('CAT1', 'CAT2')");
+});
