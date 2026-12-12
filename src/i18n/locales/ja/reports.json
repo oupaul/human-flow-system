@@ -246,7 +246,11 @@
     },
     "joiner": "、",
     "exempt": "免除",
-    "exemptHint": "人事が従業員の説明を承認し、この日の遅刻・早退は給与と集計に含めません"
+    "exemptHint": "人事が従業員の説明を承認し、この日の遅刻・早退は給与と集計に含めません",
+    "dateFrom": "開始日",
+    "dateTo": "終了日",
+    "today": "今日",
+    "clearDates": "日付をクリア"
   },
   "attendanceConfirm": {
     "myTitle": "自分の勤怠",

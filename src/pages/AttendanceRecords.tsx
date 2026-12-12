@@ -37,6 +37,9 @@ const AttendanceRecords = () => {
   const { user } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "hr";
   const [month, setMonth] = useState(currentMonth());
+  // 日期範圍（選填，可跨月，最多 92 天）：只填起日就是從那天起到當月底，只填迄日就是從當月初到那天；兩個都沒填就看整個月
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [rows, setRows] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [department, setDepartment] = useState(ALL);
@@ -49,15 +52,18 @@ const AttendanceRecords = () => {
   const load = useCallback(async () => {
     const [year, mm] = month.split("-").map(Number);
     if (!year || !mm) return;
+    const last = new Date(year, mm, 0).getDate();
+    const from = dateFrom || (dateTo ? `${month}-01` : "");
+    const to = dateTo || (dateFrom ? `${month}-${String(last).padStart(2, "0")}` : "");
     try {
       setLoading(true);
-      setRows(await attendanceApi.getRecords(year, mm));
+      setRows(await attendanceApi.getRecords(year, mm, undefined, from && to ? { from, to } : undefined));
     } catch (error) {
       toast.error(t("common:common.loadFailed"), { description: errorText(error) });
     } finally {
       setLoading(false);
     }
-  }, [month, t]);
+  }, [month, dateFrom, dateTo, t]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (canEdit) apiFetch<{ employeeId: string; name: string; active: boolean }[]>("/employees").then((list) => setPeople(list.filter((e) => e.active))).catch(() => setPeople([])); }, [canEdit]);
 
@@ -105,7 +111,7 @@ const AttendanceRecords = () => {
     const lines = shown.map((r) => [String(r.date).slice(0, 10), r.employeeId, r.employeeName, r.department, hhmm(r.shiftStart), hhmm(r.shiftEnd), hhmm(r.clockIn), hhmm(r.clockOut), [r.clockInLocation, r.clockOutLocation && r.clockOutLocation !== r.clockInLocation ? r.clockOutLocation : ""].filter(Boolean).join(" → "), statusLabel(r.status), r.isLate ? r.lateMinutes ?? 0 : 0, r.isEarlyLeave ? r.earlyMinutes ?? 0 : 0, resultText(r), r.note ?? "", r.manualEdited ? t("common:common.yes") : "", r.editReason ?? ""]
       .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
     const url = URL.createObjectURL(new Blob(["﻿" + [header.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a"); a.href = url; a.download = `attendance-records-${month}.csv`; a.click(); URL.revokeObjectURL(url);
+    const a = document.createElement("a"); a.href = url; a.download = `attendance-records-${dateFrom || dateTo ? `${dateFrom || month}_${dateTo || ""}` : month}.csv`; a.click(); URL.revokeObjectURL(url);
   };
 
   const field = (label: string, node: React.ReactNode) => <div className="space-y-1"><Label>{label}</Label>{node}</div>;
@@ -126,7 +132,13 @@ const AttendanceRecords = () => {
           <CardDescription>{t("reports:attendanceRecords.hint")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-4">
-          {field(t("reports:attendanceRecords.month"), <Input type="month" className="w-44" value={month} onChange={(e) => setMonth(e.target.value)} />)}
+          {field(t("reports:attendanceRecords.month"), <Input type="month" className="w-44" value={month} onChange={(e) => { setMonth(e.target.value); setDateFrom(""); setDateTo(""); }} />)}
+          {field(t("reports:attendanceRecords.dateFrom"), <Input type="date" className="w-40" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); if (e.target.value) setMonth(e.target.value.slice(0, 7)); }} />)}
+          {field(t("reports:attendanceRecords.dateTo"), <Input type="date" className="w-40" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />)}
+          <div className="flex gap-2 pb-0.5">
+            <Button type="button" variant="outline" size="sm" onClick={() => { const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" }); setMonth(today.slice(0, 7)); setDateFrom(today); setDateTo(today); }}>{t("reports:attendanceRecords.today")}</Button>
+            {(dateFrom || dateTo) && <Button type="button" variant="ghost" size="sm" onClick={() => { setDateFrom(""); setDateTo(""); }}>{t("reports:attendanceRecords.clearDates")}</Button>}
+          </div>
           {field(t("common:table.department"), (
             <Select value={department} onValueChange={setDepartment}>
               <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>

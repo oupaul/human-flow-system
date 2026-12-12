@@ -246,7 +246,11 @@
     },
     "joiner": "、",
     "exempt": "已免計",
-    "exemptHint": "員工的異常說明已由人資核准免計，這一天的遲到、早退不計入薪資與統計"
+    "exemptHint": "員工的異常說明已由人資核准免計，這一天的遲到、早退不計入薪資與統計",
+    "dateFrom": "起日",
+    "dateTo": "迄日",
+    "today": "今天",
+    "clearDates": "清除日期"
   },
   "attendanceConfirm": {
     "myTitle": "我的考勤",

@@ -246,7 +246,11 @@
     },
     "joiner": ", ",
     "exempt": "Waived",
-    "exemptHint": "HR accepted the employee's explanation and waived this day's lateness or early leave for payroll and statistics"
+    "exemptHint": "HR accepted the employee's explanation and waived this day's lateness or early leave for payroll and statistics",
+    "dateFrom": "From",
+    "dateTo": "To",
+    "today": "Today",
+    "clearDates": "Clear dates"
   },
   "attendanceConfirm": {
     "myTitle": "My attendance",

@@ -34,8 +34,9 @@ export const attendanceApi = {
     return apiFetch<AttendanceSummaryRow[]>(`/attendance/summary?year=${year}&month=${month}`);
   },
 
-  async getRecords(year: number, month: number, employeeId?: string): Promise<AttendanceRecord[]> {
+  async getRecords(year: number, month: number, employeeId?: string, range?: { from: string; to: string }): Promise<AttendanceRecord[]> {
     const query = employeeId ? `&employeeId=${encodeURIComponent(employeeId)}` : "";
-    return apiFetch<AttendanceRecord[]>(`/attendance/records?year=${year}&month=${month}${query}`);
+    const dates = range ? `&from=${range.from}&to=${range.to}` : "";
+    return apiFetch<AttendanceRecord[]>(`/attendance/records?year=${year}&month=${month}${query}${dates}`);
   },
 };

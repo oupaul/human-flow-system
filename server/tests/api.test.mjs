@@ -2579,3 +2579,19 @@ test('考勤核對：員工沒寫說明時人資可以直接判定，員工逾�
   await pool.query('DELETE FROM attendance_confirmations WHERE employeeId = ?', [eid]);
   await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2025-11-%'", [eid]);
 });
+
+test('考勤紀錄日期範圍：可篩到單日或跨月區間，範圍錯誤與過長會擋下', async () => {
+  const eid = who.a.eid;
+  const rec = (date) => pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status) VALUES (?, ?, '09:00', '18:00', '09:00', '18:00', 'normal')", [eid, date]);
+  for (const d of ['2025-12-30', '2025-12-31', '2026-01-01', '2026-01-02', '2026-01-20']) await rec(d);
+  const dates = async (qs) => (await expectStatus(as('hr', 'GET', `/attendance/records?year=2026&month=1&${qs}`), 200)).filter((r) => r.employeeId === eid).map((r) => String(r.date).slice(0, 10));
+
+  assert.deepEqual(await dates(''), ['2026-01-01', '2026-01-02', '2026-01-20'], '沒給範圍＝整個月');
+  assert.deepEqual(await dates('from=2026-01-02&to=2026-01-02'), ['2026-01-02'], '單日');
+  assert.deepEqual(await dates('from=2025-12-31&to=2026-01-02'), ['2025-12-31', '2026-01-01', '2026-01-02'], '跨月區間');
+  await expectStatus(as('hr', 'GET', '/attendance/records?year=2026&month=1&from=2026-01-05&to=2026-01-01'), 400);
+  await expectStatus(as('hr', 'GET', '/attendance/records?year=2026&month=1&from=2025-01-01&to=2026-01-01'), 400);
+  assert.equal((await expectStatus(as('hr', 'GET', '/attendance/records?from=2026-01-01&to=2026-01-31'), 200)).filter((r) => r.employeeId === eid).length, 3, '只給範圍、不給年月也行');
+
+  await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND (date LIKE '2025-12-3%' OR date LIKE '2026-01-%')", [eid]);
+});

@@ -2903,15 +2903,21 @@ api.get('/attendance/stats', requireRole('admin', 'hr'), async (req, res) => {
 api.get('/attendance/records', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
     const { year, month, employeeId } = req.query;
-    if (!year || !month) {
+    // 可改用日期範圍（可跨月，最多 92 天）：給 from 與 to（YYYY-MM-DD）就以範圍為準，否則用年月
+    const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+    const byRange = dateRe.test(String(req.query.from ?? '')) && dateRe.test(String(req.query.to ?? ''));
+    if (byRange) {
+      if (req.query.from > req.query.to) return res.status(400).json({ error: '起日不能晚於迄日' });
+      if ((Date.parse(req.query.to) - Date.parse(req.query.from)) / 86400000 > 92) return res.status(400).json({ error: '日期範圍最多 92 天' });
+    } else if (!year || !month) {
       return res.status(400).json({ error: '請提供年月' });
     }
-    const params = [String(year), String(month).padStart(2, '0')];
+    const params = byRange ? [String(req.query.from), String(req.query.to)] : [String(year), String(month).padStart(2, '0')];
     let query = `
       SELECT a.*, ${exemptColumn('a')}, e.name as employeeName, e.department
       FROM attendance_records a
       LEFT JOIN employees e ON a.employeeId = e.employeeId
-      WHERE DATE_FORMAT(a.date, '%Y-%m') = CONCAT(?, '-', ?)
+      WHERE ${byRange ? 'a.date BETWEEN ? AND ?' : "DATE_FORMAT(a.date, '%Y-%m') = CONCAT(?, '-', ?)"}
     `;
     if (employeeId) {
       query += ' AND a.employeeId = ?';
@@ -2930,7 +2936,7 @@ api.get('/attendance/records', requireRole(...STAFF_ROLES), async (req, res) => 
       const [comps] = await pool.query(
         `SELECT c.employeeId, c.hourlyMode, c.hourlyBreakMinutes FROM employee_compensation c
          WHERE c.employeeId IN (?) AND c.payType = 'hourly' AND c.effectiveDate = (SELECT MAX(c2.effectiveDate) FROM employee_compensation c2 WHERE c2.employeeId = c.employeeId AND c2.effectiveDate <= LAST_DAY(?))`,
-        [ids, `${year}-${String(month).padStart(2, '0')}-01`]);
+        [ids, byRange ? String(req.query.from) : `${year}-${String(month).padStart(2, '0')}-01`]);
       for (const c of comps) rules.set(c.employeeId, { mode: c.hourlyMode === 'shift' ? 'shift' : 'flex', breakMinutes: Number(c.hourlyBreakMinutes) || 0 });
     }
     const grace = await loadGrace(pool);

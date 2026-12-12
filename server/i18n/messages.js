@@ -794,6 +794,8 @@ export const MESSAGES = [
   ['還有異常沒有判定：{0}', 'Some anomalies are not judged yet: {0}', '未判定の異常があります：{0}'],
   ['已由人資完成核對', 'Completed by HR', '人事が確認を完了しました'],
   ['人資完成核對失敗', 'Failed to complete the verification by HR', '人事による確認完了に失敗しました'],
+  ['起日不能晚於迄日', 'The start date cannot be later than the end date', '開始日は終了日より後にできません'],
+  ['日期範圍最多 92 天', 'The date range can be at most 92 days', '日付範囲は最大92日です'],
   ['月薪必須是大於 0 的整數', 'Monthly salary must be a positive integer', '月給は正の整数です'],
   ['投保薪資與提繳工資必須是 0 以上的整數', 'Insured wages must be integers of 0 or more', '標準報酬は0以上の整数です'],
   ['自願提繳率必須介於 0 到 6（%）', 'Voluntary pension rate must be 0–6%', '任意拠出率は0〜6%です'],
