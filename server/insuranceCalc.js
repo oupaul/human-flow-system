@@ -79,7 +79,8 @@ export function calculateItem(comp, rates, brackets = {}, options = {}) {
   if (comp.healthInsuredSalary) {
     const base = comp.healthInsuredSalary * rates.healthRate / 100;
     const charged = Math.min(comp.healthDependents ?? 0, rates.healthDependentCap);
-    item.healthEmployee = round(base * rates.healthEmployeeShare / 100 * (1 + charged));
+    // 健保署是「每人保費先四捨五入成整數，再乘以人數（本人＋眷屬）」，不是合計後才四捨五入（50,600、本人＋2 眷屬：785×3＝2,355，而不是 2,353.5→2,354）
+    item.healthEmployee = round(base * rates.healthEmployeeShare / 100) * (1 + charged);
     item.healthEmployer = round(base * rates.healthEmployerShare / 100 * (1 + rates.healthAvgDependents));
   } else if (comp.payType !== 'hourly') warnings.push('未填健保投保薪資，健保未試算'); // 時薪人員不一定要投保健保，沒填就是沒加保
 

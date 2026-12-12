@@ -338,3 +338,13 @@ test('勞保當月加保不滿整月：先乘日數比例、再各險種分別�
   assert.deepEqual([partial.laborEmployee, partial.laborEmployer, partial.laborProrated], [970, 3563, true]);
   assert.equal(partial.healthEmployee, 622, '健保本身不受勞保折算影響');
 });
+
+test('健保自付：每人保費先四捨五入再乘以人數（本人＋眷屬），與健保署一致', () => {
+  const rates = { laborRate: 12.5, laborEmploymentRate: 1, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0.445, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  const comp = (dependents) => ({ monthlySalary: 0, laborInsuredSalary: null, healthInsuredSalary: 50600, pensionWage: null, healthDependents: dependents, fixedItems: null, payType: 'monthly' });
+  assert.equal(calculateItem(comp(0), rates, {}).healthEmployee, 785);
+  assert.equal(calculateItem(comp(2), rates, {}).healthEmployee, 2355, '785 × 3，不是 784.506 × 3 ≒ 2,354');
+  assert.equal(calculateItem(comp(5), rates, {}).healthEmployee, 785 * 4, '眷屬最多計 3 人');
+  assert.equal(calculateItem(comp(2), rates, {}).healthEmployer, 2449, '單位負擔的算法不變');
+});
+
