@@ -34,7 +34,7 @@ export function suggestBracket(salary, amounts) {
 
 // comp：該月適用的薪資紀錄（employee_compensation 一列，可為 null）
 // rates：{ rateKey: number }；brackets：{ labor: number[], health: number[], pension: number[] }（可為空）
-export function calculateItem(comp, rates, brackets = {}) {
+export function calculateItem(comp, rates, brackets = {}, options = {}) {
   const warnings = [];
   const fixed = fixedTotals(comp?.fixedItems);
   const item = {
@@ -67,9 +67,12 @@ export function calculateItem(comp, rates, brackets = {}) {
     const s = comp.laborInsuredSalary;
     const employmentRate = rates.laborEmploymentRate;
     const parts = Number.isFinite(employmentRate) ? [rates.laborRate - employmentRate, employmentRate] : [rates.laborRate];
-    const share = (percent) => parts.reduce((sum, rate) => sum + round(s * rate / 100 * percent / 100), 0);
+    // 當月加保不滿整月：保費「先乘上日數比例、再各險種分別四捨五入」（與勞保局算法一致），不是整月金額算好再折算
+    const f = options.laborFactor ?? 1;
+    const share = (percent) => parts.reduce((sum, rate) => sum + round(s * rate / 100 * percent / 100 * f), 0);
     item.laborEmployee = share(rates.laborEmployeeShare);
-    item.laborEmployer = share(rates.laborEmployerShare) + round(s * rates.laborEmployerOnlyRate / 100);
+    item.laborEmployer = share(rates.laborEmployerShare) + round(s * rates.laborEmployerOnlyRate / 100 * f);
+    item.laborProrated = f !== 1;
   } else warnings.push('未填勞保投保薪資，勞保未試算');
 
   // 健保：員工 = 本人＋眷屬（最多計上限人數）；雇主 = 乘上（1＋平均眷屬數）

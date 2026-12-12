@@ -328,3 +328,13 @@ test('勞保：普通事故與就業保險分開四捨五入（與勞保局繳�
   assert.ok(!split.warnings.some((w) => w.includes('健保')));
   assert.ok(calculateItem(comp(40100, { payType: 'monthly', monthlySalary: 40000 }), rates).warnings.some((w) => w.includes('未填健保投保薪資')));
 });
+
+test('勞保當月加保不滿整月：先乘日數比例、再各險種分別四捨五入（29/30 的 40,100 個人 970，不是整月 1002 折算成 969）', () => {
+  const rates = { laborRate: 12.5, laborEmploymentRate: 1, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0.445, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  const comp = { monthlySalary: 37000, laborInsuredSalary: 40100, healthInsuredSalary: 40100, pensionWage: 40100, fixedItems: null, payType: 'monthly' };
+  const full = calculateItem(comp, rates, {});
+  const partial = calculateItem(comp, rates, {}, { laborFactor: 29 / 30 });
+  assert.deepEqual([full.laborEmployee, full.laborEmployer, full.laborProrated], [1002, 3687, false]);
+  assert.deepEqual([partial.laborEmployee, partial.laborEmployer, partial.laborProrated], [970, 3563, true]);
+  assert.equal(partial.healthEmployee, 622, '健保本身不受勞保折算影響');
+});

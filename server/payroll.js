@@ -177,7 +177,7 @@ function applyProration(item, factor, settings) {
   const scale = (key) => { if (item[key] !== null && item[key] !== undefined) item[key] = Math.round(item[key] * factor); };
   // 時薪人員的薪資由工時決定，不再依在職天數折算；固定項目與保險照常折算
   (item.payType === 'hourly' ? ['fixedAllowance', 'fixedTaxable'] : ['monthlySalary', 'fixedAllowance', 'fixedTaxable', 'mealExempt']).forEach(scale);
-  if (settings.prorateLabor) ['laborEmployee', 'laborEmployer'].forEach(scale);
+  if (settings.prorateLabor && !item.laborProrated) ['laborEmployee', 'laborEmployer'].forEach(scale); // 勞保在 calculateItem 已先折算再四捨五入
   if (settings.prorateHealth) ['healthEmployee', 'healthEmployer'].forEach(scale);
   if (settings.prorateRetirement) ['pensionEmployee', 'pensionEmployer'].forEach(scale);
 }
@@ -414,7 +414,9 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
 
   const items = employees.map((e) => {
     const comp = compByEmployee.get(e.employeeId) ?? null;
-    const item = calculateItem(comp, rates, brackets);
+    // 到職、離職當月的折算比例要在算保費時就用上（勞保先折算再分險種四捨五入），所以先算出來
+    const service = serviceProration(e, start, end, settings.daysPerMonth);
+    const item = calculateItem(comp, rates, brackets, { laborFactor: service.partial && settings.prorateLabor ? service.factor : 1 });
     // 時薪人員：月薪＝時薪×當月工時（工時由 HR 在「本月加扣項與遲到」填寫）；時薪基礎直接用時薪
     const detailParts = {};
     const hourlyPay = comp?.payType === 'hourly';
@@ -435,7 +437,7 @@ export async function generateSnapshot(pool, month, username, employeeIds) {
       if (auto?.over.length) item.warnings.push(`有 ${auto.over.length} 天工時超過 8 小時，請確認是否需要加班申請：${auto.over.slice(0, 5).map((d) => d.slice(5)).join('、')}`);
       if (auto?.noShift) item.warnings.push(`有 ${auto.noShift} 天沒有班別資料，固定班別改依整段打卡計算`);
     }
-    const service = serviceProration(e, start, end, settings.daysPerMonth);
+    // (折算比例已在上面算出)
     item.serviceDays = null;
     if (service.partial) {
       if (comp) {
