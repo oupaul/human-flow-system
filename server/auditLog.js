@@ -167,6 +167,7 @@ const CATALOG = {
   'DELETE /approval-flows/:id': ['settings', '刪除簽核流程'],
   'POST /approvals/:kind/:id': ['leave', '簽核（多層流程）'],
   'POST /settings/backup/action': ['settings', '測試備份連線或立即備份'],
+  'POST /settings/backup/files/:name/download': ['settings', '下載備份檔'],
   'PUT /settings/notifications': ['settings', '修改通知設定'],
   'POST /settings/notifications/test': ['settings', '發送測試通知'],
   'POST /holidays': ['settings', '新增假日'],

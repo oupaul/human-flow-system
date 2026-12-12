@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { apiFetch } from "@/lib/apiClient";
+import BackupHistory from "@/components/settings/BackupHistory";
 
 interface BackupSettings {
   smbEnabled: boolean;
@@ -155,6 +156,7 @@ const BackupCard = () => {
           {pending && <span className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{t("settings:backup.running")}</span>}
           {dirty && !pending && <span className="text-sm text-muted-foreground">{t("settings:backup.saveFirst")}</span>}
         </div>
+        {data && <BackupHistory refreshKey={`${data.lastBackupAt}|${data.lastUploadAt}|${data.workerAlive}`} smbEnabled={data.smbEnabled} />}
         {data && (
           <div className="space-y-2 rounded-md border p-3">
             {status(t("settings:backup.lastTest"), data.lastTestAt, data.lastTestOk, data.lastTestMessage)}

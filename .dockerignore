@@ -4,3 +4,4 @@ dist
 .env
 server/node_modules
 backups
+.tmp-test-backups

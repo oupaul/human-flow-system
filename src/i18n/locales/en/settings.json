@@ -96,7 +96,42 @@
     "lastBackup": "Local backup",
     "lastUpload": "NAS upload",
     "never": "No record yet",
-    "workerDown": "The backup service is not running. Check the backup service on the server."
+    "workerDown": "The backup service is not running. Check the backup service on the server.",
+    "history": {
+      "state": {
+        "ok": "Backups are healthy",
+        "warn": "Backups need attention",
+        "down": "Backups may have stopped, please fix soon"
+      },
+      "lastSuccess": "Last successful backup: {{at}}, {{streak}} consecutive days with a backup",
+      "neverSuccess": "No successful backup has been recorded yet",
+      "problem": {
+        "workerDown": "The backup service is not running, check the backup service on the host",
+        "neverBacked": "No successful backup has been recorded yet",
+        "stale": "No successful backup for over {{hours}} hours",
+        "uploadFailed": "Uploads to the NAS failed for the last two days; the local backup is still on the host"
+      },
+      "daysTitle": "Daily backups for the last 30 days ({{missing}} days without a successful backup)",
+      "date": "Date",
+      "day": {
+        "none": "No backup",
+        "failed": "Failed"
+      },
+      "filesTitle": "Backup files on the host",
+      "filesUnavailable": "The backend cannot read the backup folder. Redeploy (./deploy.sh) and check again.",
+      "noFiles": "There are no backup files on the host.",
+      "filesHint": "Files are kept only for the configured number of days and then removed automatically. Backups contain personal and salary data, keep them safe.",
+      "download": "Download",
+      "downloadTitle": "Download backup file",
+      "downloadWarn": "{{name}} contains the whole company's personal and salary data (including the NAS password and login hashes). Downloading requires re-verifying your identity and is logged. Store it somewhere safe and delete it after use.",
+      "passwordPlaceholder": "Enter your login password (not needed for Microsoft sign-in)",
+      "downloaded": "Downloaded {{name}}",
+      "downloadFailed": "Download failed"
+    },
+    "alert": {
+      "title": "Backup problem",
+      "go": "View backup records"
+    }
   },
   "personal": {
     "label": "Send personal notifications (results and pending approvals)",

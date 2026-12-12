@@ -12,6 +12,7 @@ import { pipeline } from 'stream/promises';
 import { Transform } from 'stream';
 import mysql from 'mysql2/promise';
 import { ensureBackupSchema, readBackupRow, BACKUP_TIME, BACKUP_KEEP_DAYS } from './backupSettings.js';
+import { ensureBackupRunsTable } from './backupHealth.js';
 import { testSmb, syncToSmb, BACKUP_FILE_RE } from './backupSmb.js';
 import { sendNotification } from './notifications.js';
 
@@ -72,22 +73,29 @@ async function createLocalBackup() {
     if (BACKUP_FILE_RE.test(name) && (await fs.stat(path.join(DIR, name))).mtimeMs < cutoff) await fs.rm(path.join(DIR, name));
   }
   const size = (await fs.stat(db)).size;
-  return `${path.basename(db)}（${Math.ceil(size / 1024)} KB）與附件備份完成`;
+  const total = size + (await fs.stat(files)).size;
+  return { message: `${path.basename(db)}（${Math.ceil(size / 1024)} KB）與附件備份完成`, size: total };
 }
 
-async function record(kind, ok, message) {
+async function record(kind, ok, message, size = null) {
   await pool.execute(
     `UPDATE backup_settings SET last${kind}At = NOW(), last${kind}Ok = ?, last${kind}Message = ? WHERE id = 1`,
     [ok, String(message).slice(0, 500)]
   ).catch((error) => log(`寫入狀態失敗：${error.message}`));
+  // 每次本機備份與上傳各留一筆，系統設定的備份頁用來顯示每天有沒有備份（測試連線不算）
+  if (kind === 'Backup' || kind === 'Upload') {
+    await pool.execute('INSERT INTO backup_runs (kind, ok, message, sizeBytes) VALUES (?, ?, ?, ?)', [kind === 'Backup' ? 'local' : 'upload', ok, String(message).slice(0, 500), size])
+      .catch((error) => log(`寫入備份紀錄失敗：${error.message}`));
+    await pool.execute('DELETE FROM backup_runs WHERE createdAt < DATE_SUB(NOW(), INTERVAL 400 DAY)').catch(() => {});
+  }
 }
 
 async function runBackup() {
   let ok = true;
   try {
-    const message = await createLocalBackup();
-    log(message);
-    await record('Backup', true, message);
+    const result = await createLocalBackup();
+    log(result.message);
+    await record('Backup', true, result.message, result.size);
   } catch (error) {
     ok = false;
     log(`錯誤：本機備份失敗：${error.message}`);
@@ -155,6 +163,7 @@ async function hasRecentBackup() {
 
 async function main() {
   await ensureBackupSchema(pool);
+  await ensureBackupRunsTable(pool);
   if (process.argv[2] === 'now') {
     const ok = await runBackup();
     await pool.end();

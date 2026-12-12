@@ -26,6 +26,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import ChangePasswordDialog from "@/components/ChangePasswordDialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import BackupAlert from "@/components/BackupAlert";
 
 const NAV_COLLAPSED_KEY = "hrms.navCollapsed";
 const readCollapsed = (): Record<string, boolean> => {
@@ -209,6 +210,7 @@ const Layout = () => {
 
         {/* Page Content */}
         <main className="flex-1 overflow-auto p-6">
+          {isAdmin && <BackupAlert />}
           <Outlet />
         </main>
       </div>

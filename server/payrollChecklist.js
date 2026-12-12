@@ -4,6 +4,7 @@ import { payPeriodFor, getSettings } from './payrollVariable.js';
 import { loadRatesForMonth } from './payroll.js';
 import { listMonth } from './attendanceConfirm.js';
 import { getOfficialPending } from './officialUpdates.js';
+import { backupSummary } from './backupHealth.js';
 import { GROUPS as RATE_GROUPS } from './rateSync.js';
 import { SOURCES as BRACKET_SOURCES } from './bracketSync.js';
 
@@ -45,6 +46,11 @@ export async function payrollChecklist(pool, month) {
   const checkedThisYear = (official.ratesCheckedAt ?? '') >= `${year}-01-01` && (official.bracketsCheckedAt ?? '') >= `${year}-01-01`;
   if (versionDetails.length === 0 && oldest && oldest < `${year}-01-01` && !checkedThisYear) versionDetails.push(`目前使用 ${oldest} 生效的費率與級距，還沒確認 ${year} 年的官方版本`);
   items.push(item('ratesVersion', 'warn', versionDetails.length, versionDetails, '/payroll?tab=rates'));
+
+  // 備份：月結前確認資料庫有每天備份（超過 36 小時沒成功、或備份服務沒在跑就提示）
+  const backup = await backupSummary(pool).catch(() => null);
+  const reasons = { workerDown: '備份服務沒有在執行', neverBacked: '還沒有任何成功的備份紀錄', stale: `已超過 ${backup?.hoursSinceSuccess ?? ''} 小時沒有成功備份（最近一次：${backup?.lastSuccessAt ?? '無'}）`, uploadFailed: '最近兩天上傳到 NAS 都失敗' };
+  items.push(item('backup', 'warn', backup ? backup.problems.length : 0, (backup?.problems ?? []).map((k) => reasons[k]), '/settings'));
 
   // 沒有薪資紀錄的員工（不含已標記不列入薪資計算者）
   const [noComp] = await pool.execute(

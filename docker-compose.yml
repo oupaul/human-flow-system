@@ -56,6 +56,8 @@ services:
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
     volumes:
       - uploads_data:/app/uploads
+      # 唯讀：讓系統設定的備份頁確認檔案存在，並讓管理員（再驗證身分後）下載
+      - ${BACKUP_DIR:-./backups}:/backups:ro
     depends_on:
       db:
         condition: service_healthy

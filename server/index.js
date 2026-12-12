@@ -44,6 +44,7 @@ import { previewRates, importRates, checkOfficialRates, GROUPS as RATE_GROUPS } 
 import { clearPending, getOfficialPending } from './officialUpdates.js';
 import { previewOfficial, importOfficial, ensureSyncStateTable, checkOfficialBrackets, SOURCES as BRACKET_SOURCES } from './bracketSync.js';
 import { ensureBackupSchema, registerBackupRoutes } from './backupSettings.js';
+import { checkBackupHealth, backupSummary } from './backupHealth.js';
 import { randomPassword } from './passwords.js';
 import { i18nMiddleware } from './i18n/translate.js';
 import { beginLoginAttempt, loginSucceeded } from './loginGuard.js';
@@ -4307,6 +4308,11 @@ api.post('/payroll/brackets/import', requireRole(...SALARY_ROLES), async (req, r
 });
 
 // 官方有新版本、還沒匯入的費率與投保級距（每日檢查的結果；畫面頂端的提示用，不會連官方網站）
+// 備份健康摘要：管理員畫面頂端的警示用（只有狀態與最近成功時間，不含檔名）
+api.get('/settings/backup/summary', requireRole('admin'), async (req, res) => {
+  try { res.json(await backupSummary(pool)); } catch (error) { console.error('取得備份摘要失敗：', error); res.status(500).json({ error: '取得備份摘要失敗' }); }
+});
+
 api.get('/payroll/official-pending', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
     const p = await getOfficialPending(pool);
@@ -4571,6 +4577,10 @@ app.listen(PORT, () => {
   // 逾期未簽核提醒：每 30 分鐘檢查一次，每天上午 9 點後最多寄一次
   runOverdueReminders(pool);
   setInterval(() => runOverdueReminders(pool), 30 * 60 * 1000);
+
+  // 備份健康檢查：超過 36 小時沒有成功備份、或備份服務沒在跑，通知管理員（每天最多一次）
+  setTimeout(() => checkBackupHealth(pool), 5 * 60 * 1000);
+  setInterval(() => checkBackupHealth(pool), 6 * 60 * 60 * 1000);
 
   purgeOldAuditLogs(pool);
   setInterval(() => purgeOldAuditLogs(pool), 24 * 60 * 60 * 1000);

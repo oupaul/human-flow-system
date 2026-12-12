@@ -99,10 +99,11 @@ function formatApiErrorMessage(errorBody: { error?: string; detail?: string } | 
 }
 
 // 下載二進位檔案（如請假附件）用，apiFetch 的 response.json() 不適用
-export async function apiFetchBlob(path: string): Promise<Blob> {
+export async function apiFetchBlob(path: string, options: RequestInit = {}): Promise<Blob> {
   const token = getToken();
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "X-Lang": i18n.resolvedLanguage || "zh-TW" },
+    ...options,
+    headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), "X-Lang": i18n.resolvedLanguage || "zh-TW" },
   });
 
   if (!response.ok) {

@@ -96,7 +96,42 @@
     "lastBackup": "主機備份",
     "lastUpload": "NAS 上傳",
     "never": "尚無紀錄",
-    "workerDown": "備份服務沒有在執行，請在主機上檢查 backup 服務。"
+    "workerDown": "備份服務沒有在執行，請在主機上檢查 backup 服務。",
+    "history": {
+      "state": {
+        "ok": "備份正常",
+        "warn": "備份有狀況，請留意",
+        "down": "備份可能已中斷，請盡快處理"
+      },
+      "lastSuccess": "最近一次成功備份：{{at}}，連續 {{streak}} 天每天都有備份",
+      "neverSuccess": "還沒有任何成功的備份紀錄",
+      "problem": {
+        "workerDown": "備份服務沒有在執行，請在主機上檢查 backup 服務",
+        "neverBacked": "還沒有任何成功的備份紀錄",
+        "stale": "已超過 {{hours}} 小時沒有成功備份",
+        "uploadFailed": "最近兩天上傳到 NAS 都失敗，本機備份仍在主機上"
+      },
+      "daysTitle": "近 30 天每天的備份（{{missing}} 天沒有成功備份）",
+      "date": "日期",
+      "day": {
+        "none": "沒有備份",
+        "failed": "失敗"
+      },
+      "filesTitle": "主機上實際存在的備份檔",
+      "filesUnavailable": "後端讀不到備份目錄，請重新部署（./deploy.sh）後再看。",
+      "noFiles": "主機上目前沒有備份檔。",
+      "filesHint": "檔案只保留設定的天數，超過會自動清除。備份內含個資與薪資，請妥善保管。",
+      "download": "下載",
+      "downloadTitle": "下載備份檔",
+      "downloadWarn": "{{name}} 含有全公司的個資與薪資（也含 NAS 密碼與登入雜湊）。下載需要再驗證身分，並且會留下操作紀錄。請存放在安全的位置，用完即刪。",
+      "passwordPlaceholder": "請輸入你的登入密碼（Microsoft 登入者免填）",
+      "downloaded": "已下載 {{name}}",
+      "downloadFailed": "下載失敗"
+    },
+    "alert": {
+      "title": "備份有問題",
+      "go": "查看備份紀錄"
+    }
   },
   "personal": {
     "label": "寄送個人通知（審核結果與待簽提醒）",

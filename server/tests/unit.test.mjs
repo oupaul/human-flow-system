@@ -348,3 +348,23 @@ test('健保自付：每人保費先四捨五入再乘以人數（本人＋眷�
   assert.equal(calculateItem(comp(2), rates, {}).healthEmployer, 2449, '單位負擔的算法不變');
 });
 
+
+test('備份檔路徑：只接受備份服務產生的檔名，不能跳出備份資料夾', async () => {
+  const { resolveBackupFile, listBackupFiles } = await import('../backupHealth.js');
+  const os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bk-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'db-20260101-020000.sql.gz'), 'x');
+    fs.writeFileSync(path.join(dir, 'uploads-20260101-020000.tar.gz'), 'yy');
+    fs.writeFileSync(path.join(dir, 'notes.txt'), 'z');
+    fs.writeFileSync(path.join(dir, 'db-20260101-020000.sql.gz.tmp'), 'half');
+    assert.equal(path.basename(resolveBackupFile('db-20260101-020000.sql.gz', dir)), 'db-20260101-020000.sql.gz');
+    for (const bad of ['notes.txt', '../db-20260101-020000.sql.gz', 'db-20260101-020000.sql.gz.tmp', '', undefined, 'db-1.sql.gz', '/etc/passwd']) {
+      assert.throws(() => resolveBackupFile(bad, dir), (e) => e.status === 400, String(bad));
+    }
+    assert.throws(() => resolveBackupFile('db-20990101-000000.sql.gz', dir), (e) => e.status === 404);
+    const files = listBackupFiles(dir);
+    assert.deepEqual(files.map((f) => [f.name, f.kind, f.sizeBytes]), [['uploads-20260101-020000.tar.gz', 'uploads', 2], ['db-20260101-020000.sql.gz', 'db', 1]], '半成品與其他檔案不列出');
+    assert.equal(listBackupFiles(path.join(dir, 'nope')), null, '資料夾不存在回傳 null');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

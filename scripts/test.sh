@@ -5,9 +5,12 @@ set -eu
 cd "$(dirname "$0")/.."
 
 compose() { docker compose -p hrms-test --env-file server/tests/test.env "$@"; }
-cleanup() { compose down -v --remove-orphans >/dev/null 2>&1 || true; }
+cleanup() { compose down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf .tmp-test-backups; }
 trap cleanup EXIT INT TERM
 cleanup
+
+# 備份檔下載測試要有一個檔案：內容是 hello 的 gzip
+mkdir -p .tmp-test-backups && printf hello | gzip > .tmp-test-backups/db-20250101-000000.sql.gz
 
 echo "啟動測試環境…"
 compose up -d --build db backend >/dev/null

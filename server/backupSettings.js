@@ -1,6 +1,9 @@
 // 備份設定與狀態（單一列，id=1）。後端提供設定畫面用的 API；實際備份與上傳由 backupWorker.js
 // （docker compose 的 backup 服務）執行，兩邊透過這張表溝通。
 
+import fs from 'fs';
+import { backupHistory, listBackupFiles, assertReauth, resolveBackupFile, BackupDownloadError, ensureBackupRunsTable } from './backupHealth.js';
+
 export const BACKUP_TIME = process.env.BACKUP_TIME || '02:30';
 export const BACKUP_KEEP_DAYS = Number(process.env.BACKUP_KEEP_DAYS) || 30;
 
@@ -27,6 +30,7 @@ export async function ensureBackupSchema(pool) {
       updatedBy VARCHAR(100) NULL
     )`);
   await pool.execute('INSERT IGNORE INTO backup_settings (id) VALUES (1)');
+  await ensureBackupRunsTable(pool);
 }
 
 export async function readBackupRow(pool) {
@@ -82,6 +86,7 @@ export function registerBackupRoutes(api, { pool, requireRole }) {
   const adminOnly = requireRole('admin');
   const fail = (res, error, fallback) => {
     if (error instanceof BackupError) return res.status(400).json({ error: error.message });
+    if (error instanceof BackupDownloadError) return res.status(error.status).json({ error: error.message, code: error.code });
     console.error(fallback, error);
     return res.status(500).json({ error: fallback });
   };
@@ -127,5 +132,26 @@ export function registerBackupRoutes(api, { pool, requireRole }) {
       await pool.execute('UPDATE backup_settings SET requestedAction = ?, requestedAt = NOW(3) WHERE id = 1', [action]);
       res.json({ message: action === 'test' ? '已開始測試連線' : '已開始備份' });
     } catch (error) { fail(res, error, '送出備份動作失敗'); }
+  });
+
+  // 近 30 天每天的備份紀錄、整體健康狀態與主機上實際存在的備份檔
+  api.get('/settings/backup/history', adminOnly, async (req, res) => {
+    try {
+      const row = await readBackupRow(pool);
+      const history = await backupHistory(pool, { workerAlive: !!Number(row.workerAlive), smbEnabled: !!row.smbEnabled });
+      res.json({ ...history, files: listBackupFiles() });
+    } catch (error) { fail(res, error, '取得備份紀錄失敗'); }
+  });
+
+  // 下載備份檔：只有管理員、要再驗證身分（密碼或 30 分鐘內的 Microsoft 登入），每次下載都留操作紀錄
+  api.post('/settings/backup/files/:name/download', adminOnly, async (req, res) => {
+    try {
+      await assertReauth(pool, req.user, req.body?.password);
+      const full = resolveBackupFile(req.params.name);
+      res.setHeader('Content-Type', 'application/gzip');
+      res.setHeader('Content-Disposition', `attachment; filename="${req.params.name}"`);
+      res.setHeader('Cache-Control', 'no-store');
+      fs.createReadStream(full).on('error', () => res.destroy()).pipe(res);
+    } catch (error) { fail(res, error, '下載備份檔失敗'); }
   });
 }

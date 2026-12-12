@@ -227,6 +227,17 @@ curl -o /dev/null -s -w "%{http_code}\n" http://localhost:8080/api/employees
 備份內含個資與薪資，目錄權限只給 root（讀取要用 `sudo`）。**備份只放在同一台主機時，主機或磁碟故障會一起遺失**，
 請設定下面的 NAS 上傳。`.env`（含資料庫密碼與 JWT 密鑰）不在備份內，要另外保存。
 
+### 在畫面上確認每天有備份
+
+管理員到「系統設定 → 備份」：
+
+- 最上方是整體狀態（正常／要留意／可能已中斷）、最近一次成功備份的時間、連續幾天每天都有備份。
+- **近 30 天每天一列**：本機備份（與 NAS 上傳）有沒有成功、幾點、多大；失敗的日子是紅色。
+- **主機上實際存在的備份檔**清單（名稱、大小），可以下載。下載要再輸入登入密碼（Microsoft 登入者要 30 分鐘內登入過），每次下載都會留下操作紀錄。備份含全公司個資與薪資，下載後請存放在安全的位置、用完即刪。
+- 超過 36 小時沒有成功備份、或備份服務沒在跑時，管理員每個畫面的頂端會出現紅色警示，月結檢查也會多一項「備份」，並依通知設定寄信（通知管道要先啟用）。
+
+這個功能需要後端能唯讀讀取備份資料夾（`docker-compose.yml` 已加上掛載）；從舊版升級後要重新部署（`./deploy.sh`）才會生效。
+
 ### 上傳到 NAS（SMB）
 
 用管理員登入，到「系統設定 → 備份」填寫後按「儲存」，再按「測試連線」。
@@ -259,6 +270,40 @@ sudo cat backups/db-YYYYMMDD-HHMMSS.sql.gz | gunzip \
 docker compose start backend
 sudo cat backups/uploads-YYYYMMDD-HHMMSS.tar.gz | docker compose exec -T backend tar -xzf - -C /app/uploads
 ```
+
+### 遷移到新主機
+
+先在舊主機（還能開機時）準備：
+
+1. 到「系統設定 → 備份」按「立即備份」，下載最新的 `db-…sql.gz` 與 `uploads-…tar.gz`（或從 NAS、`./backups` 取得）。
+2. **另外保存 `.env`**（不在備份內，也不能放進 git）：資料庫密碼、`JWT_SECRET`、Microsoft 登入與郵件設定都在裡面。少了它：`JWT_SECRET` 換掉會讓所有人重新登入，Microsoft 登入與郵件設定要重填。
+3. 記下舊主機目前的版本（`git log -1`），新主機要用相同或較新的版本。
+
+在新主機：
+
+```sh
+# 1. 安裝 Docker 與 git，取得程式，放回 .env（內容同舊主機）
+git clone <專案網址> human-flow-system && cd human-flow-system
+# 2. 建立服務（資料庫是空的，系統會先建立管理員帳號與資料表）
+./deploy.sh
+# 3. 還原資料庫與附件（會覆蓋目前資料；檔案放在 ./restore/，用 sudo 讀取）
+docker compose stop backend backup
+cat restore/db-YYYYMMDD-HHMMSS.sql.gz | gunzip \
+  | docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"'
+docker compose start backend
+cat restore/uploads-YYYYMMDD-HHMMSS.tar.gz | docker compose exec -T backend tar -xzf - -C /app/uploads
+docker compose start backup
+```
+
+接著檢查：
+
+- 用原本的帳號登入，員工人數、最近的打卡、薪資月份、請假附件（開一個舊的）都在。
+- 後端啟動時會自動套用比備份較新的資料庫更新，不需要手動處理。
+- NAS 的設定（含密碼）在資料庫裡，會一起還原；到「系統設定 → 備份」按「測試連線」與「立即備份」，確認新主機也連得到 NAS、也能備份。
+- 網址或 IP 有變：更新 cloudflared／DNS 指向新主機，`.env` 的 `CORS_ORIGIN` 與 Microsoft 登入的重新導向網址要改成新的。
+- 舊主機先保留一段時間，確認新主機運作一個月結週期後再停用；舊主機上的備份檔與 `.env` 要安全刪除。
+
+**建議每季做一次還原演練**：在另一台機器或虛擬機照上面步驟還原最近一份備份，確認能登入、資料完整。從來沒還原過的備份，不能算是備份。
 
 ## 真實使用者 IP 與對外埠
 

@@ -578,6 +578,11 @@
         "title": "Rates and brackets may be out of date",
         "hint": "A newer official version has not been imported, or this year's official version has not been checked. Without a new import the system keeps using the old rates without any error.",
         "short": "Rate version"
+      },
+      "backup": {
+        "title": "Database backup needs attention ({{count}})",
+        "hint": "Before closing the month, make sure backups run every day. See the daily records in Settings → Backup; if the backup service is not running, check the backup service on the host.",
+        "short": "Backup"
       }
     }
   },

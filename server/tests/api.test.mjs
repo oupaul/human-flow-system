@@ -2595,3 +2595,89 @@ test('考勤紀錄日期範圍：可篩到單日或跨月區間，範圍錯誤�
 
   await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND (date LIKE '2025-12-3%' OR date LIKE '2026-01-%')", [eid]);
 });
+
+test('備份紀錄：每天有沒有備份、健康狀態、檔案清單，下載要再驗證身分且只限備份檔名', async () => {
+  const run = (kind, ok, hoursAgo, size = null, msg = '測試') => pool.query(
+    'INSERT INTO backup_runs (kind, ok, message, sizeBytes, createdAt) VALUES (?, ?, ?, ?, DATE_SUB(NOW(), INTERVAL ? HOUR))', [kind, ok, msg, size, hoursAgo]);
+  await pool.query('DELETE FROM backup_runs');
+  await pool.query('UPDATE backup_settings SET heartbeatAt = NOW() WHERE id = 1');
+
+  // 權限：只有管理員
+  for (const k of ['hr', 'mgr', 'a']) {
+    await expectStatus(as(k, 'GET', '/settings/backup/history'), 403);
+    await expectStatus(as(k, 'GET', '/settings/backup/summary'), 403);
+    await expectStatus(as(k, 'POST', '/settings/backup/files/db-20250101-000000.sql.gz/download', { password: PASSWORD }), 403);
+  }
+
+  // 完全沒有紀錄：整體是「已中斷」，31 天份都沒有備份
+  let h = await expectStatus(as('admin', 'GET', '/settings/backup/history'), 200);
+  assert.equal(h.state, 'down');
+  assert.ok(h.problems.includes('neverBacked'));
+  assert.equal(h.days.length, 30);
+  assert.ok(h.days.every((d) => d.local.status === 'none'));
+
+  // 最近 3 天成功、其中一天另有一次失敗；40 小時前只有失敗
+  await run('local', true, 1, 2048); await run('local', true, 25, 4096); await run('local', false, 26, null, '磁碟已滿'); await run('local', true, 49, 1024); await run('local', false, 100, null, 'x');
+  h = await expectStatus(as('admin', 'GET', '/settings/backup/history'), 200);
+  assert.equal(h.state, 'ok');
+  assert.equal(h.problems.length, 0);
+  assert.ok(h.streakDays >= 2, `連續成功天數 ${h.streakDays}`);
+  assert.equal(h.days[0].local.status, 'ok');
+  assert.equal(h.days[0].local.sizeBytes, 2048);
+  assert.equal(Math.max(...h.days.map((d) => d.local.attempts)), 2, '同一天一次失敗一次成功＝這天算成功，顯示兩次嘗試');
+  const failedOnly = h.days.find((d) => d.local.status === 'failed');
+  assert.equal(failedOnly.local.message, 'x');
+
+  // 備份服務沒心跳：警示；NAS 啟用且連兩天上傳失敗：警示（本機仍正常所以是 warn）
+  await pool.query('UPDATE backup_settings SET heartbeatAt = DATE_SUB(NOW(), INTERVAL 10 MINUTE) WHERE id = 1');
+  h = await expectStatus(as('admin', 'GET', '/settings/backup/history'), 200);
+  assert.deepEqual([h.state, h.problems], ['down', ['workerDown']]);
+  await pool.query('UPDATE backup_settings SET heartbeatAt = NOW(), smbEnabled = TRUE WHERE id = 1');
+  await run('upload', false, 2, null, 'NAS 連不上');
+  h = await expectStatus(as('admin', 'GET', '/settings/backup/history'), 200);
+  assert.deepEqual([h.state, h.problems], ['warn', ['uploadFailed']]);
+  await pool.query('UPDATE backup_settings SET smbEnabled = FALSE WHERE id = 1');
+
+  // 太久沒成功：只留 40 小時前的成功
+  await pool.query('DELETE FROM backup_runs'); await run('local', true, 40, 100);
+  h = await expectStatus(as('admin', 'GET', '/settings/backup/history'), 200);
+  assert.deepEqual([h.state, h.problems], ['down', ['stale']]);
+  assert.equal((await expectStatus(as('admin', 'GET', '/settings/backup/summary'), 200)).state, 'down');
+
+  // 月結檢查多一項「備份」，有問題時是警示
+  const check = await expectStatus(as('hr', 'GET', '/payroll/checklist?month=2027-01'), 200);
+  const item = check.items.find((i) => i.key === 'backup');
+  assert.deepEqual([item.level, item.count], ['warn', 1]);
+  await run('local', true, 1, 100);
+  assert.equal((await expectStatus(as('hr', 'GET', '/payroll/checklist?month=2027-01'), 200)).items.find((i) => i.key === 'backup').level, 'ok');
+
+  // 主機上實際存在的檔案（測試環境掛了一個範例檔）
+  h = await expectStatus(as('admin', 'GET', '/settings/backup/history'), 200);
+  const file = h.files.find((f) => f.name === 'db-20250101-000000.sql.gz');
+  assert.ok(file && file.kind === 'db' && file.sizeBytes > 0, JSON.stringify(h.files));
+
+  // 下載：要密碼；密碼錯、檔名不對、檔案不存在都不行；成功會留下操作紀錄
+  const dl = (token, name, password) => fetch(`http://127.0.0.1:3001/api/settings/backup/files/${name}/download`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ password }) });
+  assert.equal((await dl(who.admin.token, file.name, undefined)).status, 403, '沒給密碼');
+  assert.equal((await dl(who.admin.token, file.name, 'wrong')).status, 403);
+  assert.equal((await dl(who.admin.token, 'passwd', PASSWORD)).status, 400, '不是備份檔名');
+  assert.equal((await dl(who.admin.token, '..%2F..%2Fetc%2Fpasswd', PASSWORD)).status, 400, '路徑跳脫');
+  assert.equal((await dl(who.admin.token, 'db-19990101-000000.sql.gz', PASSWORD)).status, 404, '檔案不存在（可能已過保留天數）');
+  const ok = await dl(who.admin.token, file.name, PASSWORD);
+  assert.equal(ok.status, 200);
+  assert.match(ok.headers.get('content-disposition'), /attachment; filename="db-20250101-000000\.sql\.gz"/);
+  assert.equal(ok.headers.get('cache-control'), 'no-store');
+  const { gunzipSync } = await import('node:zlib');
+  assert.equal(gunzipSync(Buffer.from(await ok.arrayBuffer())).toString(), 'hello');
+  await sleep(300);
+  const rows = (await expectStatus(as('admin', 'GET', '/audit-logs?pageSize=50'), 200)).rows;
+  assert.ok(rows.some((r) => r.action === 'POST /settings/backup/files/:name/download'), '下載要留下操作紀錄');
+  assert.ok(!JSON.stringify(rows).includes(PASSWORD), '密碼不能進操作紀錄');
+
+  // 密碼錯誤太多次暫時鎖住（用另一位管理員，不影響前面的使用者）
+  for (let i = 0; i < 5; i += 1) assert.equal((await dl(who.admin2.token, file.name, `bad${i}`)).status, 403);
+  assert.equal((await dl(who.admin2.token, file.name, PASSWORD)).status, 429, '連續錯誤後連正確密碼都先擋');
+
+  await pool.query('DELETE FROM backup_runs');
+});
