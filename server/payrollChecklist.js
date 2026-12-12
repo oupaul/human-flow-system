@@ -3,6 +3,9 @@
 import { payPeriodFor, getSettings } from './payrollVariable.js';
 import { loadRatesForMonth } from './payroll.js';
 import { listMonth } from './attendanceConfirm.js';
+import { getOfficialPending } from './officialUpdates.js';
+import { GROUPS as RATE_GROUPS } from './rateSync.js';
+import { SOURCES as BRACKET_SOURCES } from './bracketSync.js';
 
 const day = (v) => String(v).slice(0, 10);
 const md = (v) => day(v).slice(5);
@@ -26,8 +29,22 @@ export async function payrollChecklist(pool, month) {
   items.push({ key: 'snapshot', level: snap ? 'info' : 'warn', count: snap ? 1 : 0, details: [], more: 0, link: null, status: snap?.status ?? null, generatedAt: snap?.generatedAt ?? null });
 
   // 費率：缺少的必要費率會讓試算無法產生
-  const { missing } = await loadRatesForMonth(pool, month);
+  const { missing, effective } = await loadRatesForMonth(pool, month);
   items.push(item('rates', 'error', missing.length, missing, null));
+
+  // 費率與級距是不是最新的：官方有新版本還沒匯入；或這一年的官方版本還沒確認過（沒匯入新版本時系統照用舊的，不會報錯）
+  const official = await getOfficialPending(pool);
+  const versionDetails = [
+    ...official.rates.map((r) => `${RATE_GROUPS[r.id]?.label ?? r.id}：官方新版本（生效日 ${r.effectiveDate}）還沒匯入`),
+    ...official.brackets.map((b) => `${BRACKET_SOURCES[b.id]?.label ?? b.id}：官方新版本（生效日 ${b.effectiveDate}）還沒匯入`),
+  ];
+  const year = month.slice(0, 4);
+  const [[{ latestBracket }]] = await pool.execute('SELECT MAX(effectiveDate) AS latestBracket FROM insurance_brackets WHERE effectiveDate <= ?', [monthRange(month).end]);
+  const latest = [...Object.values(effective).map(day), latestBracket ? day(latestBracket) : null].filter(Boolean).sort();
+  const oldest = latest[0];
+  const checkedThisYear = (official.ratesCheckedAt ?? '') >= `${year}-01-01` && (official.bracketsCheckedAt ?? '') >= `${year}-01-01`;
+  if (versionDetails.length === 0 && oldest && oldest < `${year}-01-01` && !checkedThisYear) versionDetails.push(`目前使用 ${oldest} 生效的費率與級距，還沒確認 ${year} 年的官方版本`);
+  items.push(item('ratesVersion', 'warn', versionDetails.length, versionDetails, '/payroll?tab=rates'));
 
   // 沒有薪資紀錄的員工（不含已標記不列入薪資計算者）
   const [noComp] = await pool.execute(

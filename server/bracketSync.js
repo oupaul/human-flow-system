@@ -4,6 +4,7 @@
 //   * 匯入時會重新下載並核對預覽時的指紋，資料在這段時間內有變動就拒絕，確保匯入的就是看過的內容
 //   * 每天檢查是否有更新的版本，有就通知 HR（不會自動匯入）
 
+import { setPending, markChecked } from './officialUpdates.js';
 import crypto from 'crypto';
 import { parseCsv } from './csv.js';
 import { PayrollError, saveBracketSets } from './payroll.js';
@@ -203,11 +204,14 @@ export async function checkOfficialBrackets(pool) {
     const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM insurance_brackets');
     if (n === 0) return []; // 還沒使用人事成本的系統不提醒
     const found = [];
+    const pending = [];
+    let allOk = true;
     for (const type of TYPES) {
       try {
         const official = await fetchOfficial(type);
         const result = await compare(pool, official);
         if (result.status === 'imported' || result.status === 'older') continue;
+        pending.push({ id: type, effectiveDate: official.effectiveDate });
         const key = `bracket:${type}`;
         const stamp = `${official.effectiveDate}:${official.hash}`;
         const [[state]] = await pool.query('SELECT value FROM official_sync_state WHERE syncKey = ?', [key]);
@@ -215,9 +219,11 @@ export async function checkOfficialBrackets(pool) {
         found.push({ type, effectiveDate: official.effectiveDate });
         await pool.execute('INSERT INTO official_sync_state (syncKey, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [key, stamp]);
       } catch (error) {
+        allOk = false;
         console.error(`[bracketSync] 檢查 ${type} 失敗：`, error.message);
       }
     }
+    if (allOk) { await setPending(pool, 'brackets', pending); await markChecked(pool, 'brackets'); }
     if (found.length > 0) {
       await sendNotification(pool, '投保級距有新版本',
         `官方開放資料有新的版本：\n${found.map((f) => `${SOURCES[f.type].label}（生效日 ${f.effectiveDate}）`).join('\n')}\n請至「人事成本 → 費率與級距」按「從官方開放資料更新」檢視並匯入。`);

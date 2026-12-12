@@ -31,7 +31,7 @@ import InlineInputsPopover from "@/components/payroll/InlineInputsPopover";
 import PayrollChecklist from "@/components/payroll/PayrollChecklist";
 import PublishPayslipsPanel from "@/components/payroll/PublishPayslipsPanel";
 import InlineRecordsDialog from "@/components/payroll/InlineRecordsDialog";
-import { AllowanceDetailLine, FixedDetailLine, LateDetail, AdjustDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
+import { OfficialPending, AllowanceDetailLine, FixedDetailLine, LateDetail, AdjustDetailLine, BracketSet, InsuranceRate, LeaveDetailLine, OvertimeDetailLine, PayrollItem, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 const RATE_KEYS = [
   "laborRate", "laborEmploymentRate", "laborEmployeeShare", "laborEmployerShare", "laborEmployerOnlyRate",
@@ -95,7 +95,12 @@ const Payroll = () => {
     }
   }, [t]);
 
+  // 官方有新版本、還沒匯入的費率與級距（每日檢查的結果）：頁面頂端提示，不靠信件
+  const [officialPending, setOfficialPending] = useState<OfficialPending | null>(null);
+  const loadOfficialPending = useCallback(() => { payrollApi.officialPending().then(setOfficialPending).catch(() => setOfficialPending(null)); }, []);
+  useEffect(() => { loadOfficialPending(); }, [loadOfficialPending]);
   const loadRates = useCallback(async () => {
+    loadOfficialPending();
     try {
       const data = await payrollApi.getRates();
       setRates(data.rates);
@@ -103,7 +108,7 @@ const Payroll = () => {
     } catch (error) {
       toast.error(t("common:common.loadFailed"), { description: errorDescription(error) });
     }
-  }, [t]);
+  }, [t, loadOfficialPending]);
 
   useEffect(() => { loadSnapshots(); loadRates(); }, [loadSnapshots, loadRates]);
 
@@ -200,6 +205,17 @@ const Payroll = () => {
         <h1 className="text-2xl font-bold tracking-tight">{t("common:nav.payroll")}</h1>
         <p className="text-sm text-muted-foreground">{t("payroll:disclaimer")}</p>
       </div>
+
+      {officialPending && officialPending.rates.length + officialPending.brackets.length > 0 && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="font-medium">{t("payroll:officialPending.title")}</p>
+          <ul className="mt-1 list-disc pl-5 text-xs">
+            {[...officialPending.rates, ...officialPending.brackets].map((p) => <li key={`${p.label}${p.effectiveDate}`}>{t("payroll:officialPending.item", { label: p.label, date: p.effectiveDate })}</li>)}
+          </ul>
+          <p className="mt-1 text-xs">{t("payroll:officialPending.hint")}</p>
+          <button type="button" className="mt-1 text-xs font-medium underline" onClick={() => setSearchParams({ tab: "rates" })}>{t("payroll:officialPending.go")}</button>
+        </div>
+      )}
 
       <Tabs value={activeTab} onValueChange={(v) => setSearchParams(v === "snapshots" ? {} : { tab: v })}>
         <TabsList>

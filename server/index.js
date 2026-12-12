@@ -40,8 +40,9 @@ import { detectPunchExceptions, listPunchExceptions } from './punchExceptions.js
 import { getCompliance } from './compliance.js';
 import { getPunchStats } from './punchStats.js';
 import { getAccountState, registerAccountRoutes } from './accounts.js';
-import { previewRates, importRates, checkOfficialRates } from './rateSync.js';
-import { previewOfficial, importOfficial, ensureSyncStateTable, checkOfficialBrackets } from './bracketSync.js';
+import { previewRates, importRates, checkOfficialRates, GROUPS as RATE_GROUPS } from './rateSync.js';
+import { clearPending, getOfficialPending } from './officialUpdates.js';
+import { previewOfficial, importOfficial, ensureSyncStateTable, checkOfficialBrackets, SOURCES as BRACKET_SOURCES } from './bracketSync.js';
 import { ensureBackupSchema, registerBackupRoutes } from './backupSettings.js';
 import { randomPassword } from './passwords.js';
 import { i18nMiddleware } from './i18n/translate.js';
@@ -4299,6 +4300,20 @@ api.post('/payroll/brackets/import', requireRole(...SALARY_ROLES), async (req, r
   }
 });
 
+// 官方有新版本、還沒匯入的費率與投保級距（每日檢查的結果；畫面頂端的提示用，不會連官方網站）
+api.get('/payroll/official-pending', requireRole(...SALARY_ROLES), async (req, res) => {
+  try {
+    const p = await getOfficialPending(pool);
+    res.json({
+      rates: p.rates.map((r) => ({ ...r, label: RATE_GROUPS[r.id]?.label ?? r.id })),
+      brackets: p.brackets.map((b) => ({ ...b, label: BRACKET_SOURCES[b.id]?.label ?? b.id })),
+      ratesCheckedAt: p.ratesCheckedAt, bracketsCheckedAt: p.bracketsCheckedAt,
+    });
+  } catch (error) {
+    handlePayrollError(res, error, '讀取官方更新狀態失敗');
+  }
+});
+
 // 官方開放資料：預覽（只下載與比對）→ 使用者確認 → 匯入（重新下載並核對指紋）
 api.post('/payroll/brackets/official-preview', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
@@ -4310,7 +4325,9 @@ api.post('/payroll/brackets/official-preview', requireRole(...SALARY_ROLES), asy
 
 api.post('/payroll/brackets/official-import', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
-    res.json({ message: '官方資料匯入成功', ...(await importOfficial(pool, req.body.selections)) });
+    const imported = await importOfficial(pool, req.body.selections);
+    await clearPending(pool, 'brackets'); // 匯入後先清掉提示；若還有沒匯入的，下一次每日檢查會再出現
+    res.json({ message: '官方資料匯入成功', ...imported });
   } catch (error) {
     handlePayrollError(res, error, '匯入官方資料失敗');
   }
@@ -4327,7 +4344,9 @@ api.post('/payroll/rates/official-preview', requireRole(...SALARY_ROLES), async 
 
 api.post('/payroll/rates/official-import', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
-    res.json({ message: '官方資料匯入成功', ...(await importRates(pool, req.body.selections, req.body.manual)) });
+    const imported = await importRates(pool, req.body.selections, req.body.manual);
+    await clearPending(pool, 'rates');
+    res.json({ message: '官方資料匯入成功', ...imported });
   } catch (error) {
     handlePayrollError(res, error, '匯入官方資料失敗');
   }

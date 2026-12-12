@@ -543,10 +543,12 @@ test('津貼：規則可選適用對象，固定制值班也能算', async () =>
 
   await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [who.a.eid, who.b.eid, who.mgr.eid] }), 201);
   const items = Object.fromEntries((await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}`), 200)).items.map((i) => [i.employeeId, i]));
-  assert.deepEqual([items[who.a.eid].allowanceDays, Number(items[who.a.eid].allowancePay)], [2, 1200], '固定制：固定制津貼＋全部津貼，各 2 天');
-  assert.deepEqual([items[who.b.eid].allowanceDays, Number(items[who.b.eid].allowancePay)], [1, 1100], '排班制：排班制津貼＋全部津貼，1 天');
+  // 只看這個測試自己的規則與日期（其他測試可能在今天，例如週末，也建立了班表）
+  const mine = (eid) => JSON.parse(items[eid].variableDetail).allowance.filter((l) => ['排班制津貼', '固定制津貼', '全部津貼'].includes(l.rule) && [saturday, sunday].includes(l.date));
+  assert.deepEqual([mine(who.a.eid).length, mine(who.a.eid).reduce((t, l) => t + l.amount, 0)], [4, 1200], '固定制：固定制津貼＋全部津貼，各 2 天');
+  assert.deepEqual([mine(who.b.eid).length, mine(who.b.eid).reduce((t, l) => t + l.amount, 0)], [2, 1100], '排班制：排班制津貼＋全部津貼，1 天');
   assert.equal(items[who.mgr.eid].allowancePay, null, '沒有排班的固定制員工不顯示津貼');
-  const detail = JSON.parse(items[who.a.eid].variableDetail).allowance;
+  const detail = mine(who.a.eid);
   assert.deepEqual(detail.map((l) => [l.date, l.rule, l.amount]).sort(), [[saturday, '全部津貼', 100], [saturday, '固定制津貼', 500], [sunday, '全部津貼', 100], [sunday, '固定制津貼', 500]].sort());
 
   for (const id of ids) await expectStatus(as('hr', 'DELETE', `/payroll/allowance-rules/${id}`), 200);
@@ -2500,4 +2502,35 @@ test('薪資單：鎖定後才能發布、員工要再驗證身分才能看自�
   await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
   await pool.query('DELETE FROM payslip_views WHERE employeeId = ?', [eid]);
   await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate = '2025-10-01'", [eid]);
+});
+
+test('官方費率與級距待更新：記錄在狀態表、畫面提示讀得到、月結檢查會提醒，匯入後清掉', async () => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  const year = month.slice(0, 4);
+  const save = (key, value) => pool.query('INSERT INTO official_sync_state (syncKey, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [key, value]);
+  await pool.query("DELETE FROM official_sync_state WHERE syncKey LIKE 'pending:%' OR syncKey LIKE 'checked:%'");
+  const check = async () => (await expectStatus(as('hr', 'GET', `/payroll/checklist?month=${month}`), 200)).items.find((i) => i.key === 'ratesVersion');
+
+  await expectStatus(as('a', 'GET', '/payroll/official-pending'), 403);
+  const empty = await expectStatus(as('hr', 'GET', '/payroll/official-pending'), 200);
+  assert.deepEqual([empty.rates, empty.brackets, empty.ratesCheckedAt], [[], [], null]);
+
+  // 官方有新版本還沒匯入
+  await save('pending:rates', `labor@${year}-01-01;health@${year}-01-01`);
+  await save('pending:brackets', `labor@${year}-01-01`);
+  const pending = await expectStatus(as('hr', 'GET', '/payroll/official-pending'), 200);
+  assert.deepEqual([pending.rates.map((r) => r.id), pending.rates[0].effectiveDate, pending.brackets.map((b) => b.id)], [['labor', 'health'], `${year}-01-01`, ['labor']]);
+  assert.ok(pending.rates[0].label.length > 0);
+  const flagged = await check();
+  assert.ok(flagged.level === 'warn' && flagged.count === 3 && flagged.details.every((d) => d.includes('還沒匯入')));
+
+  // 沒有新版本、但這一年的官方資料還沒確認過（舊費率照用不會報錯）→ 提醒；確認過就不提醒
+  await pool.query("DELETE FROM official_sync_state WHERE syncKey LIKE 'pending:%'");
+  const unchecked = await check();
+  assert.ok(unchecked.count === 1 && unchecked.details[0].includes(`還沒確認 ${year} 年的官方版本`), JSON.stringify(unchecked));
+  await save('checked:rates', new Date().toISOString());
+  await save('checked:brackets', new Date().toISOString());
+  assert.equal((await check()).count, 0, '今年檢查過、沒有新版本 → 不提醒');
+
+  await pool.query("DELETE FROM official_sync_state WHERE syncKey LIKE 'pending:%' OR syncKey LIKE 'checked:%'");
 });

@@ -10,6 +10,7 @@ import crypto from 'crypto';
 import { parseCsv } from './csv.js';
 import { PayrollError } from './payroll.js';
 import { RATE_KEYS } from './insuranceCalc.js';
+import { setPending, markChecked } from './officialUpdates.js';
 import { sendNotification } from './notifications.js';
 import { effectiveFromTitle } from './bracketSync.js';
 
@@ -243,11 +244,14 @@ export async function checkOfficialRates(pool) {
     if (n === 0) return [];
     const byKey = await currentRates(pool);
     const found = [];
+    const pending = []; // 所有尚未匯入的新版本（不管通知過沒有），給畫面提示與月結檢查用
+    let allOk = true;
     for (const group of GROUP_IDS) {
       try {
         const official = await fetchRateGroup(group);
         const changed = official.items.filter((i) => ['new', 'differs'].includes(compareItem(i, official.effectiveDate, byKey).status));
         if (changed.length === 0) continue;
+        pending.push({ id: group, effectiveDate: official.effectiveDate });
         const key = `rate:${group}`;
         const stamp = `${official.effectiveDate}:${official.hash}`;
         const [[state]] = await pool.query('SELECT value FROM official_sync_state WHERE syncKey = ?', [key]);
@@ -255,9 +259,11 @@ export async function checkOfficialRates(pool) {
         found.push({ group, effectiveDate: official.effectiveDate });
         await pool.execute('INSERT INTO official_sync_state (syncKey, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [key, stamp]);
       } catch (error) {
+        allOk = false;
         console.error(`[rateSync] 檢查 ${group} 失敗：`, error.message);
       }
     }
+    if (allOk) { await setPending(pool, 'rates', pending); await markChecked(pool, 'rates'); }
     if (found.length > 0) {
       await sendNotification(pool, '保險費率有新版本',
         `官方開放資料有新的版本：\n${found.map((f) => `${GROUPS[f.group].label}（生效日 ${f.effectiveDate}）`).join('\n')}\n請至「人事成本 → 費率與級距」按「從官方開放資料更新」檢視並匯入。`);

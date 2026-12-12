@@ -1,5 +1,5 @@
 import { apiFetch, apiFetchBlob } from "@/lib/apiClient";
-import { PayrollChecklistResult, ReviewSettings, MonthInputs, AllowanceRuleFormData, BracketSet, OfficialBracketPreview, OfficialBracketType, OfficialRateGroup, OfficialRatesPreview, PayrollEmployeeList, InsuranceRate, PayrollRules, PayrollSettings, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
+import { OfficialPending, PayrollChecklistResult, ReviewSettings, MonthInputs, AllowanceRuleFormData, BracketSet, OfficialBracketPreview, OfficialBracketType, OfficialRateGroup, OfficialRatesPreview, PayrollEmployeeList, InsuranceRate, PayrollRules, PayrollSettings, PayrollSnapshotDetail, PayrollSnapshotSummary } from "@/types/payroll";
 
 export const payrollApi = {
   getRates(): Promise<{ rates: InsuranceRate[]; brackets: BracketSet[] }> {
@@ -94,6 +94,9 @@ export const payrollApi = {
   },
   checklist(month: string): Promise<PayrollChecklistResult> {
     return apiFetch(`/payroll/checklist?month=${month}`);
+  },
+  officialPending(): Promise<OfficialPending> {
+    return apiFetch("/payroll/official-pending");
   },
   reviewSettings(): Promise<ReviewSettings> {
     return apiFetch("/payroll/review-settings");

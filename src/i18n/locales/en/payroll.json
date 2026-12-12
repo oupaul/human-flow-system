@@ -573,6 +573,11 @@
         "title": "Data changed after the draft was generated",
         "hint": "Recalculate, otherwise the estimate is not up to date.",
         "short": "Draft up to date"
+      },
+      "ratesVersion": {
+        "title": "Rates and brackets may be out of date",
+        "hint": "A newer official version has not been imported, or this year's official version has not been checked. Without a new import the system keeps using the old rates without any error.",
+        "short": "Rate version"
       }
     }
   },
@@ -637,5 +642,11 @@
     "viewCount": "Times",
     "lastViewed": "Last viewed",
     "notViewed": "Not viewed yet"
+  },
+  "officialPending": {
+    "title": "A newer official insurance rate or bracket table has not been imported",
+    "item": "{{label}} (effective {{date}})",
+    "hint": "Until you import it, payroll estimates keep using the old version. Go to Rates & Brackets, press “Update from official open data”, review the preview and import.",
+    "go": "Go to Rates & Brackets"
   }
 }
