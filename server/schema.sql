@@ -1099,3 +1099,17 @@ CREATE TABLE IF NOT EXISTS payslip_views (
 -- 人資代為完成考勤確認
 ALTER TABLE attendance_confirmations ADD COLUMN IF NOT EXISTS byHr BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE attendance_confirmations ADD COLUMN IF NOT EXISTS note VARCHAR(255) NULL;
+
+-- 使用者每天的使用紀錄（今日使用者）
+CREATE TABLE IF NOT EXISTS user_activity (
+  userId INT NOT NULL,
+  day DATE NOT NULL,
+  username VARCHAR(100) NOT NULL,
+  role VARCHAR(20) NULL,
+  firstSeenAt DATETIME NOT NULL,
+  lastSeenAt DATETIME NOT NULL,
+  lastIp VARCHAR(64) NULL,
+  via VARCHAR(10) NULL,
+  PRIMARY KEY (userId, day),
+  INDEX idx_user_activity_day (day)
+);

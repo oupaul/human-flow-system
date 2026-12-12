@@ -801,6 +801,8 @@ export const MESSAGES = [
   ['找不到這個備份檔（可能已超過保留天數被清除）', 'The backup file was not found (it may have been removed after the retention period)', 'バックアップファイルが見つかりません（保持期間を過ぎて削除された可能性があります）'],
   ['取得備份紀錄失敗', 'Failed to load the backup records', 'バックアップ記録の取得に失敗しました'],
   ['下載備份檔失敗', 'Failed to download the backup file', 'バックアップファイルのダウンロードに失敗しました'],
+  ['不能查詢未來的日期', 'You cannot query a future date', '未来の日付は指定できません'],
+  ['取得今日使用者失敗', 'Failed to load the user activity', '本日の利用者の取得に失敗しました'],
   ['月薪必須是大於 0 的整數', 'Monthly salary must be a positive integer', '月給は正の整数です'],
   ['投保薪資與提繳工資必須是 0 以上的整數', 'Insured wages must be integers of 0 or more', '標準報酬は0以上の整数です'],
   ['自願提繳率必須介於 0 到 6（%）', 'Voluntary pension rate must be 0–6%', '任意拠出率は0〜6%です'],

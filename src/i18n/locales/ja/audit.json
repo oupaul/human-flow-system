@@ -195,5 +195,27 @@
     "hoursPerDay": "1日時間",
     "defaultScheduleMode": "既定の勤務制度",
     "managerEmployeeId": "直属上司"
+  },
+  "online": {
+    "title": "本日の利用者",
+    "onlineNow": "現在オンライン（{{minutes}} 分以内に操作）",
+    "onlineNotToday": "現在オンライン（当日のみ）",
+    "usedOnDay": "{{date}} にシステムを利用した人数",
+    "listTitle": "利用記録",
+    "hint": "誰が・いつ・どの IP から利用したかのみを記録し、閲覧したページやデータは記録しません。{{days}} 日後に自動削除されます。「最初」はその日の最初の利用時刻、「最後」は直近の操作時刻です。画面を開いているだけの状態は利用中に含めません。",
+    "date": "日付",
+    "search": "氏名・アカウント・部署・IP で検索",
+    "refresh": "更新",
+    "status": "状態",
+    "user": "利用者",
+    "role": "ロール",
+    "firstSeen": "最初",
+    "lastSeen": "最後の操作",
+    "via": "ログイン方法",
+    "viaSso": "Microsoft",
+    "viaPassword": "パスワード",
+    "statusOnline": "オンライン",
+    "statusOffline": "オフライン",
+    "empty": "この日の利用記録はありません"
   }
 }

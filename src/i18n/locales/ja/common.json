@@ -14,6 +14,7 @@
     "punch": "勤怠・打刻",
     "schedule": "シフト管理",
     "auditLogs": "操作ログ",
+    "onlineUsers": "本日の利用者",
     "imports": "データ取込",
     "attendanceRecords": "勤怠記録",
     "myAttendance": "自分の勤怠",

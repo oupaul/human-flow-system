@@ -14,6 +14,7 @@
     "punch": "出勤打卡",
     "schedule": "班表管理",
     "auditLogs": "操作紀錄",
+    "onlineUsers": "今日使用者",
     "imports": "資料匯入",
     "attendanceRecords": "考勤紀錄",
     "myAttendance": "我的考勤",

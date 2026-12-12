@@ -195,5 +195,27 @@
     "hoursPerDay": "日工時",
     "defaultScheduleMode": "公司預設排班制度",
     "managerEmployeeId": "直屬主管"
+  },
+  "online": {
+    "title": "今日使用者",
+    "onlineNow": "目前線上（{{minutes}} 分鐘內有動作）",
+    "onlineNotToday": "目前線上（只有今天才有）",
+    "usedOnDay": "{{date}} 使用過系統的人數",
+    "listTitle": "使用紀錄",
+    "hint": "只記錄誰、什麼時候、哪個 IP 使用系統，不記錄看了哪些頁面或資料。保留 {{days}} 天後自動清除。「第一次」是當天第一次使用的時間，「最後」是最近一次動作的時間；只開著畫面沒有操作時不算使用中。",
+    "date": "日期",
+    "search": "搜尋姓名、帳號、部門、IP",
+    "refresh": "重新整理",
+    "status": "狀態",
+    "user": "使用者",
+    "role": "角色",
+    "firstSeen": "第一次",
+    "lastSeen": "最後動作",
+    "via": "登入方式",
+    "viaSso": "Microsoft",
+    "viaPassword": "密碼",
+    "statusOnline": "線上",
+    "statusOffline": "離線",
+    "empty": "這一天沒有使用紀錄"
   }
 }

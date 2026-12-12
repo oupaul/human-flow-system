@@ -368,3 +368,23 @@ test('備份檔路徑：只接受備份服務產生的檔名，不能跳出備�
     assert.equal(listBackupFiles(path.join(dir, 'nope')), null, '資料夾不存在回傳 null');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('使用者活動紀錄：同一人每分鐘最多寫一次，自動輪詢的 API 不算使用', async () => {
+  const { recordActivity } = await import('../userActivity.js');
+  const calls = [];
+  const pool = { execute: (sql, params) => { calls.push(params); return Promise.resolve([[]]); } };
+  const user = { sub: 910001, username: 'u@x.invalid', role: 'employee', via: 'sso' };
+  recordActivity(pool, user, '10.0.0.5', '/api/settings/backup/summary');
+  recordActivity(pool, user, '10.0.0.5', '/api/health?x=1');
+  assert.equal(calls.length, 0, '輪詢不算');
+  recordActivity(pool, user, '10.0.0.5', '/api/employees');
+  recordActivity(pool, user, '10.0.0.6', '/api/employees');
+  assert.equal(calls.length, 1, '一分鐘內只寫一次');
+  assert.deepEqual(calls[0], [910001, 'u@x.invalid', 'employee', '10.0.0.5', 'sso']);
+  recordActivity(pool, { sub: 910002, username: 'p@x.invalid', role: 'hr' }, undefined, '/api/employees');
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1], [910002, 'p@x.invalid', 'hr', null, 'password'], '沒有 via 視為密碼登入');
+  recordActivity(pool, null, '1.1.1.1', '/api/employees');
+  assert.equal(calls.length, 2, '沒有使用者不記');
+});
+

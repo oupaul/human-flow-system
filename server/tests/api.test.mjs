@@ -2681,3 +2681,39 @@ test('備份紀錄：每天有沒有備份、健康狀態、檔案清單，下�
 
   await pool.query('DELETE FROM backup_runs');
 });
+
+test('今日使用者：記錄每個人今天的使用時間，5 分鐘內算線上，只有管理員看得到', async () => {
+  const list = async (qs = '') => expectStatus(as('admin', 'GET', `/settings/online-users${qs}`), 200);
+
+  // 權限
+  for (const k of ['hr', 'mgr', 'a']) await expectStatus(as(k, 'GET', '/settings/online-users'), 403);
+
+  // 員工呼叫 API 就會有今天的一筆（同一分鐘內只寫一次，所以前面的測試已經寫過也沒關係）
+  await expectStatus(as('a', 'GET', '/auth/me'), 200);
+  await sleep(300);
+  let r = await list();
+  let me = r.people.find((p) => p.username === who.a.email);
+  assert.ok(me, JSON.stringify(r.people.map((p) => p.username)));
+  assert.equal(me.name, '測試a');
+  assert.equal(me.via, 'password');
+  assert.match(me.firstSeenAt, /^\d{2}:\d{2}$/);
+  assert.equal(r.isToday, true);
+
+  // 最後動作時間：3 分鐘前＝線上，10 分鐘前＝離線
+  await pool.query('UPDATE user_activity SET lastSeenAt = DATE_SUB(NOW(), INTERVAL 3 MINUTE) WHERE username = ? AND day = CURDATE()', [who.a.email]);
+  assert.equal((await list()).people.find((p) => p.username === who.a.email).online, true);
+  await pool.query('UPDATE user_activity SET lastSeenAt = DATE_SUB(NOW(), INTERVAL 10 MINUTE) WHERE username = ? AND day = CURDATE()', [who.a.email]);
+  r = await list();
+  assert.equal(r.people.find((p) => p.username === who.a.email).online, false);
+  assert.equal(r.online, r.people.filter((p) => p.online).length);
+  assert.equal(r.total, r.people.length);
+
+  // 過去的日期：沒有「線上」；未來日期、格式錯誤擋下
+  await pool.query("DELETE FROM user_activity WHERE day = DATE_SUB(CURDATE(), INTERVAL 3 DAY)");
+  await pool.query("INSERT INTO user_activity (userId, day, username, role, firstSeenAt, lastSeenAt, lastIp, via) VALUES (?, DATE_SUB(CURDATE(), INTERVAL 3 DAY), 'old@test.invalid', 'employee', '2026-01-01 09:00:00', '2026-01-01 17:30:00', '10.0.0.9', 'sso')", [who.b.id]);
+  r = await list(`?date=${new Date(Date.now() - 3 * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' })}`);
+  assert.deepEqual([r.isToday, r.online, r.total, r.people[0].via, r.people[0].lastSeenAt, r.people[0].online], [false, 0, 1, 'sso', '17:30', false]);
+  await expectStatus(as('admin', 'GET', '/settings/online-users?date=2999-01-01'), 400);
+  await expectStatus(as('admin', 'GET', '/settings/online-users?date=oops'), 400);
+  await pool.query('DELETE FROM user_activity WHERE day = DATE_SUB(CURDATE(), INTERVAL 3 DAY)');
+});

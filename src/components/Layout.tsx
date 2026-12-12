@@ -18,7 +18,7 @@ import {
   CalendarRange,
   Settings as SettingsIcon,
   UserCog,
-  ScrollText, UserRound, Upload, ClipboardList, ClipboardCheck, ChevronDown, Receipt } from "lucide-react";
+  ScrollText, Activity, UserRound, Upload, ClipboardList, ClipboardCheck, ChevronDown, Receipt } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -85,6 +85,7 @@ const Layout = () => {
     { key: "system", items: isAdmin ? [
       { to: "/accounts", icon: <UserCog className="h-5 w-5" />, label: t("nav.accounts") },
       { to: "/audit-logs", icon: <ScrollText className="h-5 w-5" />, label: t("nav.auditLogs") },
+      { to: "/online-users", icon: <Activity className="h-5 w-5" />, label: t("nav.onlineUsers") },
       { to: "/settings", icon: <SettingsIcon className="h-5 w-5" />, label: t("nav.settings") },
     ] : [] },
   ].filter((g) => g.items.length > 0);

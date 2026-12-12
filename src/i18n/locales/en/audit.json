@@ -195,5 +195,27 @@
     "hoursPerDay": "Hours per day",
     "defaultScheduleMode": "Default schedule mode",
     "managerEmployeeId": "Direct manager"
+  },
+  "online": {
+    "title": "Today's users",
+    "onlineNow": "Online now (active within {{minutes}} min)",
+    "onlineNotToday": "Online now (today only)",
+    "usedOnDay": "People who used the system on {{date}}",
+    "listTitle": "Usage records",
+    "hint": "Records only who used the system, when, and from which IP, not which pages or data they viewed. Removed automatically after {{days}} days. \"First\" is the first use of the day and \"Last\" is the most recent action; an open but idle screen does not count as active.",
+    "date": "Date",
+    "search": "Search name, account, department, IP",
+    "refresh": "Refresh",
+    "status": "Status",
+    "user": "User",
+    "role": "Role",
+    "firstSeen": "First",
+    "lastSeen": "Last action",
+    "via": "Sign-in",
+    "viaSso": "Microsoft",
+    "viaPassword": "Password",
+    "statusOnline": "Online",
+    "statusOffline": "Offline",
+    "empty": "No usage records for this day"
   }
 }

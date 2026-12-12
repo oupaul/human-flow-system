@@ -45,6 +45,7 @@ import { clearPending, getOfficialPending } from './officialUpdates.js';
 import { previewOfficial, importOfficial, ensureSyncStateTable, checkOfficialBrackets, SOURCES as BRACKET_SOURCES } from './bracketSync.js';
 import { ensureBackupSchema, registerBackupRoutes } from './backupSettings.js';
 import { checkBackupHealth, backupSummary } from './backupHealth.js';
+import { ensureActivityTable, recordActivity, purgeOldActivity, registerActivityRoutes } from './userActivity.js';
 import { randomPassword } from './passwords.js';
 import { i18nMiddleware } from './i18n/translate.js';
 import { beginLoginAttempt, loginSucceeded } from './loginGuard.js';
@@ -845,6 +846,7 @@ async function authMiddleware(req, res, next) {
       return res.status(401).json({ error: '帳號已停用或不存在，請洽管理員', code: 'ACCOUNT_DISABLED' });
     }
     req.user = { ...payload, role: state.role };
+    recordActivity(pool, req.user, req.ip, req.originalUrl);
     next();
   } catch (error) {
     console.error('Error checking account state:', error);
@@ -932,6 +934,7 @@ setFlowApprovers(approvals.pendingApprovers);
 registerAccountRoutes(api, { pool, requireRole });
 registerApprovalRoutes(api, { pool, requireRole });
 registerBackupRoutes(api, { pool, requireRole });
+registerActivityRoutes(api, { pool, requireRole });
 registerAuditRoutes(api, { pool, requireRole });
 
 api.get('/auth/me', async (req, res) => {
@@ -4562,6 +4565,7 @@ await ensureSyncStateTable(pool).catch((error) => console.error('建立官方資
 await ensureFlowSchema(pool).catch((error) => console.error('建立簽核流程資料表失敗：', error.message));
 await ensureNotificationColumns(pool).catch((error) => console.error('更新通知設定資料表失敗：', error.message));
 await ensureBackupSchema(pool).catch((error) => console.error('建立備份設定資料表失敗：', error.message));
+await ensureActivityTable(pool).catch((error) => console.error('建立使用者活動資料表失敗：', error.message));
 await ensureScheduleSchema(pool).catch((error) => console.error('補上班別簡稱欄位失敗：', error.message));
 
 app.listen(PORT, () => {
@@ -4581,6 +4585,9 @@ app.listen(PORT, () => {
   // 備份健康檢查：超過 36 小時沒有成功備份、或備份服務沒在跑，通知管理員（每天最多一次）
   setTimeout(() => checkBackupHealth(pool), 5 * 60 * 1000);
   setInterval(() => checkBackupHealth(pool), 6 * 60 * 60 * 1000);
+
+  purgeOldActivity(pool);
+  setInterval(() => purgeOldActivity(pool), 24 * 60 * 60 * 1000);
 
   purgeOldAuditLogs(pool);
   setInterval(() => purgeOldAuditLogs(pool), 24 * 60 * 60 * 1000);
