@@ -272,7 +272,8 @@
       "outing": "外出洽公",
       "traffic": "交通延誤",
       "system": "系統或設備問題",
-      "other": "其他"
+      "other": "其他",
+      "hr": "人資直接判定"
     },
     "statusOpen": "尚未確認",
     "statusConfirmed": "已確認，待人資核對",
@@ -345,7 +346,8 @@
       "verifyMany": "批次核對完成（{{count}}）",
       "verifiedMany": "已完成 {{count}} 位的核對",
       "exemptTitle": "將有 {{count}} 筆免計遲到早退",
-      "exemptBody": "這些日子的遲到、早退會從薪資、考勤紀錄與報表統計中排除。確定要批次接受並免計嗎？"
+      "exemptBody": "這些日子的遲到、早退會從薪資、考勤紀錄與報表統計中排除。確定要批次接受並免計嗎？",
+      "forceMany": "逾期由人資完成（{{count}}）"
     },
     "leaveFull": "請假（整天）",
     "leavePart": "請假 {{amount}}",
@@ -360,6 +362,16 @@
     "searchPlaceholder": "員工、編號或部門",
     "filterAll": "全部狀態",
     "filterAttention": "有待處理（待核對、更正、不一致）",
-    "shownCount": "顯示 {{count}} 位"
+    "shownCount": "顯示 {{count}} 位",
+    "directNote": "判定備註（選填）",
+    "directExempt": "人資判定免計",
+    "directCounted": "人資判定仍計",
+    "statusForced": "員工逾期未確認，由人資完成",
+    "statusOverdue": "已逾期未確認",
+    "forcedHint": "員工超過確認期限沒有確認，人資已逐筆判定並完成核對",
+    "forceVerify": "逾期由人資完成",
+    "forceNeedJudge": "所有異常都要先判定，才能由人資完成",
+    "forced": "已由人資完成",
+    "forceHint": "只有超過確認期限、員工沒確認的人會被完成；異常要先全部判定"
   }
 }

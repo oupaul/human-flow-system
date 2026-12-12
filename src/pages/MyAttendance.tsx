@@ -45,7 +45,7 @@ const MyAttendance = () => {
 
   const editable = detail?.status === "open";
   const days = useMemo(() => (detail?.days ?? []).filter((d) => showAll || d.kinds.length > 0 || !!d.mismatch), [detail, showAll]);
-  const draftOf = (d: ConfirmDay) => drafts[d.date] ?? { category: d.explanation?.category ?? "forgot", reason: d.explanation?.reason ?? "" };
+  const draftOf = (d: ConfirmDay) => drafts[d.date] ?? (d.explanation && d.explanation.category !== "hr" ? { category: d.explanation.category, reason: d.explanation.reason } : { category: "forgot" as ExplanationCategory, reason: "" });
 
   const act = async (action: () => Promise<unknown>, success: string) => {
     try { setBusy(true); await action(); toast.success(success); await load(); }
@@ -54,7 +54,7 @@ const MyAttendance = () => {
   };
 
   const statusBadge = detail && (
-    detail.status === "verified" ? <Badge>{t("reports:attendanceConfirm.statusVerified")}</Badge>
+    detail.status === "verified" ? <Badge title={detail.forced ? (detail.forceNote ?? "") : ""}>{t(detail.forced ? "reports:attendanceConfirm.statusForced" : "reports:attendanceConfirm.statusVerified")}</Badge>
     : detail.status === "confirmed" ? <Badge variant="secondary">{t("reports:attendanceConfirm.statusConfirmed")}</Badge>
     : <Badge variant="outline">{t("reports:attendanceConfirm.statusOpen")}</Badge>
   );
@@ -122,7 +122,7 @@ const MyAttendance = () => {
                         {c.status === "pending" && editable && <Button size="sm" variant="ghost" className="h-6 px-2" disabled={busy} onClick={() => act(() => attendanceConfirmApi.cancelCorrection(c.id), t("reports:attendanceConfirm.correction.cancelled"))}>{t("reports:attendanceConfirm.correction.cancel")}</Button>}
                       </div>
                     );
-                    if (!editable) return <div className="space-y-1"><span className="text-sm">{t(`reports:attendanceConfirm.category.${d.explanation?.category ?? "other"}`)}：{d.explanation?.reason}{d.explanation?.reviewNote ? `（${d.explanation.reviewNote}）` : ""}</span>{correction}</div>;
+                    if (!editable) return <div className="space-y-1"><span className="text-sm">{d.explanation?.category === "hr" ? t("reports:attendanceConfirm.category.hr") : `${t(`reports:attendanceConfirm.category.${d.explanation?.category ?? "other"}`)}：${d.explanation?.reason ?? ""}`}{d.explanation?.reviewNote ? `（${d.explanation.reviewNote}）` : ""}</span>{correction}</div>;
                     return (
                       <div className="flex min-w-[22rem] flex-wrap items-center gap-2">
                         <Select value={draft.category} onValueChange={(v) => setDrafts({ ...drafts, [d.date]: { ...draft, category: v as ExplanationCategory } })}>

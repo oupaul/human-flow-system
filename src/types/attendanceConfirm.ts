@@ -1,10 +1,12 @@
 export type ConfirmStatus = "open" | "confirmed" | "verified";
 export type ExplanationStatus = "pending" | "accepted" | "returned";
 export type ExplanationCategory = "forgot" | "outing" | "traffic" | "system" | "other";
+// 說明紀錄上的類別：員工選的五種，加上人資直接判定時的 hr
+export type StoredCategory = ExplanationCategory | "hr";
 export type AbnormalKind = "late" | "early" | "missing";
 
 export interface Explanation {
-  category: ExplanationCategory;
+  category: StoredCategory;
   reason: string;
   status: ExplanationStatus;
   decision: "exempt" | "counted" | null;
@@ -56,6 +58,9 @@ export interface ConfirmPerson {
   confirmedAt: string | null;
   verifiedBy: string | null;
   verifiedAt: string | null;
+  forced?: boolean; // 員工逾期沒確認，由人資完成
+  forceNote?: string | null;
+  overdue?: boolean; // 已超過確認期限、還沒核對完成
 }
 
 export interface ConfirmMonthDetail extends ConfirmPerson {

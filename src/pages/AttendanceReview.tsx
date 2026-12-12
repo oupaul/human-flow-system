@@ -59,7 +59,7 @@ const AttendanceReview = () => {
     finally { setBusy(false); }
   };
 
-  const badge = (s: ConfirmPerson["status"]) => s === "verified" ? <Badge>{t("reports:attendanceConfirm.statusVerified")}</Badge> : s === "confirmed" ? <Badge variant="secondary">{t("reports:attendanceConfirm.statusConfirmed")}</Badge> : <Badge variant="outline">{t("reports:attendanceConfirm.statusOpen")}</Badge>;
+  const badge = (s: ConfirmPerson["status"], extra?: { forced?: boolean; overdue?: boolean }) => extra?.forced && s === "verified" ? <Badge title={t("reports:attendanceConfirm.forcedHint")}>{t("reports:attendanceConfirm.statusForced")}</Badge> : s === "open" && extra?.overdue ? <Badge variant="outline" className="border-red-300 text-red-700">{t("reports:attendanceConfirm.statusOverdue")}</Badge> : s === "verified" ? <Badge>{t("reports:attendanceConfirm.statusVerified")}</Badge> : s === "confirmed" ? <Badge variant="secondary">{t("reports:attendanceConfirm.statusConfirmed")}</Badge> : <Badge variant="outline">{t("reports:attendanceConfirm.statusOpen")}</Badge>;
   const count = (s: ConfirmPerson["status"]) => list?.rows.filter((r) => r.status === s).length ?? 0;
   const runBulk = async (decision: "exempt" | "counted" | "returned") => {
     if (!detail) return;
@@ -74,10 +74,10 @@ const AttendanceReview = () => {
     } catch (error) { toast.error(t("common:common.saveFailed"), { description: errorText(error) }); }
     finally { setBusy(false); }
   };
-  const runVerifyBatch = async () => {
+  const runVerifyBatch = async (force = false) => {
     try {
       setBusy(true);
-      const r = await attendanceConfirmApi.verifyBatch(month, [...pickedPeople]);
+      const r = await attendanceConfirmApi.verifyBatch(month, [...pickedPeople], force);
       toast.success(t("reports:attendanceConfirm.bulk.verifiedMany", { count: r.verified }));
       if (r.skipped.length > 0) {
         const names = new Map((list?.rows ?? []).map((p) => [p.employeeId, p.employeeName]));
@@ -106,7 +106,8 @@ const AttendanceReview = () => {
             <div className="space-y-1"><Label>{t("reports:attendanceConfirm.deadlineDays")}</Label>
               <div className="flex gap-2"><Input type="number" min={0} max={30} className="w-20" value={deadlineDays} onChange={(e) => setDeadlineDays(e.target.value)} />
                 <Button variant="outline" disabled={busy} onClick={() => act(() => attendanceConfirmApi.saveSettings(Number(deadlineDays)), t("common:common.saveSuccess"))}>{t("common:actions.save")}</Button></div></div>
-            <Button disabled={busy || pickedPeople.size === 0} onClick={runVerifyBatch}>{t("reports:attendanceConfirm.bulk.verifyMany", { count: pickedPeople.size })}</Button>
+            <Button disabled={busy || pickedPeople.size === 0} onClick={() => runVerifyBatch(false)}>{t("reports:attendanceConfirm.bulk.verifyMany", { count: pickedPeople.size })}</Button>
+            {(list?.rows ?? []).some((r) => r.overdue) && <Button variant="secondary" disabled={busy || pickedPeople.size === 0} title={t("reports:attendanceConfirm.forceHint")} onClick={() => runVerifyBatch(true)}>{t("reports:attendanceConfirm.bulk.forceMany", { count: pickedPeople.size })}</Button>}
             <Button variant="outline" disabled={busy || count("open") === 0} onClick={() => act(async () => { const r = await attendanceConfirmApi.remind(month); toast.info(t("reports:attendanceConfirm.reminded", { pending: r.pending, sent: r.sent })); }, t("reports:attendanceConfirm.remindDone"))}>{t("reports:attendanceConfirm.remind")}</Button>
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-2">
@@ -145,7 +146,7 @@ const AttendanceReview = () => {
                     <TableCell className={`text-right tabular-nums ${p.pendingReview > 0 ? "font-medium text-amber-700" : ""}`}>{p.pendingReview}</TableCell>
                     <TableCell className={`text-right tabular-nums ${p.pendingCorrections > 0 ? "font-medium text-amber-700" : ""}`}>{p.pendingCorrections}</TableCell>
                     <TableCell className={`text-right tabular-nums ${p.mismatchDays > 0 ? "font-medium text-amber-700" : ""}`}>{p.mismatchDays}</TableCell>
-                    <TableCell>{badge(p.status)}</TableCell>
+                    <TableCell>{badge(p.status, p)}</TableCell>
                     <TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => open(p)}>{t("reports:attendanceConfirm.review")}</Button></TableCell>
                   </TableRow>
                 ))}
@@ -163,7 +164,7 @@ const AttendanceReview = () => {
           </DialogHeader>
           {detail && (
             <div className="space-y-3">
-              <div className="flex items-center gap-2 text-sm">{badge(detail.status)}{detail.status === "open" && <span className="text-muted-foreground">{t("reports:attendanceConfirm.notConfirmedYet")}</span>}</div>
+              <div className="flex items-center gap-2 text-sm">{badge(detail.status, detail)}{detail.status === "open" && <span className="text-muted-foreground">{t("reports:attendanceConfirm.notConfirmedYet")}</span>}</div>
               {detail.days.filter((d) => d.kinds.length > 0).length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">{t("reports:attendanceConfirm.noAbnormal")}</p>}
               <div className="flex flex-wrap items-end gap-2 rounded-md border bg-muted/30 p-3">
                 <span className="pb-2 text-sm font-medium">{t("reports:attendanceConfirm.bulk.reviewTitle", { count: pickedDays.size })}</span>
@@ -175,9 +176,9 @@ const AttendanceReview = () => {
               <AttendanceDayTable
                 selection={{
                   selected: pickedDays,
-                  canSelect: (d) => !!d.explanation && detail.status !== "verified",
+                  canSelect: (d) => d.kinds.length > 0 && detail.status !== "verified",
                   onToggle: (date) => setPickedDays((s) => { const n = new Set(s); if (n.has(date)) n.delete(date); else n.add(date); return n; }),
-                  onToggleAll: (checked) => setPickedDays(checked ? new Set(detail.days.filter((d) => d.kinds.length > 0 && !!d.explanation).map((d) => d.date)) : new Set()),
+                  onToggleAll: (checked) => setPickedDays(checked ? new Set(detail.days.filter((d) => d.kinds.length > 0).map((d) => d.date)) : new Set()),
                 }}
                 days={detail.days.filter((d) => d.kinds.length > 0 || !!d.mismatch)}
                 actionHeader={t("reports:attendanceConfirm.explanation")}
@@ -200,11 +201,23 @@ const AttendanceReview = () => {
                       )}
                     </div>
                   );
-                  if (!x) return <div className="space-y-1"><span className="text-xs text-muted-foreground">{t("reports:attendanceConfirm.notExplained")}</span>{correction}</div>;
+                  if (!x) return (
+                    <div className="min-w-[20rem] space-y-1">
+                      <span className="text-xs text-muted-foreground">{t("reports:attendanceConfirm.notExplained")}</span>
+                      {d.kinds.length > 0 && detail.status !== "verified" && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Input className="h-8 w-40" placeholder={t("reports:attendanceConfirm.directNote")} value={notes[d.date] ?? ""} onChange={(e) => setNotes({ ...notes, [d.date]: e.target.value })} />
+                          <Button size="sm" disabled={busy} onClick={() => act(() => attendanceConfirmApi.review(detail.employeeId, d.date, "exempt", notes[d.date] ?? ""), t("common:common.saveSuccess"))}>{t("reports:attendanceConfirm.directExempt")}</Button>
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => attendanceConfirmApi.review(detail.employeeId, d.date, "counted", notes[d.date] ?? ""), t("common:common.saveSuccess"))}>{t("reports:attendanceConfirm.directCounted")}</Button>
+                        </div>
+                      )}
+                      {correction}
+                    </div>
+                  );
                   return (
                     <div className="min-w-[20rem] space-y-1">
                       {correction}
-                      <p className="text-sm">{t(`reports:attendanceConfirm.category.${x.category}`)}：{x.reason}</p>
+                      <p className="text-sm">{x.category === "hr" ? t("reports:attendanceConfirm.category.hr") : `${t(`reports:attendanceConfirm.category.${x.category}`)}：${x.reason}`}</p>
                       {x.reviewNote && <p className="text-xs text-muted-foreground">{t("reports:attendanceConfirm.reviewNote", { note: x.reviewNote })}</p>}
                       <div className="flex flex-wrap items-center gap-2">
                         <Input className="h-8 w-40" placeholder={t("reports:attendanceConfirm.notePlaceholder")} value={notes[d.date] ?? ""} onChange={(e) => setNotes({ ...notes, [d.date]: e.target.value })} />
@@ -221,6 +234,9 @@ const AttendanceReview = () => {
                   <Input className="w-56" placeholder={t("reports:attendanceConfirm.reopenReason")} value={reopenNote} onChange={(e) => setReopenNote(e.target.value)} />
                   <Button variant="outline" disabled={busy || detail.status === "open" || !reopenNote.trim()} onClick={() => act(() => attendanceConfirmApi.reopen(detail.employeeId, month, reopenNote), t("reports:attendanceConfirm.reopened"))}>{t("reports:attendanceConfirm.reopen")}</Button>
                 </div>
+                {detail.status === "open" && detail.overdue ? (
+                  <Button variant="secondary" disabled={busy || !allReviewed} title={allReviewed ? "" : t("reports:attendanceConfirm.forceNeedJudge")} onClick={() => act(() => attendanceConfirmApi.forceVerify(detail.employeeId, month, reopenNote), t("reports:attendanceConfirm.forced"))}>{t("reports:attendanceConfirm.forceVerify")}</Button>
+                ) : null}
                 <Button disabled={busy || detail.status !== "confirmed" || !allReviewed} onClick={() => act(() => attendanceConfirmApi.verify(detail.employeeId, month), t("reports:attendanceConfirm.verified"))}>{t("reports:attendanceConfirm.verify")}</Button>
               </DialogFooter>
             </div>

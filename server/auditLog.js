@@ -62,6 +62,7 @@ const CATALOG = {
   'DELETE /my-attendance/:month/confirm': ['attendance', '取消確認考勤'],
   'PUT /attendance-confirmations/:employeeId/explanations/:date': ['attendance', '核對考勤異常說明'],
   'POST /attendance-confirmations/:employeeId/:month/verify': ['attendance', '考勤確認核對完成'],
+  'POST /attendance-confirmations/:employeeId/:month/force-verify': ['attendance', '員工逾期未確認，由人資完成考勤核對'],
   'POST /attendance-confirmations/:employeeId/:month/reopen': ['attendance', '重新開放考勤確認'],
   'POST /attendance-confirmations/remind': ['attendance', '寄送考勤確認提醒'],
   'PUT /attendance-confirm-settings': ['attendance', '修改考勤確認設定'],

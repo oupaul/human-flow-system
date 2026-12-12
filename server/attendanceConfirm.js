@@ -114,6 +114,7 @@ async function loadMonth(pool, month, employeeIds = null) {
       accepted: abnormal.filter((d) => has(d, 'accepted')).length,
       status: confirmations.get(id)?.status ?? 'open',
       confirmedAt: confirmations.get(id)?.confirmedAt ?? null, verifiedBy: confirmations.get(id)?.verifiedBy ?? null, verifiedAt: confirmations.get(id)?.verifiedAt ?? null,
+      forced: !!confirmations.get(id)?.byHr, forceNote: confirmations.get(id)?.note ?? null,
     };
   });
   return { people, confirmations };
@@ -125,9 +126,9 @@ export const personDetail = async (pool, employeeId, month) => {
   const deadline = await deadlineOf(pool, month);
   if (!person) {
     const [[emp]] = await pool.query('SELECT employeeId, name AS employeeName, department FROM employees WHERE employeeId = ?', [employeeId]);
-    return { month, deadline, ...(emp ?? { employeeId }), days: [], abnormalDays: 0, unexplained: 0, pendingReview: 0, pendingCorrections: 0, mismatchDays: 0, accepted: 0, status: 'open', confirmedAt: null, verifiedBy: null, verifiedAt: null };
+    return { month, deadline, ...(emp ?? { employeeId }), days: [], abnormalDays: 0, unexplained: 0, pendingReview: 0, pendingCorrections: 0, mismatchDays: 0, accepted: 0, status: 'open', confirmedAt: null, verifiedBy: null, verifiedAt: null, forced: false, forceNote: null, overdue: false };
   }
-  return { month, deadline, ...person };
+  return { month, deadline, ...person, overdue: todayStr() > deadline && person.status !== 'verified' };
 };
 
 // ---- 員工（自己的資料）----
@@ -181,9 +182,10 @@ export async function unconfirmMonth(pool, user, month) {
 export async function listMonth(pool, month) {
   checkMonth(month);
   const { people } = await loadMonth(pool, month);
+  const deadline = await deadlineOf(pool, month);
   return {
-    month, deadline: await deadlineOf(pool, month), ...(await getConfirmSettings(pool)),
-    rows: people.map(({ days, ...p }) => p).sort((a, b) => String(a.department ?? '').localeCompare(String(b.department ?? '')) || a.employeeId.localeCompare(b.employeeId)),
+    month, deadline, ...(await getConfirmSettings(pool)),
+    rows: people.map(({ days, ...p }) => ({ ...p, overdue: todayStr() > deadline && p.status !== 'verified' })).sort((a, b) => String(a.department ?? '').localeCompare(String(b.department ?? '')) || a.employeeId.localeCompare(b.employeeId)),
   };
 }
 export const employeeMonth = (pool, employeeId, month) => { checkMonth(month); return personDetail(pool, employeeId, month); };
@@ -197,8 +199,17 @@ export async function reviewExplanation(pool, actor, employeeId, date, body, { n
   const note = String(body.note ?? '').trim().slice(0, 255);
   if (decision === 'returned' && !note) throw new ConfirmError(400, '退回請填寫原因');
   const [[x]] = await pool.execute('SELECT * FROM attendance_explanations WHERE employeeId = ? AND date = ?', [employeeId, date]);
-  if (!x) throw new ConfirmError(404, '找不到這一天的說明');
   await assertNotLocked(pool, date);
+  if (!x) {
+    // 員工沒寫說明：人資可以直接判定免計或仍計（留下「人資直接判定」的紀錄）；沒有說明就沒有東西可以退回
+    if (decision === 'returned') throw new ConfirmError(404, '這一天員工還沒寫說明，沒有東西可以退回；可以直接判定免計或仍計');
+    const detail = await personDetail(pool, employeeId, date.slice(0, 7));
+    if (!detail.days.some((d) => d.date === date && d.kinds.length > 0)) throw new ConfirmError(400, '這一天沒有需要說明的異常');
+    await pool.execute(
+      "INSERT INTO attendance_explanations (employeeId, date, category, reason, status, decision, reviewNote, reviewedBy, reviewedAt) VALUES (?, ?, 'hr', '人資直接判定', 'accepted', ?, ?, ?, NOW())",
+      [employeeId, date, decision, note || null, actor.username]);
+    return;
+  }
   if (decision === 'returned') {
     await pool.execute("UPDATE attendance_explanations SET status = 'returned', decision = NULL, reviewNote = ?, reviewedBy = ?, reviewedAt = NOW() WHERE id = ?", [note, actor.username, x.id]);
     await pool.execute('DELETE FROM attendance_confirmations WHERE employeeId = ? AND month = ?', [employeeId, date.slice(0, 7)]); // 退回就要重填、重新確認
@@ -265,7 +276,7 @@ export async function reviewExplanationsBatch(pool, actor, employeeId, body) {
 }
 
 // 批次核對完成：不符合條件的略過並回報原因，不會因為一位不符合就整批失敗
-export async function verifyMonthsBatch(pool, actor, month, employeeIds) {
+export async function verifyMonthsBatch(pool, actor, month, employeeIds, { force = false, note } = {}) {
   checkMonth(month);
   const ids = [...new Set(Array.isArray(employeeIds) ? employeeIds.map(String) : [])];
   if (ids.length === 0) throw new ConfirmError(400, '請先勾選要處理的員工');
@@ -273,13 +284,30 @@ export async function verifyMonthsBatch(pool, actor, month, employeeIds) {
   const verified = [];
   const skipped = [];
   for (const employeeId of ids) {
-    try { await verifyMonth(pool, actor, employeeId, month); verified.push(employeeId); }
+    try { await (force ? forceVerifyMonth(pool, actor, employeeId, month, note) : verifyMonth(pool, actor, employeeId, month)); verified.push(employeeId); }
     catch (error) {
       if (!(error instanceof ConfirmError)) throw error;
       skipped.push({ employeeId, reason: error.message });
     }
   }
   return { verified: verified.length, skipped };
+}
+
+// 員工逾期沒確認：人資代為完成核對。限已超過確認期限；所有異常都要先判定、沒有待處理的更正申請；標註由人資完成與原因
+export async function forceVerifyMonth(pool, actor, employeeId, month, note) {
+  checkMonth(month);
+  const detail = await personDetail(pool, employeeId, month);
+  if (detail.status === 'verified') throw new ConfirmError(409, '這個月已經核對完成');
+  if (!(todayStr() > detail.deadline)) throw new ConfirmError(409, `還沒超過確認期限（${detail.deadline}），請等員工確認，或期限後再由人資完成`);
+  if (detail.days.length === 0) throw new ConfirmError(400, '這個月沒有考勤紀錄');
+  if (detail.pendingCorrections > 0) throw new ConfirmError(400, '還有打卡更正申請沒處理，請先核可或駁回');
+  const todo = detail.days.filter((d) => d.kinds.length > 0 && d.explanation?.status !== 'accepted').map((d) => d.date);
+  if (todo.length > 0) throw new ConfirmError(400, `還有異常沒有判定：${todo.join('、')}`);
+  const reason = String(note ?? '').trim().slice(0, 255) || '員工逾期未確認，由人資完成';
+  await pool.execute(
+    `INSERT INTO attendance_confirmations (employeeId, month, status, verifiedBy, verifiedAt, byHr, note) VALUES (?, ?, 'verified', ?, NOW(), ?, ?)
+     ON DUPLICATE KEY UPDATE status = 'verified', verifiedBy = VALUES(verifiedBy), verifiedAt = NOW(), byHr = VALUES(byHr), note = VALUES(note)`,
+    [employeeId, month, actor.username, detail.status === 'open', reason]);
 }
 
 export async function verifyMonth(pool, actor, employeeId, month) {
@@ -347,7 +375,7 @@ export function registerAttendanceConfirmRoutes(api, { pool, requireRole }) {
   api.delete('/my-attendance/:month/confirm', async (req, res) => { try { await unconfirmMonth(pool, req.user, req.params.month); res.json({ message: '已取消確認' }); } catch (e) { fail(res, e, '取消確認失敗'); } });
 
   api.put('/my-attendance/explanations-batch', async (req, res) => { try { res.json({ message: '已套用說明', ...(await saveExplanationsBatch(pool, req.user, req.body)) }); } catch (e) { fail(res, e, '批次儲存說明失敗'); } });
-  api.post('/attendance-confirmations/verify-batch', hr, async (req, res) => { try { res.json({ message: '批次核對完成', ...(await verifyMonthsBatch(pool, req.user, String(req.body.month ?? ''), req.body.employeeIds)) }); } catch (e) { fail(res, e, '批次核對完成失敗'); } });
+  api.post('/attendance-confirmations/verify-batch', hr, async (req, res) => { try { res.json({ message: '批次核對完成', ...(await verifyMonthsBatch(pool, req.user, String(req.body.month ?? ''), req.body.employeeIds, { force: req.body.force === true, note: req.body.note })) }); } catch (e) { fail(res, e, '批次核對完成失敗'); } });
   api.post('/attendance-confirmations/:employeeId/review-batch', hr, async (req, res) => { try { res.json({ message: '已記錄核對結果', ...(await reviewExplanationsBatch(pool, req.user, req.params.employeeId, req.body)) }); } catch (e) { fail(res, e, '批次核對失敗'); } });
   api.get('/attendance-confirm-settings', hr, async (req, res) => { try { res.json(await getConfirmSettings(pool)); } catch (e) { fail(res, e, '讀取設定失敗'); } });
   api.put('/attendance-confirm-settings', hr, async (req, res) => { try { await saveConfirmSettings(pool, req.body); res.json({ message: '考勤確認設定已儲存' }); } catch (e) { fail(res, e, '儲存設定失敗'); } });
@@ -356,5 +384,6 @@ export function registerAttendanceConfirmRoutes(api, { pool, requireRole }) {
   api.get('/attendance-confirmations/:employeeId', hr, async (req, res) => { try { res.json(await employeeMonth(pool, req.params.employeeId, String(req.query.month ?? ''))); } catch (e) { fail(res, e, '讀取員工考勤失敗'); } });
   api.put('/attendance-confirmations/:employeeId/explanations/:date', hr, async (req, res) => { try { await reviewExplanation(pool, req.user, req.params.employeeId, req.params.date, req.body); res.json({ message: '已記錄核對結果' }); } catch (e) { fail(res, e, '核對失敗'); } });
   api.post('/attendance-confirmations/:employeeId/:month/verify', hr, async (req, res) => { try { await verifyMonth(pool, req.user, req.params.employeeId, req.params.month); res.json({ message: '核對完成' }); } catch (e) { fail(res, e, '核對完成失敗'); } });
+  api.post('/attendance-confirmations/:employeeId/:month/force-verify', hr, async (req, res) => { try { await forceVerifyMonth(pool, req.user, req.params.employeeId, req.params.month, req.body.note); res.json({ message: '已由人資完成核對' }); } catch (e) { fail(res, e, '人資完成核對失敗'); } });
   api.post('/attendance-confirmations/:employeeId/:month/reopen', hr, async (req, res) => { try { await reopenMonth(pool, req.user, req.params.employeeId, req.params.month, req.body.note); res.json({ message: '已重新開放' }); } catch (e) { fail(res, e, '重新開放失敗'); } });
 }

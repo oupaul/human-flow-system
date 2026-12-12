@@ -272,7 +272,8 @@
       "outing": "外出・訪問",
       "traffic": "交通遅延",
       "system": "システム・機器の不具合",
-      "other": "その他"
+      "other": "その他",
+      "hr": "人事が直接判断"
     },
     "statusOpen": "未確認",
     "statusConfirmed": "確認済み・人事確認待ち",
@@ -345,7 +346,8 @@
       "verifyMany": "確認完了（{{count}}）",
       "verifiedMany": "{{count}} 名の確認を完了しました",
       "exemptTitle": "{{count}} 件を免除します",
-      "exemptBody": "これらの日の遅刻・早退は給与・勤怠記録・集計から除外されます。まとめて承認して免除しますか？"
+      "exemptBody": "これらの日の遅刻・早退は給与・勤怠記録・集計から除外されます。まとめて承認して免除しますか？",
+      "forceMany": "期限切れ：人事が完了（{{count}}）"
     },
     "leaveFull": "休暇（終日）",
     "leavePart": "休暇 {{amount}}",
@@ -360,6 +362,16 @@
     "searchPlaceholder": "従業員・番号・部署",
     "filterAll": "すべての状態",
     "filterAttention": "要対応（確認待ち・訂正・不一致）",
-    "shownCount": "{{count}} 名を表示"
+    "shownCount": "{{count}} 名を表示",
+    "directNote": "判断メモ（任意）",
+    "directExempt": "人事：免除",
+    "directCounted": "人事：計上",
+    "statusForced": "期限切れのため人事が完了",
+    "statusOverdue": "期限切れ・未確認",
+    "forcedHint": "従業員が期限までに確認しなかったため、人事が1日ずつ判断して確認を完了しました",
+    "forceVerify": "期限切れ：人事が完了",
+    "forceNeedJudge": "すべての異常を判断してから人事が完了できます",
+    "forced": "人事が完了しました",
+    "forceHint": "期限を過ぎて未確認の人のみ完了されます。先にすべての異常を判断してください"
   }
 }

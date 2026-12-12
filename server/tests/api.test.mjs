@@ -1931,7 +1931,7 @@ test('每月考勤確認：員工說明異常並確認、人資核對，免計�
   // 核對：驗證、免計、仍計；沒核對完不能完成
   await expectStatus(review('2025-03-03', { decision: 'oops' }), 400);
   await expectStatus(review('2025-03-03', { decision: 'returned' }), 400);
-  await expectStatus(review('2025-03-09', { decision: 'exempt' }), 404);
+  await expectStatus(review('2025-03-09', { decision: 'exempt' }), 400);  // 這天沒有異常，也沒有說明
   await expectStatus(review('2025-03-03', { decision: 'exempt' }), 200);
   await expectStatus(as('hr', 'POST', `/attendance-confirmations/${eid}/${month}/verify`), 400);
   await expectStatus(review('2025-03-04', { decision: 'counted', note: '已補打卡' }), 200);
@@ -2533,4 +2533,49 @@ test('官方費率與級距待更新：記錄在狀態表、畫面提示讀得�
   assert.equal((await check()).count, 0, '今年檢查過、沒有新版本 → 不提醒');
 
   await pool.query("DELETE FROM official_sync_state WHERE syncKey LIKE 'pending:%' OR syncKey LIKE 'checked:%'");
+});
+
+test('考勤核對：員工沒寫說明時人資可以直接判定，員工逾期沒確認時人資可以代為完成並標註', async () => {
+  const month = '2025-11';
+  const eid = who.a.eid;
+  const rec = (date, inTime, status = 'normal') => pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status) VALUES (?, ?, '09:00', '18:00', ?, ?, ?)", [eid, date, status === 'missing' ? null : inTime, status === 'missing' ? null : '18:00', status]);
+  await rec('2025-11-03', '09:30'); await rec('2025-11-04', '09:20'); await rec('2025-11-05', null, 'missing'); await rec('2025-11-06', '09:00');
+  const review = (date, body) => as('hr', 'PUT', `/attendance-confirmations/${eid}/explanations/${date}`, body);
+  const detail = async () => (await expectStatus(as('hr', 'GET', `/attendance-confirmations/${eid}?month=${month}`), 200));
+  const lateOf = async (d) => (await expectStatus(as('hr', 'GET', '/attendance/records?year=2025&month=11'), 200)).find((r) => r.employeeId === eid && String(r.date).slice(0, 10) === d).lateMinutes;
+
+  // 人資直接判定：沒說明可以免計或仍計，沒說明沒有東西可以退回，正常日不能判定
+  await expectStatus(review('2025-11-03', { decision: 'returned', note: 'x' }), 404);
+  await expectStatus(review('2025-11-06', { decision: 'exempt' }), 400);
+  assert.equal(await lateOf('2025-11-03'), 30);
+  await expectStatus(review('2025-11-03', { decision: 'exempt', note: '公務外出' }), 200);
+  assert.equal(await lateOf('2025-11-03'), 0, '人資判定免計：該日不計遲到');
+  let d = await detail();
+  const judged = d.days.find((x) => x.date === '2025-11-03').explanation;
+  assert.deepEqual([judged.category, judged.status, judged.decision, judged.reviewedBy], ['hr', 'accepted', 'exempt', who.hr.email]);
+  await expectStatus(review('2025-11-04', { decision: 'counted' }), 200);
+
+  // 逾期由人資完成：還有異常沒判定不行；判定完才行
+  assert.equal(d.overdue, true, '2025-11 早就過了確認期限');
+  await expectStatus(as('a', 'POST', `/attendance-confirmations/${eid}/${month}/force-verify`, {}), 403);
+  const todo = await expectStatus(as('hr', 'POST', `/attendance-confirmations/${eid}/${month}/force-verify`, {}), 400);
+  assert.match(todo.error, /2025-11-05/);
+  await expectStatus(review('2025-11-05', { decision: 'counted', note: '缺卡人資確認' }), 200);
+  await expectStatus(as('hr', 'POST', `/attendance-confirmations/${eid}/${month}/verify`), 409, '員工沒確認時，一般的核對完成仍然不行');
+  await expectStatus(as('hr', 'POST', `/attendance-confirmations/${eid}/${month}/force-verify`, { note: '員工多次提醒未確認' }), 200);
+  d = await detail();
+  assert.deepEqual([d.status, d.forced, d.forceNote, d.verifiedBy], ['verified', true, '員工多次提醒未確認', who.hr.email]);
+  await expectStatus(as('hr', 'POST', `/attendance-confirmations/${eid}/${month}/force-verify`, {}), 409, '已經完成');
+  await expectStatus(as('a', 'DELETE', `/my-attendance/${month}/confirm`), 409, '核對完成後員工不能取消');
+
+  // 期限內不能代為完成（當月還沒結束）
+  const thisMonth = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+  await expectStatus(as('hr', 'POST', `/attendance-confirmations/${eid}/${thisMonth}/force-verify`, {}), 409);
+
+  // 人資代為完成的月份也能重新開放（原本的重新開放規則）
+  await expectStatus(as('hr', 'POST', `/attendance-confirmations/${eid}/${month}/reopen`, { note: '重來' }), 200);
+  assert.deepEqual([(await detail()).status, (await detail()).forced], ['open', false]);
+  await pool.query('DELETE FROM attendance_explanations WHERE employeeId = ?', [eid]);
+  await pool.query('DELETE FROM attendance_confirmations WHERE employeeId = ?', [eid]);
+  await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2025-11-%'", [eid]);
 });

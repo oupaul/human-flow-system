@@ -272,7 +272,8 @@
       "outing": "Business outing",
       "traffic": "Traffic delay",
       "system": "System or device problem",
-      "other": "Other"
+      "other": "Other",
+      "hr": "Judged directly by HR"
     },
     "statusOpen": "Not confirmed",
     "statusConfirmed": "Confirmed, awaiting HR",
@@ -345,7 +346,8 @@
       "verifyMany": "Complete verification ({{count}})",
       "verifiedMany": "Verification completed for {{count}} people",
       "exemptTitle": "{{count}} days will be waived",
-      "exemptBody": "Lateness and early leave on these days will be excluded from payroll, attendance records and statistics. Accept and waive them all?"
+      "exemptBody": "Lateness and early leave on these days will be excluded from payroll, attendance records and statistics. Accept and waive them all?",
+      "forceMany": "Complete as HR, overdue ({{count}})"
     },
     "leaveFull": "On leave (full day)",
     "leavePart": "Leave {{amount}}",
@@ -360,6 +362,16 @@
     "searchPlaceholder": "Employee, ID or department",
     "filterAll": "All statuses",
     "filterAttention": "Needs attention (review, corrections, mismatch)",
-    "shownCount": "{{count}} shown"
+    "shownCount": "{{count}} shown",
+    "directNote": "Judgment note (optional)",
+    "directExempt": "HR: waive",
+    "directCounted": "HR: count it",
+    "statusForced": "Completed by HR (not confirmed in time)",
+    "statusOverdue": "Overdue, not confirmed",
+    "forcedHint": "The employee did not confirm before the deadline; HR judged each day and completed the review",
+    "forceVerify": "Complete as HR (overdue)",
+    "forceNeedJudge": "Every anomaly must be judged before HR can complete it",
+    "forced": "Completed by HR",
+    "forceHint": "Only people past the deadline who have not confirmed are completed; all anomalies must be judged first"
   }
 }

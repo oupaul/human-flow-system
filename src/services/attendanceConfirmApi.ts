@@ -13,8 +13,11 @@ export const attendanceConfirmApi = {
   reviewBatch(employeeId: string, data: { dates: string[]; decision: "exempt" | "counted" | "returned"; note: string }): Promise<{ reviewed: number; skipped: { date: string; reason: string }[] }> {
     return apiFetch(`/attendance-confirmations/${employeeId}/review-batch`, { method: "POST", body: JSON.stringify(data) });
   },
-  verifyBatch(month: string, employeeIds: string[]): Promise<{ verified: number; skipped: { employeeId: string; reason: string }[] }> {
-    return apiFetch("/attendance-confirmations/verify-batch", { method: "POST", body: JSON.stringify({ month, employeeIds }) });
+  verifyBatch(month: string, employeeIds: string[], force = false): Promise<{ verified: number; skipped: { employeeId: string; reason: string }[] }> {
+    return apiFetch("/attendance-confirmations/verify-batch", { method: "POST", body: JSON.stringify({ month, employeeIds, force }) });
+  },
+  forceVerify(employeeId: string, month: string, note: string): Promise<{ message: string }> {
+    return apiFetch(`/attendance-confirmations/${employeeId}/${month}/force-verify`, { method: "POST", body: JSON.stringify({ note }) });
   },
   requestCorrection(data: { date: string; clockIn: string; clockOut: string; reason: string }): Promise<{ id: number; message: string }> {
     return apiFetch("/my-attendance/corrections", { method: "POST", body: JSON.stringify(data) });

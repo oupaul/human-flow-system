@@ -1095,3 +1095,7 @@ CREATE TABLE IF NOT EXISTS payslip_views (
   viewedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_view (month, employeeId)
 );
+
+-- 人資代為完成考勤確認
+ALTER TABLE attendance_confirmations ADD COLUMN IF NOT EXISTS byHr BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE attendance_confirmations ADD COLUMN IF NOT EXISTS note VARCHAR(255) NULL;
