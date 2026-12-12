@@ -138,8 +138,9 @@ export function registerBackupRoutes(api, { pool, requireRole }) {
   api.get('/settings/backup/history', adminOnly, async (req, res) => {
     try {
       const row = await readBackupRow(pool);
-      const history = await backupHistory(pool, { workerAlive: !!Number(row.workerAlive), smbEnabled: !!row.smbEnabled });
-      res.json({ ...history, files: listBackupFiles() });
+      const files = listBackupFiles();
+      const history = await backupHistory(pool, { workerAlive: !!Number(row.workerAlive), smbEnabled: !!row.smbEnabled, files });
+      res.json({ ...history, files });
     } catch (error) { fail(res, error, '取得備份紀錄失敗'); }
   });
 

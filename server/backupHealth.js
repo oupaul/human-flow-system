@@ -44,8 +44,32 @@ export function listBackupFiles(dir = BACKUP_DIR) {
   } catch { return null; }
 }
 
-// 近 30 天每天一列：本機備份與 NAS 上傳各自「有成功／只有失敗／沒有執行」
-export async function backupHistory(pool, { workerAlive, smbEnabled }) {
+// 備份檔名裡的日期時間（備份服務用台北時間命名）：db-20261213-023004.sql.gz → { date: '2026-12-13', time: '02:30', epoch }
+const stampOf = (name) => {
+  const m = /^(?:db|uploads)-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})\./.exec(name);
+  return m ? { date: `${m[1]}-${m[2]}-${m[3]}`, time: `${m[4]}:${m[5]}`, epoch: Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}+08:00`), key: `${m[1]}${m[2]}${m[3]}-${m[4]}${m[5]}${m[6]}` } : null;
+};
+
+// 每天磁碟上實際的備份：取當天最後一份，資料庫檔與附件檔的大小分開記
+function filesByDay(files) {
+  const days = new Map();
+  for (const f of files ?? []) {
+    const s = stampOf(f.name);
+    if (!s) continue;
+    const day = days.get(s.date) ?? { date: s.date, latest: null, bySet: new Map() };
+    const set = day.bySet.get(s.key) ?? { key: s.key, time: s.time, epoch: s.epoch, dbBytes: null, uploadsBytes: null };
+    if (f.kind === 'db') set.dbBytes = f.sizeBytes; else set.uploadsBytes = f.sizeBytes;
+    day.bySet.set(s.key, set);
+    days.set(s.date, day);
+  }
+  for (const day of days.values()) day.latest = [...day.bySet.values()].filter((s) => s.dbBytes !== null).sort((a, b) => b.key.localeCompare(a.key))[0] ?? null;
+  return days;
+}
+
+// 近 30 天每天一列：本機備份與 NAS 上傳各自「有成功／只有失敗／沒有執行」；
+// 沒有執行紀錄（例如紀錄功能啟用之前）但磁碟上有當天的備份檔，就以檔案為準（source: 'file'）
+export async function backupHistory(pool, { workerAlive, smbEnabled, files = null }) {
+  const onDisk = filesByDay(files);
   const today = todayStr();
   const from = addDays(today, -(HISTORY_DAYS - 1));
   const [runs] = await pool.execute(
@@ -55,20 +79,33 @@ export async function backupHistory(pool, { workerAlive, smbEnabled }) {
     const date = addDays(today, -i);
     const pick = (kind) => {
       const list = runs.filter((r) => r.kind === kind && dayOf(r.at) === date);
-      if (list.length === 0) return { status: 'none', at: null, sizeBytes: null, message: null, attempts: 0 };
+      if (list.length === 0) {
+        const set = kind === 'local' ? onDisk.get(date)?.latest : null;
+        if (set) return { status: 'ok', source: 'file', at: `${date} ${set.time}:00`, sizeBytes: set.dbBytes + (set.uploadsBytes ?? 0), message: null, attempts: 0 };
+        return { status: 'none', at: null, sizeBytes: null, message: null, attempts: 0 };
+      }
       const good = list.filter((r) => r.ok);
       const shown = good.length > 0 ? good[good.length - 1] : list[list.length - 1];
-      return { status: good.length > 0 ? 'ok' : 'failed', at: shown.at, sizeBytes: shown.sizeBytes === null ? null : Number(shown.sizeBytes), message: shown.message, attempts: list.length };
+      return { status: good.length > 0 ? 'ok' : 'failed', source: 'run', at: shown.at, sizeBytes: shown.sizeBytes === null ? null : Number(shown.sizeBytes), message: shown.message, attempts: list.length };
     };
-    days.push({ date, local: pick('local'), upload: pick('upload') });
+    // 磁碟上當天最後一份的資料庫與附件大小（畫面顯示「合計（資料庫＋附件）」用）
+    const latest = onDisk.get(date)?.latest;
+    days.push({ date, local: pick('local'), upload: pick('upload'), dbBytes: latest?.dbBytes ?? null, uploadsBytes: latest?.uploadsBytes ?? null });
   }
   const [[last]] = await pool.execute("SELECT DATE_FORMAT(MAX(createdAt), '%Y-%m-%d %H:%i:%s') AS at, TIMESTAMPDIFF(HOUR, MAX(createdAt), NOW()) AS hoursAgo FROM backup_runs WHERE kind = 'local' AND ok = TRUE");
   // 連續成功天數：從今天（今天還沒到備份時間就從昨天）往前算
   let streak = 0;
   let cursor = days[0].local.status === 'ok' ? 0 : 1;
   while (cursor < days.length && days[cursor].local.status === 'ok') { streak += 1; cursor += 1; }
-  const neverBacked = !last.at;
-  const stale = neverBacked || Number(last.hoursAgo) > STALE_HOURS;
+  // 最近一次成功：執行紀錄與磁碟上的備份檔（依檔名時間）取較新的
+  const fileLatest = [...onDisk.values()].map((d) => d.latest).filter(Boolean).sort((a, b) => b.epoch - a.epoch)[0] ?? null;
+  const fileHours = fileLatest ? Math.floor((Date.now() - fileLatest.epoch) / 3600000) : null;
+  const runHours = last.at ? Number(last.hoursAgo) : null;
+  const useFile = fileHours !== null && (runHours === null || fileHours < runHours);
+  const lastAt = useFile ? `${new Date(fileLatest.epoch).toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' })}` : last.at;
+  const hoursAgo = useFile ? fileHours : runHours;
+  const neverBacked = hoursAgo === null;
+  const stale = neverBacked || hoursAgo > STALE_HOURS;
   const problems = [];
   if (!workerAlive) problems.push('workerDown');
   if (neverBacked) problems.push('neverBacked'); else if (stale) problems.push('stale');
@@ -76,13 +113,13 @@ export async function backupHistory(pool, { workerAlive, smbEnabled }) {
   if (recentUploadFailed) problems.push('uploadFailed');
   return {
     state: problems.some((p) => p !== 'uploadFailed') ? 'down' : problems.length > 0 ? 'warn' : 'ok',
-    problems, lastSuccessAt: last.at, hoursSinceSuccess: neverBacked ? null : Number(last.hoursAgo), streakDays: streak, staleHours: STALE_HOURS, days,
+    problems, lastSuccessAt: lastAt, hoursSinceSuccess: neverBacked ? null : hoursAgo, streakDays: streak, staleHours: STALE_HOURS, days,
   };
 }
 
 export async function backupSummary(pool) {
   const [[row]] = await pool.execute('SELECT smbEnabled, IFNULL(TIMESTAMPDIFF(SECOND, heartbeatAt, NOW()) < 90, 0) AS workerAlive FROM backup_settings WHERE id = 1');
-  const history = await backupHistory(pool, { workerAlive: !!Number(row?.workerAlive), smbEnabled: !!row?.smbEnabled });
+  const history = await backupHistory(pool, { workerAlive: !!Number(row?.workerAlive), smbEnabled: !!row?.smbEnabled, files: listBackupFiles() });
   return { state: history.state, problems: history.problems, lastSuccessAt: history.lastSuccessAt, hoursSinceSuccess: history.hoursSinceSuccess };
 }
 

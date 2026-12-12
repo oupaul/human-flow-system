@@ -126,7 +126,9 @@
       "downloadWarn": "{{name}} には全社の個人情報と給与（NAS パスワードとログインハッシュを含む）が含まれます。ダウンロードには本人確認が必要で、操作記録に残ります。安全な場所に保管し、使用後は削除してください。",
       "passwordPlaceholder": "ログインパスワードを入力（Microsoft ログインの方は不要）",
       "downloaded": "{{name}} をダウンロードしました",
-      "downloadFailed": "ダウンロードに失敗しました"
+      "downloadFailed": "ダウンロードに失敗しました",
+      "sizeBreakdown": "{{total}}（データベース {{db}} + 添付 {{uploads}}）",
+      "fromFile": "バックアップファイルあり（実行記録なし）"
     },
     "alert": {
       "title": "バックアップに問題があります",

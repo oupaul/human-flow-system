@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { apiFetch, apiFetchBlob } from "@/lib/apiClient";
 
 type DayStatus = "ok" | "failed" | "none";
-interface RunCell { status: DayStatus; at: string | null; sizeBytes: number | null; message: string | null; attempts: number }
+interface RunCell { status: DayStatus; source?: "run" | "file"; at: string | null; sizeBytes: number | null; message: string | null; attempts: number }
 interface History {
   state: "ok" | "warn" | "down";
   problems: string[];
@@ -16,7 +16,7 @@ interface History {
   hoursSinceSuccess: number | null;
   streakDays: number;
   staleHours: number;
-  days: { date: string; local: RunCell; upload: RunCell }[];
+  days: { date: string; local: RunCell; upload: RunCell; dbBytes: number | null; uploadsBytes: number | null }[];
   files: { name: string; kind: "db" | "uploads"; sizeBytes: number; modifiedAt: string }[] | null;
 }
 
@@ -58,7 +58,12 @@ const BackupHistory = ({ refreshKey, smbEnabled }: { refreshKey: string; smbEnab
   if (!data) return null;
   const icon = (c: RunCell) => c.status === "ok" ? <CheckCircle2 className="h-4 w-4 text-green-600" /> : c.status === "failed" ? <XCircle className="h-4 w-4 text-red-600" /> : <Minus className="h-4 w-4 text-muted-foreground" />;
   const tone = data.state === "ok" ? "border-green-300 bg-green-50 text-green-900" : data.state === "warn" ? "border-amber-300 bg-amber-50 text-amber-900" : "border-red-300 bg-red-50 text-red-900";
-  const missing = data.days.filter((d) => d.local.status !== "ok").length;
+  // 今天還沒到備份時間不算沒備份
+  const missing = data.days.filter((d, i) => d.local.status !== "ok" && !(i === 0 && d.local.status === "none")).length;
+  // 當天備份的大小：磁碟上有資料庫與附件兩個檔時顯示「合計（資料庫＋附件）」
+  const localSize = (d: History["days"][number]) => d.dbBytes !== null && d.uploadsBytes !== null
+    ? t("settings:backup.history.sizeBreakdown", { total: sizeText(d.dbBytes + d.uploadsBytes), db: sizeText(d.dbBytes), uploads: sizeText(d.uploadsBytes) })
+    : sizeText(d.local.sizeBytes);
 
   return (
     <div className="space-y-4">
@@ -88,7 +93,7 @@ const BackupHistory = ({ refreshKey, smbEnabled }: { refreshKey: string; smbEnab
                   <td className="px-3 py-1.5 tabular-nums">{d.date}</td>
                   <td className="px-3 py-1.5">
                     <span className="flex items-center gap-2" title={d.local.message ?? ""}>
-                      {icon(d.local)}{d.local.status === "ok" ? `${d.local.at?.slice(11, 16)} · ${sizeText(d.local.sizeBytes)}` : t(`settings:backup.history.day.${d.local.status}`)}
+                      {icon(d.local)}{d.local.status === "ok" ? `${d.local.at?.slice(11, 16)} · ${localSize(d)}${d.local.source === "file" ? ` · ${t("settings:backup.history.fromFile")}` : ""}` : t(`settings:backup.history.day.${d.local.status}`)}
                     </span>
                   </td>
                   {smbEnabled && (

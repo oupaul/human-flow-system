@@ -388,3 +388,28 @@ test('使用者活動紀錄：同一人每分鐘最多寫一次，自動輪詢�
   assert.equal(calls.length, 2, '沒有使用者不記');
 });
 
+test('備份紀錄：沒有執行紀錄的日子改以磁碟上的備份檔為準，並分開記資料庫與附件大小', async () => {
+  const { backupHistory } = await import('../backupHealth.js');
+  const taipei = (offset) => new Date(Date.now() + offset * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+  const [today, yesterday] = [taipei(0), taipei(-1)];
+  const stamp = (d) => `${d.replace(/-/g, '')}-000001`;
+  const files = [
+    { name: `uploads-${stamp(today)}.tar.gz`, kind: 'uploads', sizeBytes: 303104 }, { name: `db-${stamp(today)}.sql.gz`, kind: 'db', sizeBytes: 57344 },
+    { name: `db-${stamp(yesterday)}.sql.gz`, kind: 'db', sizeBytes: 50000 },   // 只有資料庫檔、沒有附件檔
+    { name: 'db-20250101-000000.sql.gz.tmp', kind: 'db', sizeBytes: 1 },       // 半成品不算
+  ];
+  const pool = { execute: async (sql) => (sql.includes('MAX(createdAt)') ? [[{ at: null, hoursAgo: null }]] : [[]]) };
+  const h = await backupHistory(pool, { workerAlive: true, smbEnabled: false, files });
+  assert.deepEqual([h.days[0].local.status, h.days[0].local.source, h.days[0].local.sizeBytes, h.days[0].dbBytes, h.days[0].uploadsBytes], ['ok', 'file', 360448, 57344, 303104]);
+  assert.deepEqual([h.days[1].local.status, h.days[1].local.sizeBytes, h.days[1].uploadsBytes], ['ok', 50000, null]);
+  assert.equal(h.days[2].local.status, 'none');
+  assert.equal(h.state, 'ok', '最近一份備份檔在 36 小時內，就算沒有執行紀錄也正常');
+  assert.equal(h.streakDays, 2);
+  assert.match(h.lastSuccessAt, new RegExp(`^${today} 00:00:01`));
+
+  // 有執行紀錄的日子以紀錄為準（不被檔案蓋掉）
+  const withRun = { execute: async (sql) => (sql.includes('MAX(createdAt)') ? [[{ at: `${today} 02:30:00`, hoursAgo: 1 }]] : [[{ kind: 'local', ok: 1, message: '紀錄', sizeBytes: 999, at: `${today} 02:30:00` }]]) };
+  const h2 = await backupHistory(withRun, { workerAlive: true, smbEnabled: false, files });
+  assert.deepEqual([h2.days[0].local.source, h2.days[0].local.sizeBytes, h2.days[0].local.message], ['run', 999, '紀錄']);
+});
+

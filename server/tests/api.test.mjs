@@ -2609,10 +2609,11 @@ test('備份紀錄：每天有沒有備份、健康狀態、檔案清單，下�
     await expectStatus(as(k, 'POST', '/settings/backup/files/db-20250101-000000.sql.gz/download', { password: PASSWORD }), 403);
   }
 
-  // 完全沒有紀錄：整體是「已中斷」，31 天份都沒有備份
+  // 沒有執行紀錄、磁碟上只有 2025 年的範例檔：整體是「已中斷」（太久沒備份），30 天內每天都沒有備份
   let h = await expectStatus(as('admin', 'GET', '/settings/backup/history'), 200);
   assert.equal(h.state, 'down');
-  assert.ok(h.problems.includes('neverBacked'));
+  assert.deepEqual(h.problems, ['stale']);
+  assert.match(h.lastSuccessAt, /^2025-01-01 /);
   assert.equal(h.days.length, 30);
   assert.ok(h.days.every((d) => d.local.status === 'none'));
 

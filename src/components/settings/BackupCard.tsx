@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, Loader2, Minus, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -105,7 +105,7 @@ const BackupCard = () => {
 
   const status = (label: string, at: string | null, ok: boolean | null, message: string | null) => (
     <div className="flex items-start gap-2 text-sm">
-      {ok === null ? <span className="mt-0.5 h-4 w-4 shrink-0" /> : ok
+      {ok === null || !at ? <Minus className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /> : ok
         ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
         : <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />}
       <span className="w-24 shrink-0 text-muted-foreground">{label}</span>

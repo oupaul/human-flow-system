@@ -116,6 +116,7 @@ export const MESSAGES = [
   ['上傳後檔案大小不符：{0}', 'File size mismatch after upload: {0}', 'アップロード後のサイズが一致しません：{0}'],
   ['連線成功，可以寫入與刪除', 'Connected; write and delete succeeded', '接続成功。書き込みと削除ができます'],
   ['{0}（{1} KB）與附件備份完成', '{0} ({1} KB) and attachments backed up', '{0}（{1} KB）と添付のバックアップが完了'],
+  ['{0}（資料庫 {1} KB、附件 {2} KB）備份完成', '{0} (database {1} KB, attachments {2} KB) backed up', '{0}（データベース {1} KB、添付 {2} KB）のバックアップが完了'],
   ['上傳 {0} 個檔案，清除 {1} 個過期檔案', 'Uploaded {0} files, removed {1} expired files', '{0} 件アップロード、期限切れ {1} 件を削除'],
   ['上傳 {0} 個檔案', 'Uploaded {0} files', '{0} 件アップロード'],
   ['BACKUP_TIME 格式不正確（需 HH:MM）：{0}', 'Invalid BACKUP_TIME (use HH:MM): {0}', 'BACKUP_TIME の形式が不正です（HH:MM）：{0}'],

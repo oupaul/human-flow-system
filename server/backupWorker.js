@@ -73,8 +73,8 @@ async function createLocalBackup() {
     if (BACKUP_FILE_RE.test(name) && (await fs.stat(path.join(DIR, name))).mtimeMs < cutoff) await fs.rm(path.join(DIR, name));
   }
   const size = (await fs.stat(db)).size;
-  const total = size + (await fs.stat(files)).size;
-  return { message: `${path.basename(db)}（${Math.ceil(size / 1024)} KB）與附件備份完成`, size: total };
+  const uploadsSize = (await fs.stat(files)).size;
+  return { message: `${path.basename(db)}（資料庫 ${Math.ceil(size / 1024)} KB、附件 ${Math.ceil(uploadsSize / 1024)} KB）備份完成`, size: size + uploadsSize };
 }
 
 async function record(kind, ok, message, size = null) {
