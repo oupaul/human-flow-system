@@ -368,14 +368,15 @@
     "filterAttention": "Needs attention (review, corrections, mismatch)",
     "shownCount": "{{count}} shown",
     "directNote": "Judgment note (optional)",
-    "directExempt": "HR: waive",
-    "directCounted": "HR: count it",
+    "directExempt": "Not late (waive)",
+    "directCounted": "Count as late (keep)",
     "statusForced": "Completed by HR (not confirmed in time)",
     "statusOverdue": "Overdue, not confirmed",
     "forcedHint": "The employee did not confirm before the deadline; HR judged each day and completed the review",
     "forceVerify": "Complete as HR (overdue)",
     "forceNeedJudge": "Every anomaly must be judged before HR can complete it",
     "forced": "Completed by HR",
-    "forceHint": "Only people past the deadline who have not confirmed are completed; all anomalies must be judged first"
+    "forceHint": "Only people past the deadline who have not confirmed are completed; all anomalies must be judged first",
+    "directHint": "Waive = this day is not counted as late/early and not deducted; Count = counted as is. Once decided, the day is treated as reviewed."
   }
 }

@@ -368,14 +368,15 @@
     "filterAttention": "有待處理（待核對、更正、不一致）",
     "shownCount": "顯示 {{count}} 位",
     "directNote": "判定備註（選填）",
-    "directExempt": "人資判定免計",
-    "directCounted": "人資判定仍計",
+    "directExempt": "不算遲到（免計）",
+    "directCounted": "照算遲到（仍計）",
     "statusForced": "員工逾期未確認，由人資完成",
     "statusOverdue": "已逾期未確認",
     "forcedHint": "員工超過確認期限沒有確認，人資已逐筆判定並完成核對",
     "forceVerify": "逾期由人資完成",
     "forceNeedJudge": "所有異常都要先判定，才能由人資完成",
     "forced": "已由人資完成",
-    "forceHint": "只有超過確認期限、員工沒確認的人會被完成；異常要先全部判定"
+    "forceHint": "只有超過確認期限、員工沒確認的人會被完成；異常要先全部判定",
+    "directHint": "免計＝這天不算遲到／早退、不扣薪；仍計＝照算。決定後這天視為已核對。"
   }
 }

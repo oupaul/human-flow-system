@@ -205,11 +205,14 @@ const AttendanceReview = () => {
                     <div className="min-w-[20rem] space-y-1">
                       <span className="text-xs text-muted-foreground">{t("reports:attendanceConfirm.notExplained")}</span>
                       {d.kinds.length > 0 && detail.status !== "verified" && (
+                        <>
+                        <p className="text-xs text-muted-foreground">{t("reports:attendanceConfirm.directHint")}</p>
                         <div className="flex flex-wrap items-center gap-2">
                           <Input className="h-8 w-40" placeholder={t("reports:attendanceConfirm.directNote")} value={notes[d.date] ?? ""} onChange={(e) => setNotes({ ...notes, [d.date]: e.target.value })} />
                           <Button size="sm" disabled={busy} onClick={() => act(() => attendanceConfirmApi.review(detail.employeeId, d.date, "exempt", notes[d.date] ?? ""), t("common:common.saveSuccess"))}>{t("reports:attendanceConfirm.directExempt")}</Button>
                           <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => attendanceConfirmApi.review(detail.employeeId, d.date, "counted", notes[d.date] ?? ""), t("common:common.saveSuccess"))}>{t("reports:attendanceConfirm.directCounted")}</Button>
                         </div>
+                        </>
                       )}
                       {correction}
                     </div>

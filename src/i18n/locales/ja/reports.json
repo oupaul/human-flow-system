@@ -368,14 +368,15 @@
     "filterAttention": "要対応（確認待ち・訂正・不一致）",
     "shownCount": "{{count}} 名を表示",
     "directNote": "判断メモ（任意）",
-    "directExempt": "人事：免除",
-    "directCounted": "人事：計上",
+    "directExempt": "遅刻にしない（免除）",
+    "directCounted": "遅刻のまま（計上）",
     "statusForced": "期限切れのため人事が完了",
     "statusOverdue": "期限切れ・未確認",
     "forcedHint": "従業員が期限までに確認しなかったため、人事が1日ずつ判断して確認を完了しました",
     "forceVerify": "期限切れ：人事が完了",
     "forceNeedJudge": "すべての異常を判断してから人事が完了できます",
     "forced": "人事が完了しました",
-    "forceHint": "期限を過ぎて未確認の人のみ完了されます。先にすべての異常を判断してください"
+    "forceHint": "期限を過ぎて未確認の人のみ完了されます。先にすべての異常を判断してください",
+    "directHint": "免除＝この日は遅刻・早退にせず減給もしない／計上＝そのまま計算。決定するとこの日は確認済みになります。"
   }
 }
