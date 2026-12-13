@@ -3090,3 +3090,170 @@ test('考勤匯入範例檔：逐日總表與考勤紀錄明細兩種範例都�
   assert.deepEqual(preview.unmatchedAccounts, ['employee02']);
   await pool.query('UPDATE employees SET attendanceAccount = NULL WHERE employeeId = ?', [who.a.eid]);
 });
+
+test('通用匯入（請假、加班、已用結餘）：預覽不寫入、寫入走系統核准邏輯、重複不會重複、整批還原與衝突、鎖定月份不能還原', async () => {
+  const sheet = (rows) => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'x'); return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }); };
+  const post = async (path, rows, fields = {}, who2 = 'hr') => {
+    const form = new FormData();
+    form.append('file', new Blob([sheet(rows)]), 'data.xlsx');
+    for (const [k, v] of Object.entries(fields)) form.append(k, typeof v === 'string' ? v : JSON.stringify(v));
+    const res = await fetch(`http://127.0.0.1:3001/api${path}`, { method: 'POST', headers: { Authorization: `Bearer ${who[who2].token}` }, body: form });
+    return { s: res.status, d: await res.json() };
+  };
+  const imp = (kind, rows, fields, who2) => post(`/imports/${kind}`, rows, fields, who2);
+  const IDS = "'71001','71002','71003'";
+  const clean = async () => {
+    await pool.query(`DELETE FROM import_batch_items`); await pool.query("DELETE FROM import_logs WHERE kind IN ('leave','overtime','balance','door')");
+    await pool.query(`DELETE FROM comp_time_grants WHERE employeeId IN (${IDS})`);
+    await pool.query(`DELETE FROM leave_applications WHERE employeeId IN (${IDS})`); await pool.query(`DELETE FROM overtime_applications WHERE employeeId IN (${IDS})`);
+    await pool.query(`DELETE FROM leave_periods WHERE employeeId IN (${IDS})`); await pool.query(`DELETE FROM leave_used_base WHERE employeeId IN (${IDS})`);
+    await pool.query(`DELETE FROM attendance_records WHERE employeeId IN (${IDS})`); await pool.query(`DELETE FROM door_punches`);
+    await pool.query(`DELETE FROM leave_balances WHERE employeeId IN (${IDS})`); await pool.query(`DELETE FROM employees WHERE employeeId IN (${IDS})`);
+    await pool.query("DELETE FROM payroll_snapshots WHERE month = '2025-05'");
+  };
+  await clean();
+  for (const [id, name, join] of [['71001', '範例子', '2022-03-01'], ['71002', '範例丑', '2020-01-01'], ['71003', '範例寅', '2020-01-01']]) {
+    await pool.query("INSERT INTO employees (name, employeeId, department, position, email, joinDate, active, attendanceSource) VALUES (?, ?, '部門', 'x', ?, ?, TRUE, 'import')", [name, id, `gen${id}@test.invalid`, join]);
+    await pool.query('INSERT IGNORE INTO leave_balances (employeeId) VALUES (?)', [id]);
+  }
+  const leaveRows = (rows) => [['員編', '姓名', '假別', '開始日期', '結束日期', '開始時間', '結束時間', '天數', '事由', '狀態'], ...rows];
+  const usedOf = async (id) => Number((await pool.query('SELECT usedDays FROM leave_periods WHERE employeeId = ? ORDER BY periodStart DESC LIMIT 1', [id]))[0][0]?.usedDays ?? 0);
+
+  // 範本與權限
+  for (const kind of ['leave', 'overtime', 'balance']) {
+    const r = await fetch(`http://127.0.0.1:3001/api/imports/${kind}/template`, { headers: { Authorization: `Bearer ${who.hr.token}` } });
+    assert.equal(r.status, 200);
+    assert.equal(Buffer.from(await r.arrayBuffer()).subarray(0, 2).toString(), 'PK');
+  }
+  assert.equal((await fetch('http://127.0.0.1:3001/api/imports/nope/template', { headers: { Authorization: `Bearer ${who.hr.token}` } })).status, 404);
+  assert.equal((await imp('leave', leaveRows([['71001', '範例子', '特休', '2025/05/05', '2025/05/06', '', '', 2, '旅遊', '已核准']]), {}, 'a')).s, 403);
+  assert.equal((await imp('balance', [['員編', '假別', '已用天數'], ['71001', '特休', 1]], {}, 'mgr')).s, 403, '已用／結餘只有人資與管理員');
+  assert.equal((await post('/imports/leave', [['x'], [1]])).s, 400);
+
+  // ---- 請假 ----
+  const rows = leaveRows([
+    ['71001', '範例子', '特休', '2025/05/05', '2025/05/06', '', '', 2, '旅遊', '已核准'],
+    ['71001', '範例子', '事假', '2025/05/12', '2025/05/12', '09:00', '13:00', 0.5, '私事', ''],
+    ['71002', '範例丑', '病假', '2025/05/08', '', '', '', '', '就醫', '已核准'],            // 單日沒填天數＝1 天
+    ['71002', '範例丑', '外星假', '2025/05/09', '', '', '', 1, '', ''],
+    ['71002', '範例丑', '特休', '2025/05/20', '2025/05/22', '', '', '', '', ''],            // 多天沒填天數
+    ['71001', '範例子', '事假', '2025/05/13', '', '', '', 1, '', '審核中'],
+    ['99999', '路人', '事假', '2025/05/14', '', '', '', 1, '', ''],
+  ]);
+  let p = await expectStatus(imp('leave', rows), 200);
+  assert.deepEqual([p.dryRun, p.imported, p.existing], [true, 3, 0]);
+  assert.deepEqual(p.unmatchedTypes, ['外星假']);
+  assert.deepEqual(p.skippedStatus, { 審核中: 1 });
+  assert.equal(p.failed.length, 1);
+  assert.deepEqual(p.employees.unmatched.map((u) => u.externalId), ['99999']);
+  assert.equal((await pool.query(`SELECT COUNT(*) n FROM leave_applications WHERE employeeId IN (${IDS})`))[0][0].n, 0, '預覽不寫入');
+
+  const applied = await expectStatus(imp('leave', rows, { dryRun: '0' }), 200);
+  assert.deepEqual([applied.imported, applied.dryRun], [3, false]);
+  const apps = (await pool.query(`SELECT employeeId, status, source, days, importId, DATE_FORMAT(startDate, '%Y-%m-%d') d FROM leave_applications WHERE employeeId IN (${IDS}) ORDER BY startDate`))[0];
+  assert.deepEqual(apps.map((a) => [a.employeeId, a.d, a.status, a.source, Number(a.days), a.importId === applied.logId]), [['71001', '2025-05-05', 'approved', 'import', 2, true], ['71002', '2025-05-08', 'approved', 'import', 1, true], ['71001', '2025-05-12', 'approved', 'import', 0.5, true]]);
+  assert.equal(await usedOf('71001'), 2, '特休核准後照系統邏輯計入已用');
+  assert.equal((await imp('leave', rows, { dryRun: '0' })).d.imported, 0, '同一份檔案重複匯入不會重複');
+  assert.equal((await imp('leave', rows)).d.existing, 3);
+
+  // 員工對應：指定後記住
+  const withAlias = await expectStatus(imp('leave', [...rows, ['99999', '路人', '事假', '2025/05/14', '', '', '', 1, '', '']], { dryRun: '0', aliases: [{ externalId: '99999', externalName: '路人', employeeId: '71003' }] }), 200);
+  assert.equal(withAlias.imported, 1);
+  assert.equal((await pool.query("SELECT COUNT(*) n FROM leave_applications WHERE employeeId = '71003'"))[0][0].n, 1);
+
+  // 批次列表與明細
+  const list = await expectStatus(as('hr', 'GET', '/import-batches?kind=leave'), 200);
+  assert.ok(list.total >= 2 && list.rows.every((r) => r.kind === 'leave'));
+  const batch = await expectStatus(as('hr', 'GET', `/import-batches/${applied.logId}`), 200);
+  assert.deepEqual([batch.revertable, batch.revertedAt, batch.items.leave], [true, null, 3]);
+  await expectStatus(as('hr', 'GET', '/import-batches/999999'), 404);
+  await expectStatus(as('a', 'GET', '/import-batches'), 403);
+
+  // 整批還原：只有人資與管理員；鎖定月份不能還原；還原後請假刪除、特休已用退回
+  await expectStatus(as('mgr', 'POST', `/import-batches/${applied.logId}/revert`), 403);
+  await pool.query("INSERT INTO payroll_snapshots (month, status, periodStart, periodEnd) VALUES ('2025-05', 'locked', '2025-04-26', '2025-05-25')");
+  const blocked = await expectStatus(as('hr', 'POST', `/import-batches/${applied.logId}/revert`), 409);
+  assert.match(blocked.error, /2025-05/);
+  assert.equal((await pool.query(`SELECT COUNT(*) n FROM leave_applications WHERE importId = ${applied.logId}`))[0][0].n, 3, '被擋下時什麼都沒動');
+  await pool.query("DELETE FROM payroll_snapshots WHERE month = '2025-05'");
+  const rev = await expectStatus(as('hr', 'POST', `/import-batches/${applied.logId}/revert`), 200);
+  assert.deepEqual([rev.done, rev.reverted, rev.conflictCount], [true, 3, 0]);
+  assert.equal((await pool.query(`SELECT COUNT(*) n FROM leave_applications WHERE importId = ${applied.logId}`))[0][0].n, 0);
+  assert.equal(await usedOf('71001'), 0, '特休已用退回');
+  await expectStatus(as('hr', 'POST', `/import-batches/${applied.logId}/revert`), 409);
+  assert.ok((await expectStatus(as('hr', 'GET', `/import-batches/${applied.logId}`), 200)).revertedAt);
+  assert.equal((await pool.query("SELECT COUNT(*) n FROM leave_applications WHERE employeeId = '71003'"))[0][0].n, 1, '別批匯入的不受影響');
+
+  // ---- 加班 ----
+  const otHeader = ['員編', '姓名', '日期', '開始時間', '結束時間', '時數', '補償方式', '日別', '事由', '狀態'];
+  const otRows = [otHeader, ['71001', '範例子', '2025/05/07', '18:30', '20:30', '', '加班費', '平日', '趕工', '已核准'], ['71002', '範例丑', '2025/05/10', '09:00', '13:00', 4, '補休', '休息日', '支援', '']];
+  assert.deepEqual((({ imported, existing }) => [imported, existing])((await imp('overtime', otRows)).d), [2, 0]);
+  const ot = await expectStatus(imp('overtime', otRows, { dryRun: '0' }), 200);
+  assert.equal(ot.imported, 2);
+  const otApps = (await pool.query(`SELECT employeeId, status, compensationType, hours, source, importId FROM overtime_applications WHERE employeeId IN (${IDS}) ORDER BY date`))[0];
+  assert.deepEqual(otApps.map((o) => [o.employeeId, o.status, o.compensationType, Number(o.hours), o.source, o.importId === ot.logId]), [['71001', 'approved', 'pay', 2, 'import', true], ['71002', 'approved', 'comp', 4, 'import', true]]);
+  assert.equal(Number((await pool.query("SELECT hours FROM comp_time_grants WHERE employeeId = '71002'"))[0][0].hours), 4, '換補休的加班核准後開立補休額度');
+  assert.equal((await imp('overtime', otRows, { dryRun: '0' })).d.imported, 0);
+  // 補休已被使用就不能還原：列為衝突，其他還是還原
+  await pool.query("UPDATE comp_time_grants SET usedHours = 1 WHERE employeeId = '71002'");
+  const otRev = await expectStatus(as('hr', 'POST', `/import-batches/${ot.logId}/revert`), 200);
+  assert.deepEqual([otRev.done, otRev.reverted, otRev.conflictCount], [false, 1, 1]);
+  assert.match(otRev.conflicts[0].reason, /補休已被請假使用/);
+  assert.equal((await expectStatus(as('hr', 'GET', `/import-batches/${ot.logId}`), 200)).revertedAt, null, '有衝突就還沒算還原完成');
+  await pool.query("UPDATE comp_time_grants SET usedHours = 0 WHERE employeeId = '71002'");
+  assert.equal((await expectStatus(as('hr', 'POST', `/import-batches/${ot.logId}/revert`), 200)).done, true, '排除衝突後再還原一次即可');
+  assert.equal((await pool.query(`SELECT COUNT(*) n FROM overtime_applications WHERE importId = ${ot.logId}`))[0][0].n, 0);
+
+  // ---- 已用／結餘 ----
+  const year = Number(new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 4));
+  const balRows = [['員編', '姓名', '假別', '已用天數', '補休結餘', '應休畢期限'], ['71001', '範例子', '特休', 3.5, '', ''], ['71001', '範例子', '事假', 2, '', ''], ['71001', '範例子', '病假', 1, '', ''],
+    ['71002', '範例丑', '補休', '', 8, '2099/06/30'], ['71002', '範例丑', '補休', 2, '', ''], ['71002', '範例丑', '喪假', 1, '', '']];
+  const bp = await expectStatus(imp('balance', balRows), 200);
+  assert.deepEqual([bp.imported, bp.failed.length], [4, 2], '補休已用與沒有每年上限的假別會失敗');
+  const bal = await expectStatus(imp('balance', balRows, { dryRun: '0' }), 200);
+  assert.equal(bal.imported, 4);
+  const period = (await pool.query("SELECT usedDays, usedBaseDays FROM leave_periods WHERE employeeId = '71001' ORDER BY periodStart DESC LIMIT 1"))[0][0];
+  assert.deepEqual([Number(period.usedDays), Number(period.usedBaseDays)], [3.5, 3.5]);
+  assert.equal(Number((await pool.query('SELECT baseDays FROM leave_used_base WHERE employeeId = ? AND year = ?', ['71001', year]))[0][0].baseDays), 2);
+  const sick = (await pool.query("SELECT sickLeaveBase b, sickLeaveBaseYear y FROM leave_balances WHERE employeeId = '71001'"))[0][0];
+  assert.deepEqual([Number(sick.b), Number(sick.y)], [1, year]);
+  assert.equal(Number((await pool.query("SELECT hours FROM comp_time_grants WHERE employeeId = '71002'"))[0][0].hours), 8);
+  assert.ok((await pool.query("SELECT COUNT(*) n FROM leave_adjustment_logs WHERE employeeId = '71001'"))[0][0].n >= 3, '也會留下假期異動記錄');
+  // 之後有人又調整特休已用：那一筆列為衝突，其他照還原
+  await pool.query("UPDATE leave_periods SET usedDays = 5 WHERE employeeId = '71001'");
+  const balRev = await expectStatus(as('hr', 'POST', `/import-batches/${bal.logId}/revert`), 200);
+  assert.deepEqual([balRev.done, balRev.reverted, balRev.conflictCount], [false, 3, 1]);
+  assert.match(balRev.conflicts[0].reason, /特休已用天數在匯入後又被調整/);
+  assert.equal((await pool.query('SELECT COUNT(*) n FROM leave_used_base WHERE employeeId = ?', ['71001']))[0][0].n, 0);
+  assert.equal((await pool.query("SELECT COUNT(*) n FROM comp_time_grants WHERE employeeId = '71002'"))[0][0].n, 0);
+  await pool.query("UPDATE leave_periods SET usedDays = 3.5 WHERE employeeId = '71001'");
+  assert.equal((await expectStatus(as('hr', 'POST', `/import-batches/${bal.logId}/revert`), 200)).done, true);
+  assert.equal(await usedOf('71001'), 0);
+
+  // ---- 門禁考勤的還原：新建的天刪除、覆蓋的天還原成原本的、來源改回、刷卡紀錄刪除；之後又被手動改過的不動 ----
+  await pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status, source) VALUES ('71003', '2025-04-07', '09:00:00', '18:00:00', '08:30:00', '17:30:00', 'normal', 'system')");
+  const doorHeader = ['員編', '姓名', '日期', '時間'];
+  const doorRows = [doorHeader, ['71003', '範例寅', '2025/04/07', '09:05:00'], ['71003', '範例寅', '2025/04/07', '18:10:00'], ['71003', '範例寅', '2025/04/08', '09:00:00'], ['71003', '範例寅', '2025/04/08', '18:00:00']];
+  const door = await expectStatus(post('/attendance/door-import', doorRows, { dryRun: '0', switchSource: '1' }), 200);
+  assert.equal(door.days.total, 2);
+  const door71003 = async () => (await pool.query("SELECT DATE_FORMAT(date, '%Y-%m-%d') d, clockIn, source FROM attendance_records WHERE employeeId = '71003' ORDER BY date"))[0];
+  assert.deepEqual(await door71003(), [{ d: '2025-04-07', clockIn: '09:05:00', source: 'door' }, { d: '2025-04-08', clockIn: '09:00:00', source: 'door' }]);
+  await pool.query("UPDATE attendance_records SET clockIn = '10:00:00', manualEdited = TRUE WHERE employeeId = '71003' AND date = '2025-04-08'");
+  const doorRev = await expectStatus(as('hr', 'POST', `/import-batches/${door.logId}/revert`), 200);
+  assert.deepEqual([doorRev.done, doorRev.reverted, doorRev.conflictCount], [false, 1, 1]);
+  assert.deepEqual(await door71003(), [{ d: '2025-04-07', clockIn: '08:30:00', source: 'system' }, { d: '2025-04-08', clockIn: '10:00:00', source: 'door' }], '覆蓋的那天還原成原本的；後來手動修改的不動');
+  assert.equal((await pool.query('SELECT COUNT(*) n FROM door_punches'))[0][0].n, 0);
+  assert.equal((await pool.query("SELECT attendanceSource s FROM employees WHERE employeeId = '71003'"))[0][0].s, 'door', '還有門禁來源的考勤時，來源不改回');
+  await pool.query("DELETE FROM attendance_records WHERE employeeId = '71003' AND date = '2025-04-08'");
+  assert.equal((await expectStatus(as('hr', 'POST', `/import-batches/${door.logId}/revert`), 200)).reverted, 0);
+
+  // 外勤筋斗雲的匯入紀錄只顯示，不能還原
+  await pool.query("INSERT INTO import_logs (kind, fileName, actor, total, imported, skipped) VALUES ('leave', 'ext.xls', 'x', 1, 1, 0)");
+  const extId = (await pool.query("SELECT id FROM import_logs WHERE fileName = 'ext.xls'"))[0][0].id;
+  assert.equal((await expectStatus(as('hr', 'GET', `/import-batches/${extId}`), 200)).revertable, false);
+  assert.match((await expectStatus(as('hr', 'POST', `/import-batches/${extId}/revert`), 400)).error, /筋斗雲/);
+  await pool.query("DELETE FROM import_logs WHERE fileName = 'ext.xls'");
+
+  await clean();
+  await pool.query('DELETE FROM door_aliases');
+});

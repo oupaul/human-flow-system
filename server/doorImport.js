@@ -9,11 +9,10 @@
 import * as XLSX from 'xlsx';
 import { getAttendanceSettings } from './punch.js';
 import { getScheduleForDay, OFF_LABELS } from './schedule.js';
-import { writeImportLog } from './externalImport.js';
+import { ImportError, normId, normName, namesMatch, loadMatchContext, matchGroup, saveAliases, createBatch, addBatchItems, lockedChecker } from './importCommon.js';
 
-export class DoorImportError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
-}
+export { normId, normName, namesMatch };
+export const DoorImportError = ImportError;
 
 export const DEFAULT_RULES = {
   dedupeSeconds: 60,        // 同一個人這麼多秒內的重複刷卡只算一筆
@@ -160,16 +159,6 @@ export function parseRows(sheet, mapping) {
 
 // ---- 員工對應 ------------------------------------------------------------------------
 
-export const normId = (v) => String(v ?? '').replace(/[\s　]+/g, '').replace(/^0+(?=\d)/, '').toLowerCase();
-export const normName = (v) => String(v ?? '').replace(/[\s　]+/g, '');
-// 姓名相同；門禁軟體常把罕見字變成「?」，所以「?」與長度相同的任何字都算相符
-export function namesMatch(a, b) {
-  const x = normName(a); const y = normName(b);
-  if (!x || !y || x === y) return true;
-  if (x.length !== y.length) return false;
-  return [...x].every((c, i) => c === y[i] || c === '?' || y[i] === '?' || c === '�' || y[i] === '�');
-}
-
 // ---- 每天的上下班 --------------------------------------------------------------------
 
 const secOf = (t) => { const [h, m, s] = String(t).slice(11, 19).split(':').map(Number); return h * 3600 + m * 60 + (s || 0); };
@@ -242,11 +231,6 @@ export async function deleteAlias(pool, id) {
 
 // ---- 匯入主流程 ----------------------------------------------------------------------
 
-const lockedChecker = async (pool) => {
-  const [rows] = await pool.execute("SELECT month, periodStart, periodEnd FROM payroll_snapshots WHERE status IN ('locked', 'pending_review')");
-  return (date) => rows.some((r) => (r.periodStart && String(r.periodStart).slice(0, 10) <= date && String(r.periodEnd).slice(0, 10) >= date) || r.month === date.slice(0, 7));
-};
-
 // options：{ mapping, rules, aliases: [{externalId, externalName, employeeId}], switchSource, dryRun, fileName, actor }
 export async function runDoorImport(pool, buffer, options = {}) {
   const dryRun = options.dryRun !== false;
@@ -275,46 +259,18 @@ export async function runDoorImport(pool, buffer, options = {}) {
     return true;
   });
 
-  // 員工對應
-  const [employees] = await pool.execute('SELECT employeeId, name, active, attendanceSource, joinDate, terminationDate FROM employees');
-  const [aliasRows] = await pool.execute('SELECT externalId, externalName, employeeId FROM door_aliases');
-  const aliasMap = new Map(aliasRows.map((a) => [`${normId(a.externalId)}|${normName(a.externalName)}`, a.employeeId]));
-  const newAliases = [];
-  for (const a of options.aliases ?? []) {
-    if (!a?.employeeId || !employees.some((e) => e.employeeId === a.employeeId)) throw new DoorImportError(400, `員工對應的員工編號不存在：${a?.employeeId ?? ''}`);
-    aliasMap.set(`${normId(a.externalId)}|${normName(a.externalName)}`, a.employeeId);
-    newAliases.push({ externalId: String(a.externalId ?? ''), externalName: normName(a.externalName), employeeId: a.employeeId });
-  }
-  const byEmployeeId = new Map(employees.map((e) => [e.employeeId, e]));
-  const byNormId = new Map();
-  for (const e of employees) { const k = normId(e.employeeId); byNormId.set(k, [...(byNormId.get(k) ?? []), e]); }
-  const byName = new Map();
-  for (const e of employees.filter((x) => x.active)) { const k = normName(e.name); byName.set(k, [...(byName.get(k) ?? []), e]); }
-
+  // 員工對應（共用邏輯見 importCommon.js）
+  const ctx = await loadMatchContext(pool, options.aliases);
   const groups = new Map();
   for (const p of punches) { const k = `${normId(p.externalId)}|${normName(p.name)}`; (groups.get(k) ?? groups.set(k, { externalId: p.externalId, name: p.name, punches: [] }).get(k)).punches.push(p); }
   const matched = new Map();   // employeeId -> { employee, punches: [], via }
   const unmatched = [];
-  const autoAliases = [];
-  const suggest = (g) => [...(byName.get(normName(g.name)) ?? [])].slice(0, 3).map((e) => ({ employeeId: e.employeeId, name: e.name }));
-  for (const [key, g] of groups) {
-    let employee = null; let via = null; let reason = 'notFound';
-    const aliasId = aliasMap.get(key) ?? aliasMap.get(`${normId(g.externalId)}|`);
-    if (aliasId && byEmployeeId.has(aliasId)) { employee = byEmployeeId.get(aliasId); via = 'alias'; }
-    else if (g.externalId && byNormId.has(normId(g.externalId))) {
-      const cands = byNormId.get(normId(g.externalId));
-      const ok = cands.filter((e) => namesMatch(e.name, g.name));
-      if (ok.length === 1) { employee = ok[0]; via = 'id'; } else reason = 'nameMismatch';
-    }
-    if (!employee && reason === 'notFound' && rules.matchByName && g.name) {
-      const cands = byName.get(normName(g.name)) ?? [];
-      if (cands.length === 1) { employee = cands[0]; via = 'name'; autoAliases.push({ externalId: g.externalId, externalName: normName(g.name), employeeId: employee.employeeId }); }
-      else if (cands.length > 1) reason = 'ambiguousName';
-    }
-    if (!employee) { unmatched.push({ externalId: g.externalId, name: g.name, count: g.punches.length, reason, suggestions: suggest(g) }); continue; }
-    const cur = matched.get(employee.employeeId) ?? { employee, punches: [], via: new Set() };
-    cur.punches.push(...g.punches); cur.via.add(via);
-    matched.set(employee.employeeId, cur);
+  for (const g of groups.values()) {
+    const m = matchGroup(ctx, g, { matchByName: rules.matchByName });
+    if (!m.employee) { unmatched.push({ externalId: g.externalId, name: g.name, count: g.punches.length, reason: m.reason, suggestions: m.suggestions }); continue; }
+    const cur = matched.get(m.employee.employeeId) ?? { employee: m.employee, punches: [], via: new Set() };
+    cur.punches.push(...g.punches); cur.via.add(m.via);
+    matched.set(m.employee.employeeId, cur);
   }
 
   // 考勤來源：只收「門禁匯入」的員工；來源是外部匯入（預設）且沒有其他來源的考勤資料的，可由人資勾選一併改成門禁
@@ -382,28 +338,33 @@ export async function runDoorImport(pool, buffer, options = {}) {
   if (dryRun) return result;
 
   // ---- 寫入 ----
-  const logId = await (async () => {
-    const [r] = await pool.execute(
-      'INSERT INTO import_logs (kind, fileName, actor, total, imported, skipped, summary) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      ['door', options.fileName ?? null, options.actor ?? null, all.length, dayRows.length, all.length - punches.length + invalid.length, JSON.stringify({ employees: result.employees.eligible, days: result.days, newPunches, rows: { filteredStatus, filteredDoor } })]);
-    return r.insertId;
-  })();
-  for (const a of [...newAliases, ...autoAliases]) {
-    await pool.execute('INSERT INTO door_aliases (externalId, externalName, employeeId, createdBy) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE employeeId = VALUES(employeeId)', [a.externalId, a.externalName, a.employeeId, options.actor ?? null]);
-  }
+  const logId = await createBatch(pool, {
+    kind: 'door', fileName: options.fileName, actor: options.actor, total: all.length, imported: dayRows.length, skipped: all.length - punches.length + invalid.length,
+    summary: { employees: result.employees.eligible, days: result.days, newPunches, rows: { filteredStatus, filteredDoor } } });
+  await saveAliases(pool, ctx, options.actor);
+  const items = [];
   for (const m of eligible) {
-    if (m.switch) await pool.execute("UPDATE employees SET attendanceSource = 'door', attendanceSourceSince = NULL WHERE employeeId = ?", [m.employee.employeeId]);
+    if (m.switch) {
+      await pool.execute("UPDATE employees SET attendanceSource = 'door', attendanceSourceSince = NULL WHERE employeeId = ?", [m.employee.employeeId]);
+      items.push({ itemType: 'source_switch', itemKey: m.employee.employeeId, employeeId: m.employee.employeeId, before: 'import', after: 'door' });
+    }
     const unique = new Map(m.punches.map((p) => [p.punchedAt, p.door]));
     const rows = [...unique].map(([at, door]) => [m.employee.employeeId, at, door || null, logId]);
     for (let i = 0; i < rows.length; i += 500) await pool.query('INSERT IGNORE INTO door_punches (employeeId, punchedAt, door, importId) VALUES ?', [rows.slice(i, i + 500)]);
   }
+  const ATT = 'shiftStart, shiftEnd, clockIn, clockOut, status, note, source';
+  const snap = (r) => (r ? { shiftStart: r.shiftStart, shiftEnd: r.shiftEnd, clockIn: r.clockIn, clockOut: r.clockOut, status: r.status, note: r.note, source: r.source } : null);
   for (const d of dayRows) {
+    const [beforeRows] = await pool.execute(`SELECT ${ATT} FROM attendance_records WHERE employeeId = ? AND date = ?`, [d.employeeId, d.date]);
+    const before = beforeRows[0] ?? null;
     await pool.execute(
       `INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status, note, source)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'door')
        ON DUPLICATE KEY UPDATE shiftStart = VALUES(shiftStart), shiftEnd = VALUES(shiftEnd), clockIn = VALUES(clockIn), clockOut = VALUES(clockOut), status = VALUES(status), note = VALUES(note), source = 'door'`,
       [d.employeeId, d.date, d.shiftStart, d.shiftEnd, d.clockIn, d.clockOut, d.status, d.note]);
+    items.push({ itemType: 'attendance', itemKey: `${d.employeeId}|${d.date}`, employeeId: d.employeeId, before: snap(before), after: { shiftStart: d.shiftStart, shiftEnd: d.shiftEnd, clockIn: d.clockIn, clockOut: d.clockOut, status: d.status, note: d.note, source: 'door' } });
   }
+  await addBatchItems(pool, logId, items);
   await pool.execute('UPDATE door_import_settings SET mapping = ?, rules = ?, updatedBy = ? WHERE id = 1', [JSON.stringify(mapping), JSON.stringify(rules), options.actor ?? null]);
   return { ...result, logId };
 }

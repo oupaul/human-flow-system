@@ -172,6 +172,8 @@ const CATALOG = {
   'DELETE /my-payslips/pdf-password': ['account', '清除薪資單 PDF 密碼'],
   'PUT /payslip-mail/settings': ['settings', '修改薪資單 email 寄送設定'],
   'POST /attendance/door-import': ['attendance', '門禁考勤匯入'],
+  'POST /imports/:kind': ['leave', '通用匯入（請假、加班、已用結餘）'],
+  'POST /import-batches/:id/revert': ['leave', '整批還原匯入'],
   'DELETE /attendance/door-import/aliases/:id': ['attendance', '刪除門禁員工對應'],
   'POST /payslip-mail/test': ['payroll', '寄送薪資單 PDF 測試信'],
   'POST /payslip-mail/:month/send': ['payroll', '以 email 寄送加密 PDF 薪資單'],

@@ -9,12 +9,14 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import LeaveImportPreviewDialog from "@/components/LeaveImportPreviewDialog";
 import DoorImportPanel from "@/components/imports/DoorImportPanel";
+import GenericImportPanel from "@/components/imports/GenericImportPanel";
+import ImportBatchesCard from "@/components/imports/ImportBatchesCard";
 import { Link } from "react-router-dom";
 import { attendanceAccountApi } from "@/services/attendanceAccountApi";
 import { useLeaveImport } from "@/hooks/useLeaveImport";
 import { attendanceApi } from "@/services/attendanceApi";
 import { leaveImportApi } from "@/services/leaveImportApi";
-import { ImportLog, LeaveImportResult } from "@/types/leaveImport";
+import { LeaveImportResult } from "@/types/leaveImport";
 
 const downloadBlob = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob);
@@ -27,11 +29,10 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 // 資料匯入：外部打卡系統（外勤筋斗雲）的請假、考勤、加班。每種都先預覽、確認後才寫入，並留下匯入紀錄
 const Imports = () => {
   const { t } = useTranslation(["reports", "common"]);
-  const [logs, setLogs] = useState<ImportLog[]>([]);
+  const [logTick, setLogTick] = useState(0);
   const [missingAccounts, setMissingAccounts] = useState(0);
   useEffect(() => { attendanceAccountApi.missing().then((m) => setMissingAccounts(m.count)).catch(() => setMissingAccounts(0)); }, []);
-  const loadLogs = useCallback(() => { leaveImportApi.logs().then(setLogs).catch(() => setLogs([])); }, []);
-  useEffect(() => { loadLogs(); }, [loadLogs]);
+  const loadLogs = useCallback(() => setLogTick((n) => n + 1), []);
 
   // 請假與加班
   const leave = useLeaveImport(loadLogs, "leave");
@@ -168,31 +169,9 @@ const Imports = () => {
 
       <DoorImportPanel onDone={loadLogs} />
 
-      <Card>
-        <CardHeader><CardTitle>{t("reports:leave.logs.title")}</CardTitle></CardHeader>
-        <CardContent>
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader><TableRow>
-                <TableHead>{t("reports:imports.logTime")}</TableHead><TableHead>{t("reports:imports.logActor")}</TableHead><TableHead>{t("reports:imports.logKind")}</TableHead>
-                <TableHead>{t("reports:imports.logFile")}</TableHead><TableHead className="text-right">{t("reports:imports.logImported")}</TableHead><TableHead className="text-right">{t("reports:imports.logSkipped")}</TableHead>
-              </TableRow></TableHeader>
-              <TableBody>
-                {logs.length === 0 ? <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">{t("common:common.none")}</TableCell></TableRow> : logs.map((l) => (
-                  <TableRow key={l.id}>
-                    <TableCell className="whitespace-nowrap">{String(l.created_at).slice(0, 16).replace("T", " ")}</TableCell>
-                    <TableCell>{l.actor ?? "—"}</TableCell>
-                    <TableCell>{t(`reports:leave.logs.kind.${l.kind}`, { defaultValue: l.kind })}</TableCell>
-                    <TableCell className="max-w-[16rem] truncate">{l.fileName ?? ""}</TableCell>
-                    <TableCell className="text-right">{l.imported}</TableCell>
-                    <TableCell className="text-right">{l.skipped}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+      <GenericImportPanel onDone={loadLogs} />
+
+      <ImportBatchesCard refreshKey={logTick} />
     </div>
   );
 };

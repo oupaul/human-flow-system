@@ -505,3 +505,37 @@ test('門禁匯入：每天上下班（同秒重複只算一次、最早最晚�
   assert.equal(day('14:10:49', '14:13:09').status, 'missing', '相差不到 5 分鐘視為只刷一次');
   assert.deepEqual(aggregateDay(['2025-04-07 12:30:00'], { ...DEFAULT_RULES, splitHour: 13 }), { clockIn: '12:30:00', clockOut: null, status: 'missing', punches: 1 }, '分界鐘點可調');
 });
+
+test('通用匯入：請假、加班、已用結餘的欄位辨識與資料列解析', async () => {
+  const G = await import('../genericImport.js');
+  const XLSX = await import('xlsx');
+  const book = (rows) => { const w = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(w, XLSX.utils.aoa_to_sheet(rows), 'x'); return XLSX.write(w, { type: 'buffer', bookType: 'xlsx' }); };
+  assert.deepEqual(G.detectMappingFor('leave', [' 員 編 ', '姓名', '假 別', '開始日期', '結束日期', '天數', '事由', '狀態']),
+    { employeeNo: '員編', name: '姓名', leaveType: '假別', startDate: '開始日期', endDate: '結束日期', days: '天數', reason: '事由', status: '狀態' });
+  assert.deepEqual(G.detectMappingFor('overtime', ['工號', '日期', '開始時間', '結束時間', '補償方式', '日別']), { employeeNo: '工號', date: '日期', startTime: '開始時間', endTime: '結束時間', compensation: '補償方式', dayType: '日別' });
+  assert.throws(() => G.kindOf('nope'), (e) => e.status === 404);
+
+  // 請假：日期含時間、沒填結束日期＝同一天、跨日、壞資料
+  const leave = G.readSheetFor('leave', book([['標題'], ['員編', '姓名', '假別', '開始日期', '開始時間', '結束時間', '天數', '時數'],
+    ['A1', '範例甲', '事假', '2025/05/12', '09:00', '13:00', 0.5, ''], ['A1', '範例甲', '特休', '2025/05/05 09:00', '', '', '2 天', ''], ['A1', '範例甲', '', '2025/05/05', '', '', 1, ''], ['A1', '範例甲', '事假', '壞日期', '', '', 1, ''], ['', '', '事假', '2025/05/05', '', '', 1, '']]));
+  const rl = G.parseRowsFor('leave', leave, G.detectMappingFor('leave', leave.headers));
+  assert.deepEqual(rl.records.map((r) => [r.leaveType, r.startDate, r.endDate, r.startTime, r.endTime, r.days, r.hours]), [['事假', '2025-05-12', '2025-05-12', '09:00:00', '13:00:00', 0.5, null], ['特休', '2025-05-05', '2025-05-05', null, null, 2, null]]);
+  assert.deepEqual(rl.invalid.map((r) => r.reason), ['沒有假別', '開始日期無法辨識', '沒有員編也沒有姓名']);
+
+  // 加班：時數沒填就由時間算（跨午夜 +24h）、補休與假日的文字判斷
+  const ot = G.readSheetFor('overtime', book([['員編', '日期', '開始時間', '結束時間', '時數', '補償方式', '日別'],
+    ['A1', '2025/05/07', '18:30', '20:45', '', '加班費', '平日'], ['A1', '2025/05/10', '22:00', '01:00', '', '補休', '休息日'], ['A1', '2025/05/11', '09:00', '13:00', 3.5, '換補休', '國定假日']]));
+  const ro = G.parseRowsFor('overtime', ot, G.detectMappingFor('overtime', ot.headers));
+  assert.deepEqual(ro.records.map((r) => [r.hours, r.comp, r.onHoliday]), [[2.3, false, false], [3, true, true], [3.5, true, true]]);   // 2 小時 15 分四捨五入到 0.1 小時＝2.3
+
+  // 已用／結餘
+  const bal = G.readSheetFor('balance', book([['員編', '假別', '已用天數', '補休結餘', '應休畢期限', '年度'], ['A1', '特休', '3.5', '', '', ''], ['A1', '補休', '', 8, '2026/06/30', ''], ['A1', '事假', 2, '', '', '2024'], ['A1', '事假', '', '', '', ''], ['A1', '補休', '', 4, '壞', '']]));
+  const rb = G.parseRowsFor('balance', bal, G.detectMappingFor('balance', bal.headers));
+  assert.deepEqual(rb.records.map((r) => [r.leaveType, r.usedDays, r.grantHours, r.deadline, r.year]), [['特休', 3.5, null, null, null], ['補休', null, 8, '2026-06-30', null], ['事假', 2, null, null, 2024]]);
+  assert.deepEqual(rb.invalid.map((r) => r.reason), ['沒有已用或結餘數字', '應休畢期限無法辨識']);
+  assert.throws(() => G.readSheetFor('leave', book([['a', 'b'], [1, 2]])), (e) => e.status === 400);
+  for (const k of ['leave', 'overtime', 'balance']) {
+    const tpl = G.readSheetFor(k, G.buildGenericTemplate(k));
+    assert.ok(G.parseRowsFor(k, tpl, G.detectMappingFor(k, tpl.headers)).records.length >= 2, `${k} 範本要能被自己辨識`);
+  }
+});

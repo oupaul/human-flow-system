@@ -48,6 +48,7 @@ import { checkBackupHealth, backupSummary } from './backupHealth.js';
 import { ensurePayslipMailSchema, registerPayslipMailRoutes } from './payslipMail.js';
 import { ensureDoorImportSchema, registerDoorImportRoutes } from './doorImport.js';
 import { buildAttendanceDetailTemplate } from './attendanceTemplates.js';
+import { registerImportRoutes } from './importRoutes.js';
 import { ensureActivityTable, recordActivity, purgeOldActivity, registerActivityRoutes } from './userActivity.js';
 import { randomPassword } from './passwords.js';
 import { i18nMiddleware } from './i18n/translate.js';
@@ -4493,6 +4494,9 @@ api.post('/my-payslips/:month/open', async (req, res) => {
 
 registerPayslipMailRoutes(api, { pool, requireRole, salaryRoles: SALARY_ROLES });
 registerDoorImportRoutes(api, { pool, requireRole, staffRoles: STAFF_ROLES, companyWide, upload: uploadImportFile });
+// 通用匯入（請假、加班、已用／結餘）與匯入批次；借用系統內申請的核准邏輯，所以餘額與薪資的算法與其他來源相同
+registerImportRoutes(api, { pool, requireRole, staffRoles: STAFF_ROLES, salaryRoles: SALARY_ROLES, companyWide, upload: uploadImportFile,
+  deps: { applyLeave: applyLeaveStatus, applyOvertime: applyOvertimeStatus, calculateCompHours, getActivePeriod: getOrCreateActivePeriod } });
 
 api.get('/payroll/snapshots/:month/export', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
