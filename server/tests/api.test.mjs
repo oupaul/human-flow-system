@@ -2896,3 +2896,197 @@ test('Google 單一登入：只接受 Google 簽發、公司網域、信箱已�
     assert.ok(rows.some((r) => r.action === 'login_sso_failed' && /Google/.test(r.summary)));
   } finally { await new Promise((r) => server.close(r)); }
 });
+
+test('門禁匯入：欄位辨識、清理、員工對應、來源保護、重複匯入、手動修改與鎖定不覆蓋，結果與筋斗雲匯入一致', async () => {
+  const sheet = (rows) => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '報表'); return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }); };
+  const post = async (path, buffer, fields = {}, who2 = 'hr') => {
+    const form = new FormData();
+    form.append('file', new Blob([buffer]), 'door.xlsx');
+    for (const [k, v] of Object.entries(fields)) form.append(k, typeof v === 'string' ? v : JSON.stringify(v));
+    const res = await fetch(`http://127.0.0.1:3001/api${path}`, { method: 'POST', headers: { Authorization: `Bearer ${who[who2].token}` }, body: form });
+    return { s: res.status, d: await res.json() };
+  };
+  const door = (rows, fields) => post('/attendance/door-import', sheet(rows), fields);
+  const header = [' 序 號 ', ' 門 別 ', ' 狀 態 ', ' 員 編 ', ' 姓 名 ', ' 部 門 ', ' 日期 ', ' 時間 '];
+  const row = (id, name, date, time, status = '指紋辨識正確', doorName = '大門') => ['1', doorName, status, id, name, '部門', date, time];
+  const mk = async (id, name, source = 'import') => pool.query("INSERT INTO employees (name, employeeId, department, position, email, joinDate, active, attendanceSource) VALUES (?, ?, '部門', 'x', ?, '2020-01-01', TRUE, ?)", [name, id, `door${id}@test.invalid`, source]);
+  const IDS = "'70001','70002','70003','70004','70005','70006','70011','70012'";
+  await pool.query(`DELETE FROM attendance_records WHERE employeeId IN (${IDS})`);
+  await pool.query(`DELETE FROM employees WHERE employeeId IN (${IDS})`);
+  for (const [id, name] of [['70001', '範例甲'], ['70002', '範例乙'], ['70003', '範例丙']]) await mk(id, name);
+  await mk('70004', '範例丁', 'system'); await mk('70005', '範例戊', 'none'); await mk('70006', '範例己', 'import');
+  await pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status, source) VALUES ('70006', '2025-04-07', '09:00:00', '18:00:00', '09:00:00', '18:00:00', 'normal', 'import')");
+  const records = async (id) => (await pool.query("SELECT DATE_FORMAT(date, '%Y-%m-%d') d, clockIn, clockOut, status, source, shiftStart FROM attendance_records WHERE employeeId = ? ORDER BY date", [id]))[0];
+
+  const rows = [
+    row('0070001', '範例甲', '2025/04/07', '08:55:00'), row('0070001', '範例甲', '2025/04/07', '08:55:00'), row('0070001', '範例甲', '2025/04/07', '18:05:10'),
+    row('0070001', '範例甲', '2025/04/08', '09:30:00'),
+    row('0070001', '範例甲', '2025/04/09', '08:00:00', '指紋辨識失敗'),
+    row('0070002', '範例乙', '2025/04/07', '10:20:00'), row('0070002', '範例乙', '2025/04/07', '19:00:00'),
+    row('0099999', '路人', '2025/04/07', '09:00:00'),                      // 對不上
+    row('0070002', '另一人', '2025/04/07', '09:00:00'), row('0070002', '另一人', '2025/04/07', '18:00:00'),   // 員編對得上、姓名不同
+    row('5555', '範例丙', '2025/04/07', '09:05:00'), row('5555', '範例丙', '2025/04/07', '18:00:00'),        // 員編不同、姓名唯一
+    row('0070004', '範例丁', '2025/04/07', '09:00:00'), row('0070005', '範例戊', '2025/04/07', '09:00:00'), row('0070006', '範例己', '2025/04/08', '09:00:00'),
+    row('', '', '2025/04/07', '09:00:00'), row('0070001', '範例甲', '壞日期', '09:00:00'),
+  ];
+
+  // 權限與範本
+  await expectStatus(as('a', 'GET', '/attendance/door-import/settings'), 403);
+  assert.equal((await post('/attendance/door-import', sheet([header, row('0070001', '範例甲', '2025/04/07', '09:00:00')]), {}, 'a')).s, 403);
+  const tpl = await fetch('http://127.0.0.1:3001/api/attendance/door-import/template', { headers: { Authorization: `Bearer ${who.hr.token}` } });
+  assert.equal(tpl.status, 200);
+  assert.equal(Buffer.from(await tpl.arrayBuffer()).subarray(0, 2).toString(), 'PK');
+  const noFile = await fetch('http://127.0.0.1:3001/api/attendance/door-import', { method: 'POST', headers: { Authorization: `Bearer ${who.hr.token}` }, body: new FormData() });
+  assert.equal(noFile.status, 400);
+  assert.equal((await post('/attendance/door-import', Buffer.from('not a sheet'), {})).s, 400);
+
+  // 預覽：自動辨識欄位、清理、對應；預設不改來源，所以來源是外部匯入的員工要先勾選才會收
+  let p = await expectStatus(door([header, ...rows]), 200);
+  assert.deepEqual(p.mapping, { employeeNo: '員編', name: '姓名', date: '日期', time: '時間', door: '門別', status: '狀態' });
+  assert.equal(p.dryRun, true);
+  assert.deepEqual([p.rows.filteredStatus, p.rows.invalidCount, p.rows.blank], [1, 2, 0]);
+  assert.equal(p.rows.mergedDuplicates, 1, '同一秒重複的刷卡');
+  assert.deepEqual(p.statuses.map((s) => [s.value, s.included]), [['指紋辨識正確', true], ['指紋辨識失敗', false]]);
+  assert.deepEqual(p.employees.unmatched.map((u) => [u.externalId, u.reason]).sort(), [['0070002', 'nameMismatch'], ['0099999', 'notFound']]);
+  assert.equal(p.employees.matched, 6);
+  assert.equal(p.employees.viaName, 1);
+  assert.deepEqual(p.employees.conflicts.map((c) => [c.employeeId, c.reason]).sort(), [['70001', 'needSwitch'], ['70002', 'needSwitch'], ['70003', 'needSwitch'], ['70004', 'system'], ['70005', 'none'], ['70006', 'hasImportData']]);
+  assert.equal(p.days.total, 0);
+  assert.equal((await records('70001')).length, 0, '預覽不寫入');
+  assert.equal((await pool.query('SELECT COUNT(*) n FROM door_punches'))[0][0].n, 0);
+
+  p = await expectStatus(door([header, ...rows], { switchSource: '1' }), 200);
+  assert.deepEqual([p.employees.eligible, p.days.total, p.days.normal, p.days.missing], [3, 4, 3, 1]);
+  assert.deepEqual(p.sample.filter((d) => d.employeeId === '70001').map((d) => [d.date, d.clockIn, d.clockOut, d.status, d.shiftStart]), [['2025-04-07', '08:55:00', '18:05:10', 'normal', '09:00:00'], ['2025-04-08', '09:30:00', null, 'missing', '09:00:00']]);
+
+  // 寫入：員工改成門禁來源、考勤與刷卡紀錄、自動記住依姓名對應的員工、匯入紀錄
+  const applied = await expectStatus(door([header, ...rows], { dryRun: '0', switchSource: '1' }), 200);
+  assert.equal(applied.dryRun, false);
+  assert.deepEqual(await records('70001'), [
+    { d: '2025-04-07', clockIn: '08:55:00', clockOut: '18:05:10', status: 'normal', source: 'door', shiftStart: '09:00:00' },
+    { d: '2025-04-08', clockIn: '09:30:00', clockOut: null, status: 'missing', source: 'door', shiftStart: '09:00:00' }]);
+  assert.equal((await pool.query("SELECT attendanceSource s FROM employees WHERE employeeId = '70001'"))[0][0].s, 'door');
+  assert.equal((await pool.query("SELECT attendanceSource s FROM employees WHERE employeeId = '70004'"))[0][0].s, 'system', '來源是系統打卡的不動');
+  assert.equal((await records('70004')).length + (await records('70005')).length, 0);
+  assert.equal((await records('70006'))[0].source, 'import', '有筋斗雲考勤資料的不覆蓋');
+  const punchCount = (await pool.query('SELECT COUNT(*) n FROM door_punches'))[0][0].n;
+  assert.equal(punchCount, 7);
+  const aliases = await expectStatus(as('hr', 'GET', '/attendance/door-import/aliases'), 200);
+  assert.deepEqual(aliases.map((a) => [a.externalId, a.employeeId]), [['5555', '70003']]);
+  const logs = await expectStatus(as('hr', 'GET', '/import-logs'), 200);
+  assert.ok(logs.some((l) => l.kind === 'door' && l.fileName === 'door.xlsx'));
+  // 設定記住了：下次不傳欄位對應也能用
+  assert.equal((await expectStatus(as('hr', 'GET', '/attendance/door-import/settings'), 200)).mapping.employeeNo, '員編');
+
+  // 重複匯入同一份檔案：結果相同、不會重複
+  const again = await expectStatus(door([header, ...rows], { dryRun: '0', switchSource: '1' }), 200);
+  assert.equal(again.newPunches, 0);
+  assert.equal((await pool.query('SELECT COUNT(*) n FROM door_punches'))[0][0].n, punchCount);
+  assert.equal((await records('70001')).length, 2);
+
+  // 人資指定對應：員編對得上但姓名不同，指定後這些刷卡算給範例乙；之後記住
+  const withAlias = await expectStatus(door([header, ...rows], { dryRun: '0', switchSource: '1', aliases: [{ externalId: '0070002', externalName: '另一人', employeeId: '70002' }] }), 200);
+  assert.deepEqual(withAlias.employees.unmatched.map((u) => u.externalId), ['0099999']);
+  assert.deepEqual((await records('70002')).map((r) => [r.d, r.clockIn, r.clockOut]), [['2025-04-07', '09:00:00', '19:00:00']], '範例乙當天最早 09:00（姓名不同那筆）、最晚 19:00');
+  const bad = await door([header, ...rows], { aliases: [{ externalId: 'x', employeeId: 'NOPE' }] });
+  assert.equal(bad.s, 400);
+  const remembered = await expectStatus(door([header, ...rows], {}), 200);
+  assert.deepEqual(remembered.employees.unmatched.map((u) => u.externalId), ['0099999'], '下次不用再指定');
+  const aliasRows = await expectStatus(as('hr', 'GET', '/attendance/door-import/aliases'), 200);
+  await expectStatus(as('hr', 'DELETE', `/attendance/door-import/aliases/${aliasRows.find((a) => a.externalId === '0070002').id}`), 200);
+  await expectStatus(as('hr', 'DELETE', '/attendance/door-import/aliases/999999'), 404);
+
+  // 規則：只收指定的狀態、指定的門、關閉依姓名對應
+  const onlyFail = await expectStatus(door([header, ...rows], { rules: { statusInclude: ['指紋辨識失敗'] } }), 200);
+  assert.equal(onlyFail.rows.used, 1);
+  const doorRows = [header, row('0070001', '範例甲', '2025/04/10', '08:00:00', '指紋辨識正確', '後門'), row('0070001', '範例甲', '2025/04/10', '18:00:00', '指紋辨識正確', '大門')];
+  const doorFilter = await expectStatus(door(doorRows, { rules: { doorsInclude: ['大門'] } }), 200);
+  assert.deepEqual([doorFilter.rows.filteredDoor, doorFilter.rows.used], [1, 1]);
+  const noName = await expectStatus(door([header, row('6666', '範例丙', '2025/04/12', '09:00:00')], { rules: { matchByName: false } }), 200);
+  assert.deepEqual(noName.employees.unmatched.map((u) => u.externalId), ['6666'], '關閉依姓名對應時，員編不同就對不上');
+
+  // 手動修改過的日期不會被覆蓋
+  await pool.query("UPDATE attendance_records SET clockIn = '10:00:00', manualEdited = TRUE WHERE employeeId = '70001' AND date = '2025-04-07'");
+  const edited = await expectStatus(door([header, ...rows], { dryRun: '0', switchSource: '1' }), 200);
+  assert.equal(edited.days.skippedEdited, 1);
+  assert.equal((await records('70001'))[0].clockIn, '10:00:00');
+
+  // 已鎖定的薪資月份不能被覆蓋
+  await pool.query("INSERT INTO payroll_snapshots (month, status, periodStart, periodEnd) VALUES ('2024-11', 'locked', '2024-10-26', '2024-11-25')");
+  const locked = await expectStatus(door([header, row('0070001', '範例甲', '2024/11/05', '09:00:00'), row('0070001', '範例甲', '2024/11/05', '18:00:00')], { dryRun: '0' }), 200);
+  assert.deepEqual([locked.days.skippedLocked, locked.days.total], [1, 0]);
+  assert.equal((await records('70001')).some((r) => r.d === '2024-11-05'), false);
+  await pool.query("DELETE FROM payroll_snapshots WHERE month = '2024-11'");
+
+  // 筋斗雲匯入不會碰門禁來源的員工
+  await pool.query("UPDATE employees SET attendanceAccount = 'EXT-DOOR1' WHERE employeeId = '70001'");
+  const extHeader = ['部門', '人員帳號', '人員姓名', '出勤日期', '出勤時段', '打卡時間', '考勤地點名稱', '打卡地址', '打卡照片', '打卡說明', '異常', '備註'];
+  const ext = await post('/attendance/import', sheet([extHeader, ['部', 'EXT-DOOR1', 'x', '2025-04-07', '09:00-18:00', '簽到：09:00', '', '', '', '', '', ''], ['部', 'EXT-DOOR1', 'x', '2025-04-07', '09:00-18:00', '簽退：18:00', '', '', '', '', '', '']]), {});
+  assert.equal(ext.s, 200);
+  assert.deepEqual(ext.d.skippedSystemEmployees, ['70001']);
+  assert.equal((await records('70001'))[0].source, 'door');
+
+  // 來源不同、同樣的時間：遲到、早退的結果必須一樣（筋斗雲匯入 vs 門禁匯入）
+  await mk('70011', '對照甲', 'import'); await mk('70012', '對照乙', 'import');
+  await pool.query("UPDATE employees SET attendanceAccount = 'EXT-CMP' WHERE employeeId = '70011'");
+  const extCmp = await post('/attendance/import', sheet([extHeader,
+    ['部', 'EXT-CMP', 'x', '2025-04-14', '09:00-18:00', '簽到：10:20', '', '', '', '', '', ''], ['部', 'EXT-CMP', 'x', '2025-04-14', '09:00-18:00', '簽退：17:30', '', '', '', '', '', ''],
+    ['部', 'EXT-CMP', 'x', '2025-04-15', '09:00-18:00', '簽到：08:50', '', '', '', '', '', ''], ['部', 'EXT-CMP', 'x', '2025-04-15', '09:00-18:00', '簽退：18:10', '', '', '', '', '', '']]), {});
+  assert.equal(extCmp.s, 200);
+  await expectStatus(door([header, row('70012', '對照乙', '2025/04/14', '10:20:00'), row('70012', '對照乙', '2025/04/14', '17:30:00'), row('70012', '對照乙', '2025/04/15', '08:50:00'), row('70012', '對照乙', '2025/04/15', '18:10:00')], { dryRun: '0', switchSource: '1' }), 200);
+  const lateOf = async (id) => (await expectStatus(as('hr', 'GET', `/attendance/records?year=2025&month=4&employeeId=${id}`), 200)).map((r) => [String(r.date).slice(0, 10), r.clockIn, r.clockOut, r.status, r.lateMinutes, r.earlyMinutes, r.isLate, r.isEarlyLeave]);
+  const viaExt = await lateOf('70011'); const viaDoor = await lateOf('70012');
+  assert.equal(viaExt.length, 2);
+  assert.deepEqual(viaDoor, viaExt, '同樣的上下班時間，兩種來源算出的遲到早退要完全相同');
+  assert.ok(viaDoor[0][4] > 0 && viaDoor[0][5] > 0, '這組資料確實有遲到也有早退，比較才有意義');
+
+  // 月結檢查：門禁來源的在職員工這個計薪區間完全沒有考勤，會提醒
+  const check = await expectStatus(as('hr', 'GET', '/payroll/checklist?month=2025-06'), 200);
+  const item = check.items.find((i) => i.key === 'doorCoverage');
+  assert.equal(item.level, 'warn');
+  assert.ok(item.details.some((d) => d.includes('範例甲')));
+
+  await pool.query(`DELETE FROM attendance_records WHERE employeeId IN (${IDS})`);
+  await pool.query(`DELETE FROM employees WHERE employeeId IN (${IDS})`);
+  await pool.query('DELETE FROM door_punches'); await pool.query('DELETE FROM door_aliases'); await pool.query("DELETE FROM import_logs WHERE kind = 'door'");
+  await pool.query('UPDATE door_import_settings SET mapping = NULL, rules = NULL WHERE id = 1');
+});
+
+test('考勤匯入範例檔：逐日總表與考勤紀錄明細兩種範例都能下載，明細範例能被原本的筋斗雲匯入正確辨識與解析', async () => {
+  const { isAttendanceDetail, parseAttendanceDetail } = await import('../externalParsers.js');
+  const get = async (path, token = who.hr.token) => fetch(`http://127.0.0.1:3001/api${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  // 原本的逐日總表範例不變
+  const legacy = await get('/attendance/import-template');
+  assert.equal(legacy.status, 200);
+  const legacyBuf = Buffer.from(await legacy.arrayBuffer());
+  assert.equal(isAttendanceDetail(legacyBuf), false, '逐日總表不是明細格式');
+  assert.equal(XLSX.read(legacyBuf, { type: 'buffer' }).Sheets['考勤紀錄範例']['A1'].v, '部門');
+
+  // 新增的明細範例：欄位與筋斗雲匯出一致，原本的解析器認得，且每天最早簽到、最晚簽退
+  const detail = await get('/attendance/import-detail-template');
+  assert.equal(detail.status, 200);
+  assert.match(detail.headers.get('content-disposition'), /attendance-detail-import-template\.xlsx/);
+  const buf = Buffer.from(await detail.arrayBuffer());
+  assert.equal(isAttendanceDetail(buf), true);
+  const header = XLSX.utils.sheet_to_json(XLSX.read(buf, { type: 'buffer' }).Sheets['考勤紀錄明細範例'], { header: 1 })[0];
+  assert.deepEqual(header, ['部門', '人員帳號', '人員姓名', '出勤日期', '出勤時段', '打卡時間', '考勤地點名稱', '打卡地址', '打卡照片', '打卡說明', '異常', '備註']);
+  const days = parseAttendanceDetail(buf);
+  assert.deepEqual(days.map((d) => [d.account, d.date, d.shiftStart, d.shiftEnd, d.clockIn, d.clockOut, d.status]), [
+    ['employee01', '2026-01-05', '09:00', '18:00', '08:55', '18:03', 'normal'],
+    ['employee01', '2026-01-06', '09:00', '18:00', '09:12', '18:00', 'normal'],
+    ['employee02', '2026-01-05', '09:00', '18:00', '09:00', '17:40', 'normal']]);
+  assert.equal(days[2].clockInLocation, '範例客戶公司');
+  assert.equal((await get('/attendance/import-detail-template', who.a.token)).status, 403);
+
+  // 用範例檔實際匯入（預覽）：帳號對得上就能辨識，不用指定年度
+  await pool.query("UPDATE employees SET attendanceAccount = 'employee01', attendanceSource = 'import', attendanceSourceSince = NULL WHERE employeeId = ?", [who.a.eid]);
+  const form = new FormData();
+  form.append('file', new Blob([buf]), 'detail.xlsx');
+  form.append('dryRun', '1');
+  const res = await fetch('http://127.0.0.1:3001/api/attendance/import', { method: 'POST', headers: { Authorization: `Bearer ${who.hr.token}` }, body: form });
+  assert.equal(res.status, 200);
+  const preview = await res.json();
+  assert.equal(preview.total, 3);
+  assert.deepEqual(preview.unmatchedAccounts, ['employee02']);
+  await pool.query('UPDATE employees SET attendanceAccount = NULL WHERE employeeId = ?', [who.a.eid]);
+});

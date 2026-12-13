@@ -14,7 +14,7 @@
     "fileLabel": "Choose File",
     "importButton": "Start Import",
     "importing": "Importing...",
-    "downloadTemplate": "Download Sample Template",
+    "downloadTemplate": "Download daily-summary sample",
     "unmatchedTitle": "The following attendance accounts could not be matched to any employee and were not imported:",
     "summaryTitle": "Monthly Attendance Summary",
     "summaryDescription": "Statistics after matching by attendance account; switch year/month to view different periods",
@@ -48,7 +48,8 @@
       "shift": "Scheduled Shift",
       "clockIn": "Actual Clock-In",
       "clockOut": "Actual Clock-Out"
-    }
+    },
+    "downloadDetailTemplate": "Download attendance-detail sample"
   },
   "leave": {
     "title": "Leave Type Distribution",
@@ -110,7 +111,8 @@
       "kind": {
         "leave": "leave",
         "attendance": "attendance",
-        "overtime": "overtime"
+        "overtime": "overtime",
+        "door": "Door attendance"
       }
     },
     "amountText": "Leave amount (days / hours)"
@@ -378,5 +380,81 @@
     "forced": "Completed by HR",
     "forceHint": "Only people past the deadline who have not confirmed are completed; all anomalies must be judged first",
     "directHint": "Waive = this day is not counted as late/early and not deducted; Count = counted as is. Once decided, the day is treated as reviewed."
+  },
+  "doorImport": {
+    "title": "Other source: door (card reader) attendance records",
+    "description": "If you do not use the external punch app, you can import the raw records exported by a door or other card-reader system (one row per punch). The system removes duplicate punches, matches employees, and takes the earliest punch of each day as clock-in and the latest as clock-out. Lateness, leave and payroll then use the system's usual rules. Preview first; nothing is written until you confirm.",
+    "downloadTemplate": "Download template",
+    "previewFailed": "Preview failed",
+    "importFailed": "Import failed",
+    "done": "Imported attendance for {{employees}} employees, {{days}} days",
+    "savedAliases": "Remembered employee mappings ({{count}})",
+    "savedAliasesHint": "People whose employee number or name in the door system differs from this system are remembered after you assign them once. Delete wrong ones here.",
+    "previewTitle": "Door attendance import preview",
+    "previewHint": "Check the column mapping and cleanup rules and assign unmatched employees. Any change re-runs the preview; import only when it looks right.",
+    "stepMapping": "1. Column mapping (detected automatically)",
+    "stepRules": "2. Cleanup rules",
+    "stepSource": "3. Attendance source",
+    "stepUnmatched": "4. Punches that match no employee ({{count}} groups)",
+    "none": "(none)",
+    "empty": "(blank)",
+    "mappingHint": "You need at least one of employee number, name or card number, plus date and time columns (or one date-time column). The template is only an example: different column names or order and extra columns (serial, department, card…) are fine; they are detected automatically and unused columns are ignored. The mapping is remembered for the next file in the same format.",
+    "field": {
+      "employeeNo": "Employee no.",
+      "name": "Name",
+      "date": "Date",
+      "time": "Time",
+      "datetime": "Date-time (single column)",
+      "door": "Door",
+      "status": "Status",
+      "card": "Card no."
+    },
+    "statusFilter": "Only these statuses",
+    "doorFilter": "Only these doors",
+    "noStatusColumn": "No status column; all rows are used",
+    "dedupeSeconds": "Merge duplicates (sec)",
+    "singleMinutes": "Treat as one punch (within min)",
+    "rulesHint": "The earliest punch of the day is clock-in and the latest is clock-out; a single punch counts as a missing punch (before 12:00 it is clock-in, after it clock-out). Duplicate punches by the same person within the merge seconds count once, and if the earliest and latest are closer than the minutes above they also count as one punch.",
+    "stat": {
+      "rows": "{{count}} valid punches",
+      "merged": "{{count}} same-second duplicates merged",
+      "filtered": "{{count}} skipped by rules",
+      "invalid": "{{count}} unreadable rows",
+      "employees": "{{count}} employees",
+      "days": "{{count}} days",
+      "missing": "{{count}} days with a missing punch",
+      "edited": "{{count}} days skipped (manually edited)",
+      "locked": "{{count}} days skipped (payroll locked)",
+      "viaName": "{{count}} matched by name"
+    },
+    "switchSource": "Switch these {{count}} employees' attendance source to \"door import\"",
+    "switchHint": "These employees are currently \"external import\" but have no attendance data from the punch app. Once switched to the door source, the punch app import will no longer overwrite their records. If unchecked they are not imported.",
+    "reason": {
+      "notFound": "Neither the number nor the name matches any employee",
+      "nameMismatch": "The number matches but the name differs",
+      "ambiguousName": "Several employees share this name",
+      "needSwitch": "Check the option above to import them",
+      "hasImportData": "Already has attendance from the punch app; not imported to avoid overwriting",
+      "system": "Attendance source is in-system punching; door data is not accepted",
+      "none": "Punch-exempt employees do not accept punch data"
+    },
+    "unmatchedHint": "Assign these punches to an employee (★ marks a same-name suggestion); unassigned ones are skipped. The assignment is remembered for the same number and name next time.",
+    "punches": "Punches",
+    "whyNot": "Reason",
+    "assign": "Assign to",
+    "skipThem": "(skip these punches)",
+    "applyAssign": "Apply and preview again",
+    "sampleTitle": "Sample of the result (first {{count}} days)",
+    "employee": "Employee",
+    "date": "Date",
+    "shift": "Shift",
+    "clockIn": "In",
+    "clockOut": "Out",
+    "result": "Result",
+    "normal": "Normal",
+    "missing": "Missing",
+    "invalidRows": "Some rows have an unreadable date or time (row {{rows}}…) and are not imported.",
+    "footer": "Days manually edited by HR and locked payroll months are never overwritten, and the same file can be imported again without creating duplicates.",
+    "confirm": "Import ({{count}} days)"
   }
 }

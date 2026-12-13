@@ -46,6 +46,8 @@ import { previewOfficial, importOfficial, ensureSyncStateTable, checkOfficialBra
 import { ensureBackupSchema, registerBackupRoutes } from './backupSettings.js';
 import { checkBackupHealth, backupSummary } from './backupHealth.js';
 import { ensurePayslipMailSchema, registerPayslipMailRoutes } from './payslipMail.js';
+import { ensureDoorImportSchema, registerDoorImportRoutes } from './doorImport.js';
+import { buildAttendanceDetailTemplate } from './attendanceTemplates.js';
 import { ensureActivityTable, recordActivity, purgeOldActivity, registerActivityRoutes } from './userActivity.js';
 import { randomPassword } from './passwords.js';
 import { i18nMiddleware } from './i18n/translate.js';
@@ -378,7 +380,7 @@ async function createEmployeeRecord(data, { canSetSalary = false, changedBy = nu
 
   const [result] = await pool.execute(
     'INSERT INTO employees (name, employeeId, department, position, email, phone, joinDate, active, address, notes, monthlySalary, gender, attendanceAccount, scheduleMode, attendanceSource, punchIpExempt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [name, employeeId, department, position, email, phone || null, joinDate, active !== undefined ? active : true, address || null, notes || null, (canSetSalary && monthlySalary) || null, gender || null, attendanceAccount || null, normalizeScheduleMode(scheduleMode), attendanceSource === 'system' ? 'system' : attendanceSource === 'none' ? 'none' : 'import', !!punchIpExempt]
+    [name, employeeId, department, position, email, phone || null, joinDate, active !== undefined ? active : true, address || null, notes || null, (canSetSalary && monthlySalary) || null, gender || null, attendanceAccount || null, normalizeScheduleMode(scheduleMode), attendanceSource === 'system' ? 'system' : attendanceSource === 'none' ? 'none' : attendanceSource === 'door' ? 'door' : 'import', !!punchIpExempt]
   );
   if (canSetSalary && data.excludeFromPayroll !== undefined) await pool.execute('UPDATE employees SET excludeFromPayroll = ? WHERE employeeId = ?', [!!data.excludeFromPayroll, employeeId]); // 只有 admin/hr 能設定
   if (attendanceSource === 'system') await pool.execute('UPDATE employees SET attendanceSourceSince = ? WHERE employeeId = ?', [/^\d{4}-\d{2}-\d{2}$/.test(String(data.attendanceSourceSince || '')) ? data.attendanceSourceSince : joinDate, employeeId]);
@@ -1317,14 +1319,14 @@ api.put('/employees/:id', requireRole(...STAFF_ROLES), async (req, res) => {
     await pool.execute(
       'UPDATE employees SET name = ?, employeeId = ?, department = ?, position = ?, email = ?, phone = ?, joinDate = ?, active = ?, address = ?, notes = ?, gender = ?, attendanceAccount = ?, scheduleMode = ?, attendanceSource = COALESCE(?, attendanceSource), punchIpExempt = COALESCE(?, punchIpExempt) WHERE id = ?',
       [name, employeeId, department, position, email, phone, joinDate, active, address || '', notes || '', gender || null, attendanceAccount || null, normalizeScheduleMode(scheduleMode),
-        ['system', 'import', 'none'].includes(attendanceSource) ? attendanceSource : null, punchIpExempt === undefined ? null : !!punchIpExempt, id]
+        ['system', 'import', 'none', 'door'].includes(attendanceSource) ? attendanceSource : null, punchIpExempt === undefined ? null : !!punchIpExempt, id]
     );
     if (workTime) {
       await pool.execute('UPDATE employees SET workTimeMode = ?, workTimeCycleStart = ? WHERE id = ?', [workTime.mode, workTime.cycleStart, id]);
     }
     if (SALARY_ROLES.includes(req.user.role) && req.body.excludeFromPayroll !== undefined) await pool.execute('UPDATE employees SET excludeFromPayroll = ? WHERE id = ?', [!!req.body.excludeFromPayroll, id]); // 只有 admin/hr 能改
     // 出勤來源的「系統啟用日」：改用系統時預設今天（可由表單指定），改回外部匯入就清除
-    if (attendanceSource === 'import' || attendanceSource === 'none') await pool.execute('UPDATE employees SET attendanceSourceSince = NULL WHERE id = ?', [id]);
+    if (attendanceSource === 'import' || attendanceSource === 'none' || attendanceSource === 'door') await pool.execute('UPDATE employees SET attendanceSourceSince = NULL WHERE id = ?', [id]);
     else if (attendanceSource === 'system') {
       const since = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body.attendanceSourceSince || '')) ? req.body.attendanceSourceSince : null;
       await pool.execute('UPDATE employees SET attendanceSourceSince = COALESCE(?, attendanceSourceSince, CURDATE()) WHERE id = ?', [since, id]);
@@ -2520,6 +2522,13 @@ api.get('/attendance/import-template', requireRole(...STAFF_ROLES), (req, res) =
   res.send(buffer);
 });
 
+// 「考勤紀錄明細」格式的範例檔（新增；不影響上面逐日總表的範例與任何解析）
+api.get('/attendance/import-detail-template', requireRole(...STAFF_ROLES), (req, res) => {
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', 'attachment; filename="attendance-detail-import-template.xlsx"');
+  res.send(buildAttendanceDetailTemplate());
+});
+
 api.post('/attendance/import', requireRole(...STAFF_ROLES), companyWide(pool), (req, res, next) => {
   uploadImportFile.single('file')(req, res, (err) => {
     if (err) {
@@ -2573,6 +2582,7 @@ api.post('/attendance/import', requireRole(...STAFF_ROLES), companyWide(pool), (
         continue;
       }
       if (employeeById.get(employeeId)?.attendanceSource === 'none') { skippedSystem.add(employeeId); continue; } // 免打卡的人不收打卡資料
+      if (employeeById.get(employeeId)?.attendanceSource === 'door') { skippedSystem.add(employeeId); continue; } // 來源是門禁匯入的人不收筋斗雲考勤，避免互相覆蓋
       if (!importAllowed(employeeById.get(employeeId), record.date)) {
         skippedSystem.add(employeeId);
         continue;
@@ -4482,6 +4492,7 @@ api.post('/my-payslips/:month/open', async (req, res) => {
 });
 
 registerPayslipMailRoutes(api, { pool, requireRole, salaryRoles: SALARY_ROLES });
+registerDoorImportRoutes(api, { pool, requireRole, staffRoles: STAFF_ROLES, companyWide, upload: uploadImportFile });
 
 api.get('/payroll/snapshots/:month/export', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
@@ -4613,6 +4624,7 @@ await ensureFlowSchema(pool).catch((error) => console.error('建立簽核流程�
 await ensureNotificationColumns(pool).catch((error) => console.error('更新通知設定資料表失敗：', error.message));
 await ensureBackupSchema(pool).catch((error) => console.error('建立備份設定資料表失敗：', error.message));
 await ensurePayslipMailSchema(pool).catch((error) => console.error('建立薪資單寄送資料表失敗：', error.message));
+await ensureDoorImportSchema(pool).catch((error) => console.error('建立門禁匯入資料表失敗：', error.message));
 await ensureActivityTable(pool).catch((error) => console.error('建立使用者活動資料表失敗：', error.message));
 await ensureScheduleSchema(pool).catch((error) => console.error('補上班別簡稱欄位失敗：', error.message));
 

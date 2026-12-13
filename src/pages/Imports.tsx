@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import LeaveImportPreviewDialog from "@/components/LeaveImportPreviewDialog";
+import DoorImportPanel from "@/components/imports/DoorImportPanel";
 import { Link } from "react-router-dom";
 import { attendanceAccountApi } from "@/services/attendanceAccountApi";
 import { useLeaveImport } from "@/hooks/useLeaveImport";
@@ -138,6 +139,9 @@ const Imports = () => {
             <Button variant="outline" onClick={async () => downloadBlob(await attendanceApi.downloadImportTemplate(), "attendance-import-template.xlsx")}>
               <FileDown className="mr-2 h-4 w-4" />{t("reports:attendance.downloadTemplate")}
             </Button>
+            <Button variant="outline" onClick={async () => downloadBlob(await attendanceApi.downloadDetailTemplate(), "attendance-detail-import-template.xlsx")}>
+              <FileDown className="mr-2 h-4 w-4" />{t("reports:attendance.downloadDetailTemplate")}
+            </Button>
           </div>
           <LeaveImportPreviewDialog kind="attendance" result={attendancePreview} balanceMode="apply" busy={attendanceBusy} onBalanceModeChange={() => undefined}
             onConfirm={confirmAttendance} onClose={() => setAttendancePreview(null)} onRefresh={previewAttendance} />
@@ -161,6 +165,8 @@ const Imports = () => {
             onRefresh={async () => overtimeFile && setOvertimePreview(await overtime.preview(overtimeFile, overtimeMode))} />
         </CardContent>
       </Card>
+
+      <DoorImportPanel onDone={loadLogs} />
 
       <Card>
         <CardHeader><CardTitle>{t("reports:leave.logs.title")}</CardTitle></CardHeader>

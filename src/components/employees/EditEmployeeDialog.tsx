@@ -217,6 +217,7 @@ const EditEmployeeDialog = ({
               <SelectTrigger id="editAttendanceSource"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="import">{t("employees:form.attendanceSourceImport")}</SelectItem>
+                <SelectItem value="door">{t("employees:form.attendanceSourceDoor")}</SelectItem>
                 <SelectItem value="system">{t("employees:form.attendanceSourceSystem")}</SelectItem>
                 <SelectItem value="none">{t("employees:form.attendanceSourceNone")}</SelectItem>
               </SelectContent>

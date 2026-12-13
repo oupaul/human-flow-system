@@ -583,6 +583,11 @@
         "title": "Database backup needs attention ({{count}})",
         "hint": "Before closing the month, make sure backups run every day. See the daily records in Settings → Backup; if the backup service is not running, check the backup service on the host.",
         "short": "Backup"
+      },
+      "doorCoverage": {
+        "title": "Door import: {{count}} employee(s) have no attendance in this pay period",
+        "hint": "These employees' attendance source is door import, but they have no attendance records in this pay period. The door punch file may not be imported yet, or the punches could not be matched to employees (see the unmatched list in Imports → door import).",
+        "short": "Door import"
       }
     }
   },

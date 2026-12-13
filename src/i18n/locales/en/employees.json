@@ -109,7 +109,8 @@
     "attendanceSourceNone": "No punch (no schedule or attendance needed)",
     "attendanceSourceNoneHint": "People who do not punch (owner, certain senior managers) are not scheduled, have no missed-punch checks, attendance confirmation or attendance import; payroll, leave and benefits work as usual, and overtime pay is counted only when an approved overtime request exists. Not available for hourly staff.",
     "excludeFromPayroll": "Exclude from payroll",
-    "excludeFromPayrollHint": "For example the owner: not included in monthly payroll estimates or the people list, and no missing-compensation warning. Leave, benefit reminders and other features are unaffected."
+    "excludeFromPayrollHint": "For example the owner: not included in monthly payroll estimates or the people list, and no missing-compensation warning. Leave, benefit reminders and other features are unaffected.",
+    "attendanceSourceDoor": "Door import (door / card reader records)"
   },
   "addDialog": {
     "title": "Add Employee",

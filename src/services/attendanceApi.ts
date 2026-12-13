@@ -6,6 +6,11 @@ export const attendanceApi = {
     return apiFetchBlob("/attendance/import-template");
   },
 
+  // 「考勤紀錄明細」格式（一次打卡一列）的範例檔
+  async downloadDetailTemplate(): Promise<Blob> {
+    return apiFetchBlob("/attendance/import-detail-template");
+  },
+
   async importAttendance(file: File, year: number, dryRun = false): Promise<AttendanceImportResult> {
     const formData = new FormData();
     formData.append("file", file);

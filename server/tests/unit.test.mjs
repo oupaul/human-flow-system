@@ -449,3 +449,59 @@ test('Google 單一登入設定：兩個設定都填才啟用，網域一律小�
   assert.deepEqual([c.enabled, c.clientId, c.hostedDomain], [true, 'id', 'example.com']);
   assert.equal(googleConfig({}).jwksUri, 'https://www.googleapis.com/oauth2/v3/certs');
 });
+
+test('門禁匯入：表頭辨識（去掉多餘空白）、日期時間格式、員工姓名比對', async () => {
+  const D = await import('../doorImport.js');
+  const XLSX = await import('xlsx');
+  // 欄位名稱被拆開、帶空白（門禁軟體常見）
+  const m = D.detectMapping([' 序 號 ', ' 門 別 ', ' 狀 態 ', ' 員 編 ', ' 姓 名 ', '部門編號', ' 部 門 ', ' 卡 號 ', '日期', '時間']);
+  assert.deepEqual(m, { employeeNo: '員編', name: '姓名', date: '日期', time: '時間', door: '門別', status: '狀態', card: '卡號' });
+  assert.deepEqual(D.detectMapping(['Employee ID', 'Name', 'Timestamp']), { employeeNo: 'employeeid', name: 'name', datetime: 'timestamp' });
+  assert.equal(D.detectMapping(['員編', '姓名', '日期', '刷卡時間']).time, undefined, '「刷卡時間」有「日期」欄時視為日期時間欄');
+  assert.equal(D.detectMapping(['員編', '姓名', '日期', '刷卡時間']).datetime, '刷卡時間');
+
+  const serial = (Date.UTC(2026, 7, 24) - Date.UTC(1899, 11, 30)) / 86400000;
+  for (const [input, expected] of [['2026/08/24', '2026-08-24'], [' 2026/08/24 ', '2026-08-24'], ['2026-8-4', '2026-08-04'], ['8/24/26', '2026-08-24'], ['24/8/2026', '2026-08-24'], ['115/09/24', '2026-09-24'], ['20260824', '2026-08-24'], [serial, '2026-08-24'], ['2026/02/31', null], ['abc', null], ['', null]]) {
+    assert.equal(D.parseDate(input), expected, String(input));
+  }
+  for (const [input, expected] of [['16:27:53 ', '16:27:53'], ['9:15', '09:15:00'], ['下午 4:27', '16:27:00'], ['上午 12:05', '00:05:00'], ['4:27 PM', '16:27:00'], [0.5, '12:00:00'], ['25:00', null], ['', null], ['abc', null]]) {
+    assert.equal(D.parseTime(input), expected, String(input));
+  }
+  assert.equal(D.normId('0070001'), '70001');
+  assert.equal(D.normId(' 0A12 '), '0a12', '前導零後面不是數字就不動');
+  assert.equal(D.normId('000'), '0');
+  assert.ok(D.namesMatch('王小?', '王小彥'), '門禁軟體把罕見字變成 ?');
+  assert.ok(D.namesMatch('王 小明', '王小明'));
+  assert.ok(!D.namesMatch('王小明', '王大明'));
+  assert.ok(!D.namesMatch('王小明', '王小明明'));
+
+  // 表頭前面有標題列、資料列有空白與空行；解析不了的列會回報
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['刷卡報表', ''], [], [' 門 別 ', ' 狀 態 ', ' 員 編 ', ' 姓 名 ', '日期', '時間'],
+    [' 大門 ', ' 辨識正確 ', ' 0070001 ', ' 範例甲 ', ' 2025/04/07 ', '08:55:00 '], ['', '', '', '', '', ''], ['大門', '辨識正確', '0070001', '範例甲', '壞日期', '09:00:00'], ['大門', '辨識正確', '', '', '2025/04/07', '09:00:00']]), '報表');
+  const sheet = D.readSheet(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+  assert.equal(sheet.headerRow, 2);
+  const parsed = D.parseRows(sheet, D.detectMapping(sheet.headers));
+  assert.deepEqual(parsed.punches.map((p) => [p.externalId, p.name, p.punchedAt, p.door, p.status]), [['0070001', '範例甲', '2025-04-07 08:55:00', '大門', '辨識正確']]);
+  assert.deepEqual(parsed.invalid.map((r) => r.reason), ['日期或時間無法辨識', '沒有員編也沒有姓名']);
+  assert.equal(parsed.blank, 1);
+
+  // 只有卡號、沒有員編欄：用卡號當人員識別；三個都沒有就不能匯入
+  const cardOnly = D.readSheet(XLSX.write((() => { const w = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(w, XLSX.utils.aoa_to_sheet([['卡號', '姓名', '日期', '時間'], [' 0000012345 ', '範例甲', '2025/04/07', '08:55:00']]), 'x'); return w; })(), { type: 'buffer', bookType: 'xlsx' }));
+  assert.deepEqual(D.parseRows(cardOnly, D.detectMapping(cardOnly.headers)).punches.map((p) => [p.externalId, p.name]), [['0000012345', '範例甲']]);
+  assert.throws(() => D.parseRows(cardOnly, { date: '日期', time: '時間' }), (e) => /員編|卡號/.test(e.message));
+  assert.throws(() => D.readSheet(XLSX.write((() => { const w = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(w, XLSX.utils.aoa_to_sheet([['a', 'b'], [1, 2]]), 'x'); return w; })(), { type: 'buffer', bookType: 'xlsx' })), (e) => e.status === 400);
+});
+
+test('門禁匯入：每天上下班（同秒重複只算一次、最早最晚、只刷一次算缺卡）', async () => {
+  const { aggregateDay, DEFAULT_RULES } = await import('../doorImport.js');
+  const day = (...t) => aggregateDay(t.map((x) => `2025-04-07 ${x}`), DEFAULT_RULES);
+  assert.deepEqual(day('08:55:00', '08:55:00', '18:05:10'), { clockIn: '08:55:00', clockOut: '18:05:10', status: 'normal', punches: 2 });
+  assert.deepEqual(day('08:55:00', '12:01:00', '13:00:00', '18:05:10'), { clockIn: '08:55:00', clockOut: '18:05:10', status: 'normal', punches: 4 }, '中間刷的忽略，取最早與最晚');
+  assert.deepEqual(day('16:27:53', '16:27:53'), { clockIn: null, clockOut: '16:27:53', status: 'missing', punches: 1 }, '同一秒兩筆＝一次；下午只刷一次當下班');
+  assert.deepEqual(day('09:30:00'), { clockIn: '09:30:00', clockOut: null, status: 'missing', punches: 1 }, '上午只刷一次當上班');
+  assert.deepEqual(day('09:00:00', '09:00:40'), { clockIn: '09:00:00', clockOut: null, status: 'missing', punches: 1 }, '60 秒內的重複刷卡合併');
+  assert.deepEqual(day('14:10:49', '14:17:09'), { clockIn: '14:10:49', clockOut: '14:17:09', status: 'normal', punches: 2 }, '相差 6 分鐘算上下班（超過 5 分鐘）');
+  assert.equal(day('14:10:49', '14:13:09').status, 'missing', '相差不到 5 分鐘視為只刷一次');
+  assert.deepEqual(aggregateDay(['2025-04-07 12:30:00'], { ...DEFAULT_RULES, splitHour: 13 }), { clockIn: '12:30:00', clockOut: null, status: 'missing', punches: 1 }, '分界鐘點可調');
+});

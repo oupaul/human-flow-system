@@ -52,6 +52,13 @@ export async function payrollChecklist(pool, month) {
   const reasons = { workerDown: '備份服務沒有在執行', neverBacked: '還沒有任何成功的備份紀錄', stale: `已超過 ${backup?.hoursSinceSuccess ?? ''} 小時沒有成功備份（最近一次：${backup?.lastSuccessAt ?? '無'}）`, uploadFailed: '最近兩天上傳到 NAS 都失敗' };
   items.push(item('backup', 'warn', backup ? backup.problems.length : 0, (backup?.problems ?? []).map((k) => reasons[k]), '/settings'));
 
+  // 門禁匯入：來源是門禁的在職員工，計薪區間內一筆考勤也沒有（可能忘了匯入，或對不上員工）
+  const [doorNone] = await pool.execute(
+    `SELECT e.employeeId, e.name FROM employees e
+     WHERE e.attendanceSource = 'door' AND e.active = TRUE AND e.excludeFromPayroll = FALSE AND e.joinDate <= ?
+       AND NOT EXISTS (SELECT 1 FROM attendance_records a WHERE a.employeeId = e.employeeId AND a.date BETWEEN ? AND ?) ORDER BY e.employeeId`, [period.end, period.start, period.end]);
+  items.push(item('doorCoverage', 'warn', doorNone.length, doorNone.map((r) => `${r.name}（${r.employeeId}）`), '/imports'));
+
   // 沒有薪資紀錄的員工（不含已標記不列入薪資計算者）
   const [noComp] = await pool.execute(
     `SELECT e.employeeId, e.name FROM employees e

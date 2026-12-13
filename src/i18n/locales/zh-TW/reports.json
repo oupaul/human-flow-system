@@ -14,7 +14,7 @@
     "fileLabel": "選擇檔案",
     "importButton": "開始匯入",
     "importing": "匯入中...",
-    "downloadTemplate": "下載範例格式",
+    "downloadTemplate": "下載逐日總表範例",
     "unmatchedTitle": "以下考勤帳號找不到對應員工，未匯入：",
     "summaryTitle": "月度出勤統計",
     "summaryDescription": "依考勤帳號比對後的統計結果，可切換年月查看",
@@ -48,7 +48,8 @@
       "shift": "排班時間",
       "clockIn": "實際簽到",
       "clockOut": "實際簽退"
-    }
+    },
+    "downloadDetailTemplate": "下載考勤明細範例"
   },
   "leave": {
     "title": "請假類型分布",
@@ -110,7 +111,8 @@
       "kind": {
         "leave": "請假",
         "attendance": "考勤",
-        "overtime": "加班"
+        "overtime": "加班",
+        "door": "門禁考勤"
       }
     },
     "amountText": "請假量（天／小時）"
@@ -378,5 +380,81 @@
     "forced": "已由人資完成",
     "forceHint": "只有超過確認期限、員工沒確認的人會被完成；異常要先全部判定",
     "directHint": "免計＝這天不算遲到／早退、不扣薪；仍計＝照算。決定後這天視為已核對。"
+  },
+  "doorImport": {
+    "title": "其他來源：門禁（刷卡設備）考勤紀錄",
+    "description": "不使用筋斗雲時，可以匯入門禁或其他刷卡設備匯出的原始紀錄（每刷一次一列）。系統會清理重複刷卡、對應員工，每天最早一筆當上班、最晚一筆當下班，遲到早退、請假、薪資都用系統原本的規則計算。先預覽、確認才寫入。",
+    "downloadTemplate": "下載範本",
+    "previewFailed": "預覽失敗",
+    "importFailed": "匯入失敗",
+    "done": "已匯入 {{employees}} 位員工、{{days}} 天的考勤",
+    "savedAliases": "已記住的員工對應（{{count}}）",
+    "savedAliasesHint": "門禁系統的員編或姓名跟本系統不一樣的人，指定過一次系統就會記住；不對的可以在這裡刪除。",
+    "previewTitle": "門禁考勤匯入預覽",
+    "previewHint": "確認欄位對應與清理規則，指定對不上的員工；改了任何設定都會重新預覽，確認沒問題才按匯入。",
+    "stepMapping": "1. 欄位對應（系統已自動辨識）",
+    "stepRules": "2. 清理規則",
+    "stepSource": "3. 考勤來源",
+    "stepUnmatched": "4. 對不上員工的刷卡紀錄（{{count}} 組）",
+    "none": "（沒有）",
+    "empty": "（空白）",
+    "mappingHint": "至少要有「員編、姓名或卡號」其中一個，以及「日期＋時間」或單一的「日期時間」。範本只是範例：實際檔案的欄位名稱或順序不同、多出其他欄位（序號、部門、卡號…）都可以，系統會自動辨識，沒用到的欄位會忽略。這份對應匯入後會記住，下次同樣格式的檔案不用再設。",
+    "field": {
+      "employeeNo": "員編",
+      "name": "姓名",
+      "date": "日期",
+      "time": "時間",
+      "datetime": "日期時間（單一欄）",
+      "door": "門別",
+      "status": "狀態",
+      "card": "卡號"
+    },
+    "statusFilter": "只收這些狀態",
+    "doorFilter": "只收這些門",
+    "noStatusColumn": "檔案沒有狀態欄，全部收",
+    "dedupeSeconds": "重複刷卡合併（秒）",
+    "singleMinutes": "視為只刷一次（分鐘內）",
+    "rulesHint": "每天最早一筆當上班、最晚一筆當下班；只有一筆算缺卡（中午 12 點以前當上班、以後當下班）。同一個人在「合併秒數」內的重複刷卡只算一筆，最早最晚相差不到「視為只刷一次」的分鐘數，也當作只刷一次。",
+    "stat": {
+      "rows": "有效刷卡 {{count}} 筆",
+      "merged": "同秒重複合併 {{count}} 筆",
+      "filtered": "依規則略過 {{count}} 筆",
+      "invalid": "無法辨識的列 {{count}} 列",
+      "employees": "匯入 {{count}} 位員工",
+      "days": "共 {{count}} 天",
+      "missing": "缺卡 {{count}} 天",
+      "edited": "手動修改過、略過 {{count}} 天",
+      "locked": "薪資已鎖定、略過 {{count}} 天",
+      "viaName": "依姓名對應 {{count}} 位"
+    },
+    "switchSource": "將這 {{count}} 位員工的考勤來源改為「門禁匯入」",
+    "switchHint": "這些員工目前是「外部匯入」，但沒有任何筋斗雲來源的考勤資料。改成門禁來源後，筋斗雲的匯入就不會再蓋掉他們的紀錄。不勾選就不會匯入他們。",
+    "reason": {
+      "notFound": "員編與姓名都對不上任何員工",
+      "nameMismatch": "員編對得上，但姓名不同",
+      "ambiguousName": "有多位同名員工，無法判斷",
+      "needSwitch": "要勾選上面的選項才會匯入",
+      "hasImportData": "已有外部匯入（筋斗雲）來源的考勤資料，為避免互相覆蓋不匯入",
+      "system": "考勤來源是系統打卡，不收門禁資料",
+      "none": "免打卡的人不收打卡資料"
+    },
+    "unmatchedHint": "指定這些刷卡紀錄屬於哪位員工（★ 是姓名相同的建議）；沒指定的會略過。指定後系統會記住，下次同樣的員編加姓名就自動對應。",
+    "punches": "刷卡筆數",
+    "whyNot": "原因",
+    "assign": "指定員工",
+    "skipThem": "（略過這些刷卡）",
+    "applyAssign": "套用指定並重新預覽",
+    "sampleTitle": "匯入結果範例（前 {{count}} 天）",
+    "employee": "員工",
+    "date": "日期",
+    "shift": "班別",
+    "clockIn": "上班",
+    "clockOut": "下班",
+    "result": "結果",
+    "normal": "正常",
+    "missing": "缺卡",
+    "invalidRows": "有無法辨識日期或時間的列（第 {{rows}} 列…），這些列不會匯入。",
+    "footer": "已被人資手動修改的日期、已鎖定的薪資月份不會被覆蓋；同一份檔案可以重複匯入，不會產生重複資料。",
+    "confirm": "確認匯入（{{count}} 天）"
   }
 }
