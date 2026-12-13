@@ -1,9 +1,10 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/AuthContext";
 import { ApiError } from "@/lib/apiClient";
-import { authApi, MicrosoftSsoStatus } from "@/services/authApi";
+import { authApi, GoogleSsoStatus, MicrosoftSsoStatus } from "@/services/authApi";
+import { GoogleSsoError, randomNonce, renderGoogleButton } from "@/lib/googleSso";
 import { MicrosoftSsoError, startMicrosoftLogin } from "@/lib/microsoftSso";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,11 +24,14 @@ const SSO_ERROR_KEYS = new Set([
   "microsoft_error",
   "not_configured",
   "needs_https",
+  "wrong_domain",
+  "email_not_verified",
+  "google_unreachable",
 ]);
 
 const Login = () => {
   const { t } = useTranslation(["auth", "common"]);
-  const { user, login } = useAuth();
+  const { user, login, completeSsoLogin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -38,10 +42,35 @@ const Login = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [sso, setSso] = useState<MicrosoftSsoStatus>({ enabled: false, tenantId: null, clientId: null });
   const ssoEnabled = sso.enabled;
+  const [google, setGoogle] = useState<GoogleSsoStatus>({ enabled: false, clientId: null, hostedDomain: null });
+  const googleButton = useRef<HTMLDivElement>(null);
+  const googleNonce = useRef(randomNonce());
+  const { i18n } = useTranslation();
 
   useEffect(() => {
     authApi.getMicrosoftSsoStatus().then(setSso);
+    authApi.getGoogleSsoStatus().then(setGoogle);
   }, []);
+
+  const showSsoError = (code: string) => setError(t(`auth:login.sso.errors.${SSO_ERROR_KEYS.has(code) ? code : "invalid_request"}`));
+
+  // Google 登入按鈕：Google 官方元件取得 id_token 後交給後端驗證（網域、信箱已驗證等都在後端檢查）
+  useEffect(() => {
+    if (!google.enabled || !google.clientId || !googleButton.current || user) return;
+    const clientId = google.clientId;
+    renderGoogleButton(googleButton.current, clientId, googleNonce.current, async (idToken) => {
+      setError(null);
+      try {
+        const token = await authApi.exchangeGoogleIdToken(idToken, googleNonce.current);
+        const loggedIn = await completeSsoLogin(token);
+        if (!loggedIn) return showSsoError("invalid_request");
+        navigate(loggedIn.role === "employee" ? "/my" : "/", { replace: true });
+      } catch (err) {
+        showSsoError(err instanceof ApiError && err.code ? err.code : "server_error");
+      }
+    }, i18n.resolvedLanguage).catch((err) => showSsoError(err instanceof GoogleSsoError ? err.code : "invalid_request"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [google, user]);
 
   useEffect(() => {
     const ssoError = searchParams.get("ssoError");
@@ -124,7 +153,7 @@ const Login = () => {
               {isSubmitting ? t("auth:login.loggingIn") : t("auth:login.loginButton")}
             </Button>
           </form>
-          {ssoEnabled && (
+          {(ssoEnabled || google.enabled) && (
             <>
               <div className="relative my-4">
                 <div className="absolute inset-0 flex items-center">
@@ -134,9 +163,14 @@ const Login = () => {
                   <span className="bg-white px-2 text-muted-foreground">{t("auth:login.sso.divider")}</span>
                 </div>
               </div>
-              <Button type="button" variant="outline" className="w-full" onClick={handleMicrosoftLogin}>
-                {t("auth:login.sso.button")}
-              </Button>
+              <div className="space-y-2">
+                {ssoEnabled && (
+                  <Button type="button" variant="outline" className="w-full" onClick={handleMicrosoftLogin}>
+                    {t("auth:login.sso.button")}
+                  </Button>
+                )}
+                {google.enabled && <div ref={googleButton} className="flex min-h-[44px] w-full justify-center" />}
+              </div>
             </>
           )}
         </CardContent>

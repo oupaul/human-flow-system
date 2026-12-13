@@ -439,3 +439,13 @@ test('薪資單 PDF：產生的是 AES-256 加密檔，沒有密碼不能開啟�
   assert.ok(!text.includes('Secret-pass1') && !text.includes('範例員工') && !text.includes('39,600'), '內容與密碼都不能是明文');
   await assert.rejects(() => renderPayslipPdf(slip, { password: '' }), /密碼/);
 });
+
+test('Google 單一登入設定：兩個設定都填才啟用，網域一律小寫並去掉 @', async () => {
+  const { googleConfig } = await import('../googleSso.js');
+  assert.equal(googleConfig({}).enabled, false);
+  assert.equal(googleConfig({ GOOGLE_CLIENT_ID: 'x' }).enabled, false, '沒有網域限制就不啟用');
+  assert.equal(googleConfig({ GOOGLE_HOSTED_DOMAIN: 'example.com' }).enabled, false);
+  const c = googleConfig({ GOOGLE_CLIENT_ID: ' id ', GOOGLE_HOSTED_DOMAIN: '@Example.COM ' });
+  assert.deepEqual([c.enabled, c.clientId, c.hostedDomain], [true, 'id', 'example.com']);
+  assert.equal(googleConfig({}).jwksUri, 'https://www.googleapis.com/oauth2/v3/certs');
+});

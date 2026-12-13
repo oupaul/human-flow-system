@@ -212,7 +212,7 @@
     "firstSeen": "第一次",
     "lastSeen": "最後動作",
     "via": "登入方式",
-    "viaSso": "Microsoft",
+    "viaSso": "單一登入",
     "viaPassword": "密碼",
     "statusOnline": "線上",
     "statusOffline": "離線",

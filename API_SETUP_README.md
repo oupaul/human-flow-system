@@ -137,6 +137,37 @@ npm run dev
 
 通知發送失敗（設定錯誤、網路問題等）只會記錄在後端 log，不會影響申請/審核等主要功能正常運作。
 
+## Google Workspace 單一登入（選用）
+
+登入頁可以再加一個「Sign in with Google」按鈕，讓員工用公司的 Google Workspace 帳號登入。**可以與 Microsoft 登入、帳號密碼登入並存**；兩個設定都沒填時，登入頁根本不會出現這個按鈕。
+
+**不需要 client secret。** 登入頁載入 Google 官方的登入元件，使用者登入後瀏覽器拿到 Google 簽發的 `id_token`，交給後端。後端不信任前端說了什麼，只信任 Google 簽發的 `id_token`：用 Google 公開的金鑰驗證簽章，並檢查 issuer、audience（你的用戶端 ID）、有效期限、nonce、**信箱已驗證**，以及 **`hd`（Workspace 網域）與信箱網域都必須等於 `GOOGLE_HOSTED_DOMAIN`**。個人 @gmail.com 沒有 `hd`，一律拒絕。
+
+**帳號對應**：與 Microsoft 登入相同，用 `id_token` 的電子郵件比對系統帳號（`username` 就是員工的電子郵件，不分大小寫）；**找不到、或帳號已停用就拒絕，不會自動建立帳號**。
+
+**設定步驟**
+
+1. 到 [Google Cloud Console](https://console.cloud.google.com/)，建立（或選用）一個專案。
+2. 「API 和服務 → OAuth 同意畫面」：使用者類型選**「內部」**（只有你的 Workspace 組織內的人能登入，免審核）。
+3. 「API 和服務 → 憑證 → 建立憑證 → OAuth 用戶端 ID」，應用程式類型選**「網頁應用程式」**。
+4. 「已授權的 JavaScript 來源」填入系統的網址（例如 `https://你的網域`；本機測試加 `http://localhost:8080`）。**不需要設定「已授權的重新導向 URI」。**
+5. 把產生的「用戶端 ID」與公司的 Workspace 網域填進 `.env`（兩個都是公開設定，不是祕密）：
+
+```
+GOOGLE_CLIENT_ID=xxxxxxxx.apps.googleusercontent.com
+GOOGLE_HOSTED_DOMAIN=example.com
+```
+
+6. 重新部署（`./deploy.sh`）。**兩個都要填才會啟用**——沒有網域限制不會啟用，避免任何 Google 帳號都能嘗試登入。
+
+**注意**
+
+- 員工的瀏覽器要能連到 Google（載入 `accounts.google.com` 的登入元件），公司網路若擋住，登入頁會提示「無法載入 Google 登入元件」。
+- Google 登入需要 HTTPS（或 localhost）。
+- 薪資單與備份下載的「再驗證身分」，單一登入者（Microsoft 或 Google）以「30 分鐘內登入過」為準。
+- 系統帳號的電子郵件寫法要與 Google 的一致（Workspace 信箱大小寫不影響）。
+- 驗證失敗與成功都會留在「操作紀錄」的登入分類，標示是 Google 單一登入。
+
 ## Microsoft 365 單一登入（選用）
 
 登入頁可以加一個「使用 Microsoft 帳號登入」按鈕，讓員工直接用公司的 M365 帳號登入，不用另外記系統密碼。這是**跟現有帳號密碼登入並存**的選項，不會取代原本的登入方式；`.env` 沒設定時登入頁根本不會出現這個按鈕。

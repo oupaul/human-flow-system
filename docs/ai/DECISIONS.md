@@ -257,3 +257,10 @@
 - 被否決：以身分證字號後 N 碼或生日當密碼（要新增敏感個資，且 6 碼數字被拿到檔案後離線很容易暴力破解；之後如公司需要可再加為選項）；每次隨機密碼另外傳（太麻煩）；用無頭瀏覽器產 PDF（映像檔增加數百 MB）；把產好的 PDF 存在主機（備份會帶著全公司薪資 PDF）；發布時自動寄送（第一版避免誤寄）；不可逆雜湊保存員工密碼（寄送時需要明文來加密 PDF）。
 - 已知限制：加密 PDF 只是防止順手被看到；pdfkit 的 AES-256 是 Adobe Extension Level 3（R5），比 R6 的金鑰衍生弱，但主流閱讀器都支援；JWT_SECRET 更換會使已存密碼無法解密，員工要重設。
 - 工具：Claude Code
+
+## 2026-12-13 Google Workspace 單一登入（與 Microsoft 並存、綁定公司網域）
+- 決定：用 Google 官方「Sign in with Google」元件取得 id_token，後端以 Google 公開金鑰驗證；強制綁定公司網域（hd 與信箱網域都要等於 GOOGLE_HOSTED_DOMAIN），沒設網域就不啟用；信箱已驗證；用信箱對應既有帳號，不自動建立；與 Microsoft、帳密登入並存；token 的 via 沿用 'sso'。
+- 原因：與 Microsoft 登入同樣不需要 client secret；綁定網域避免任何 Google 帳號都能嘗試登入；沿用 via 'sso' 讓薪資單、備份下載的再驗證不用改。
+- 被否決：授權碼＋PKCE 流程（Google 的網頁應用程式用戶端即使用 PKCE 也要求 client secret，會把祕密放進 .env）；個人 Gmail 登入（無法限制組織，且帳號信箱寫法與系統不一致風險高）；自動建立帳號（與現有規則不一致，新員工一律由管理員建立）；只信 hd 不檢查信箱網域（多一道檢查成本很低）。
+- 已知限制：員工瀏覽器需能連到 accounts.google.com；Google 登入需要 HTTPS（或 localhost）。
+- 工具：Claude Code

@@ -2837,3 +2837,62 @@ test('以 email 寄送加密 PDF 薪資單：員工自訂密碼、網域限制�
   await pool.query('DELETE FROM payslip_mail_log'); await pool.query('DELETE FROM payslip_pdf_passwords');
   await pool.query('UPDATE payslip_mail_settings SET enabled = FALSE, allowedDomains = ""');
 });
+
+test('Google 單一登入：只接受 Google 簽發、公司網域、信箱已驗證、nonce 吻合的 id_token，並對應既有帳號', async () => {
+  const { default: jwt } = await import('jsonwebtoken');
+  const crypto = await import('node:crypto');
+  const http = await import('node:http');
+  const CLIENT_ID = 'test-client.apps.googleusercontent.com';
+  const makeKey = () => crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const good = makeKey();
+  const other = makeKey();
+  const jwk = { ...good.publicKey.export({ format: 'jwk' }), kid: 'test-kid', alg: 'RS256', use: 'sig' };
+  const server = http.createServer((req, res) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ keys: [jwk] })); });
+  await new Promise((r) => server.listen(2527, '127.0.0.1', r));
+  try {
+    const sign = (claims = {}, { key = good, kid = 'test-kid', alg = 'RS256', expiresIn = '10m' } = {}) => jwt.sign(
+      { iss: 'https://accounts.google.com', aud: CLIENT_ID, email: who.a.email, email_verified: true, hd: 'test.invalid', nonce: 'n-1', ...claims },
+      key.privateKey, { algorithm: alg, keyid: kid, expiresIn });
+    const login = (idToken, nonce = 'n-1') => call(null, 'POST', '/auth/google/token', { idToken, nonce });
+    const fails = async (label, idToken, status, code, nonce) => { const r = await login(idToken, nonce); assert.equal(r.s, status, `${label} ${JSON.stringify(r.d)}`); assert.equal(r.d.code, code, label); assert.ok(!r.d.token); };
+
+    // 狀態：啟用、公司網域
+    const st = await expectStatus(call(null, 'GET', '/auth/google/status'), 200);
+    assert.deepEqual([st.enabled, st.clientId, st.hostedDomain], [true, CLIENT_ID, 'test.invalid']);
+
+    // 成功：換到系統登入 token，身分是既有帳號、登入方式是 SSO
+    const ok = await expectStatus(login(sign()), 200);
+    const me = await expectStatus(call(ok.token, 'GET', '/auth/me'), 200);
+    assert.equal(me.username ?? me.user?.username, who.a.email);
+    const list = await expectStatus(call(ok.token, 'GET', '/my-payslips'), 200);
+    assert.equal(list.via, 'sso', '薪資單再驗證要走 SSO 的「30 分鐘內登入過」');
+    // 信箱大小寫不影響
+    await expectStatus(login(sign({ email: who.a.email.toUpperCase() })), 200);
+
+    // 失敗情境
+    await fails('nonce 不符', sign(), 401, 'invalid_state', 'other-nonce');
+    await fails('沒有 nonce', sign(), 401, 'invalid_state', '');
+    await fails('已過期', sign({}, { expiresIn: -60 }), 401, 'invalid_state');
+    await fails('audience 不符', sign({ aud: 'someone-else.apps.googleusercontent.com' }), 401, 'token_exchange_failed');
+    await fails('issuer 不符', sign({ iss: 'https://evil.example.com' }), 401, 'token_exchange_failed');
+    await fails('別人的金鑰簽的', sign({}, { key: other }), 401, 'token_exchange_failed');
+    await fails('找不到金鑰 kid', sign({}, { kid: 'unknown-kid' }), 401, 'token_exchange_failed');
+    await fails('不是 id_token', 'abc', 401, 'token_exchange_failed');
+    await fails('HS256 偽造', jwt.sign({ iss: 'https://accounts.google.com', aud: CLIENT_ID, email: who.a.email, email_verified: true, hd: 'test.invalid', nonce: 'n-1' }, 'secret', { algorithm: 'HS256', keyid: 'test-kid' }), 401, 'token_exchange_failed');
+    await fails('信箱未驗證', sign({ email_verified: false }), 403, 'email_not_verified');
+    await fails('個人 Gmail（沒有 hd）', sign({ hd: undefined, email: 'someone@gmail.com' }), 403, 'wrong_domain');
+    await fails('其他 Workspace 網域', sign({ hd: 'other.invalid', email: 'x@other.invalid' }), 403, 'wrong_domain');
+    await fails('hd 對但信箱是別的網域', sign({ email: 'x@other.invalid' }), 403, 'wrong_domain');
+    await fails('沒有這個系統帳號', sign({ email: 'nobody@test.invalid' }), 403, 'no_account');
+
+    // 停用的帳號不能用 Google 登入
+    await pool.query('UPDATE users SET active = FALSE WHERE username = ?', [who.b.email]);
+    await fails('帳號已停用', sign({ email: who.b.email }), 403, 'no_account');
+    await pool.query('UPDATE users SET active = TRUE WHERE username = ?', [who.b.email]);
+
+    // 操作紀錄：成功與失敗都有
+    const rows = (await expectStatus(as('admin', 'GET', '/audit-logs?category=login&pageSize=100'), 200)).rows;
+    assert.ok(rows.some((r) => r.action === 'login_sso_success' && /Google/.test(r.summary)));
+    assert.ok(rows.some((r) => r.action === 'login_sso_failed' && /Google/.test(r.summary)));
+  } finally { await new Promise((r) => server.close(r)); }
+});

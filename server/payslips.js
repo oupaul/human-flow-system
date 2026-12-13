@@ -28,7 +28,7 @@ export async function unlock(pool, user, password) {
   const lock = failures.get(user.sub);
   if (lock && lock.count >= MAX_FAILURES && lock.until > Date.now()) throw new PayslipError(429, '密碼錯誤次數過多，請 10 分鐘後再試');
   if (user.via === 'sso') {
-    if (Date.now() / 1000 - Number(user.iat) > SSO_FRESH_SECONDS) throw new PayslipError(403, '為了保護薪資資料，請重新以 Microsoft 登入後再查看', 'REAUTH_SSO');
+    if (Date.now() / 1000 - Number(user.iat) > SSO_FRESH_SECONDS) throw new PayslipError(403, '為了保護薪資資料，請重新以單一登入（Microsoft 或 Google）登入後再查看', 'REAUTH_SSO');
   } else {
     const [[row]] = await pool.execute('SELECT password_hash FROM users WHERE id = ?', [user.sub]);
     if (!row || !password || !(await bcrypt.compare(String(password), row.password_hash))) {

@@ -58,6 +58,7 @@ import {
 import { notifyPending, notifyResult, runOverdueReminders, setFlowApprovers } from './approvalNotify.js';
 import { createApprovalEngine, ensureFlowSchema } from './approvalFlow.js';
 import { microsoftConfig, verifyIdToken, emailFromClaims, SsoError } from './microsoftSso.js';
+import { googleConfig, verifyGoogleIdToken } from './googleSso.js';
 import {
   PayrollError, isValidMonth, importRatesCsv, importBracketsCsv, listRates, listBracketSets, generateSnapshot,
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
@@ -820,6 +821,43 @@ app.post('/api/auth/microsoft/token', async (req, res) => {
       return res.status(error.code === 'not_configured' ? 503 : error.code === 'no_account' || error.code === 'no_email' ? 403 : 401).json({ error: error.message, code: error.code });
     }
     console.error('Error during Microsoft SSO:', error);
+    res.status(500).json({ error: '系統發生錯誤', code: 'server_error', detail: error.message });
+  }
+});
+
+// Google Workspace 單一登入：與 Microsoft 登入並存，同樣不使用 client secret（細節見 googleSso.js）。
+// 需要 GOOGLE_CLIENT_ID 與 GOOGLE_HOSTED_DOMAIN（公司網域）兩個公開設定；沒設定時登入頁不會顯示 Google 登入
+const gConfig = googleConfig();
+
+app.get('/api/auth/google/status', (req, res) => {
+  res.json({ enabled: gConfig.enabled, clientId: gConfig.enabled ? gConfig.clientId : null, hostedDomain: gConfig.enabled ? gConfig.hostedDomain : null });
+});
+
+// 前端用 Google 登入元件取得 id_token 後送來這裡；驗證通過後用信箱比對系統帳號（找不到就拒絕，不自動建立帳號）
+app.post('/api/auth/google/token', async (req, res) => {
+  try {
+    const claims = await verifyGoogleIdToken(req.body.idToken, req.body.nonce, gConfig);
+    const email = String(claims.email).trim().toLowerCase();
+    const [rows] = await pool.execute('SELECT id, username, role, employee_id FROM users WHERE LOWER(username) = ? AND active = TRUE', [email]);
+    const user = rows[0];
+    if (!user) throw new SsoError('no_account', '找不到對應的系統帳號');
+
+    // via 與 Microsoft 登入相同（'sso'）：薪資單、備份下載的再驗證都以「30 分鐘內登入過」為準
+    const token = jwt.sign(
+      { sub: user.id, username: user.username, role: user.role, employeeId: user.employee_id, via: 'sso' },
+      JWT_SECRET,
+      { expiresIn: JWT_EXPIRES_IN }
+    );
+    await logAudit(pool, req, { actorUsername: user.username, actorRole: user.role, category: 'login', action: 'login_sso_success', summary: '登入成功（Google 單一登入）', statusCode: 200 });
+    res.json({ token });
+  } catch (error) {
+    if (error instanceof SsoError) {
+      console.error('Google SSO 失敗：', error.code, error.message);
+      await logAudit(pool, req, { actorUsername: 'Google SSO', category: 'login', action: 'login_sso_failed', summary: `Google 單一登入失敗：${error.message}`, statusCode: 401, success: false });
+      const forbidden = ['no_account', 'no_email', 'wrong_domain', 'email_not_verified'];
+      return res.status(error.code === 'not_configured' ? 503 : forbidden.includes(error.code) ? 403 : 401).json({ error: error.message, code: error.code });
+    }
+    console.error('Error during Google SSO:', error);
     res.status(500).json({ error: '系統發生錯誤', code: 'server_error', detail: error.message });
   }
 });

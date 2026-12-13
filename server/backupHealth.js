@@ -128,7 +128,7 @@ export async function assertReauth(pool, user, password) {
   const lock = failures.get(user.sub);
   if (lock && lock.count >= MAX_FAILURES && lock.until > Date.now()) throw new BackupDownloadError(429, '密碼錯誤次數過多，請 10 分鐘後再試');
   if (user.via === 'sso') {
-    if (Date.now() / 1000 - Number(user.iat) > SSO_FRESH_SECONDS) throw new BackupDownloadError(403, '為了保護資料，請重新以 Microsoft 登入後再下載備份', 'REAUTH_SSO');
+    if (Date.now() / 1000 - Number(user.iat) > SSO_FRESH_SECONDS) throw new BackupDownloadError(403, '為了保護資料，請重新以單一登入（Microsoft 或 Google）登入後再下載備份', 'REAUTH_SSO');
     return;
   }
   const [[row]] = await pool.execute('SELECT password_hash FROM users WHERE id = ?', [user.sub]);

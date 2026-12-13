@@ -124,7 +124,7 @@
       "download": "下載",
       "downloadTitle": "下載備份檔",
       "downloadWarn": "{{name}} 含有全公司的個資與薪資（也含 NAS 密碼與登入雜湊）。下載需要再驗證身分，並且會留下操作紀錄。請存放在安全的位置，用完即刪。",
-      "passwordPlaceholder": "請輸入你的登入密碼（Microsoft 登入者免填）",
+      "passwordPlaceholder": "請輸入你的登入密碼（單一登入者免填）",
       "downloaded": "已下載 {{name}}",
       "downloadFailed": "下載失敗",
       "sizeBreakdown": "{{total}}（資料庫 {{db}} + 附件 {{uploads}}）",

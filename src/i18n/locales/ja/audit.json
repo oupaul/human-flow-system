@@ -212,7 +212,7 @@
     "firstSeen": "最初",
     "lastSeen": "最後の操作",
     "via": "ログイン方法",
-    "viaSso": "Microsoft",
+    "viaSso": "SSO",
     "viaPassword": "パスワード",
     "statusOnline": "オンライン",
     "statusOffline": "オフライン",

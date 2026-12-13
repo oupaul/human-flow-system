@@ -66,6 +66,8 @@ JWT_SECRET=改成一組長度足夠的隨機字串
 
 如果要開啟「使用 Microsoft 帳號登入」（M365 SSO，選用），只需要設定 `MS_TENANT_ID`/`MS_CLIENT_ID` 兩個公開識別碼（**不需要 client secret**，採用 PKCE；需要 HTTPS），完整設定步驟見 [`API_SETUP_README.md`](API_SETUP_README.md#microsoft-365-單一登入選用)。沒設定就不會出現這個登入選項，不影響原本的帳號密碼登入。
 
+也可以另外加開 Google Workspace 登入（與 Microsoft 並存）：填 `GOOGLE_CLIENT_ID` 與 `GOOGLE_HOSTED_DOMAIN`（公司網域）兩個公開設定，步驟見 [`API_SETUP_README.md`](API_SETUP_README.md#google-workspace-單一登入選用)。
+
 ### 步驟 2：建置並啟動
 
 ```sh

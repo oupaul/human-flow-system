@@ -28,6 +28,12 @@ interface LoginResponse {
   user: AuthUser;
 }
 
+export interface GoogleSsoStatus {
+  enabled: boolean;
+  clientId: string | null;
+  hostedDomain: string | null;
+}
+
 export interface MicrosoftSsoStatus {
   enabled: boolean;
   tenantId: string | null;
@@ -50,6 +56,23 @@ export const authApi = {
     } catch {
       return { enabled: false, tenantId: null, clientId: null };
     }
+  },
+
+  async getGoogleSsoStatus(): Promise<GoogleSsoStatus> {
+    try {
+      return await apiFetch<GoogleSsoStatus>("/auth/google/status");
+    } catch {
+      return { enabled: false, clientId: null, hostedDomain: null };
+    }
+  },
+
+  // 把 Google 簽發的 id_token 交給後端驗證，換成系統登入 token（後端錯誤時 ApiError 帶有 code 欄位）
+  async exchangeGoogleIdToken(idToken: string, nonce: string): Promise<string> {
+    const result = await apiFetch<{ token: string }>("/auth/google/token", {
+      method: "POST",
+      body: JSON.stringify({ idToken, nonce }),
+    });
+    return result.token;
   },
 
   // 把 Microsoft 簽發的 id_token 交給後端驗證，換成系統登入 token（後端錯誤時 ApiError 帶有 code 欄位）

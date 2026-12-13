@@ -212,7 +212,7 @@
     "firstSeen": "First",
     "lastSeen": "Last action",
     "via": "Sign-in",
-    "viaSso": "Microsoft",
+    "viaSso": "SSO",
     "viaPassword": "Password",
     "statusOnline": "Online",
     "statusOffline": "Offline",
