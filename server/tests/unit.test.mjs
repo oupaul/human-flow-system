@@ -539,3 +539,46 @@ test('通用匯入：請假、加班、已用結餘的欄位辨識與資料列�
     assert.ok(G.parseRowsFor(k, tpl, G.detectMappingFor(k, tpl.headers)).records.length >= 2, `${k} 範本要能被自己辨識`);
   }
 });
+
+test('彈性工時：最晚上班時間算遲到、每天上足規定時數（扣午休）、工時不足不重複計遲到', async () => {
+  const { evaluateDay } = await import('../graceRules.js');
+  const flex = { earliest: '08:00', latest: '10:00', requiredMinutes: 480, breakMinutes: 90 };
+  const ctx = (extra = {}) => ({ defaultGrace: 0, offsite: { officeKeywords: [], exempt: true, graceMinutes: 0 }, rules: [], flex, ...extra });
+  const day = (clockIn, clockOut, extra = {}) => evaluateDay({ status: 'normal', shiftStart: '09:00', shiftEnd: '18:00', clockIn, clockOut, flexTime: true, ...extra }, ctx());
+  const r = (d) => [d.lateMinutes, d.earlyMinutes];
+
+  assert.deepEqual(r(day('08:00', '17:30')), [0, 0], '08:00 到、17:30 走：9.5 小時扣午休 90 分＝剛好 8 小時');
+  assert.deepEqual(r(day('10:00', '19:30')), [0, 0], '最晚 10:00 到、19:30 走');
+  assert.deepEqual(r(day('09:00', '18:30')), [0, 0]);
+  assert.deepEqual(r(day('07:30', '17:00')), [0, 30], '比最早上班時間早到的 30 分不算工時：08:00 起算到 17:00 只有 7.5 小時');
+  assert.deepEqual(r(day('07:30', '17:30')), [0, 0]);
+  assert.deepEqual(r(day('09:50', '18:00')), [0, 80], '09:50 到、18:00 走，工時 6 小時 40 分，不足 80 分（固定班別會算遲到 50 分）');
+  assert.deepEqual(r(day('10:30', '19:30')), [30, 0], '遲到 30 分，工時不足的 30 分就是遲到那 30 分，不重複計');
+  assert.deepEqual(r(day('10:30', '19:00')), [30, 30], '遲到 30 分，另外還早走 30 分');
+  assert.deepEqual(r(day('09:00', '13:00')), [0, 240], '不到 6 小時不扣午休：只上 4 小時，不足 240 分');
+  assert.deepEqual(r(day('10:30', null)), [30, 0], '只有上班打卡：只判斷遲到');
+  assert.deepEqual(r(day(null, '18:00')), [0, 0], '只有下班打卡：不判斷');
+
+  // 工時不足的欄位與說明資料
+  const d = day('09:50', '18:00');
+  assert.deepEqual([d.flex, d.workedMinutes, d.requiredMinutes], [true, 400, 480]);
+
+  // 寬限：遲到、不足都要超過寬限才算
+  const g = evaluateDay({ status: 'normal', shiftStart: '09:00', shiftEnd: '18:00', clockIn: '10:10', clockOut: '19:40', flexTime: true }, ctx({ defaultGrace: 15 }));
+  assert.deepEqual(r(g), [0, 0]);
+  assert.deepEqual(r(evaluateDay({ status: 'normal', shiftStart: '09:00', shiftEnd: '18:00', clockIn: '10:30', clockOut: '19:40', flexTime: true }, ctx({ defaultGrace: 15 }))), [15, 0]);
+
+  // 請假：整天請假不算；請假時段抵銷工時不足（請 14:00–17:00 三小時，15:00 就走）
+  assert.deepEqual(r(day('09:00', '13:00', { leave: { full: true, minutes: 480, windows: [], offsetMinutes: 0 } })), [0, 0]);
+  const withLeave = day('09:00', '15:00', { leave: { full: false, minutes: 180, windows: [{ start: '14:00', end: '17:00' }], offsetMinutes: 0 } });
+  assert.deepEqual(r(withLeave), [0, 30], '應上 8 小時－請假 3 小時＝5 小時，實際 4.5 小時，不足 30 分');
+
+  // 不適用的情形：沒有指定彈性、沒有班別（休息日出勤）、缺卡、免計、時薪彈性，都維持原本的判定
+  assert.deepEqual(r(evaluateDay({ status: 'normal', shiftStart: '09:00', shiftEnd: '18:00', clockIn: '09:50', clockOut: '18:00', flexTime: false }, ctx())), [50, 0], '沒指定彈性＝固定班別判定，完全不變');
+  assert.deepEqual(r(evaluateDay({ status: 'normal', shiftStart: '09:00', shiftEnd: '18:00', clockIn: '09:50', clockOut: '18:00' }, ctx())), [50, 0]);
+  assert.deepEqual(r(day('11:00', '12:00', { shiftStart: null })), [0, 0], '沒有班別（排休日出勤）不判定');
+  assert.deepEqual(r(day('11:00', '12:00', { status: 'missing' })), [0, 0]);
+  assert.deepEqual(r(day('11:00', '12:00', { exempt: true })), [0, 0], '人資判定免計');
+  assert.deepEqual(r(day('11:00', '12:00', { flexHourly: true })), [0, 0]);
+  assert.deepEqual(r(evaluateDay({ status: 'normal', shiftStart: '09:00', shiftEnd: '18:00', clockIn: '09:50', clockOut: '18:00', flexTime: true }, { defaultGrace: 0, offsite: { officeKeywords: [], exempt: true, graceMinutes: 0 }, rules: [] })), [50, 0], '沒有載入彈性規則時退回固定班別');
+});

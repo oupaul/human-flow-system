@@ -95,7 +95,7 @@ async function loadMonth(pool, month, employeeIds = null) {
     byEmployee.get(r.employeeId).push({
       date: day(r.date), status: r.status, shiftStart: r.shiftStart, shiftEnd: r.shiftEnd, clockIn: r.clockIn, clockOut: r.clockOut,
       clockInLocation: r.clockInLocation ?? null, clockOutLocation: r.clockOutLocation ?? null,
-      lateMinutes: g.lateMinutes, earlyMinutes: g.earlyMinutes, kinds,
+      lateMinutes: g.lateMinutes, earlyMinutes: g.earlyMinutes, flex: !!g.flex, workedMinutes: g.workedMinutes ?? null, kinds,
       leave: r.leave ?? null, mismatch: leaveMismatch(r),
       correction: c ? { id: c.id, clockIn: c.clockIn, clockOut: c.clockOut, reason: c.reason, status: c.status, reviewNote: c.reviewNote, reviewedAt: c.reviewedAt } : null,
       explanation: x ? { category: x.category, reason: x.reason, status: x.status, decision: x.decision, reviewNote: x.reviewNote, submittedAt: x.submittedAt, reviewedBy: x.reviewedBy, reviewedAt: x.reviewedAt } : null,

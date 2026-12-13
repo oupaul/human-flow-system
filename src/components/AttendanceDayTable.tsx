@@ -13,7 +13,7 @@ const hhmm = (v: string | null) => (v ? String(v).slice(0, 5) : "—");
 const kindBadges = (day: ConfirmDay, t: (k: string, o?: Record<string, unknown>) => string) => (
   <>
     {day.kinds.includes("late") && <Badge variant="destructive">{t("reports:attendanceRecords.lateMin", { minutes: day.lateMinutes })}</Badge>}
-    {day.kinds.includes("early") && <Badge variant="destructive" className="ml-1">{t("reports:attendanceRecords.earlyMin", { minutes: day.earlyMinutes })}</Badge>}
+    {day.kinds.includes("early") && <Badge variant="destructive" className="ml-1">{t(day.flex ? "reports:attendanceRecords.shortMin" : "reports:attendanceRecords.earlyMin", { minutes: day.earlyMinutes })}</Badge>}
     {day.kinds.includes("missing") && <Badge variant="destructive">{t("reports:attendanceRecords.status.missing")}</Badge>}
     {day.kinds.length === 0 && <Badge variant="secondary">{t(`reports:attendanceRecords.status.${day.status}`, { defaultValue: day.status })}</Badge>}
   </>

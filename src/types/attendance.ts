@@ -26,6 +26,10 @@ export interface AttendanceRecord {
   exempt?: boolean | number; // 員工說明經人資核對為「接受並免計」：該日遲到、早退不計入
   lateMinutes?: number; // 已扣掉寬限
   earlyMinutes?: number;
+  flexTime?: boolean;        // 這位員工適用彈性工時
+  flexShort?: boolean;       // 這筆是以彈性工時判定：「早退」欄位實際是工時不足
+  workedMinutes?: number | null;
+  requiredMinutes?: number | null;
   lateRule?: string | null; // 符合的地點規則關鍵字，沒有＝預設寬限
   earlyRule?: string | null;
   lateGrace?: number;

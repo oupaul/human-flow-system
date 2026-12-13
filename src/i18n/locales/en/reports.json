@@ -253,7 +253,10 @@
     "dateFrom": "From",
     "dateTo": "To",
     "today": "Today",
-    "clearDates": "Clear dates"
+    "clearDates": "Clear dates",
+    "shortMin": "Short {{minutes}} min",
+    "flexTag": "Flex",
+    "flexHint": "Flexible hours: {{required}} minutes required per day; worked {{worked}} minutes this day"
   },
   "attendanceConfirm": {
     "myTitle": "My attendance",

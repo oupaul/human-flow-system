@@ -277,5 +277,25 @@
       "quality": "Many missed punches and corrections: mostly reminder or process issues, not fraud, and QR codes would not fix them; check for missing schedules or unfiled outings first.",
       "decision": "If all of these are low, the existing IP restriction plus device binding is enough and adds no maintenance cost. If many punches happen off-network and fraud is a concern, then evaluate QR codes (web GPS can be spoofed and is not recommended as a safeguard)."
     }
+  },
+  "flex": {
+    "title": "Flexible hours (selected employees)",
+    "description": "Selected employees may start at any time between the earliest and latest start, as long as they work the required hours each day (lunch break excluded). People who are not selected are unaffected and are still judged against their shift.",
+    "earliest": "Earliest start",
+    "latest": "Latest start",
+    "hours": "Required per day (hours)",
+    "breakMinutes": "Lunch break (minutes)",
+    "example": "For example: not before {{earliest}} and no later than {{latest}}; {{hours}} hours of work plus a {{breakMinutes}}-minute break means at least {{span}} hours at the office. Someone arriving at {{latest}} must stay {{span}} hours after that.",
+    "rulesNote": "Rules: arriving after the latest start is late (with the usual grace and location rules); time before the earliest start does not count; worked time = out − in − lunch (no lunch deducted for under 6 hours at the office); a shortfall is flagged as an exception for HR to decide and is never deducted automatically (lateness still follows your lateness deduction setting). Approved leave periods offset the shortfall.",
+    "saveRule": "Save rule",
+    "ruleSaved": "Flexible-hours rule saved",
+    "employeesTitle": "Employees covered ({{count}} selected)",
+    "employeesHint": "Tick the active employees on flexible hours. After you change the selection, their past attendance is re-evaluated with the new rule too.",
+    "search": "Search name or employee no.",
+    "allDepartments": "All departments",
+    "selectShown": "Select the {{count}} shown",
+    "noEmployees": "No matching employees",
+    "saveEmployees": "Save selection",
+    "employeesSaved": "Updated: {{on}} added, {{off}} removed"
   }
 }

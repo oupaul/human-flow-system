@@ -37,6 +37,8 @@ export interface ConfirmDay {
   clockOutLocation: string | null;
   lateMinutes: number;
   earlyMinutes: number;
+  flex?: boolean;
+  workedMinutes?: number | null;
   kinds: AbnormalKind[];
   leave: { full: boolean; minutes: number; windows?: { start: string; end: string; minutes: number }[]; offsetMinutes?: number } | null; // 當天已核准的請假（整天、時段或時數）
   mismatch: "fullDayPunched" | "wholeShiftPresent" | "presentDuringLeave" | null; // 請假與打卡不一致

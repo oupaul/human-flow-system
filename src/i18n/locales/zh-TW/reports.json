@@ -253,7 +253,10 @@
     "dateFrom": "起日",
     "dateTo": "迄日",
     "today": "今天",
-    "clearDates": "清除日期"
+    "clearDates": "清除日期",
+    "shortMin": "工時不足 {{minutes}} 分",
+    "flexTag": "彈性",
+    "flexHint": "彈性工時：每天應上班 {{required}} 分鐘；這天實際工時 {{worked}} 分鐘"
   },
   "attendanceConfirm": {
     "myTitle": "我的考勤",

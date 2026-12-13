@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { punchApi } from "@/services/punchApi";
 import { departmentApi } from "@/services/departmentApi";
 import { AttendanceSettings } from "@/types/punch";
+import FlexWorkCard from "@/components/punch/FlexWorkCard";
 
 const AttendanceSettingsTab = () => {
   const { t } = useTranslation(["punch", "common"]);
@@ -158,6 +159,7 @@ const AttendanceSettingsTab = () => {
           <Button variant="outline" disabled={!dept || busy} onClick={applySource}>{t("punch:settings.apply")}</Button>
         </CardContent>
       </Card>
+      <FlexWorkCard />
     </div>
   );
 };

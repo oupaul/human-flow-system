@@ -49,6 +49,7 @@ import { ensurePayslipMailSchema, registerPayslipMailRoutes } from './payslipMai
 import { ensureDoorImportSchema, registerDoorImportRoutes } from './doorImport.js';
 import { buildAttendanceDetailTemplate } from './attendanceTemplates.js';
 import { registerImportRoutes } from './importRoutes.js';
+import { ensureFlexSchema, registerFlexRoutes } from './flexWork.js';
 import { ensureActivityTable, recordActivity, purgeOldActivity, registerActivityRoutes } from './userActivity.js';
 import { randomPassword } from './passwords.js';
 import { i18nMiddleware } from './i18n/translate.js';
@@ -2999,7 +3000,7 @@ api.get('/attendance/records', requireRole(...STAFF_ROLES), async (req, res) => 
       const rule = rules.get(r.employeeId);
       const work = rule ? dayWorkMinutes(r, rule) : null;
       const g = evaluateDay(r, grace);
-      return { ...r, isLate: g.lateMinutes > 0, isEarlyLeave: g.earlyMinutes > 0, lateMinutes: g.lateMinutes, earlyMinutes: g.earlyMinutes, lateRule: g.lateRule?.keyword ?? null, earlyRule: g.earlyRule?.keyword ?? null, lateGrace: g.lateGrace, earlyGrace: g.earlyGrace, canRestore: !!r.manualEdited && !!originalSnapshot, workMinutes: work ? work.minutes : null, workOver: work ? work.minutes > OVERTIME_REMIND_MINUTES : false };
+      return { ...r, flexTime: !!r.flexTime, flexShort: !!g.flex, workedMinutes: g.workedMinutes ?? null, requiredMinutes: g.requiredMinutes ?? null, isLate: g.lateMinutes > 0, isEarlyLeave: g.earlyMinutes > 0, lateMinutes: g.lateMinutes, earlyMinutes: g.earlyMinutes, lateRule: g.lateRule?.keyword ?? null, earlyRule: g.earlyRule?.keyword ?? null, lateGrace: g.lateGrace, earlyGrace: g.earlyGrace, canRestore: !!r.manualEdited && !!originalSnapshot, workMinutes: work ? work.minutes : null, workOver: work ? work.minutes > OVERTIME_REMIND_MINUTES : false };
     }));
   } catch (error) {
     console.error('Error fetching attendance records:', error);
@@ -4493,6 +4494,7 @@ api.post('/my-payslips/:month/open', async (req, res) => {
 });
 
 registerPayslipMailRoutes(api, { pool, requireRole, salaryRoles: SALARY_ROLES });
+registerFlexRoutes(api, { pool, requireRole });
 registerDoorImportRoutes(api, { pool, requireRole, staffRoles: STAFF_ROLES, companyWide, upload: uploadImportFile });
 // 通用匯入（請假、加班、已用／結餘）與匯入批次；借用系統內申請的核准邏輯，所以餘額與薪資的算法與其他來源相同
 registerImportRoutes(api, { pool, requireRole, staffRoles: STAFF_ROLES, salaryRoles: SALARY_ROLES, companyWide, upload: uploadImportFile,
@@ -4628,6 +4630,7 @@ await ensureFlowSchema(pool).catch((error) => console.error('建立簽核流程�
 await ensureNotificationColumns(pool).catch((error) => console.error('更新通知設定資料表失敗：', error.message));
 await ensureBackupSchema(pool).catch((error) => console.error('建立備份設定資料表失敗：', error.message));
 await ensurePayslipMailSchema(pool).catch((error) => console.error('建立薪資單寄送資料表失敗：', error.message));
+await ensureFlexSchema(pool).catch((error) => console.error('建立彈性工時資料表失敗：', error.message));
 await ensureDoorImportSchema(pool).catch((error) => console.error('建立門禁匯入資料表失敗：', error.message));
 await ensureActivityTable(pool).catch((error) => console.error('建立使用者活動資料表失敗：', error.message));
 await ensureScheduleSchema(pool).catch((error) => console.error('補上班別簡稱欄位失敗：', error.message));

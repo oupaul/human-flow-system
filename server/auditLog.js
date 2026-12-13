@@ -172,6 +172,8 @@ const CATALOG = {
   'DELETE /my-payslips/pdf-password': ['account', '清除薪資單 PDF 密碼'],
   'PUT /payslip-mail/settings': ['settings', '修改薪資單 email 寄送設定'],
   'POST /attendance/door-import': ['attendance', '門禁考勤匯入'],
+  'PUT /attendance/flex-settings': ['attendance', '修改彈性工時規則'],
+  'PUT /attendance/flex-employees': ['attendance', '設定適用彈性工時的人員'],
   'POST /imports/:kind': ['leave', '通用匯入（請假、加班、已用結餘）'],
   'POST /import-batches/:id/revert': ['leave', '整批還原匯入'],
   'DELETE /attendance/door-import/aliases/:id': ['attendance', '刪除門禁員工對應'],

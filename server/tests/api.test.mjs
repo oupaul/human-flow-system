@@ -3257,3 +3257,63 @@ test('通用匯入（請假、加班、已用結餘）：預覽不寫入、寫�
   await clean();
   await pool.query('DELETE FROM door_aliases');
 });
+
+test('彈性工時（指定人員）：規則設定與驗證、指定人員、考勤判定與固定班別不同、其他人完全不受影響', async () => {
+  const flex = who.a; const fixed = who.mgr;
+  const oldGrace = (await pool.query('SELECT lateGraceMinutes g FROM payroll_settings WHERE id = 1'))[0][0]?.g ?? 0;
+  await pool.query('UPDATE payroll_settings SET lateGraceMinutes = 0 WHERE id = 1');
+  await pool.query('UPDATE employees SET flexTime = FALSE');
+
+  // 權限與預設值
+  for (const k of ['a', 'mgr']) { await expectStatus(as(k, 'GET', '/attendance/flex-settings'), 403); await expectStatus(as(k, 'PUT', '/attendance/flex-employees', { employeeIds: [flex.eid], enabled: true }), 403); }
+  let s = await expectStatus(as('hr', 'GET', '/attendance/flex-settings'), 200);
+  assert.deepEqual([s.earliest, s.latest, s.requiredMinutes, s.breakMinutes], ['08:00', '10:00', 480, 90]);
+  assert.ok(s.employees.length >= 2 && s.employees.every((e) => e.flexTime === false));
+
+  // 驗證
+  const put = (body) => as('hr', 'PUT', '/attendance/flex-settings', body);
+  const base = { earliest: '08:00', latest: '10:00', requiredMinutes: 480, breakMinutes: 90 };
+  await expectStatus(put({ ...base, earliest: '8點' }), 400);
+  await expectStatus(put({ ...base, earliest: '10:00', latest: '08:00' }), 400);
+  await expectStatus(put({ ...base, requiredMinutes: 30 }), 400);
+  await expectStatus(put({ ...base, breakMinutes: 300 }), 400);
+  await expectStatus(put({ ...base, latest: '15:00' }), 400);   // 15:00 + 8 小時 + 90 分超過 24:00
+  assert.deepEqual((await expectStatus(put(base), 200)).requiredMinutes, 480);
+  await expectStatus(as('hr', 'PUT', '/attendance/flex-employees', { employeeIds: [], enabled: true }), 400);
+
+  // 同樣的打卡時間：指定彈性的人與固定班別的人判定不同
+  const dates = ['2025-04-21', '2025-04-22', '2025-04-23'];
+  const punches = [['09:50:00', '18:00:00'], ['07:40:00', '17:30:00'], ['10:30:00', '19:30:00']];
+  for (const p of [flex, fixed]) {
+    await pool.query('DELETE FROM attendance_records WHERE employeeId = ?', [p.eid]);
+    for (const [i, d] of dates.entries()) await pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status, source) VALUES (?, ?, '09:00:00', '18:00:00', ?, ?, 'normal', 'system')", [p.eid, d, punches[i][0], punches[i][1]]);
+  }
+  const eval_ = async (p) => (await expectStatus(as('hr', 'GET', `/attendance/records?year=2025&month=4&employeeId=${p.eid}`), 200)).map((r) => [r.lateMinutes, r.earlyMinutes, r.flexShort]);
+  assert.deepEqual(await eval_(flex), [[50, 0, false], [0, 30, false], [90, 0, false]], '還沒指定彈性：固定班別判定');
+  assert.deepEqual((await expectStatus(as('hr', 'PUT', '/attendance/flex-employees', { employeeIds: [flex.eid], enabled: true }), 200)).updated, 1);
+  assert.deepEqual(await eval_(flex), [[0, 80, true], [0, 0, true], [30, 0, true]], '指定彈性後：09:50 到工時不足 80 分、07:40 到不算早退、10:30 到遲到 30 分');
+  assert.deepEqual(await eval_(fixed), [[50, 0, false], [0, 30, false], [90, 0, false]], '沒指定的人完全不變');
+  s = await expectStatus(as('hr', 'GET', '/attendance/flex-settings'), 200);
+  assert.deepEqual(s.employees.filter((e) => e.flexTime).map((e) => e.employeeId), [flex.eid]);
+  const withHours = (await expectStatus(as('hr', 'GET', `/attendance/records?year=2025&month=4&employeeId=${flex.eid}`), 200))[0];
+  assert.deepEqual([withHours.workedMinutes, withHours.requiredMinutes, withHours.flexTime], [400, 480, true]);
+
+  // 考勤確認：工時不足以「早退」類異常列出，並標示是彈性工時
+  const conf = await expectStatus(as('hr', 'GET', `/attendance-confirmations/${flex.eid}?month=2025-04`), 200);
+  const d1 = conf.days.find((d) => d.date === '2025-04-21');
+  assert.deepEqual([d1.kinds, d1.flex, d1.earlyMinutes], [['early'], true, 80]);
+  assert.deepEqual(conf.days.find((d) => d.date === '2025-04-22').kinds, []);
+
+  // 規則改了立刻生效：最晚改成 09:30，10:30 到變成遲到 60 分
+  await expectStatus(put({ ...base, latest: '09:30' }), 200);
+  assert.equal((await eval_(flex))[2][0], 60);
+  await expectStatus(put(base), 200);
+
+  // 取消指定：回到固定班別
+  await expectStatus(as('hr', 'PUT', '/attendance/flex-employees', { employeeIds: [flex.eid], enabled: false }), 200);
+  assert.deepEqual(await eval_(flex), [[50, 0, false], [0, 30, false], [90, 0, false]]);
+
+  await pool.query('DELETE FROM attendance_records WHERE employeeId IN (?, ?)', [flex.eid, fixed.eid]);
+  await pool.query('UPDATE payroll_settings SET lateGraceMinutes = ? WHERE id = 1', [oldGrace]);
+  await pool.query('UPDATE employees SET flexTime = FALSE');
+});

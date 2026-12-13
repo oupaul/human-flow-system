@@ -79,7 +79,7 @@ const AttendanceRecords = () => {
   const statusLabel = (s: AttendanceStatus) => t(`reports:attendanceRecords.status.${s}`);
   // 出勤結果：遲到、早退直接寫出（不再同時顯示「正常」），其餘用狀態
   const resultText = (r: AttendanceRecord) => {
-    const parts = [r.isLate ? t("reports:attendanceRecords.lateMin", { minutes: r.lateMinutes ?? 0 }) : "", r.isEarlyLeave ? t("reports:attendanceRecords.earlyMin", { minutes: r.earlyMinutes ?? 0 }) : ""].filter(Boolean);
+    const parts = [r.isLate ? t("reports:attendanceRecords.lateMin", { minutes: r.lateMinutes ?? 0 }) : "", r.isEarlyLeave ? t(r.flexShort ? "reports:attendanceRecords.shortMin" : "reports:attendanceRecords.earlyMin", { minutes: r.earlyMinutes ?? 0 }) : ""].filter(Boolean);
     return parts.length > 0 ? parts.join(t("reports:attendanceRecords.joiner")) : statusLabel(r.status);
   };
   const openEdit = (r: AttendanceRecord) => setForm({ hourly: r.workMinutes !== null && r.workMinutes !== undefined, workHours: r.workMinutesOverride === null || r.workMinutesOverride === undefined ? "" : String(r.workMinutesOverride / 60), id: r.id, employeeId: r.employeeId, date: String(r.date).slice(0, 10), status: r.status, shiftStart: hhmm(r.shiftStart), shiftEnd: hhmm(r.shiftEnd), clockIn: hhmm(r.clockIn), clockOut: hhmm(r.clockOut), note: r.note ?? "", reason: "" });
@@ -166,7 +166,7 @@ const AttendanceRecords = () => {
                   <TableCell className="whitespace-nowrap">{String(r.date).slice(5, 10)}（{weekdayOf(String(r.date).slice(0, 10))}）</TableCell>
                   <TableCell className="whitespace-nowrap">{r.employeeName}<span className="ml-1 text-xs text-muted-foreground">{r.employeeId}</span></TableCell>
                   <TableCell>{r.department}</TableCell>
-                  <TableCell className="whitespace-nowrap text-xs">{hhmm(r.shiftStart) && `${hhmm(r.shiftStart)}-${hhmm(r.shiftEnd)}`}</TableCell>
+                  <TableCell className="whitespace-nowrap text-xs">{r.flexTime && !!r.shiftStart ? <Badge variant="outline" className="border-violet-300 text-violet-700" title={t("reports:attendanceRecords.flexHint", { earliest: "", latest: "", required: r.requiredMinutes ?? "", worked: r.workedMinutes ?? "" })}>{t("reports:attendanceRecords.flexTag")}</Badge> : hhmm(r.shiftStart) && `${hhmm(r.shiftStart)}-${hhmm(r.shiftEnd)}`}</TableCell>
                   <TableCell className={`tabular-nums ${r.isLate ? "font-medium text-red-600" : ""}`}>{hhmm(r.clockIn) || "—"}</TableCell>
                   <TableCell className={`tabular-nums ${r.isEarlyLeave ? "font-medium text-red-600" : ""}`}>{hhmm(r.clockOut) || "—"}</TableCell>
                   <TableCell className="max-w-[12rem] truncate text-xs text-muted-foreground" title={`${r.clockInLocation ?? ""} / ${r.clockOutLocation ?? ""}`}>
@@ -184,7 +184,7 @@ const AttendanceRecords = () => {
                   <TableCell className="whitespace-nowrap">
                     {!r.isLate && !r.isEarlyLeave && <Badge variant={r.status === "missing" ? "destructive" : r.status === "normal" ? "secondary" : "outline"}>{statusLabel(r.status)}</Badge>}
                     {!!r.isLate && <Badge variant="destructive" title={graceNote(r.lateRule, r.lateGrace)}>{t("reports:attendanceRecords.lateMin", { minutes: r.lateMinutes ?? 0 })}</Badge>}
-                    {!!r.isEarlyLeave && <Badge variant="destructive" className={r.isLate ? "ml-1" : ""} title={graceNote(r.earlyRule, r.earlyGrace)}>{t("reports:attendanceRecords.earlyMin", { minutes: r.earlyMinutes ?? 0 })}</Badge>}
+                    {!!r.isEarlyLeave && <Badge variant="destructive" className={r.isLate ? "ml-1" : ""} title={r.flexShort ? t("reports:attendanceRecords.flexHint", { earliest: "", latest: "", required: r.requiredMinutes ?? 0, worked: r.workedMinutes ?? 0 }) : graceNote(r.earlyRule, r.earlyGrace)}>{t(r.flexShort ? "reports:attendanceRecords.shortMin" : "reports:attendanceRecords.earlyMin", { minutes: r.earlyMinutes ?? 0 })}</Badge>}
                     {!!r.leave && <Badge variant="outline" className="ml-1 border-sky-300 text-sky-700">{r.leave.full ? t("reports:attendanceConfirm.leaveFull") : leaveWindowText(r.leave) ? t("reports:attendanceConfirm.leaveWindow", { times: leaveWindowText(r.leave), amount: fmtLeave(r.leave.minutes / 480) }) : t("reports:attendanceConfirm.leavePart", { amount: fmtLeave(r.leave.minutes / 480) })}</Badge>}
                     {!!r.exempt && <Badge variant="outline" className="ml-1 border-green-400 text-green-700" title={t("reports:attendanceRecords.exemptHint")}>{t("reports:attendanceRecords.exempt")}</Badge>}
                     {!!r.manualEdited && <Badge variant="outline" className="ml-1 border-amber-400 text-amber-700" title={`${r.editedBy ?? ""}：${r.editReason ?? ""}`}>{t("reports:attendanceRecords.edited")}</Badge>}

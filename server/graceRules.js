@@ -5,6 +5,8 @@
 // （不算遲到早退，或指定寬限）；地點空白視為辦公室。沒填辦公室關鍵字就不啟用。
 import { getSettings } from './payrollVariable.js';
 import { toHHMM, workingMinutes } from './leaveTime.js';
+import { getFlexSettings } from './flexWork.js';
+import { BREAK_AFTER_MINUTES } from './workHours.js';
 
 export class GraceRuleError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -15,7 +17,7 @@ const toMinutes = (t) => { const [h, m] = String(t).split(':').map(Number); retu
 export async function loadGrace(pool) {
   const [rules] = await pool.execute('SELECT * FROM late_grace_rules WHERE active = TRUE ORDER BY priority, id');
   const settings = await getSettings(pool);
-  return { defaultGrace: Number(settings.lateGraceMinutes) || 0, offsite: await getOffsiteSettings(pool), rules: rules.map((r) => ({ id: r.id, keyword: r.keyword, graceMinutes: Number(r.graceMinutes), exempt: !!r.exempt })) };
+  return { defaultGrace: Number(settings.lateGraceMinutes) || 0, offsite: await getOffsiteSettings(pool), rules: rules.map((r) => ({ id: r.id, keyword: r.keyword, graceMinutes: Number(r.graceMinutes), exempt: !!r.exempt })), flex: await getFlexSettings(pool) };
 }
 
 export const OFFSITE_RULE = '__offsite__'; // 給畫面辨識「因為不是辦公室地點」
@@ -55,7 +57,8 @@ export function graceFor(location, ctx) {
 // 另一欄 flexHourly：當天適用的薪資紀錄是時薪制且工時用「彈性」計算——沒有固定上下班時間，不判定遲到、早退（只有缺卡算異常）
 export const exemptColumn = (alias) => `EXISTS (SELECT 1 FROM attendance_explanations x WHERE x.employeeId = ${alias}.employeeId AND x.date = ${alias}.date AND x.decision = 'exempt') AS exempt,
   EXISTS (SELECT 1 FROM employee_compensation c WHERE c.employeeId = ${alias}.employeeId AND c.payType = 'hourly' AND c.hourlyMode = 'flex'
-    AND c.effectiveDate = (SELECT MAX(c2.effectiveDate) FROM employee_compensation c2 WHERE c2.employeeId = c.employeeId AND c2.effectiveDate <= ${alias}.date)) AS flexHourly`;
+    AND c.effectiveDate = (SELECT MAX(c2.effectiveDate) FROM employee_compensation c2 WHERE c2.employeeId = c.employeeId AND c2.effectiveDate <= ${alias}.date)) AS flexHourly,
+  (SELECT e9.flexTime FROM employees e9 WHERE e9.employeeId = ${alias}.employeeId) AS flexTime`;
 
 // 把當天已核准的請假附在每筆考勤上（record.leave）：{ full, minutes, windows, offsetMinutes }。
 // 有起訖時間的請假（補休、外部匯入、半天與小時請假）記成時段 windows：遲到早退只免除落在請假時段內的那段時間；
@@ -115,6 +118,30 @@ function uncoveredMinutes(from, to, windows = []) {
 export function evaluateDay(record, ctx) {
   const result = { lateMinutes: 0, earlyMinutes: 0, lateRaw: 0, earlyRaw: 0, lateRule: null, earlyRule: null, lateGrace: ctx.defaultGrace, earlyGrace: ctx.defaultGrace };
   if (record.status !== 'normal') return result;
+  // 彈性工時（指定人員）：看「最晚上班時間」與「每天上足規定時數」，不看固定班別的上下班時間（說明見 flexWork.js）
+  const flexible = !!record.flexTime && !!ctx.flex && !!record.shiftStart && !record.flexHourly;
+  if (flexible) {
+    const f = ctx.flex;
+    result.flex = true; result.requiredMinutes = f.requiredMinutes;
+    let lateRaw = 0;
+    if (record.clockIn) {
+      const g = graceFor(record.clockInLocation, ctx);
+      lateRaw = Math.max(0, uncoveredMinutes(toMinutes(f.latest), toMinutes(record.clockIn), record.leave?.windows));
+      result.lateRaw = lateRaw; result.lateRule = g.rule; result.lateGrace = g.grace;
+      result.lateMinutes = g.exempt ? 0 : Math.max(0, lateRaw - g.grace);
+    }
+    if (record.clockIn && record.clockOut) {
+      const start = Math.max(toMinutes(record.clockIn), toMinutes(f.earliest));   // 比最早上班時間早到的部分不算工時
+      const span = Math.max(0, toMinutes(record.clockOut) - start);
+      const worked = span >= BREAK_AFTER_MINUTES ? Math.max(0, span - f.breakMinutes) : span;
+      const leaveMinutes = (record.leave?.windows ?? []).reduce((sum, w) => sum + Math.max(0, toMinutes(w.end) - toMinutes(w.start)), 0);
+      // 工時不足要扣掉已算成遲到的分鐘，同一段時間不重複計
+      const raw = Math.max(0, f.requiredMinutes - worked - leaveMinutes - lateRaw);
+      const g = graceFor(record.clockOutLocation, ctx);
+      result.workedMinutes = worked; result.earlyRaw = raw; result.earlyRule = g.rule; result.earlyGrace = g.grace;
+      result.earlyMinutes = g.exempt ? 0 : Math.max(0, raw - g.grace);
+    }
+  } else {
   if (record.shiftStart && record.clockIn) {
     const g = graceFor(record.clockInLocation, ctx);
     const raw = uncoveredMinutes(toMinutes(record.shiftStart), toMinutes(record.clockIn), record.leave?.windows);
@@ -126,6 +153,7 @@ export function evaluateDay(record, ctx) {
     const raw = uncoveredMinutes(toMinutes(record.clockOut), toMinutes(record.shiftEnd), record.leave?.windows);
     result.earlyRaw = Math.max(0, raw); result.earlyRule = g.rule; result.earlyGrace = g.grace;
     result.earlyMinutes = g.exempt ? 0 : Math.max(0, raw - g.grace);
+  }
   }
   if (record.leave) {
     if (record.leave.full) { result.lateMinutes = 0; result.earlyMinutes = 0; }

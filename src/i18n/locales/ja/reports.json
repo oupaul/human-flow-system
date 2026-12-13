@@ -253,7 +253,10 @@
     "dateFrom": "開始日",
     "dateTo": "終了日",
     "today": "今日",
-    "clearDates": "日付をクリア"
+    "clearDates": "日付をクリア",
+    "shortMin": "労働時間不足 {{minutes}} 分",
+    "flexTag": "フレックス",
+    "flexHint": "フレックスタイム：1日 {{required}} 分が必要。この日の実労働 {{worked}} 分"
   },
   "attendanceConfirm": {
     "myTitle": "自分の勤怠",
