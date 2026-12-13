@@ -1113,3 +1113,33 @@ CREATE TABLE IF NOT EXISTS user_activity (
   PRIMARY KEY (userId, day),
   INDEX idx_user_activity_day (day)
 );
+
+-- 以 email 寄送加密 PDF 薪資單
+CREATE TABLE IF NOT EXISTS payslip_mail_settings (
+  id TINYINT PRIMARY KEY,
+  enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  allowedDomains VARCHAR(500) NOT NULL DEFAULT '',
+  updatedBy VARCHAR(100) NULL,
+  updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+INSERT IGNORE INTO payslip_mail_settings (id) VALUES (1);
+
+CREATE TABLE IF NOT EXISTS payslip_pdf_passwords (
+  employeeId VARCHAR(50) PRIMARY KEY,
+  passwordEnc VARCHAR(400) NOT NULL,
+  updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS payslip_mail_log (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  month CHAR(7) NOT NULL,
+  employeeId VARCHAR(50) NOT NULL,
+  email VARCHAR(255) NULL,
+  status ENUM('queued', 'sent', 'failed') NOT NULL,
+  reason VARCHAR(255) NULL,
+  attempts INT NOT NULL DEFAULT 0,
+  lastAttemptAt DATETIME NULL,
+  sentAt DATETIME NULL,
+  sentBy VARCHAR(100) NULL,
+  UNIQUE KEY uniq_payslip_mail (month, employeeId)
+);

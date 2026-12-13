@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Printer } from "lucide-react";
 import { toast } from "sonner";
 import PayslipView from "@/components/PayslipView";
+import PdfPasswordCard from "@/components/PdfPasswordCard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -89,6 +90,7 @@ const MyPayslips = () => {
           </ul>
         </CardContent>
       </Card>
+      <PdfPasswordCard unlocked={!!list?.unlocked} onLocked={() => setList((l) => (l ? { ...l, unlocked: false } : l))} />
       {slip && (
         <div className="space-y-2">
           <div className="flex justify-end"><Button variant="outline" onClick={() => window.open(`/print/payslip/${slip.month}`, "_blank")}><Printer className="mr-2 h-4 w-4" />{t("payroll:payslip.print")}</Button></div>

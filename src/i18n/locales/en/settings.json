@@ -138,5 +138,18 @@
   "personal": {
     "label": "Send personal notifications (results and pending approvals)",
     "hint": "New requests are emailed to approvers and results to applicants (using the employee's email). Requires the SMTP settings below."
+  },
+  "payslipMail": {
+    "title": "PDF payslip mailing",
+    "description": "Lets HR email encrypted PDF payslips to each employee. Employees set their own opening password.",
+    "noSmtp": "The mail server is not set up. Configure SMTP under Notifications first, otherwise nothing can be sent.",
+    "enable": "Enable emailing encrypted PDF payslips",
+    "domains": "Allowed email domains",
+    "domainsHint": "Separate multiple domains with commas, e.g. example.com, corp.example.com. Only mailboxes on these domains receive payslips; other employees are skipped to avoid personal or wrong addresses.",
+    "suggested": "Common domains among employee emails:",
+    "note1": "HR sends manually after publishing the payslips, and the recipient list is shown before each send.",
+    "note2": "The email contains no amounts and no password; the PDF is generated in memory and not kept after sending.",
+    "note3": "Employees without a PDF password are not sent to.",
+    "saved": "Payslip mailing settings saved"
   }
 }

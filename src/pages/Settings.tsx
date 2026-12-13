@@ -26,6 +26,7 @@ import { ApiError } from "@/lib/apiClient";
 import BrandingCard from "@/components/settings/BrandingCard";
 import ApprovalCard from "@/components/settings/ApprovalCard";
 import BackupCard from "@/components/settings/BackupCard";
+import PayslipMailCard from "@/components/settings/PayslipMailCard";
 import ApprovalFlowCard from "@/components/settings/ApprovalFlowCard";
 
 const emptyForm: NotificationSettingsFormData = {
@@ -148,6 +149,7 @@ const Settings = () => {
 
       <ApprovalFlowCard />
 
+      <PayslipMailCard />
       <BackupCard />
 
       <Card>

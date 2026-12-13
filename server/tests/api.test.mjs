@@ -2718,3 +2718,122 @@ test('今日使用者：記錄每個人今天的使用時間，5 分鐘內算線
   await expectStatus(as('admin', 'GET', '/settings/online-users?date=oops'), 400);
   await pool.query('DELETE FROM user_activity WHERE day = DATE_SUB(CURDATE(), INTERVAL 3 DAY)');
 });
+
+test('以 email 寄送加密 PDF 薪資單：員工自訂密碼、網域限制、測試信、逐人寄送、失敗重寄', async () => {
+  const { decryptPassword } = await import('../payslipMail.js');
+  const month = '2025-08';
+  const [a, b, mgr, mgrB] = [who.a, who.b, who.mgr, who.mgrB];
+  const takeMails = async (n) => { for (let i = 0; i < 60 && mails.length < n; i += 1) await sleep(100); await sleep(200); return mails.splice(0); };
+  const pdfOf = (mail) => {
+    const lines = mail.body.split('\n');
+    const at = lines.findIndex((l) => /^Content-Type: application\/pdf/i.test(l));
+    assert.ok(at >= 0, '信裡要有 PDF 附件');
+    const start = lines.findIndex((l, i) => i > at && l.trim() === '');
+    const data = [];
+    for (let i = start + 1; i < lines.length && !lines[i].startsWith('--'); i += 1) data.push(lines[i].trim());
+    return Buffer.from(data.join(''), 'base64');
+  };
+
+  await expectStatus(as('admin', 'PUT', '/settings/notifications', { channel: 'none', notifyIndividuals: true, smtpHost: '127.0.0.1', smtpPort: 2525, smtpFrom: 'hr@test.invalid', smtpAuthMethod: 'basic', smtpPassword: 'top-secret-value' }), 200);
+  const rates = { laborRate: 12.5, laborEmploymentRate: 1, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0.445, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
+  for (const [k, v] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', k, v]);
+  for (const p of [a, b, mgr, mgrB]) await pool.query("INSERT IGNORE INTO employee_compensation (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage) VALUES (?, '2025-07-01', 40000, 40100, 40100, 40100)", [p.eid]);
+  await pool.query("UPDATE employees SET email = 't07@other.invalid' WHERE employeeId = ?", [b.eid]);   // 網域不在允許清單
+  await pool.query("UPDATE employees SET email = '' WHERE employeeId = ?", [mgrB.eid]);                  // 沒有 email
+  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [a.eid, b.eid, mgr.eid, mgrB.eid] }), 201);
+  await expectStatus(as('hr', 'GET', `/payslip-mail/${month}`), 409, '還沒發布不能寄');
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/lock`), 200);
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/publish`, {}), 200);
+  mails.length = 0;
+
+  // 還沒啟用：不能寄、員工不能設定密碼
+  assert.equal((await expectStatus(as('hr', 'GET', `/payslip-mail/${month}`), 200)).enabled, false);
+  await expectStatus(as('hr', 'POST', `/payslip-mail/${month}/send`, {}), 409);
+  await expectStatus(as('a', 'POST', '/my-payslips/unlock', { password: PASSWORD }), 200);
+  await expectStatus(as('a', 'PUT', '/my-payslips/pdf-password', { password: 'Secret-pass1' }), 409);
+
+  // 設定：只有管理員能改；網域格式、啟用前必須有網域
+  await expectStatus(as('hr', 'PUT', '/payslip-mail/settings', { enabled: true, allowedDomains: 'test.invalid' }), 403);
+  await expectStatus(as('admin', 'PUT', '/payslip-mail/settings', { enabled: true, allowedDomains: '' }), 400);
+  await expectStatus(as('admin', 'PUT', '/payslip-mail/settings', { enabled: true, allowedDomains: 'not a domain' }), 400);
+  const saved = await expectStatus(as('admin', 'PUT', '/payslip-mail/settings', { enabled: true, allowedDomains: 'Test.Invalid' }), 200);
+  assert.deepEqual([saved.enabled, saved.allowedDomains, saved.smtpReady], [true, ['test.invalid'], true]);
+  assert.ok(saved.suggestedDomains.some((d) => d.domain === 'test.invalid'));
+  await expectStatus(as('a', 'GET', '/payslip-mail/settings'), 403);
+
+  // 員工設定自己的 PDF 密碼：要先驗證身分、規則、保存的是密文
+  await expectStatus(as('b', 'PUT', '/my-payslips/pdf-password', { password: 'Secret-pass1' }), 403, '沒驗證身分');
+  for (const bad of ['short1A', '12345678', 'has space1', '密碼密碼密碼密碼ab']) await expectStatus(as('a', 'PUT', '/my-payslips/pdf-password', { password: bad }), 400, bad);
+  await expectStatus(as('a', 'PUT', '/my-payslips/pdf-password', { password: 'Secret-pass1' }), 200);
+  assert.equal((await expectStatus(as('a', 'GET', '/my-payslips/pdf-password'), 200)).set, true);
+  const [[stored]] = await pool.query('SELECT passwordEnc FROM payslip_pdf_passwords WHERE employeeId = ?', [a.eid]);
+  assert.ok(!stored.passwordEnc.includes('Secret-pass1'));
+  assert.equal(decryptPassword(stored.passwordEnc), 'Secret-pass1');
+  await expectStatus(as('b', 'POST', '/my-payslips/unlock', { password: PASSWORD }), 200);
+  await expectStatus(as('b', 'PUT', '/my-payslips/pdf-password', { password: 'Secret-pass2' }), 200);
+
+  // 收件名單：可寄、網域不符、沒設密碼、沒有 email
+  await expectStatus(as('a', 'GET', `/payslip-mail/${month}`), 403);
+  let pv = await expectStatus(as('hr', 'GET', `/payslip-mail/${month}`), 200);
+  const stateOf = (id) => pv.rows.find((r) => r.employeeId === id).state;
+  assert.deepEqual([stateOf(a.eid), stateOf(b.eid), stateOf(mgr.eid), stateOf(mgrB.eid)], ['ready', 'badDomain', 'noPassword', 'noEmail']);
+  assert.deepEqual([pv.enabled, pv.smtpReady, pv.domainsConfigured], [true, true, true]);
+  await expectStatus(as('hr', 'GET', '/payslip-mail/2099-01'), 404);
+
+  // 測試信：寄給操作者自己，附件是加密 PDF，密碼只在畫面回應裡、不在信裡
+  const test = await expectStatus(as('hr', 'POST', '/payslip-mail/test'), 200);
+  assert.equal(test.sentTo, who.hr.email);
+  assert.match(test.password, /^Test[0-9a-f]{8}$/);
+  const [testMail] = await takeMails(1);
+  assert.deepEqual(testMail.to, [who.hr.email]);
+  const testPdf = pdfOf(testMail);
+  assert.equal(testPdf.subarray(0, 5).toString(), '%PDF-');
+  assert.ok(testPdf.includes('/Encrypt'));
+  assert.ok(!testMail.body.includes(test.password), '密碼不能在信裡');
+
+  // 寄送：只寄給可寄的人；信裡沒有密碼；員工的密碼不會出現在信或回應
+  const sent = await expectStatus(as('hr', 'POST', `/payslip-mail/${month}/send`, {}), 200);
+  assert.deepEqual([sent.queued, sent.skipped], [1, 3]);
+  const [mailA] = await takeMails(1);
+  assert.deepEqual(mailA.to, [a.email]);
+  assert.match(mailA.body, /filename="?payslip-2025-08\.pdf/);
+  assert.ok(pdfOf(mailA).includes('/Encrypt'));
+  assert.ok(!mailA.body.includes('Secret-pass1'));
+  for (let i = 0; i < 30; i += 1) { pv = await expectStatus(as('hr', 'GET', `/payslip-mail/${month}`), 200); if (!pv.running && stateOf(a.eid) === 'sent') break; await sleep(200); }
+  assert.equal(stateOf(a.eid), 'sent');
+  assert.ok(pv.rows.find((r) => r.employeeId === a.eid).sentAt);
+  await expectStatus(as('hr', 'POST', `/payslip-mail/${month}/send`, {}), 400, '已寄出的不會重複寄');
+  await expectStatus(as('hr', 'POST', `/payslip-mail/${month}/send`, { employeeIds: [a.eid], resend: true }), 200);
+  assert.equal((await takeMails(1)).length, 1, '指定重寄');
+  for (let i = 0; i < 30; i += 1) { pv = await expectStatus(as('hr', 'GET', `/payslip-mail/${month}`), 200); if (!pv.running) break; await sleep(200); }
+  await expectStatus(as('a', 'POST', `/payslip-mail/${month}/send`, {}), 403);
+
+  // 失敗：郵件伺服器連不上 → 記為失敗並寫原因；恢復後只重寄失敗的
+  await expectStatus(as('mgr', 'POST', '/my-payslips/unlock', { password: PASSWORD }), 200);
+  await expectStatus(as('mgr', 'PUT', '/my-payslips/pdf-password', { password: 'Secret-pass3' }), 200);
+  await pool.query('UPDATE notification_settings SET smtp_port = 1 WHERE id = 1');
+  await expectStatus(as('hr', 'POST', `/payslip-mail/${month}/send`, {}), 200);
+  for (let i = 0; i < 40; i += 1) { pv = await expectStatus(as('hr', 'GET', `/payslip-mail/${month}`), 200); if (stateOf(mgr.eid) === 'failed' && !pv.running) break; await sleep(200); }
+  assert.equal(stateOf(mgr.eid), 'failed');
+  assert.ok(pv.rows.find((r) => r.employeeId === mgr.eid).reason);
+  await pool.query('UPDATE notification_settings SET smtp_port = 2525 WHERE id = 1');
+  assert.equal((await expectStatus(as('hr', 'POST', `/payslip-mail/${month}/send`, {}), 200)).queued, 1);
+  const [mailMgr] = await takeMails(1);
+  assert.deepEqual(mailMgr.to, [mgr.email]);
+  for (let i = 0; i < 30; i += 1) { pv = await expectStatus(as('hr', 'GET', `/payslip-mail/${month}`), 200); if (stateOf(mgr.eid) === 'sent') break; await sleep(200); }
+  assert.deepEqual([stateOf(mgr.eid), pv.rows.find((r) => r.employeeId === mgr.eid).attempts], ['sent', 2]);
+
+  // 員工清除自己的密碼
+  await expectStatus(as('a', 'DELETE', '/my-payslips/pdf-password'), 200);
+  assert.equal((await expectStatus(as('a', 'GET', '/my-payslips/pdf-password'), 200)).set, false);
+
+  // 操作紀錄有留，但沒有密碼
+  const audit = JSON.stringify((await expectStatus(as('admin', 'GET', '/audit-logs?pageSize=100'), 200)).rows);
+  assert.ok(audit.includes('POST /payslip-mail/:month/send') && audit.includes('PUT /my-payslips/pdf-password'));
+  assert.ok(!audit.includes('Secret-pass'));
+
+  await pool.query("UPDATE employees SET email = ? WHERE employeeId = ?", [`${b.eid.toLowerCase()}@test.invalid`, b.eid]);
+  await pool.query("UPDATE employees SET email = ? WHERE employeeId = ?", [`${mgrB.eid.toLowerCase()}@test.invalid`, mgrB.eid]);
+  await pool.query('DELETE FROM payslip_mail_log'); await pool.query('DELETE FROM payslip_pdf_passwords');
+  await pool.query('UPDATE payslip_mail_settings SET enabled = FALSE, allowedDomains = ""');
+});

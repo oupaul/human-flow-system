@@ -413,3 +413,29 @@ test('備份紀錄：沒有執行紀錄的日子改以磁碟上的備份檔為�
   assert.deepEqual([h2.days[0].local.source, h2.days[0].local.sizeBytes, h2.days[0].local.message], ['run', 999, '紀錄']);
 });
 
+
+test('薪資單 PDF 密碼：規則、加密保存與網域清單', async () => {
+  const { validatePdfPassword, encryptPassword, decryptPassword, normalizeDomains } = await import('../payslipMail.js');
+  assert.equal(validatePdfPassword('Secret-pass1'), 'Secret-pass1');
+  for (const bad of ['', 'short1A', '12345678', '1234567890', 'aaaaaaaa', 'abababab', 'has space1', '密碼密碼密碼密碼ab', 'x'.repeat(65)]) assert.throws(() => validatePdfPassword(bad), (e) => e.status === 400, bad);
+  const stored = encryptPassword('Secret-pass1');
+  assert.ok(!stored.includes('Secret'), '保存的不是明文');
+  assert.notEqual(stored, encryptPassword('Secret-pass1'), '每次加密的結果不同（隨機 IV）');
+  assert.equal(decryptPassword(stored), 'Secret-pass1');
+  const raw = Buffer.from(stored, 'base64'); raw[raw.length - 1] ^= 1;
+  assert.throws(() => decryptPassword(raw.toString('base64')), '被竄改的密文要解不開');
+  assert.deepEqual(normalizeDomains('Example.com, @corp.example.com；example.com'), ['example.com', 'corp.example.com']);
+  assert.deepEqual(normalizeDomains(''), []);
+  for (const bad of ['no-dot', 'a b.com', 'bad_domain.com', '-x.com']) assert.throws(() => normalizeDomains(bad), (e) => e.status === 400, bad);
+});
+
+test('薪資單 PDF：產生的是 AES-256 加密檔，沒有密碼不能開啟，也不含明文', async () => {
+  const { renderPayslipPdf } = await import('../payslipPdf.js');
+  const slip = { month: '2026-11', payDate: '2026-12-05', employeeId: 'A01', employeeName: '範例員工', department: '行政部', earnings: [{ key: 'salary', amount: 40000 }, { key: 'hourlyPay', amount: 100, hourlyRate: 200, workHours: 0.5 }], deductions: [{ key: 'leave', label: '事假', amount: 500 }], totalEarnings: 40100, totalDeductions: 500, net: 39600, insured: { labor: 40100, health: 40100, pension: null }, serviceDays: 29 };
+  const pdf = await renderPayslipPdf(slip, { password: 'Secret-pass1', company: '範例公司' });
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  const text = pdf.toString('latin1');
+  assert.ok(text.includes('/Encrypt') && /\/V 5/.test(text), '要有 AES-256 加密字典');
+  assert.ok(!text.includes('Secret-pass1') && !text.includes('範例員工') && !text.includes('39,600'), '內容與密碼都不能是明文');
+  await assert.rejects(() => renderPayslipPdf(slip, { password: '' }), /密碼/);
+});

@@ -45,6 +45,7 @@ import { clearPending, getOfficialPending } from './officialUpdates.js';
 import { previewOfficial, importOfficial, ensureSyncStateTable, checkOfficialBrackets, SOURCES as BRACKET_SOURCES } from './bracketSync.js';
 import { ensureBackupSchema, registerBackupRoutes } from './backupSettings.js';
 import { checkBackupHealth, backupSummary } from './backupHealth.js';
+import { ensurePayslipMailSchema, registerPayslipMailRoutes } from './payslipMail.js';
 import { ensureActivityTable, recordActivity, purgeOldActivity, registerActivityRoutes } from './userActivity.js';
 import { randomPassword } from './passwords.js';
 import { i18nMiddleware } from './i18n/translate.js';
@@ -4442,6 +4443,8 @@ api.post('/my-payslips/:month/open', async (req, res) => {
   try { res.json(await openMyPayslip(pool, req.user, req.params.month)); } catch (error) { payslipFail(res, error, '開啟薪資單失敗'); }
 });
 
+registerPayslipMailRoutes(api, { pool, requireRole, salaryRoles: SALARY_ROLES });
+
 api.get('/payroll/snapshots/:month/export', requireRole(...SALARY_ROLES), async (req, res) => {
   try {
     if (!isValidMonth(req.params.month)) return res.status(400).json({ error: '月份格式不正確' });
@@ -4557,6 +4560,12 @@ async function checkCompTimeExpiryReminders() {
   }
 }
 
+// 啟動時先等資料庫穩定：資料庫容器首次啟動會先開一個暫時的伺服器跑初始化再重啟，這段期間連線會被拒絕，
+// 後面建立資料表的步驟若剛好撞上就會漏建。連續 3 次都能查詢才繼續（資料庫早就好時只多等約 2 秒）
+for (let ok = 0, tries = 0; ok < 3 && tries < 120; tries += 1) {
+  try { await pool.query('SELECT 1'); ok += 1; } catch { ok = 0; }
+  if (ok < 3) await new Promise((resolve) => setTimeout(resolve, 1000));
+}
 await runMigrations(pool, path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations')).catch((error) => console.error('資料庫遷移失敗：', error.message));
 await ensureBrandingSchema(pool).catch((error) => console.error('建立外觀設定資料表失敗：', error.message));
 await ensureAuditSchema(pool).catch((error) => console.error('建立系統操作紀錄資料表失敗：', error.message));
@@ -4565,6 +4574,7 @@ await ensureSyncStateTable(pool).catch((error) => console.error('建立官方資
 await ensureFlowSchema(pool).catch((error) => console.error('建立簽核流程資料表失敗：', error.message));
 await ensureNotificationColumns(pool).catch((error) => console.error('更新通知設定資料表失敗：', error.message));
 await ensureBackupSchema(pool).catch((error) => console.error('建立備份設定資料表失敗：', error.message));
+await ensurePayslipMailSchema(pool).catch((error) => console.error('建立薪資單寄送資料表失敗：', error.message));
 await ensureActivityTable(pool).catch((error) => console.error('建立使用者活動資料表失敗：', error.message));
 await ensureScheduleSchema(pool).catch((error) => console.error('補上班別簡稱欄位失敗：', error.message));
 

@@ -173,3 +173,16 @@ export async function sendTestNotification(pool) {
   }
   await dispatch(settings, 'HRMS 測試通知', '這是一封測試通知，收到代表通知設定正確。');
 }
+
+// 薪資單 PDF 這類「一定要讓人知道成功或失敗」的寄信：需要已設定 SMTP 主機；失敗會拋出例外（不像 sendPersonal 只記 log）
+export async function isSmtpConfigured(pool) {
+  const settings = await getNotificationSettings(pool);
+  return !!settings.smtp_host;
+}
+
+export async function sendMailDirect(pool, { to, subject, text, attachments }) {
+  const settings = await getNotificationSettings(pool);
+  if (!settings.smtp_host) throw new Error('尚未設定 SMTP 郵件伺服器');
+  const from = settings.smtp_from || settings.smtp_user || settings.smtp_oauth_user;
+  await buildTransporter(settings).sendMail({ from, to, subject, text, attachments });
+}
