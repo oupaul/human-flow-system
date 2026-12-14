@@ -32,7 +32,8 @@
     "employee": "對應員工",
     "role": "角色",
     "status": "狀態",
-    "actions": "操作"
+    "actions": "操作",
+    "loginAlias": "登入簡稱"
   },
   "confirmRole": {
     "title": "確認變更角色",
@@ -75,7 +76,8 @@
       "role_change": "變更角色",
       "activate": "啟用帳號",
       "deactivate": "停用帳號",
-      "reset_password": "重設密碼"
+      "reset_password": "重設密碼",
+      "login_alias": "設定登入簡稱"
     }
   },
   "credentials": {
@@ -86,5 +88,15 @@
     "download": "下載 CSV",
     "copied": "已複製到剪貼簿",
     "done": "已記下，關閉"
+  },
+  "loginAlias": {
+    "none": "未設定",
+    "edit": "設定簡稱",
+    "title": "設定登入簡稱",
+    "description": "設定後，這個帳號在登入頁可以只輸入簡稱（不用輸入完整 Email）。只影響密碼登入，單一登入仍用完整 Email。",
+    "label": "登入簡稱",
+    "hint": "英文字母、數字、點、底線、減號，2 到 30 個字元，不分大小寫。不能與其他帳號的簡稱、完整帳號，或別人 Email @ 前面的部分相同。留空代表清除。",
+    "save": "儲存",
+    "saved": "登入簡稱已儲存"
   }
 }

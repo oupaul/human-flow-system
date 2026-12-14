@@ -19,6 +19,7 @@ const CATEGORIES = ['login', 'account', 'employee', 'leave', 'schedule', 'attend
 const CATALOG = {
   'PUT /auth/change-password': ['account', '修改自己的密碼'],
   'PUT /accounts/:id': ['account', '變更帳號角色或啟用狀態'],
+  'PUT /accounts/:id/login-alias': ['account', '設定或清除登入簡稱'],
   'POST /accounts/:id/reset-password': ['account', '重設帳號密碼'],
   'POST /employees/:id/reset-password': ['account', '重設員工登入密碼'],
 

@@ -1189,3 +1189,7 @@ CREATE TABLE IF NOT EXISTS flex_work_settings (
 );
 INSERT IGNORE INTO flex_work_settings (id) VALUES (1);
 ALTER TABLE employees ADD COLUMN IF NOT EXISTS flexTime BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- 登入簡稱（密碼登入可用簡稱代替完整 Email）
+ALTER TABLE users ADD COLUMN IF NOT EXISTS loginAlias VARCHAR(30) NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_users_login_alias ON users (loginAlias);

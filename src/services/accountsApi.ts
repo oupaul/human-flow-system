@@ -8,6 +8,9 @@ export const accountsApi = {
   update(id: number, data: { role?: AccountRole; active?: boolean }): Promise<{ message: string }> {
     return apiFetch(`/accounts/${id}`, { method: "PUT", body: JSON.stringify(data) });
   },
+  setLoginAlias(id: number, alias: string | null): Promise<{ message: string; loginAlias: string | null }> {
+    return apiFetch(`/accounts/${id}/login-alias`, { method: "PUT", body: JSON.stringify({ alias }) });
+  },
   resetPassword(id: number): Promise<{ message: string; username: string; temporaryPassword: string }> {
     return apiFetch(`/accounts/${id}/reset-password`, { method: "POST" });
   },

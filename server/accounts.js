@@ -4,6 +4,7 @@
 // （短暫快取，帳號一有異動就清除），被降權或停用的人不必等到 token 過期（預設 8 小時）。
 import bcrypt from 'bcryptjs';
 import { randomPassword } from './passwords.js';
+import { checkLoginAlias, LoginAliasError } from './loginName.js';
 
 export const ROLES = ['admin', 'hr', 'manager', 'employee'];
 const CACHE_MS = 5000;
@@ -61,7 +62,7 @@ export function registerAccountRoutes(api, { pool, requireRole }) {
   api.get('/accounts', adminOnly, async (req, res) => {
     try {
       const [rows] = await pool.execute(
-        `SELECT u.id, u.username, u.role, u.employee_id AS employeeId, u.active, u.mustChangePassword,
+        `SELECT u.id, u.username, u.loginAlias, u.role, u.employee_id AS employeeId, u.active, u.mustChangePassword,
                 u.created_at AS createdAt, e.name AS employeeName
          FROM users u LEFT JOIN employees e ON u.employee_id = e.employeeId
          ORDER BY FIELD(u.role, 'admin', 'hr', 'manager', 'employee'), u.username`
@@ -128,6 +129,24 @@ export function registerAccountRoutes(api, { pool, requireRole }) {
     } catch (error) {
       console.error('Error updating account:', error);
       res.status(500).json({ error: '更新帳號失敗', detail: error.message });
+    }
+  });
+
+  // 登入簡稱：密碼登入時可以用這個簡稱代替完整 Email（見 loginName.js）。空白或 null 是清除
+  api.put('/accounts/:id/login-alias', adminOnly, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const [[target]] = await pool.execute('SELECT id, username, loginAlias FROM users WHERE id = ?', [id]);
+      if (!target) return res.status(404).json({ error: '找不到帳號' });
+      const alias = await checkLoginAlias(pool, id, req.body?.alias);
+      if ((alias ?? null) === (target.loginAlias ?? null)) return res.json({ message: '沒有變更', loginAlias: alias });
+      await pool.execute('UPDATE users SET loginAlias = ? WHERE id = ?', [alias, id]);
+      await writeAudit(pool, { targetUserId: id, targetUsername: target.username, action: 'login_alias', beforeValue: target.loginAlias ?? null, afterValue: alias, actorUsername: req.user.username });
+      res.json({ message: alias ? '登入簡稱已設定' : '登入簡稱已清除', loginAlias: alias });
+    } catch (error) {
+      if (error instanceof LoginAliasError) return res.status(error.status).json({ error: error.message });
+      console.error('Error updating login alias:', error);
+      res.status(500).json({ error: '設定登入簡稱失敗', detail: error.message });
     }
   });
 

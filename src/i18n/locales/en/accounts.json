@@ -32,7 +32,8 @@
     "employee": "Linked employee",
     "role": "Role",
     "status": "Status",
-    "actions": "Actions"
+    "actions": "Actions",
+    "loginAlias": "Login short name"
   },
   "confirmRole": {
     "title": "Confirm role change",
@@ -75,7 +76,8 @@
       "role_change": "Role changed",
       "activate": "Account enabled",
       "deactivate": "Account disabled",
-      "reset_password": "Password reset"
+      "reset_password": "Password reset",
+      "login_alias": "Login short name set"
     }
   },
   "credentials": {
@@ -86,5 +88,15 @@
     "download": "Download CSV",
     "copied": "Copied to clipboard",
     "done": "Saved, close"
+  },
+  "loginAlias": {
+    "none": "Not set",
+    "edit": "Set short name",
+    "title": "Set the login short name",
+    "description": "Once set, this account can type just the short name on the login page instead of the full email. It only affects password login; single sign-on still uses the full email.",
+    "label": "Login short name",
+    "hint": "Letters, digits, dots, underscores and hyphens, 2 to 30 characters, case-insensitive. It cannot match the short name or full account name of another account, or the part before the @ of someone else's email. Leave blank to clear.",
+    "save": "Save",
+    "saved": "Login short name saved"
   }
 }

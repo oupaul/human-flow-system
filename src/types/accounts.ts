@@ -4,6 +4,7 @@ export const ACCOUNT_ROLES: AccountRole[] = ["admin", "hr", "manager", "employee
 export interface Account {
   id: number;
   username: string;
+  loginAlias: string | null;
   role: AccountRole;
   employeeId: string | null;
   employeeName: string | null;
@@ -12,7 +13,7 @@ export interface Account {
   createdAt: string;
 }
 
-export type AccountAuditAction = "role_change" | "activate" | "deactivate" | "reset_password";
+export type AccountAuditAction = "role_change" | "activate" | "deactivate" | "reset_password" | "login_alias";
 
 export interface AccountAuditLog {
   id: number;

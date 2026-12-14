@@ -3370,3 +3370,73 @@ test('登入帳號簡稱：可輸入完整 Email 或 @ 前面的部分；重複�
 
   await pool.query('DELETE FROM users WHERE username IN (?)', [names]);
 });
+
+test('登入簡稱（管理員替帳號設定）：可以用簡稱登入、各種衝突都擋下、優先順序、停用或清除後失效、留下紀錄', async () => {
+  const hash = await bcrypt.hash(PASSWORD, 4);
+  const mk = async (username, active = true) => (await pool.query('INSERT INTO users (username, password_hash, role, employee_id, active, mustChangePassword) VALUES (?, ?, ?, NULL, ?, FALSE)', [username, hash, 'employee', active]))[0].insertId;
+  const login = (username, password = PASSWORD) => call(null, 'POST', '/auth/login', { username, password });
+  const names = ['monica.lu@alias.invalid', 'monica.chen@alias.invalid', 'jay@alias.invalid', 'off@alias.invalid', 'kate@alias.invalid', 'kate@other.invalid', 'plain'];
+  await pool.query('DELETE FROM users WHERE username IN (?)', [names]);
+  const monica = await mk('monica.lu@alias.invalid'); const chen = await mk('monica.chen@alias.invalid'); const jay = await mk('jay@alias.invalid');
+  const off = await mk('off@alias.invalid', false); await mk('kate@alias.invalid'); await mk('kate@other.invalid'); const plain = await mk('plain');
+  const setAlias = (id, alias, who2 = 'admin') => as(who2, 'PUT', `/accounts/${id}/login-alias`, { alias });
+
+  // 權限
+  for (const k of ['hr', 'mgr', 'a']) await expectStatus(setAlias(monica, 'monica', k), 403);
+  await expectStatus(setAlias(999999, 'x1'), 404);
+
+  // 格式：太短、太長、含 @、含空白、符號、中文、不是英數字開頭
+  for (const bad of ['m', 'a'.repeat(31), 'mo@nica', 'mo nica', 'mo!nica', '莫妮卡', '.monica', '-monica', '_monica']) await expectStatus(setAlias(monica, bad), 400, bad);
+
+  // 設定：只想用 monica（@ 前面是 monica.lu，簡稱 monica 本來登入不了）
+  assert.equal((await login('monica')).s, 401, '還沒設定前，monica 登入不了');
+  assert.equal((await expectStatus(setAlias(monica, '  Monica '), 200)).loginAlias, 'monica', '前後空白與大小寫會整理成小寫');
+  const m = await expectStatus(login('monica'), 200);
+  assert.equal(m.user.username, 'monica.lu@alias.invalid');
+  assert.equal((await expectStatus(login('MONICA'), 200)).user.id, m.user.id);
+  await expectStatus(login('monica.lu@alias.invalid'), 200);          // 完整 Email 照舊
+  await expectStatus(login('monica.lu'), 200);                        // @ 前面的部分也照舊
+  assert.equal((await login('monica', 'wrong-password')).s, 401);
+  assert.equal((await expectStatus(as('admin', 'GET', '/accounts'), 200)).find((a) => a.id === monica).loginAlias, 'monica');
+  assert.equal((await expectStatus(setAlias(monica, 'monica'), 200)).message, '沒有變更');
+
+  // 衝突：與別人的簡稱、別人的完整帳號、別人 Email @ 前面的部分都不行；自己的 @ 前面可以（沒有意義但無害）
+  assert.match((await expectStatus(setAlias(jay, 'monica'), 409)).error, /已經被其他帳號使用/);
+  assert.match((await expectStatus(setAlias(jay, 'plain'), 409)).error, /完整帳號相同/);
+  assert.match((await expectStatus(setAlias(jay, 'monica.chen'), 409)).error, /monica\.chen@alias\.invalid/);
+  await expectStatus(setAlias(jay, 'jay'), 200);
+  await expectStatus(setAlias(jay, null), 200);
+
+  // 優先順序：簡稱 > @ 前面的部分。kate 在兩個網域都有（簡稱重複）；替其中一位設簡稱 kate 後，簡稱只對到他
+  assert.equal((await login('kate')).s, 401, '兩位 kate：簡稱對不上');
+  const kates = (await pool.query("SELECT id FROM users WHERE username = 'kate@alias.invalid'"))[0][0].id;
+  assert.match((await expectStatus(setAlias(kates, 'kate'), 409)).error, /kate@other\.invalid/, '另一位 kate 的 @ 前面也是 kate，不能設成簡稱');
+
+  // 簡稱優先於別人的「@ 前面」：chen 的簡稱設成 monica2；之後 jay 的簡稱不能是 monica2
+  await expectStatus(setAlias(chen, 'monica2'), 200);
+  assert.equal((await expectStatus(login('monica2'), 200)).user.username, 'monica.chen@alias.invalid');
+
+  // 停用的帳號：簡稱失效（完整 Email 也不行）；清除後簡稱失效，完整帳號仍可用
+  await expectStatus(setAlias(off, 'offline'), 200);
+  assert.equal((await login('offline')).s, 401);
+  assert.equal((await login('off@alias.invalid')).s, 401);
+  await expectStatus(setAlias(monica, ''), 200);
+  assert.equal((await login('monica')).s, 401);
+  await expectStatus(login('monica.lu@alias.invalid'), 200);
+
+  // 沒有 @ 的帳號也能設簡稱；萬用字元不會誤對
+  await expectStatus(setAlias(plain, 'plain-user'), 200);
+  assert.equal((await expectStatus(login('plain-user'), 200)).user.username, 'plain');
+  assert.equal((await login('pl%')).s, 401, '%  不是萬用字元');
+
+  // （失敗鎖定與簡稱共用同一份計數，已在上一個測試驗證；這裡不再重複，避免超過整套測試共用的單一 IP 失敗上限）
+
+  // 異動記錄
+  const audit = (await expectStatus(as('admin', 'GET', '/accounts/audit?q=monica'), 200)).rows.filter((r) => r.action === 'login_alias');
+  assert.ok(audit.some((r) => r.targetUsername === 'monica.lu@alias.invalid' && r.beforeValue === null && r.afterValue === 'monica'));
+  assert.ok(audit.some((r) => r.targetUsername === 'monica.lu@alias.invalid' && r.beforeValue === 'monica' && r.afterValue === null));
+  const opLog = JSON.stringify((await expectStatus(as('admin', 'GET', '/audit-logs?pageSize=100'), 200)).rows);
+  assert.ok(opLog.includes('PUT /accounts/:id/login-alias'));
+
+  await pool.query('DELETE FROM users WHERE username IN (?)', [names]);
+});

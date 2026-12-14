@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { History, KeyRound, ShieldCheck } from "lucide-react";
+import { History, KeyRound, Pencil, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import AccountAuditDialog from "@/components/AccountAuditDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { ApiError } from "@/lib/apiClient";
@@ -31,6 +32,8 @@ const Accounts = () => {
   const [pendingActive, setPendingActive] = useState<Account | null>(null);
   const [pendingReset, setPendingReset] = useState<Account | null>(null);
   const [resetResult, setResetResult] = useState<{ username: string; password: string } | null>(null);
+  const [aliasTarget, setAliasTarget] = useState<Account | null>(null);
+  const [aliasValue, setAliasValue] = useState("");
   const [auditOpen, setAuditOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -46,6 +49,19 @@ const Accounts = () => {
   }, [t]);
 
   useEffect(() => { load(); }, [load]);
+
+  const saveAlias = async () => {
+    if (!aliasTarget) return;
+    try {
+      setBusy(true);
+      await accountsApi.setLoginAlias(aliasTarget.id, aliasValue.trim() || null);
+      toast.success(t("accounts:loginAlias.saved"));
+      setAliasTarget(null);
+      await load();
+    } catch (error) {
+      toast.error(t("common:common.operationFailed"), { description: error instanceof Error ? error.message : undefined, duration: 8000 });
+    } finally { setBusy(false); }
+  };
 
   const filtered = useMemo(() => {
     const keyword = q.trim().toLowerCase();
@@ -153,6 +169,7 @@ const Accounts = () => {
                 <TableRow>
                   <TableHead>{t("accounts:columns.username")}</TableHead>
                   <TableHead>{t("accounts:columns.employee")}</TableHead>
+                  <TableHead>{t("accounts:columns.loginAlias")}</TableHead>
                   <TableHead>{t("accounts:columns.role")}</TableHead>
                   <TableHead>{t("accounts:columns.status")}</TableHead>
                   <TableHead className="text-right">{t("accounts:columns.actions")}</TableHead>
@@ -160,9 +177,9 @@ const Accounts = () => {
               </TableHeader>
               <TableBody>
                 {loading ? (
-                  <TableRow><TableCell colSpan={5} className="py-8 text-center">{t("common:common.loading")}</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={6} className="py-8 text-center">{t("common:common.loading")}</TableCell></TableRow>
                 ) : filtered.length === 0 ? (
-                  <TableRow><TableCell colSpan={5} className="py-8 text-center text-muted-foreground">{t("accounts:list.empty")}</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">{t("accounts:list.empty")}</TableCell></TableRow>
                 ) : filtered.map((a) => {
                   const isSelf = a.id === user?.id;
                   return (
@@ -174,6 +191,12 @@ const Accounts = () => {
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         {a.employeeName ? `${a.employeeName}（${a.employeeId}）` : <span className="text-muted-foreground">{t("accounts:noEmployee")}</span>}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1">
+                          {a.loginAlias ? <span className="font-mono text-sm">{a.loginAlias}</span> : <span className="text-muted-foreground">{t("accounts:loginAlias.none")}</span>}
+                          <Button size="icon" variant="ghost" className="h-6 w-6" title={t("accounts:loginAlias.edit")} disabled={busy} onClick={() => { setAliasTarget(a); setAliasValue(a.loginAlias ?? ""); }}><Pencil className="h-3 w-3" /></Button>
+                        </span>
                       </TableCell>
                       <TableCell>
                         <Select
@@ -244,6 +267,25 @@ const Accounts = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* 登入簡稱 */}
+      <Dialog open={!!aliasTarget} onOpenChange={(open) => !open && setAliasTarget(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("accounts:loginAlias.title")}</DialogTitle>
+            <DialogDescription>{aliasTarget ? `${aliasTarget.username} — ${t("accounts:loginAlias.description")}` : ""}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="loginAlias">{t("accounts:loginAlias.label")}</Label>
+            <Input id="loginAlias" autoCapitalize="none" autoComplete="off" maxLength={30} value={aliasValue} onChange={(e) => setAliasValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !busy) saveAlias(); }} />
+            <p className="text-xs text-muted-foreground">{t("accounts:loginAlias.hint")}</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAliasTarget(null)}>{t("common:actions.cancel")}</Button>
+            <Button disabled={busy} onClick={saveAlias}>{t("accounts:loginAlias.save")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 重設密碼確認 */}
       <AlertDialog open={!!pendingReset} onOpenChange={(open) => !open && setPendingReset(null)}>
