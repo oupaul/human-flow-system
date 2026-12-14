@@ -7,3 +7,4 @@ backups
 .tmp-test-backups
 .tmp-demo-backups
 .tmp-demo-stub.pid
+.tmp-drill
