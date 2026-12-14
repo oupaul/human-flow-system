@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Link, Outlet, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { KeyRound, LogOut } from "lucide-react";
+import { BookOpen, KeyRound, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import ChangePasswordDialog from "@/components/ChangePasswordDialog";
@@ -25,6 +25,9 @@ const EmployeeLayout = () => {
         <div className="flex items-center gap-4">
           <LanguageSwitcher className="text-white [&_svg]:text-white" />
           <span className="text-sm">{user?.employeeName || user?.username}</span>
+          <Button variant="ghost" size="sm" className="text-white hover:bg-hrms-dark hover:text-white" asChild>
+            <Link to="/my/help"><BookOpen className="mr-2 h-4 w-4" />{t("common:nav.help")}</Link>
+          </Button>
           <Button
             variant="ghost"
             size="sm"

@@ -27,7 +27,8 @@
       "analytics": "分析",
       "system": "システム"
     },
-    "myPayslips": "自分の給与明細"
+    "myPayslips": "自分の給与明細",
+    "help": "ご利用ガイド"
   },
   "actions": {
     "save": "保存",
@@ -132,5 +133,15 @@
     "minute": "{{count}}分",
     "dayUnit": "日",
     "hourUnit": "時間"
+  },
+  "help": {
+    "title": "ご利用ガイド",
+    "subtitle": "ロールに応じた操作マニュアルです。PDF 版と同じ内容です（マニュアルは繁体字中国語です）。",
+    "pdf": "PDF をダウンロード",
+    "print": "この章を印刷",
+    "search": "マニュアルを検索",
+    "noResults": "該当なし",
+    "prev": "前の章",
+    "next": "次の章"
   }
 }

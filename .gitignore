@@ -34,3 +34,4 @@ backups
 *.sln
 *.sw?
 .tmp-test-backups
+.tmp-demo-backups

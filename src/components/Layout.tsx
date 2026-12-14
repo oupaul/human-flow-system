@@ -18,7 +18,7 @@ import {
   CalendarRange,
   Settings as SettingsIcon,
   UserCog,
-  ScrollText, Activity, UserRound, Upload, ClipboardList, ClipboardCheck, ChevronDown, Receipt } from "lucide-react";
+  ScrollText, Activity, UserRound, Upload, ClipboardList, ClipboardCheck, ChevronDown, Receipt, BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -66,6 +66,7 @@ const Layout = () => {
       { to: "/", icon: <LayoutDashboard className="h-5 w-5" />, label: t("nav.dashboard") },
       ...(user?.employeeId ? [{ to: "/my-portal", icon: <UserRound className="h-5 w-5" />, label: t("nav.myPortal") }, { to: "/my-attendance", icon: <ClipboardList className="h-5 w-5" />, label: t("nav.myAttendance") }, { to: "/my-payslips", icon: <Receipt className="h-5 w-5" />, label: t("nav.myPayslips") }] : []),
       { to: "/punch", icon: <Fingerprint className="h-5 w-5" />, label: t("nav.punch") },
+      { to: "/help", icon: <BookOpen className="h-5 w-5" />, label: t("nav.help") },
     ] },
     { key: "people", items: [
       { to: "/employees", icon: <Users className="h-5 w-5" />, label: t("nav.employees") },

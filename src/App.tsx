@@ -28,6 +28,7 @@ import Login from "./pages/Login";
 import SsoCallback from "./pages/SsoCallback";
 import MyPortal from "./pages/MyPortal";
 import NotFound from "./pages/NotFound";
+import Help from "./pages/Help";
 import Layout from "./components/Layout";
 import EmployeeLayout from "./components/EmployeeLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -53,6 +54,7 @@ const App = () => (
                   <Route index element={<MyPortal />} />
                   <Route path="attendance" element={<MyAttendance />} />
                   <Route path="payslips" element={<MyPayslips />} />
+                  <Route path="help" element={<Help />} />
                 </Route>
               </Route>
               <Route path="/print/payslip/:month" element={<PayslipPrint />} />
@@ -65,6 +67,7 @@ const App = () => (
                   <Route path="my-portal" element={<MyPortal />} />
                   <Route path="my-attendance" element={<MyAttendance />} />
                   <Route path="my-payslips" element={<MyPayslips />} />
+                  <Route path="help" element={<Help />} />
                   <Route path="employees" element={<Employees />} />
                   <Route path="departments" element={<Departments />} />
                   <Route path="leave-management" element={<LeaveManagement />} />

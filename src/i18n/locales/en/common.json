@@ -27,7 +27,8 @@
       "analytics": "Analytics",
       "system": "System"
     },
-    "myPayslips": "My payslips"
+    "myPayslips": "My payslips",
+    "help": "User guide"
   },
   "actions": {
     "save": "Save",
@@ -132,5 +133,15 @@
     "minute": "{{count}} min",
     "dayUnit": "Days",
     "hourUnit": "Hours"
+  },
+  "help": {
+    "title": "User guide",
+    "subtitle": "Manuals for your role. The content is the same as the PDF version (the manuals are written in Traditional Chinese).",
+    "pdf": "Download PDF",
+    "print": "Print chapter",
+    "search": "Search the manual",
+    "noResults": "No matches",
+    "prev": "Previous chapter",
+    "next": "Next chapter"
   }
 }

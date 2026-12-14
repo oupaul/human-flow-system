@@ -1,7 +1,7 @@
 # HANDOFF（目前狀態，每次覆寫成最新）
 
 ## 更新時間 / 使用工具
-2026-12-09 / Claude Code（薪資覆核流程與簽核列印已開發，尚未 commit；測試 63 項通過）
+2026-12-14 / Claude Code（使用手冊：員工＋人資版、系統內說明頁、PDF 已完成，尚未 commit）
 
 ## 目前目標
 讓人事系統可日常使用並由公司內部維運：假勤、排班、簽核、備份、安全都已完成開發；下一步是薪資（公司內帳）。
@@ -135,3 +135,12 @@
 - 彈性工時（指定人員）（使用者：最早 08:00、最晚 10:00、午休 90 分鐘、每天上足 8 小時；工時不足只標示異常讓人資判斷、不自動扣；可指定人員）：migration 074（flex_work_settings 單一列規則：earliest／latest／requiredMinutes／breakMinutes；employees.flexTime）；server/flexWork.js（設定與人員指定、API：GET／PUT /attendance/flex-settings、PUT /attendance/flex-employees，限 admin／hr）；判定在 graceRules.evaluateDay 的彈性分支（record.flexTime 由 exemptColumn 帶出、ctx.flex 由 loadGrace 載入，所以考勤紀錄、統計、考勤確認、薪資自動遲到都一致）：晚於最晚上班算遲到（仍套用寬限與地點規則、已核准請假時段）；早於最早上班的部分不算工時；實際工時＝下班－max(上班,最早)－午休（區間不到 6 小時不扣午休，與時薪工時一致）；工時不足＝規定時數－實際工時－請假時段－已算成遲到的分鐘（不重複計）；工時不足沿用 earlyMinutes 欄位（畫面標示「工時不足」，flexShort／flex 旗標），薪資只讀 lateMinutes，所以不會自動扣；遲到仍照原本的遲到扣款設定。沒有班別（排休日出勤）、缺卡、人資判定免計、時薪彈性都不判定。沒指定的人完全不變。畫面：打卡管理 → 設定 → 新增「彈性工時（指定人員）」卡（規則＋人員勾選，可依部門、搜尋、全選目前列出）；考勤紀錄的班別欄對彈性人員顯示「彈性」標籤，異常標「工時不足 N 分」。注意：改變指定或規則後，歷史考勤也會用新規則重新判定（判定是即時計算的，不是匯入時存下的）。已鎖定的薪資不會因此自動變動。測試：unit（各種上下班組合、寬限、請假、不適用情形）與 API（設定驗證、權限、指定人員、同樣打卡時間彈性與固定的差異、考勤確認、規則即時生效、取消指定）。尚未在瀏覽器實測。2026-12-13，尚未 commit。
 - 登入帳號簡稱（使用者：完整 email 登入太長，也允許只輸入 @ 前面的帳號）：server/loginName.js 的 resolveLoginName，只用在密碼登入（POST /api/auth/login）；Microsoft／Google 單一登入仍用完整 Email 比對，不受影響。規則：完整帳號（不分大小寫）永遠優先；輸入含 @ 就只做完整比對；簡稱只比對「啟用中」的帳號，而且 @ 前面剛好只對到一個帳號才採用，有兩個以上相同簡稱（a@x.com 與 a@y.com）就對不上、必須輸入完整 Email，錯誤訊息一律是「帳號或密碼錯誤」（不洩漏有哪些帳號）；只用相等比較（無 LIKE），% 與 _ 不是萬用字元。登入失敗鎖定（loginGuard）、查帳號、操作紀錄都改用「正式帳號名稱」，所以簡稱與完整 Email 輪流猜密碼共用同一份失敗次數（5 次鎖 15 分鐘），操作紀錄也只會出現正式帳號。登入頁帳號欄下方新增說明文字（三種語言）。沒有 migration。測試：簡稱成功（含大小寫與空白）、重複簡稱失敗而完整 Email 可登入、停用帳號、萬用字元、含 @ 的不對應、沒有 @ 的帳號（如 admin）不受影響、簡稱與完整 Email 共用鎖定、操作紀錄記正式帳號。尚未在瀏覽器實測。2026-12-14，尚未 commit。
 - 登入簡稱（管理員替帳號設定）（使用者：monica.lu 只想用 monica 登入；決定：做登入簡稱，只開給管理員）：migration 075 users.loginAlias（VARCHAR(30)，小寫、唯一、NULL 代表沒設）；PUT /accounts/:id/login-alias（限 admin，alias 空白或 null＝清除；寫入帳號異動紀錄 action='login_alias' 與操作紀錄）；GET /accounts 多回 loginAlias。resolveLoginName 的順序：完整帳號 → 登入簡稱（只比對啟用中的帳號）→ @ 前面的部分（要剛好唯一）。簡稱規則（checkLoginAlias）：2～30 個字元、英數字開頭、只能有英數字與 . _ -、不分大小寫；不能與別人的簡稱、別人的完整帳號、別人 Email 的 @ 前面部分相同（否則會讓對方不能再用簡稱登入）；沒有 @ 的帳號（如 plain）也能設。鎖定與紀錄仍用正式帳號名稱，所以簡稱與完整 Email 共用失敗次數；單一登入不受影響。畫面：帳號管理頁新增「登入簡稱」欄與編輯視窗（鉛筆），登入頁說明文字更新（三種語言）。測試：權限、格式、設定與整理（空白、大小寫）、登入（簡稱、完整 Email、@ 前面）、各種衝突、優先順序、停用、清除、萬用字元、異動與操作紀錄。注意：測試共用同一個 IP，登入失敗累計 30 次會被擋（loginGuard 的 IP 上限），新增登入測試時要控制失敗次數。尚未在瀏覽器實測。2026-12-14，尚未 commit。
+
+## 2026-12-14 使用操作手冊（員工版、人資版；主管版、管理員版尚未做）
+- 內容：Markdown 放 `docs/manual/employee/*.md`（12 章）、`docs/manual/hr/*.md`（13 章），檔名數字決定章節順序，每個檔案第一行 `#` 是章名；章與章之間用 `(#章名)` 連結。畫面截圖放 `public/manual/images/{guest,employee,hr}/*.jpg`（全部來自虛構示範資料）。
+- 系統內說明頁：`/help`（人資版面，選單「我的」群組）與 `/my/help`（員工版面，頁首按鈕）；`src/pages/Help.tsx` + `src/lib/manuals.ts`（`import.meta.glob` 讀 docs/manual，`react-markdown` + `remark-gfm` 顯示）；員工與主管只看員工手冊，人資與管理員另有人資手冊；有章節目錄、搜尋、列印本章、下載 PDF。介面文字（`common.json` 的 `nav.help`、`help.*`）有中／英／日，手冊內容只有正體中文。
+- PDF：`node scripts/manual/build-pdf.mjs [employee|hr]` 產生 `public/manual/employee-manual.pdf`、`hr-manual.pdf`（marked → HTML → puppeteer-core 用本機 Chrome 列印，含封面、目錄、頁碼）。PDF 已 commit 進 `public/manual/`，部署時隨前端提供。
+- 重拍截圖：`scripts/demo/up.sh` 啟動示範環境（docker compose 專案 hrms-demo，網址 http://localhost:18080，資料全是虛構，帳號密碼見 `scripts/demo/seed.mjs` 開頭），再 `node scripts/demo/screenshots.mjs [關鍵字]`；清單在 `scripts/demo/shots.mjs`；`scripts/demo/up.sh down` 關閉並清掉資料。
+- 維護檢查表（改功能時問自己）：畫面文字或流程變了嗎？→ 改對應章節的 Markdown；畫面長相變了嗎？→ 重拍截圖；改完重新執行 build-pdf 並一起 commit。
+- 尚未實測：說明頁在手機寬度的排版；員工手冊中「PDF 密碼」「裝置綁定」等依公司設定而異的段落，請用實際設定再核對一次。
+- 工具：Claude Code
