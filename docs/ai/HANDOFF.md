@@ -136,7 +136,7 @@
 - 登入帳號簡稱（使用者：完整 email 登入太長，也允許只輸入 @ 前面的帳號）：server/loginName.js 的 resolveLoginName，只用在密碼登入（POST /api/auth/login）；Microsoft／Google 單一登入仍用完整 Email 比對，不受影響。規則：完整帳號（不分大小寫）永遠優先；輸入含 @ 就只做完整比對；簡稱只比對「啟用中」的帳號，而且 @ 前面剛好只對到一個帳號才採用，有兩個以上相同簡稱（a@x.com 與 a@y.com）就對不上、必須輸入完整 Email，錯誤訊息一律是「帳號或密碼錯誤」（不洩漏有哪些帳號）；只用相等比較（無 LIKE），% 與 _ 不是萬用字元。登入失敗鎖定（loginGuard）、查帳號、操作紀錄都改用「正式帳號名稱」，所以簡稱與完整 Email 輪流猜密碼共用同一份失敗次數（5 次鎖 15 分鐘），操作紀錄也只會出現正式帳號。登入頁帳號欄下方新增說明文字（三種語言）。沒有 migration。測試：簡稱成功（含大小寫與空白）、重複簡稱失敗而完整 Email 可登入、停用帳號、萬用字元、含 @ 的不對應、沒有 @ 的帳號（如 admin）不受影響、簡稱與完整 Email 共用鎖定、操作紀錄記正式帳號。尚未在瀏覽器實測。2026-12-14，尚未 commit。
 - 登入簡稱（管理員替帳號設定）（使用者：monica.lu 只想用 monica 登入；決定：做登入簡稱，只開給管理員）：migration 075 users.loginAlias（VARCHAR(30)，小寫、唯一、NULL 代表沒設）；PUT /accounts/:id/login-alias（限 admin，alias 空白或 null＝清除；寫入帳號異動紀錄 action='login_alias' 與操作紀錄）；GET /accounts 多回 loginAlias。resolveLoginName 的順序：完整帳號 → 登入簡稱（只比對啟用中的帳號）→ @ 前面的部分（要剛好唯一）。簡稱規則（checkLoginAlias）：2～30 個字元、英數字開頭、只能有英數字與 . _ -、不分大小寫；不能與別人的簡稱、別人的完整帳號、別人 Email 的 @ 前面部分相同（否則會讓對方不能再用簡稱登入）；沒有 @ 的帳號（如 plain）也能設。鎖定與紀錄仍用正式帳號名稱，所以簡稱與完整 Email 共用失敗次數；單一登入不受影響。畫面：帳號管理頁新增「登入簡稱」欄與編輯視窗（鉛筆），登入頁說明文字更新（三種語言）。測試：權限、格式、設定與整理（空白、大小寫）、登入（簡稱、完整 Email、@ 前面）、各種衝突、優先順序、停用、清除、萬用字元、異動與操作紀錄。注意：測試共用同一個 IP，登入失敗累計 30 次會被擋（loginGuard 的 IP 上限），新增登入測試時要控制失敗次數。尚未在瀏覽器實測。2026-12-14，尚未 commit。
 
-## 2026-12-14 使用操作手冊（員工版、人資版；主管版、管理員版尚未做）
+## 2026-12-14 使用操作手冊（員工版、主管版、人資版、管理員版四本）
 - 內容：Markdown 放 `docs/manual/employee/*.md`（12 章）、`docs/manual/hr/*.md`（13 章），檔名數字決定章節順序，每個檔案第一行 `#` 是章名；章與章之間用 `(#章名)` 連結。畫面截圖放 `public/manual/images/{guest,employee,hr}/*.jpg`（全部來自虛構示範資料）。
 - 系統內說明頁：`/help`（人資版面，選單「我的」群組）與 `/my/help`（員工版面，頁首按鈕）；`src/pages/Help.tsx` + `src/lib/manuals.ts`（`import.meta.glob` 讀 docs/manual，`react-markdown` + `remark-gfm` 顯示）；員工與主管只看員工手冊，人資與管理員另有人資手冊；有章節目錄、搜尋、列印本章、下載 PDF。介面文字（`common.json` 的 `nav.help`、`help.*`）有中／英／日，手冊內容只有正體中文。
 - PDF：`node scripts/manual/build-pdf.mjs [employee|hr]` 產生 `public/manual/employee-manual.pdf`、`hr-manual.pdf`（marked → HTML → puppeteer-core 用本機 Chrome 列印，含封面、目錄、頁碼）。PDF 已 commit 進 `public/manual/`，部署時隨前端提供。
@@ -144,3 +144,5 @@
 - 維護檢查表（改功能時問自己）：畫面文字或流程變了嗎？→ 改對應章節的 Markdown；畫面長相變了嗎？→ 重拍截圖；改完重新執行 build-pdf 並一起 commit。
 - 尚未實測：說明頁在手機寬度的排版；員工手冊中「PDF 密碼」「裝置綁定」等依公司設定而異的段落，請用實際設定再核對一次。
 - 工具：Claude Code
+- 後續補上：主管手冊 `docs/manual/manager/`（4 章）、管理員手冊 `docs/manual/admin/`（7 章：帳號、系統設定、備份與還原、操作紀錄與今日使用者、單一登入、常見問題）；說明頁依角色顯示（員工→員工；主管→主管＋員工；人資→人資＋主管＋員工；管理員→全部）；PDF 共四份，`node scripts/manual/build-pdf.mjs` 一次產生。新增截圖 manager/*、admin/*。尚未 commit（2026-12-14，Claude Code）。
+- 尚未驗證：主管手冊「主管不能修改打卡時間」、管理員手冊的還原步驟（只寫大方向，具體指令請依 DEPLOY.md）、單一登入設定值名稱。

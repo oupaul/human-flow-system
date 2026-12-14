@@ -16,7 +16,7 @@ const textOf = (node: ReactNode): string => (Array.isArray(node) ? node.map(text
 const Help = () => {
   const { t } = useTranslation("common");
   const { user } = useAuth();
-  const available: ManualId[] = user?.role === "admin" || user?.role === "hr" ? ["hr", "employee"] : ["employee"];
+  const available: ManualId[] = user?.role === "admin" ? ["admin", "hr", "manager", "employee"] : user?.role === "hr" ? ["hr", "manager", "employee"] : user?.role === "manager" ? ["manager", "employee"] : ["employee"];
   const [manualId, setManualId] = useState<ManualId>(available[0]);
   const [chapterIndex, setChapterIndex] = useState(0);
   const [query, setQuery] = useState("");

@@ -1,5 +1,5 @@
 // 把 docs/manual 的 Markdown 產生成 PDF：public/manual/employee-manual.pdf、hr-manual.pdf
-// 用法：node scripts/manual/build-pdf.mjs [employee|hr]    需要 Google Chrome（路徑可用環境變數 CHROME 覆寫）
+// 用法：node scripts/manual/build-pdf.mjs [employee|manager|hr|admin]    需要 Google Chrome（路徑可用環境變數 CHROME 覆寫）
 // 圖片來自 public/manual/images（用 scripts/demo/screenshots.mjs 重拍）
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,7 +9,7 @@ import puppeteer from 'puppeteer-core';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const MANUALS = { employee: '員工手冊', hr: '人資手冊' };
+const MANUALS = { employee: '員工手冊', manager: '主管手冊', hr: '人資手冊', admin: '管理員手冊' };
 const only = process.argv[2];
 
 // 與 src/lib/manuals.ts 的 slugify 相同，連結 (#章名) 才會對得上

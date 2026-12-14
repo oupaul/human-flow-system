@@ -77,6 +77,14 @@ export const SHOTS = [
       await page.evaluate(() => { [...document.querySelectorAll('tbody button')].find((b) => b.textContent.trim() === '查看')?.click(); });
       await sleep(2500);
     } },
+  { role: 'manager', name: 'home', path: '/', fullPage: true },
+  { role: 'manager', name: 'leave-applications', path: '/leave-management', run: tab('請假申請') },
+  { role: 'manager', name: 'attendance-records', path: '/attendance-records', fullPage: true },
+  { role: 'manager', name: 'schedule', path: '/schedule', fullPage: true },
+  { role: 'admin', name: 'accounts', path: '/accounts', fullPage: true },
+  { role: 'admin', name: 'audit-logs', path: '/audit-logs', fullPage: true },
+  { role: 'admin', name: 'online-users', path: '/online-users', fullPage: true },
+  { role: 'admin', name: 'settings', path: '/settings', fullPage: true, wait: 1500 },
   { role: 'hr', name: 'payroll-rates', path: '/payroll', run: tab('費率與級距'), fullPage: true },
   { role: 'hr', name: 'payroll-rules', path: '/payroll', run: tab('計薪規則'), fullPage: true },
   { role: 'hr', name: 'reports-attendance', path: '/reports' },
