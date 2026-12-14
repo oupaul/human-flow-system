@@ -232,7 +232,9 @@
       "none": "No pay or insurance data yet, so payroll cannot be calculated for this person.",
       "missing": "Missing: {{items}}. These items cannot be calculated in payroll.",
       "complete": "Insurance data complete",
-      "open": "Set up or edit pay & insurance"
+      "open": "Set up or edit pay & insurance",
+      "showAmounts": "Show salary",
+      "hideAmounts": "Hide salary"
     }
   }
 }

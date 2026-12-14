@@ -32,7 +32,9 @@ import {
   Mail,
   Calendar,
   Briefcase,
-  KeyRound
+  KeyRound,
+  Eye,
+  EyeOff
 } from "lucide-react";
 import { Employee, EmployeeFormData } from "@/types/employee";
 import AccountCell from "@/components/employees/AccountCell";
@@ -50,6 +52,8 @@ interface EmployeeTableProps {
   // 人資與管理員：顯示「薪資與投保」欄，點了直接開薪資視窗
   showCompensation?: boolean;
   onOpenCompensation?: (employee: Employee) => void;
+  showSalary?: boolean; // 薪資預設隱藏，表頭的眼睛切換
+  onToggleSalary?: () => void;
 }
 
 const EmployeeTable = ({
@@ -62,7 +66,9 @@ const EmployeeTable = ({
   canEditAccount = false,
   onAccountChanged,
   showCompensation = false,
-  onOpenCompensation
+  onOpenCompensation,
+  showSalary = false,
+  onToggleSalary
 }: EmployeeTableProps) => {
   const { t } = useTranslation(["employees", "common"]);
 
@@ -85,7 +91,16 @@ const EmployeeTable = ({
                 <TableHead>{t("common:table.position")}</TableHead>
                 <TableHead>{t("employees:table.headers.email")}</TableHead>
                 <TableHead>{t("employees:table.headers.attendanceAccount")}</TableHead>
-                {showCompensation && <TableHead>{t("employees:table.headers.compensation")}</TableHead>}
+                {showCompensation && (
+                  <TableHead>
+                    <span className="inline-flex items-center gap-1">
+                      {t("employees:table.headers.compensation")}
+                      <button type="button" onClick={onToggleSalary} title={showSalary ? t("employees:compensation.summary.hideAmounts") : t("employees:compensation.summary.showAmounts")} aria-label={showSalary ? t("employees:compensation.summary.hideAmounts") : t("employees:compensation.summary.showAmounts")} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+                        {showSalary ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </span>
+                  </TableHead>
+                )}
                 <TableHead>{t("common:table.status")}</TableHead>
                 <TableHead className="text-right">{t("common:table.actions")}</TableHead>
               </TableRow>
@@ -141,7 +156,7 @@ const EmployeeTable = ({
                     <TableCell><AccountCell employee={employee} canEdit={canEditAccount} onChanged={onAccountChanged} /></TableCell>
                     {showCompensation && (
                       <TableCell>
-                        <CompensationCell employee={employee} onOpen={() => onOpenCompensation?.(employee)} />
+                        <CompensationCell employee={employee} onOpen={() => onOpenCompensation?.(employee)} reveal={showSalary} />
                       </TableCell>
                     )}
                     <TableCell>

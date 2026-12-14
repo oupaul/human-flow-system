@@ -44,6 +44,7 @@ const Employees = () => {
     filteredEmployees,
   } = useEmployeeFilters(employees);
   const showComp = canViewSalary(user?.role);
+  const [showSalary, setShowSalary] = useState(false); // 每次進頁面都先隱藏薪資
   const [compensationFor, setCompensationFor] = useState<{ employeeId: string; name: string } | null>(null);
   const compIncompleteCount = employees.filter((e) => e.compSummary && e.compSummary.status !== "ok" && !e.excludeFromPayroll).length;
 
@@ -215,6 +216,8 @@ const Employees = () => {
         canEditAccount={!user?.restrictedManager}
         onAccountChanged={loadEmployees}
         showCompensation={showComp}
+        showSalary={showSalary}
+        onToggleSalary={() => setShowSalary((v) => !v)}
         onOpenCompensation={(e) => setCompensationFor({ employeeId: e.employeeId, name: e.name })}
       />
 
