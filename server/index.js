@@ -49,6 +49,7 @@ import { ensurePayslipMailSchema, registerPayslipMailRoutes } from './payslipMai
 import { ensureDoorImportSchema, registerDoorImportRoutes } from './doorImport.js';
 import { buildAttendanceDetailTemplate } from './attendanceTemplates.js';
 import { registerImportRoutes } from './importRoutes.js';
+import { resolveLoginName } from './loginName.js';
 import { ensureFlexSchema, registerFlexRoutes } from './flexWork.js';
 import { ensureActivityTable, recordActivity, purgeOldActivity, registerActivityRoutes } from './userActivity.js';
 import { randomPassword } from './passwords.js';
@@ -709,25 +710,27 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(400).json({ error: '請輸入帳號與密碼' });
     }
 
-    const attempt = beginLoginAttempt(username, req.ip);
+    // 可輸入完整 Email 或 @ 前面的簡稱；之後的鎖定、查帳號、操作紀錄都用「正式帳號名稱」（見 loginName.js）
+    const loginName = await resolveLoginName(pool, username);
+    const attempt = beginLoginAttempt(loginName, req.ip);
     if (attempt.blocked) {
       res.set('Retry-After', String(attempt.retryAfterSec));
       return res.status(429).json({ error: `登入失敗次數過多，請 ${Math.ceil(attempt.retryAfterSec / 60)} 分鐘後再試`, code: 'LOGIN_LOCKED' });
     }
     // 這次嘗試達到上限：密碼若仍錯誤，記一筆鎖定紀錄（之後被擋下的請求不逐筆記錄，避免灌爆紀錄）
     const logLocked = async () => {
-      if (attempt.justLocked) await logAudit(pool, req, { actorUsername: String(username), category: 'login', action: 'login_locked', summary: '登入失敗次數過多，暫停密碼登入 15 分鐘', statusCode: 429, success: false });
+      if (attempt.justLocked) await logAudit(pool, req, { actorUsername: String(loginName), category: 'login', action: 'login_locked', summary: '登入失敗次數過多，暫停密碼登入 15 分鐘', statusCode: 429, success: false });
     };
 
     const [rows] = await pool.execute(
       `SELECT u.*, e.name as employeeName, e.gender FROM users u
        LEFT JOIN employees e ON u.employee_id = e.employeeId
        WHERE u.username = ? AND u.active = TRUE`,
-      [username]
+      [loginName]
     );
     const user = rows[0];
     if (!user) {
-      await logAudit(pool, req, { actorUsername: String(username), category: 'login', action: 'login_failed', summary: '登入失敗：帳號不存在或已停用', statusCode: 401, success: false });
+      await logAudit(pool, req, { actorUsername: String(loginName), category: 'login', action: 'login_failed', summary: '登入失敗：帳號不存在或已停用', statusCode: 401, success: false });
       await logLocked();
       return res.status(401).json({ error: '帳號或密碼錯誤' });
     }
@@ -739,7 +742,7 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(401).json({ error: '帳號或密碼錯誤' });
     }
 
-    loginSucceeded(username, req.ip);
+    loginSucceeded(loginName, req.ip);
 
     // mcp＝尚須修改密碼：這種 token 只能呼叫「查自己」與「改密碼」，其他 API 一律擋下（見 api 的 gate）
     const token = jwt.sign(

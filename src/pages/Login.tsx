@@ -128,10 +128,12 @@ const Login = () => {
               <Input
                 id="username"
                 autoComplete="username"
+                autoCapitalize="none"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
               />
+              <p className="text-xs text-muted-foreground">{t("auth:login.usernameHint")}</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">{t("auth:login.passwordLabel")}</Label>

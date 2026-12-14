@@ -3317,3 +3317,56 @@ test('彈性工時（指定人員）：規則設定與驗證、指定人員、�
   await pool.query('UPDATE payroll_settings SET lateGraceMinutes = ? WHERE id = 1', [oldGrace]);
   await pool.query('UPDATE employees SET flexTime = FALSE');
 });
+
+test('登入帳號簡稱：可輸入完整 Email 或 @ 前面的部分；重複簡稱、停用帳號、萬用字元都不會誤登入，鎖定與紀錄用正式帳號', async () => {
+  const hash = await bcrypt.hash(PASSWORD, 4);
+  const mk = (username, active = true) => pool.query('INSERT INTO users (username, password_hash, role, employee_id, active, mustChangePassword) VALUES (?, ?, ?, NULL, ?, FALSE)', [username, hash, 'employee', active]);
+  const login = (username, password = PASSWORD) => call(null, 'POST', '/auth/login', { username, password });
+  const names = ['dup1@a.invalid', 'dup1@b.invalid', 'off1@test.invalid', 'lock1@test.invalid', 'solo1@test.invalid'];
+  await pool.query('DELETE FROM users WHERE username IN (?)', [names]);
+  for (const n of names) await mk(n, n !== 'off1@test.invalid');
+
+  // 完整 Email 照舊；簡稱（不分大小寫、前後空白）也可以，登入後的帳號是正式帳號
+  const full = await expectStatus(login(who.a.email), 200);
+  const short = await expectStatus(login(who.a.email.split('@')[0]), 200);
+  assert.equal(short.user.username, who.a.email);
+  assert.equal(short.user.id, full.user.id);
+  assert.equal((await expectStatus(login(`  ${who.a.email.split('@')[0].toUpperCase()}  `), 200)).user.id, full.user.id);
+  assert.equal((await expectStatus(login('solo1'), 200)).user.username, 'solo1@test.invalid');
+  // 簡稱登入的 token 就是一般的登入 token
+  const me = await expectStatus(call(short.token, 'GET', '/auth/me'), 200);
+  assert.equal(me.username ?? me.user?.username, who.a.email);
+
+  // 簡稱對不上就是一般的登入失敗（訊息不洩漏原因）
+  for (const bad of ['dup1', 'off1', 'nobody', 't0_', '%', '_', 't06@wrong.invalid', 'dup1@']) {
+    const r = await login(bad);
+    assert.equal(r.s, 401, bad);
+    assert.equal(r.d.error, '帳號或密碼錯誤', bad);
+  }
+  // 重複的簡稱，完整 Email 仍然可以登入；停用帳號用完整 Email 也不行
+  await expectStatus(login('dup1@a.invalid'), 200);
+  await expectStatus(login('dup1@b.invalid'), 200);
+  assert.equal((await login('off1@test.invalid')).s, 401);
+  // 密碼錯誤照樣失敗
+  assert.equal((await login('solo1', 'wrong-password')).s, 401);
+  assert.equal((await login('solo1@', PASSWORD)).s, 401);
+
+  // 完整帳號永遠優先：admin 這種沒有 @ 的帳號不受影響
+  await pool.query("DELETE FROM users WHERE username = 'solo2'");
+  await mk('solo2');
+  assert.equal((await expectStatus(login('solo2'), 200)).user.username, 'solo2');
+  await pool.query("DELETE FROM users WHERE username = 'solo2'");
+
+  // 用簡稱與完整 Email 輪流猜密碼，共用同一份失敗次數：5 次後兩種寫法都被鎖
+  for (let i = 0; i < 3; i += 1) assert.equal((await login('lock1', `wrong${i}`)).s, 401);
+  for (let i = 0; i < 2; i += 1) assert.equal((await login('lock1@test.invalid', `wrong${i}`)).s, 401);
+  assert.equal((await login('lock1@test.invalid')).s, 429, '完整 Email 被鎖');
+  assert.equal((await login('lock1')).s, 429, '簡稱也被鎖');
+
+  // 操作紀錄記的是正式帳號
+  const rows = (await expectStatus(as('admin', 'GET', '/audit-logs?category=login&pageSize=100'), 200)).rows;
+  assert.ok(rows.some((r) => r.action === 'login_success' && r.actorUsername === 'solo1@test.invalid'), JSON.stringify(rows.slice(0, 3)));
+  assert.ok(!rows.some((r) => r.actorUsername === 'solo1' || r.actorUsername === 'lock1'), '紀錄不會出現簡稱');
+
+  await pool.query('DELETE FROM users WHERE username IN (?)', [names]);
+});
