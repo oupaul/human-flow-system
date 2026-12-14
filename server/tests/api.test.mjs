@@ -6,6 +6,7 @@ import mysql from 'mysql2/promise';
 import bcrypt from 'bcryptjs';
 import * as XLSX from 'xlsx';
 import { runOverdueReminders } from '../approvalNotify.js';
+import { checkDocumentReminders } from '../employeeDocuments.js';
 
 if (process.env.ALLOW_DB_TESTS !== '1' || process.env.DB_NAME !== 'hrms_test') {
   throw new Error('拒絕執行：這個測試會改資料，請用 npm test（獨立測試環境）');
@@ -3462,4 +3463,112 @@ test('員工列表：人資看得到薪資與投保摘要（含是否完整）�
 
   assert.equal((await find('mgr')).compSummary, undefined, '主管看不到薪資摘要');
   await pool.query('DELETE FROM employee_compensation WHERE employeeId = ?', [eid]);
+});
+
+test('合約與證照：只有人資與管理員、驗證、狀態、已處理與刪除', async () => {
+  const day = (offset) => new Date(Date.now() + offset * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+  const body = (over = {}) => ({ employeeId: who.a.eid, docType: 'contract', title: '定期契約', startDate: day(-300), endDate: day(20), remindDaysBefore: 30, ...over });
+
+  for (const k of ['a', 'mgr']) {
+    await expectStatus(as(k, 'GET', '/employee-documents'), 403, k);
+    await expectStatus(as(k, 'POST', '/employee-documents', body()), 403, k);
+  }
+  const bad = (over, msg) => expectStatus(as('hr', 'POST', '/employee-documents', body(over)), 400, msg);
+  await bad({ docType: 'xxx' }, '類型');
+  await bad({ title: '  ' }, '名稱');
+  await bad({ endDate: '2027-02-30' }, '不存在的日期');
+  await bad({ endDate: day(5), startDate: day(10) }, '起始晚於到期');
+  await bad({ remindDaysBefore: -1 }, '提醒天數');
+  await expectStatus(as('hr', 'POST', '/employee-documents', body({ employeeId: 'NOPE' })), 404);
+
+  const soon = await expectStatus(as('hr', 'POST', '/employee-documents', body()), 201);
+  const ok = await expectStatus(as('hr', 'POST', '/employee-documents', body({ title: '遠期', endDate: day(200) })), 201);
+  const late = await expectStatus(as('hr', 'POST', '/employee-documents', body({ title: '逾期', endDate: day(-3) })), 201);
+  assert.deepEqual([soon.state, ok.state, late.state], ['soon', 'ok', 'expired']);
+  assert.equal(soon.daysLeft, 20);
+
+  let summary = await expectStatus(as('admin', 'GET', '/employee-documents/summary'), 200);
+  assert.equal(summary.expired >= 1 && summary.soon >= 1, true);
+  assert.deepEqual(summary.items.map((i) => i.state).every((st) => st === 'expired' || st === 'soon'), true);
+
+  const filtered = await expectStatus(as('hr', 'GET', `/employee-documents?employeeId=${who.a.eid}&type=contract`), 200);
+  assert.equal(filtered.length, 3);
+  assert.equal((await expectStatus(as('hr', 'GET', '/employee-documents?type=license'), 200)).filter((r) => r.employeeId === who.a.eid).length, 0);
+
+  // 標記已處理後不再算提醒；取消後回來
+  const done = await expectStatus(as('hr', 'POST', `/employee-documents/${late.id}/resolve`, { note: '已續約' }), 200);
+  assert.equal(done.state, 'done');
+  assert.equal(done.resolveNote, '已續約');
+  summary = await expectStatus(as('hr', 'GET', '/employee-documents/summary'), 200);
+  assert.equal(summary.items.some((i) => i.id === late.id), false);
+  assert.equal((await expectStatus(as('hr', 'POST', `/employee-documents/${late.id}/reopen`), 200)).state, 'expired');
+
+  // 離職員工的文件不進儀表板摘要
+  await pool.query('UPDATE employees SET active = FALSE WHERE employeeId = ?', [who.a.eid]);
+  summary = await expectStatus(as('hr', 'GET', '/employee-documents/summary'), 200);
+  assert.equal(summary.items.some((i) => i.employeeId === who.a.eid), false);
+  await pool.query('UPDATE employees SET active = TRUE WHERE employeeId = ?', [who.a.eid]);
+
+  // 操作紀錄有寫入
+  const logs = JSON.stringify((await expectStatus(as('admin', 'GET', '/audit-logs?pageSize=100'), 200)).rows);
+  assert.ok(logs.includes('POST /employee-documents'));
+
+  await expectStatus(as('hr', 'DELETE', `/employee-documents/${soon.id}`), 200);
+  await expectStatus(as('hr', 'DELETE', `/employee-documents/${soon.id}`), 404);
+  await pool.query('DELETE FROM employee_documents WHERE employeeId = ?', [who.a.eid]);
+});
+
+test('合約與證照：附件權限與操作紀錄、改到期日會重置提醒', async () => {
+  const day = (offset) => new Date(Date.now() + offset * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+  const doc = await expectStatus(as('hr', 'POST', '/employee-documents', { employeeId: who.a.eid, docType: 'license', title: '專業證照', endDate: day(10), remindDaysBefore: 30 }), 201);
+  const upload = async (token, name = '證照.pdf', type = 'application/pdf') => {
+    const form = new FormData();
+    form.append('file', new Blob(['%PDF-1.4 test'], { type }), name);
+    const res = await fetch(`http://127.0.0.1:3001/api/employee-documents/${doc.id}/attachment`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
+    return { s: res.status, d: await res.json().catch(() => null) };
+  };
+  assert.equal((await upload(who.a.token)).s, 403);
+  assert.equal((await upload(who.mgr.token)).s, 403);
+  assert.equal((await upload(who.hr.token, 'x.exe', 'application/x-msdownload')).s, 400);
+  const up = await upload(who.hr.token);
+  assert.equal(up.s, 200);
+  assert.equal(up.d.hasAttachment, true);
+  assert.equal(up.d.attachmentName, '證照.pdf');
+
+  for (const k of ['a', 'mgr']) assert.equal((await fetch(`http://127.0.0.1:3001/api/employee-documents/${doc.id}/attachment`, { headers: { Authorization: `Bearer ${who[k].token}` } })).status, 403);
+  const dl = await fetch(`http://127.0.0.1:3001/api/employee-documents/${doc.id}/attachment`, { headers: { Authorization: `Bearer ${who.hr.token}` } });
+  assert.equal(dl.status, 200);
+  assert.match(await dl.text(), /%PDF-1.4 test/);
+  await sleep(300);
+  const logs = JSON.stringify((await expectStatus(as('admin', 'GET', '/audit-logs?pageSize=100'), 200)).rows);
+  assert.ok(logs.includes('GET /employee-documents/:id/attachment'), '下載附件會寫入操作紀錄');
+
+  // 提醒：進入提醒期通知一次；改到期日後重置
+  mails.length = 0;
+  await pool.query('UPDATE employee_documents SET notifyEmployee = TRUE WHERE id = ?', [doc.id]);
+  const first = await checkDocumentReminders(pool);
+  assert.ok(first.reminded >= 1);
+  await sleep(400);
+  assert.ok(mails.some((m) => m.to.includes(who.a.email)), '勾選通知本人時寄給員工');
+  assert.equal((await checkDocumentReminders(pool)).reminded, 0, '同一份不重複提醒');
+  await expectStatus(as('hr', 'PUT', `/employee-documents/${doc.id}`, { employeeId: who.a.eid, docType: 'license', title: '專業證照', endDate: day(15), remindDaysBefore: 30 }), 200);
+  assert.ok((await checkDocumentReminders(pool)).reminded >= 1, '改了到期日就重新提醒');
+
+  // 逾期未處理再通知一次，之後不再重複
+  await pool.query('UPDATE employee_documents SET endDate = ? WHERE id = ?', [day(-2), doc.id]);
+  assert.ok((await checkDocumentReminders(pool)).expired >= 1);
+  assert.equal((await checkDocumentReminders(pool)).expired, 0);
+
+  // 試用期提醒直屬主管
+  await pool.query('UPDATE employees SET managerEmployeeId = ? WHERE employeeId = ?', [who.mgr.eid, who.a.eid]);
+  const probation = await expectStatus(as('hr', 'POST', '/employee-documents', { employeeId: who.a.eid, docType: 'probation', title: '試用期', endDate: day(7), remindDaysBefore: 14 }), 201);
+  mails.length = 0;
+  await checkDocumentReminders(pool);
+  await sleep(400);
+  assert.ok(mails.some((m) => m.to.includes(who.mgr.email)), '試用期提醒直屬主管');
+
+  await expectStatus(as('hr', 'DELETE', `/employee-documents/${doc.id}`), 200);
+  await expectStatus(as('hr', 'DELETE', `/employee-documents/${probation.id}`), 200);
+  await pool.query('UPDATE employees SET managerEmployeeId = NULL WHERE employeeId = ?', [who.a.eid]);
+  mails.length = 0;
 });

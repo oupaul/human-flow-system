@@ -28,7 +28,8 @@
       "system": "System"
     },
     "myPayslips": "My payslips",
-    "help": "User guide"
+    "help": "User guide",
+    "documents": "Contracts & certificates"
   },
   "actions": {
     "save": "Save",

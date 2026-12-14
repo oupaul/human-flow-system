@@ -28,7 +28,8 @@
       "system": "系統"
     },
     "myPayslips": "我的薪資單",
-    "help": "使用說明"
+    "help": "使用說明",
+    "documents": "合約與證照"
   },
   "actions": {
     "save": "儲存",

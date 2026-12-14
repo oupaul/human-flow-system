@@ -12,6 +12,7 @@ import { fileURLToPath } from 'url';
 import * as XLSX from 'xlsx';
 import { sendNotification, getNotificationSettings, sendTestNotification, ensureNotificationColumns } from './notifications.js';
 import { checkSeniorityBenefitReminders, parseTiers, installmentsOf } from './seniorityBenefits.js';
+import { registerDocumentRoutes, checkDocumentReminders } from './employeeDocuments.js';
 import { checkHolidayBenefitReminders, parseHolidayTiers } from './holidayBenefits.js';
 import { syncHolidaysFromTaipei, checkHolidayCalendar } from './holidaySync.js';
 import { computeSettlementSplit, checkLeaveSettlementReminders } from './leaveSettlement.js';
@@ -4519,6 +4520,7 @@ api.post('/my-payslips/:month/open', async (req, res) => {
 
 registerPayslipMailRoutes(api, { pool, requireRole, salaryRoles: SALARY_ROLES });
 registerFlexRoutes(api, { pool, requireRole });
+registerDocumentRoutes(api, { pool, requireRole });
 registerDoorImportRoutes(api, { pool, requireRole, staffRoles: STAFF_ROLES, companyWide, upload: uploadImportFile });
 // 通用匯入（請假、加班、已用／結餘）與匯入批次；借用系統內申請的核准邏輯，所以餘額與薪資的算法與其他來源相同
 registerImportRoutes(api, { pool, requireRole, staffRoles: STAFF_ROLES, salaryRoles: SALARY_ROLES, companyWide, upload: uploadImportFile,
@@ -4688,6 +4690,10 @@ app.listen(PORT, () => {
 
   checkSeniorityBenefitReminders(pool);
   setInterval(() => checkSeniorityBenefitReminders(pool), 24 * 60 * 60 * 1000);
+
+  // 合約與證照到期提醒（進入提醒期與逾期各通知 HR 一次）
+  setTimeout(() => checkDocumentReminders(pool), 2 * 60 * 1000);
+  setInterval(() => checkDocumentReminders(pool), 12 * 60 * 60 * 1000);
 
   checkLeaveSettlementReminders(pool);
   setInterval(() => checkLeaveSettlementReminders(pool), 24 * 60 * 60 * 1000);

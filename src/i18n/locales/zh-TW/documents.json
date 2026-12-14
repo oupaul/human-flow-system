@@ -1,0 +1,112 @@
+{
+  "title": "合約與證照",
+  "description": "記錄員工的定期契約、試用期、工作證、專業證照等有到期日的文件，快到期時通知人資，避免漏掉續約或換證。只有人資與管理員看得到，附件的下載會留下操作紀錄。",
+  "add": "新增文件",
+  "renewButton": "續約／換證",
+  "empty": "目前沒有符合的文件",
+  "count": "共 {{count}} 份",
+  "type": {
+    "contract": "定期契約",
+    "probation": "試用期",
+    "work_permit": "工作證",
+    "license": "專業證照",
+    "other": "其他"
+  },
+  "state": {
+    "all": "全部",
+    "attention": "需處理（逾期與提醒期）",
+    "expired": "已逾期",
+    "soon": "提醒期內",
+    "ok": "尚未到期",
+    "done": "已處理"
+  },
+  "badge": {
+    "expired": "逾期 {{days}} 天",
+    "today": "今天到期",
+    "soon": "剩 {{days}} 天",
+    "ok": "剩 {{days}} 天",
+    "done": "已處理"
+  },
+  "summary": {
+    "expired": "已逾期 {{count}} 份",
+    "soon": "提醒期內 {{count}} 份",
+    "clear": "沒有需要處理的文件"
+  },
+  "filters": {
+    "search": "搜尋員工、編號或文件名稱",
+    "type": "類型",
+    "state": "狀態",
+    "onlyEmployee": "只顯示 {{name}} 的文件",
+    "clearEmployee": "顯示全部"
+  },
+  "columns": {
+    "employee": "員工",
+    "type": "類型",
+    "title": "文件名稱",
+    "period": "有效期間",
+    "status": "到期狀態",
+    "attachment": "附件",
+    "actions": "操作"
+  },
+  "noAttachment": "—",
+  "inactive": "已離職",
+  "form": {
+    "addTitle": "新增合約或證照",
+    "editTitle": "修改文件",
+    "renewTitle": "續約／換證（建立下一份）",
+    "renewHint": "會建立新的一份，並把舊的標成「已處理」，歷史紀錄保留。",
+    "employee": "員工",
+    "employeePlaceholder": "選擇員工",
+    "type": "類型",
+    "title": "文件名稱",
+    "titlePlaceholder": "例如：第二期定期契約、甲種職業安全衛生管理員",
+    "start": "起始日（選填）",
+    "end": "到期日",
+    "remind": "提前提醒天數",
+    "remindHint": "到期前幾天開始通知人資；0 代表只在到期當天之後通知。",
+    "notifyEmployee": "同時通知員工本人",
+    "notifyEmployeeHint": "需要先在系統設定開啟「寄送個人通知」。",
+    "notes": "備註",
+    "attachment": "附件（PDF 或圖片，5 MB 內）",
+    "attachmentCurrent": "目前附件：{{name}}",
+    "attachmentRemove": "移除附件",
+    "attachmentSensitive": "附件可能含身分證件等個資，只有人資與管理員能下載，每次下載都會記錄。",
+    "probationHint": "試用期到期前，也會提醒直屬主管填寫考核（需開啟個人通知）。",
+    "save": "儲存",
+    "saved": "已儲存",
+    "removed": "附件已移除",
+    "renewNote": "已續約或換證"
+  },
+  "resolve": {
+    "title": "標記已處理",
+    "body": "「{{title}}」（{{name}}）處理完成後，就不會再提醒。例如已續約、已換證或不再需要。",
+    "note": "處理說明（選填）",
+    "notePlaceholder": "例如：已續約至 2027-12-31",
+    "confirm": "標記已處理",
+    "done": "已標記為已處理",
+    "reopen": "取消已處理",
+    "reopened": "已取消已處理",
+    "resolvedBy": "{{by}} 於 {{at}} 處理"
+  },
+  "delete": {
+    "title": "刪除這份文件？",
+    "body": "「{{title}}」（{{name}}）與它的附件會被永久刪除。只是續約或換證的話，請改用「標記已處理」保留歷史。",
+    "confirm": "刪除",
+    "done": "已刪除"
+  },
+  "download": "下載",
+  "downloadFailed": "下載附件失敗",
+  "card": {
+    "title": "合約與證照到期",
+    "none": "沒有需要處理的文件",
+    "all": "查看全部",
+    "expiredLine": "已逾期",
+    "soonLine": "提醒期內"
+  },
+  "employee": {
+    "title": "合約與證照",
+    "none": "沒有紀錄",
+    "manage": "管理",
+    "summary": "{{count}} 份有效文件"
+  }
+}

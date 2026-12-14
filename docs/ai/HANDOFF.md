@@ -154,3 +154,11 @@
 - `useEmployees.loadEmployees(silent)`：靜默重新載入不顯示全頁載入畫面（否則視窗會被卸載）。
 - 測試新增 1 項（共 112 項通過）；人資手冊（員工、薪資設定、月結流程）與 PDF 已更新；示範資料讓 E012 缺勞退提繳工資以示範紅色標示；`up.sh` 啟動後會重啟後端一次，避免自動建立管理員連不上資料庫。
 - 尚未做：獨立的「薪資設定」批次表；員工新增視窗仍只填月薪，投保薪資要之後補（列表會標紅提醒）。
+
+## 2026-12-14 合約與證照到期提醒（模組 1，尚未 commit，Claude Code）
+- 後端：`server/employeeDocuments.js`（路由、`docState`、每日 `checkDocumentReminders`）、migration 076 `employee_documents`（schema.sql 已同步）、`server/index.js` 註冊路由與排程（啟動 2 分鐘後、之後每 12 小時）、`auditLog.js` 標籤、`i18n/messages.js` 翻譯。附件存 `uploads/employee-documents/`（隨 uploads volume 與每日備份）。
+- 權限：只有 admin／hr（主管與員工一律 403）；下載附件會寫操作紀錄。
+- 提醒規則：進入提醒期通知 HR 一次（`remindedAt`）、逾期未處理再通知一次（`expiredNotifiedAt`），改到期日或提前天數會重置；離職員工與已處理的不提醒；試用期另提醒直屬主管、勾選「通知本人」寄員工（兩者需開啟個人通知）。
+- 前端：頁面 `/documents`（選單「人員與假勤」、`src/pages/Documents.tsx`）、`DocumentDialog`（新增／修改／續約）、儀表板卡片 `DocumentExpiryCard`、員工詳細資料的 `EmployeeDocumentsLink`；i18n 新命名空間 `documents`（三語）。續約＝建立新的一份並把舊的標已處理。
+- 測試 114 項通過（新增 2 項）；人資手冊新增「合約與證照到期提醒」章（檔名 02b-documents.md）、PDF 與截圖已更新；示範資料有 6 份文件。
+- 已知限制／未做：刪除員工時附件檔案不會跟著清除（資料列會 CASCADE 刪除）；沒有批次匯入、沒有依類型自訂預設提醒天數、沒有員工自己看到自己的文件；到職時不會自動建立試用期。

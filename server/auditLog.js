@@ -96,6 +96,13 @@ const CATALOG = {
   'POST /punch-requests/outing/:id/review': ['attendance', '審核外出申請'],
   'POST /attendance/exceptions/run': ['attendance', '執行打卡異常檢查'],
 
+  'POST /employee-documents': ['employee', '新增合約與證照'],
+  'PUT /employee-documents/:id': ['employee', '修改合約與證照'],
+  'DELETE /employee-documents/:id': ['employee', '刪除合約與證照'],
+  'POST /employee-documents/:id/resolve': ['employee', '標記合約與證照已處理'],
+  'POST /employee-documents/:id/reopen': ['employee', '取消合約與證照已處理'],
+  'POST /employee-documents/:id/attachment': ['employee', '上傳合約與證照附件'],
+  'DELETE /employee-documents/:id/attachment': ['employee', '移除合約與證照附件'],
   'POST /seniority-benefits/rules': ['payroll', '新增年資福利規則'],
   'PUT /seniority-benefits/rules/:id': ['payroll', '修改年資福利規則'],
   'DELETE /seniority-benefits/rules/:id': ['payroll', '刪除年資福利規則'],
@@ -198,7 +205,7 @@ const IGNORED = new Set([
 ]);
 
 const FIRST_SEGMENT_CATEGORY = {
-  employees: 'employee', departments: 'employee', 'leave-types': 'leave', 'leave-grants': 'leave', 'leave-applications': 'leave', 'leave-balances': 'leave',
+  employees: 'employee', 'employee-documents': 'employee', departments: 'employee', 'leave-types': 'leave', 'leave-grants': 'leave', 'leave-applications': 'leave', 'leave-balances': 'leave',
   'leave-periods': 'leave', 'my-attendance': 'attendance', 'attendance-confirmations': 'attendance', 'attendance-confirm-settings': 'attendance', leaves: 'leave', 'overtime-applications': 'leave', 'comp-time-grants': 'leave', schedule: 'schedule',
   attendance: 'attendance', 'punch-requests': 'attendance', payroll: 'payroll', compensation: 'payroll', 'seniority-benefits': 'payroll',
   'holiday-benefits': 'payroll', settings: 'settings', branding: 'settings', holidays: 'settings', accounts: 'account', auth: 'account',

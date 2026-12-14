@@ -13,6 +13,7 @@ import { EmployeeFormData } from "@/types/employee";
 import { useAuth } from "@/contexts/AuthContext";
 import { canViewSalary } from "@/services/authApi";
 import CompensationSummaryCard from "@/components/employees/CompensationSummaryCard";
+import EmployeeDocumentsLink from "@/components/documents/EmployeeDocumentsLink";
 import HistoryLink from "@/components/audit/HistoryLink";
 
 interface EmployeeDetailSheetProps {
@@ -54,6 +55,7 @@ const EmployeeDetailSheet = ({
           
           <div className="space-y-4">
             {canViewSalary(user?.role) && <CompensationSummaryCard employeeId={employee.employeeId} employeeName={employee.name} />}
+            {canViewSalary(user?.role) && <EmployeeDocumentsLink employeeId={employee.employeeId} />}
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <h4 className="text-sm font-semibold text-muted-foreground mb-1">{t("employees:detail.fields.name")}</h4>

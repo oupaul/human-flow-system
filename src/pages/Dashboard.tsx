@@ -24,6 +24,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import PunchCard from "@/components/PunchCard";
 import ApprovalInbox from "@/components/approvals/ApprovalInbox";
+import DocumentExpiryCard from "@/components/documents/DocumentExpiryCard";
 
 interface DashboardStats {
   totalEmployees: number;
@@ -120,6 +121,8 @@ const Dashboard = () => {
       <PunchCard />
 
       <ApprovalInbox />
+
+      {canSeeBenefits && <DocumentExpiryCard />}
 
       {/* 統計卡片：點擊直接跳到對應的功能頁面 */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -137,6 +137,19 @@ try {
   await call(hr, 'POST', `/payroll/snapshots/${PREV_MONTH}/publish`, { payDate: `${THIS_MONTH}-05` });
 } catch (error) { console.log('薪資示範資料略過：', error.message); }
 
+// ---- 8. 合約與證照（虛構）：有逾期、提醒期內、尚未到期、已處理各一，供說明書截圖 ----
+const dayFromToday = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+try {
+  const doc = (employeeId, docType, title, start, end, remind, extra = {}) => call(hr, 'POST', '/employee-documents', { employeeId, docType, title, startDate: start === null ? null : dayFromToday(start), endDate: dayFromToday(end), remindDaysBefore: remind, ...extra });
+  await doc('E011', 'contract', '第二期定期契約', -370, -5, 30, { notes: '契約期滿，確認是否續約' });
+  await doc('E009', 'contract', '第一期定期契約', -340, 20, 30);
+  await doc('E012', 'probation', '試用期（3 個月）', -80, 10, 14, { notifyEmployee: true });
+  await doc('E004', 'work_permit', '居留與工作許可', -300, 75, 60);
+  await doc('E006', 'license', '甲種職業安全衛生管理員', -700, 220, 60);
+  const old = await doc('E008', 'contract', '第一期定期契約', -800, -400, 30);
+  await call(hr, 'POST', `/employee-documents/${old.id}/resolve`, { note: '已續約，見新契約' });
+} catch (error) { console.log('合約與證照示範資料略過：', error.message); }
+
 // 示範「投保資料未完整」的畫面（員工列表的紅色標示、月結檢查的連結）：最後一位新進員工還沒填勞退提繳工資
 await pool.execute("UPDATE employee_compensation SET pensionWage = NULL WHERE employeeId = 'E012'");
 

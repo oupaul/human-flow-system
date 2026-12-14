@@ -1,0 +1,112 @@
+{
+  "title": "契約・資格",
+  "description": "有期契約、試用期間、就労許可、専門資格など期限のある書類を管理し、期限が近づくと人事に通知します。更新漏れを防ぎます。人事と管理者のみ閲覧でき、添付ファイルのダウンロードは操作ログに記録されます。",
+  "add": "書類を追加",
+  "renewButton": "更新・再取得",
+  "empty": "該当する書類はありません",
+  "count": "{{count}} 件",
+  "type": {
+    "contract": "有期契約",
+    "probation": "試用期間",
+    "work_permit": "就労許可",
+    "license": "専門資格",
+    "other": "その他"
+  },
+  "state": {
+    "all": "すべて",
+    "attention": "要対応（期限切れ・通知期間内）",
+    "expired": "期限切れ",
+    "soon": "通知期間内",
+    "ok": "期限前",
+    "done": "対応済み"
+  },
+  "badge": {
+    "expired": "{{days}} 日超過",
+    "today": "本日期限",
+    "soon": "残り {{days}} 日",
+    "ok": "残り {{days}} 日",
+    "done": "対応済み"
+  },
+  "summary": {
+    "expired": "期限切れ {{count}} 件",
+    "soon": "通知期間内 {{count}} 件",
+    "clear": "対応が必要な書類はありません"
+  },
+  "filters": {
+    "search": "従業員・番号・書類名で検索",
+    "type": "種類",
+    "state": "状態",
+    "onlyEmployee": "{{name}} の書類のみ表示",
+    "clearEmployee": "すべて表示"
+  },
+  "columns": {
+    "employee": "従業員",
+    "type": "種類",
+    "title": "書類名",
+    "period": "有効期間",
+    "status": "期限",
+    "attachment": "添付",
+    "actions": "操作"
+  },
+  "noAttachment": "—",
+  "inactive": "退職済み",
+  "form": {
+    "addTitle": "契約・資格を追加",
+    "editTitle": "書類を編集",
+    "renewTitle": "更新・再取得（次の書類を作成）",
+    "renewHint": "新しい書類を作成し、古い書類は「対応済み」にします。履歴は残ります。",
+    "employee": "従業員",
+    "employeePlaceholder": "従業員を選択",
+    "type": "種類",
+    "title": "書類名",
+    "titlePlaceholder": "例：第2期有期契約、衛生管理者",
+    "start": "開始日（任意）",
+    "end": "有効期限",
+    "remind": "事前通知日数",
+    "remindHint": "期限の何日前から人事に通知します。0 は期限後のみ通知します。",
+    "notifyEmployee": "従業員本人にも通知",
+    "notifyEmployeeHint": "システム設定で個別通知を有効にしておく必要があります。",
+    "notes": "備考",
+    "attachment": "添付（PDF または画像、5 MB まで）",
+    "attachmentCurrent": "現在の添付：{{name}}",
+    "attachmentRemove": "添付を削除",
+    "attachmentSensitive": "添付には身分証明書などの個人情報が含まれる場合があります。人事と管理者のみダウンロードでき、毎回記録されます。",
+    "probationHint": "試用期間の終了前に、直属の上司へ評価提出のリマインドも送ります（個別通知が必要）。",
+    "save": "保存",
+    "saved": "保存しました",
+    "removed": "添付を削除しました",
+    "renewNote": "更新・再取得済み"
+  },
+  "resolve": {
+    "title": "対応済みにする",
+    "body": "「{{title}}」（{{name}}）を対応済みにすると通知は止まります。例：更新済み、再取得済み、不要になった。",
+    "note": "メモ（任意）",
+    "notePlaceholder": "例：2027-12-31 まで更新済み",
+    "confirm": "対応済みにする",
+    "done": "対応済みにしました",
+    "reopen": "対応済みを取り消す",
+    "reopened": "対応済みを取り消しました",
+    "resolvedBy": "{{by}} が {{at}} に対応"
+  },
+  "delete": {
+    "title": "この書類を削除しますか？",
+    "body": "「{{title}}」（{{name}}）と添付ファイルは完全に削除されます。更新の履歴を残すには「対応済みにする」を使ってください。",
+    "confirm": "削除",
+    "done": "削除しました"
+  },
+  "download": "ダウンロード",
+  "downloadFailed": "添付ファイルのダウンロードに失敗しました",
+  "card": {
+    "title": "契約・資格の期限",
+    "none": "対応が必要な書類はありません",
+    "all": "すべて表示",
+    "expiredLine": "期限切れ",
+    "soonLine": "通知期間内"
+  },
+  "employee": {
+    "title": "契約・資格",
+    "none": "記録なし",
+    "manage": "管理",
+    "summary": "有効な書類 {{count}} 件"
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "title": "Contracts & certificates",
+  "description": "Track fixed-term contracts, probation periods, work permits, professional certificates and other documents with an expiry date. HR is notified before they expire so a renewal is not missed. Only HR and administrators can see this page; every attachment download is logged.",
+  "add": "Add document",
+  "renewButton": "Renew / replace",
+  "empty": "No matching documents",
+  "count": "{{count}} documents",
+  "type": {
+    "contract": "Fixed-term contract",
+    "probation": "Probation",
+    "work_permit": "Work permit",
+    "license": "Certificate",
+    "other": "Other"
+  },
+  "state": {
+    "all": "All",
+    "attention": "Needs action (overdue and due soon)",
+    "expired": "Overdue",
+    "soon": "Due soon",
+    "ok": "Not due yet",
+    "done": "Handled"
+  },
+  "badge": {
+    "expired": "{{days}} days overdue",
+    "today": "Expires today",
+    "soon": "{{days}} days left",
+    "ok": "{{days}} days left",
+    "done": "Handled"
+  },
+  "summary": {
+    "expired": "{{count}} overdue",
+    "soon": "{{count}} due soon",
+    "clear": "Nothing needs attention"
+  },
+  "filters": {
+    "search": "Search employee, ID or document name",
+    "type": "Type",
+    "state": "Status",
+    "onlyEmployee": "Showing only {{name}}",
+    "clearEmployee": "Show all"
+  },
+  "columns": {
+    "employee": "Employee",
+    "type": "Type",
+    "title": "Document",
+    "period": "Valid period",
+    "status": "Expiry",
+    "attachment": "Attachment",
+    "actions": "Actions"
+  },
+  "noAttachment": "—",
+  "inactive": "Left",
+  "form": {
+    "addTitle": "Add contract or certificate",
+    "editTitle": "Edit document",
+    "renewTitle": "Renew / replace (create the next one)",
+    "renewHint": "A new document is created and the old one is marked as handled. History is kept.",
+    "employee": "Employee",
+    "employeePlaceholder": "Select an employee",
+    "type": "Type",
+    "title": "Document name",
+    "titlePlaceholder": "e.g. Second fixed-term contract, Occupational safety manager",
+    "start": "Start date (optional)",
+    "end": "Expiry date",
+    "remind": "Reminder days before",
+    "remindHint": "HR is notified this many days before expiry; 0 means only after the expiry date.",
+    "notifyEmployee": "Also notify the employee",
+    "notifyEmployeeHint": "Personal notifications must be enabled in System settings.",
+    "notes": "Notes",
+    "attachment": "Attachment (PDF or image, up to 5 MB)",
+    "attachmentCurrent": "Current attachment: {{name}}",
+    "attachmentRemove": "Remove attachment",
+    "attachmentSensitive": "Attachments may contain ID documents. Only HR and administrators can download them, and every download is logged.",
+    "probationHint": "Before a probation period ends, the direct manager is also reminded to submit an assessment (personal notifications required).",
+    "save": "Save",
+    "saved": "Saved",
+    "removed": "Attachment removed",
+    "renewNote": "Renewed or replaced"
+  },
+  "resolve": {
+    "title": "Mark as handled",
+    "body": "Once \"{{title}}\" ({{name}}) is handled, no more reminders are sent. For example renewed, replaced or no longer needed.",
+    "note": "Note (optional)",
+    "notePlaceholder": "e.g. Renewed until 2027-12-31",
+    "confirm": "Mark as handled",
+    "done": "Marked as handled",
+    "reopen": "Undo handled",
+    "reopened": "Handled status removed",
+    "resolvedBy": "Handled by {{by}} on {{at}}"
+  },
+  "delete": {
+    "title": "Delete this document?",
+    "body": "\"{{title}}\" ({{name}}) and its attachment will be permanently deleted. To keep history after a renewal, use \"Mark as handled\" instead.",
+    "confirm": "Delete",
+    "done": "Deleted"
+  },
+  "download": "Download",
+  "downloadFailed": "Failed to download the attachment",
+  "card": {
+    "title": "Contracts & certificates expiring",
+    "none": "Nothing needs attention",
+    "all": "View all",
+    "expiredLine": "Overdue",
+    "soonLine": "Due soon"
+  },
+  "employee": {
+    "title": "Contracts & certificates",
+    "none": "No records",
+    "manage": "Manage",
+    "summary": "{{count}} active documents"
+  }
+}
