@@ -150,6 +150,17 @@ try {
   await call(hr, 'POST', `/employee-documents/${old.id}/resolve`, { note: '已續約，見新契約' });
 } catch (error) { console.log('合約與證照示範資料略過：', error.message); }
 
+// ---- 9. 到離職清單（虛構）：載入預設範本，新進員工自動產生到職清單，另為一位預計離職的員工手動建立離職清單 ----
+try {
+  await call(hr, 'POST', '/checklist-templates/defaults');
+  await call(hr, 'POST', '/employees', { name: '葉子晴', employeeId: 'E013', department: '業務部', position: '業務專員', email: 'e013@example.com', joinDate: dayFromToday(-3), gender: 'female', attendanceSource: 'system', monthlySalary: 38000, managerEmployeeId: 'E003' });
+  const onboarding = (await call(hr, 'GET', '/checklists?employeeId=E013'))[0];
+  for (const task of onboarding.tasks.filter((t) => ['建立登入帳號並交給員工臨時密碼', '設定薪資與投保資料', '準備電腦、門禁卡與座位'].includes(t.title))) {
+    await call(hr, 'PUT', `/checklist-tasks/${task.id}/status`, { status: 'done' });
+  }
+  await call(hr, 'POST', '/checklists/generate', { employeeId: 'E007', kind: 'offboarding', anchorDate: dayFromToday(12) });
+} catch (error) { console.log('到離職清單示範資料略過：', error.message); }
+
 // 示範「投保資料未完整」的畫面（員工列表的紅色標示、月結檢查的連結）：最後一位新進員工還沒填勞退提繳工資
 await pool.execute("UPDATE employee_compensation SET pensionWage = NULL WHERE employeeId = 'E012'");
 

@@ -13,6 +13,7 @@ import * as XLSX from 'xlsx';
 import { sendNotification, getNotificationSettings, sendTestNotification, ensureNotificationColumns } from './notifications.js';
 import { checkSeniorityBenefitReminders, parseTiers, installmentsOf } from './seniorityBenefits.js';
 import { registerDocumentRoutes, checkDocumentReminders } from './employeeDocuments.js';
+import { registerChecklistRoutes, checkChecklistOverdue, generateOnboardingForNewEmployee, generateOffboardingForTerminated, cancelOffboardingTasks } from './checklists.js';
 import { checkHolidayBenefitReminders, parseHolidayTiers } from './holidayBenefits.js';
 import { syncHolidaysFromTaipei, checkHolidayCalendar } from './holidaySync.js';
 import { computeSettlementSplit, checkLeaveSettlementReminders } from './leaveSettlement.js';
@@ -402,6 +403,7 @@ async function createEmployeeRecord(data, { canSetSalary = false, changedBy = nu
   if (canSetSalary && data.managerEmployeeId) await setManager(employeeId, data.managerEmployeeId);
   const temporaryPassword = await syncEmployeeAccount(employeeId, email);
 
+  await generateOnboardingForNewEmployee(pool, employeeId, joinDate); // 最近到職的依範本產生到職清單（失敗不影響新增）
   const [newEmployee] = await pool.execute('SELECT * FROM employees WHERE id = ?', [result.insertId]);
   return { ...newEmployee[0], temporaryPassword };
 }
@@ -1351,6 +1353,7 @@ api.put('/employees/:id', requireRole(...STAFF_ROLES), async (req, res) => {
     if (workTime) {
       await pool.execute('UPDATE employees SET workTimeMode = ?, workTimeCycleStart = ? WHERE id = ?', [workTime.mode, workTime.cycleStart, id]);
     }
+    if (previousEmployeeId && !beforeRows[0].active && active) await cancelOffboardingTasks(pool, employeeId); // 復職：進行中的離職項目不再需要
     if (SALARY_ROLES.includes(req.user.role) && req.body.excludeFromPayroll !== undefined) await pool.execute('UPDATE employees SET excludeFromPayroll = ? WHERE id = ?', [!!req.body.excludeFromPayroll, id]); // 只有 admin/hr 能改
     // 出勤來源的「系統啟用日」：改用系統時預設今天（可由表單指定），改回外部匯入就清除
     if (attendanceSource === 'import' || attendanceSource === 'none' || attendanceSource === 'door') await pool.execute('UPDATE employees SET attendanceSourceSince = NULL WHERE id = ?', [id]);
@@ -1456,6 +1459,8 @@ api.put('/employees/:id/terminate', requireRole(...STAFF_ROLES), async (req, res
     if (employeeRows[0]) {
       await pool.execute('UPDATE users SET active = FALSE WHERE employee_id = ?', [employeeRows[0].employeeId]);
     }
+
+    if (employeeRows[0] && terminationDate) await generateOffboardingForTerminated(pool, employeeRows[0].employeeId, terminationDate);
 
     const [updatedEmployee] = await pool.execute('SELECT * FROM employees WHERE id = ?', [id]);
     res.json(updatedEmployee[0]);
@@ -4521,6 +4526,7 @@ api.post('/my-payslips/:month/open', async (req, res) => {
 registerPayslipMailRoutes(api, { pool, requireRole, salaryRoles: SALARY_ROLES });
 registerFlexRoutes(api, { pool, requireRole });
 registerDocumentRoutes(api, { pool, requireRole });
+registerChecklistRoutes(api, { pool, requireRole });
 registerDoorImportRoutes(api, { pool, requireRole, staffRoles: STAFF_ROLES, companyWide, upload: uploadImportFile });
 // 通用匯入（請假、加班、已用／結餘）與匯入批次；借用系統內申請的核准邏輯，所以餘額與薪資的算法與其他來源相同
 registerImportRoutes(api, { pool, requireRole, staffRoles: STAFF_ROLES, salaryRoles: SALARY_ROLES, companyWide, upload: uploadImportFile,
@@ -4690,6 +4696,10 @@ app.listen(PORT, () => {
 
   checkSeniorityBenefitReminders(pool);
   setInterval(() => checkSeniorityBenefitReminders(pool), 24 * 60 * 60 * 1000);
+
+  // 到離職清單逾期項目：通知人資與負責人（每個項目只通知一次）
+  setTimeout(() => checkChecklistOverdue(pool), 3 * 60 * 1000);
+  setInterval(() => checkChecklistOverdue(pool), 12 * 60 * 60 * 1000);
 
   // 合約與證照到期提醒（進入提醒期與逾期各通知 HR 一次）
   setTimeout(() => checkDocumentReminders(pool), 2 * 60 * 1000);

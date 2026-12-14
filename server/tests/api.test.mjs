@@ -7,6 +7,7 @@ import bcrypt from 'bcryptjs';
 import * as XLSX from 'xlsx';
 import { runOverdueReminders } from '../approvalNotify.js';
 import { checkDocumentReminders } from '../employeeDocuments.js';
+import { checkChecklistOverdue } from '../checklists.js';
 
 if (process.env.ALLOW_DB_TESTS !== '1' || process.env.DB_NAME !== 'hrms_test') {
   throw new Error('拒絕執行：這個測試會改資料，請用 npm test（獨立測試環境）');
@@ -3570,5 +3571,108 @@ test('合約與證照：附件權限與操作紀錄、改到期日會重置提�
   await expectStatus(as('hr', 'DELETE', `/employee-documents/${doc.id}`), 200);
   await expectStatus(as('hr', 'DELETE', `/employee-documents/${probation.id}`), 200);
   await pool.query('UPDATE employees SET managerEmployeeId = NULL WHERE employeeId = ?', [who.a.eid]);
+  mails.length = 0;
+});
+
+test('到離職清單：權限、範本驗證、依範本產生、負責人解析、完成與略過、逾期提醒、復職', async () => {
+  const day = (offset) => new Date(Date.now() + offset * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+  await pool.query('DELETE FROM checklist_templates');
+
+  for (const k of ['a', 'mgr']) {
+    await expectStatus(as(k, 'GET', '/checklist-templates'), 403, k);
+    await expectStatus(as(k, 'GET', '/checklists'), 403, k);
+    await expectStatus(as(k, 'POST', '/checklists/generate', { employeeId: who.a.eid, kind: 'onboarding' }), 403, k);
+  }
+  const item = (over = {}) => ({ title: '項目', assigneeType: 'hr', dueOffsetDays: 0, ...over });
+  const bad = (over, label) => expectStatus(as('hr', 'POST', '/checklist-templates', { kind: 'onboarding', name: '範本', items: [item()], ...over }), 400, label);
+  await bad({ kind: 'x' }, '類型');
+  await bad({ name: ' ' }, '名稱');
+  await bad({ items: [] }, '沒有項目');
+  await bad({ items: [item({ title: '' })] }, '項目名稱');
+  await bad({ items: [item({ assigneeType: 'boss' })] }, '負責人類型');
+  await bad({ items: [item({ assigneeType: 'person' })] }, '沒指定人');
+  await bad({ items: [item({ dueOffsetDays: 999 })] }, '天數');
+  await bad({ items: [item({ actionLink: 'https://evil.example' })] }, '外部連結');
+
+  // 預設範本只補上沒有的類型
+  const defaults = await expectStatus(as('hr', 'POST', '/checklist-templates/defaults'), 201);
+  assert.equal(defaults.length, 2);
+  await expectStatus(as('hr', 'POST', '/checklist-templates/defaults'), 409);
+  // 只給 TB 部門的額外範本：TA 的員工不該套到
+  await expectStatus(as('hr', 'POST', '/checklist-templates', { kind: 'onboarding', name: '只給 TB', department: 'TB', items: [item({ title: 'TB 專屬' })] }), 201);
+
+  // 新增員工（最近到職）→ 自動產生到職清單；主管是 mgr
+  const body = { name: '清單新人', employeeId: 'T90', department: 'TA', position: 'x', email: 't90@test.invalid', joinDate: day(3), managerEmployeeId: who.mgr.eid };
+  await expectStatus(as('hr', 'POST', '/employees', body), 200);
+  const runs = await expectStatus(as('hr', 'GET', '/checklists?employeeId=T90'), 200);
+  assert.equal(runs.length, 1);
+  const run = runs[0];
+  assert.equal(run.kind, 'onboarding');
+  assert.equal(run.tasks.some((t) => t.title === 'TB 專屬'), false, '部門不符的範本不套用');
+  assert.equal(run.total, 8);
+  const byTitle = (title) => run.tasks.find((t) => t.title === title);
+  assert.equal(byTitle('設定薪資與投保資料').dueDate, day(3), '期限＝到職日＋0');
+  assert.equal(byTitle('建立登入帳號並交給員工臨時密碼').dueDate, day(2), '到職前一天');
+  assert.equal(byTitle('準備電腦、門禁卡與座位').assigneeEmployeeId, who.mgr.eid, '直屬主管');
+  assert.equal(byTitle('閱讀並同意公司規定').assigneeEmployeeId, 'T90', '員工本人');
+  assert.equal(byTitle('設定薪資與投保資料').assigneeEmployeeId, null, '人資型沒有指定的人');
+  await expectStatus(as('hr', 'POST', '/checklists/generate', { employeeId: 'T90', kind: 'onboarding' }), 409);
+
+  // 負責人只能處理自己的；不能略過
+  const mine = await expectStatus(as('mgr', 'GET', '/my-tasks'), 200);
+  assert.deepEqual(mine.map((t) => t.title).sort(), ['安排新人訓練與帶領人', '準備電腦、門禁卡與座位']);
+  const hrTask = byTitle('設定薪資與投保資料');
+  const mgrTask = byTitle('準備電腦、門禁卡與座位');
+  await expectStatus(as('a', 'PUT', `/checklist-tasks/${mgrTask.id}/status`, { status: 'done' }), 403, '別人');
+  await expectStatus(as('mgr', 'PUT', `/checklist-tasks/${hrTask.id}/status`, { status: 'done' }), 403, '人資的項目');
+  await expectStatus(as('mgr', 'PUT', `/checklist-tasks/${mgrTask.id}/status`, { status: 'skipped' }), 403, '不能略過');
+  const done = await expectStatus(as('mgr', 'PUT', `/checklist-tasks/${mgrTask.id}/status`, { status: 'done', note: '已備妥' }), 200);
+  assert.equal(done.status, 'done');
+  assert.equal((await expectStatus(as('mgr', 'GET', '/my-tasks'), 200)).length, 1);
+  assert.equal((await expectStatus(as('hr', 'PUT', `/checklist-tasks/${hrTask.id}/status`, { status: 'skipped' }), 200)).status, 'skipped');
+  await expectStatus(as('hr', 'PUT', `/checklist-tasks/${hrTask.id}/status`, { status: 'open' }), 200);
+
+  // 手動加項目、摘要
+  const extra = await expectStatus(as('hr', 'POST', `/checklists/${run.batchId}/tasks`, { title: '臨時：拍大頭照', assigneeType: 'hr', dueDate: day(1) }), 201);
+  assert.equal(extra.employeeId, 'T90');
+  await expectStatus(as('hr', 'POST', `/checklists/${run.batchId}/tasks`, { title: '', assigneeType: 'hr', dueDate: day(1) }), 400);
+  const summary = await expectStatus(as('hr', 'GET', '/checklists/summary'), 200);
+  assert.ok(summary.open >= 1);
+
+  // 逾期：通知一次
+  await pool.query('UPDATE employee_tasks SET dueDate = ? WHERE id = ?', [day(-2), mgrTask.id]);
+  await pool.query("UPDATE employee_tasks SET status = 'open', doneAt = NULL WHERE id = ?", [mgrTask.id]);
+  mails.length = 0;
+  assert.ok((await checkChecklistOverdue(pool)).notified >= 1);
+  await sleep(400);
+  assert.ok(mails.some((m) => m.to.includes(who.mgr.email)), '逾期通知負責人');
+  assert.equal((await checkChecklistOverdue(pool)).notified, 0, '同一項只通知一次');
+  assert.equal((await expectStatus(as('hr', 'GET', '/checklists?employeeId=T90'), 200))[0].overdue, 1);
+
+  // 離職 → 離職清單（期限相對離職日）；復職 → 進行中的離職項目略過
+  const [[emp]] = await pool.query("SELECT id FROM employees WHERE employeeId = 'T90'");
+  await expectStatus(as('hr', 'PUT', `/employees/${emp.id}/terminate`, { terminationDate: day(10), terminationReason: '測試' }), 200);
+  const off = (await expectStatus(as('hr', 'GET', '/checklists?employeeId=T90&kind=offboarding'), 200))[0];
+  assert.equal(off.total, 8);
+  assert.equal(off.tasks.find((t) => t.title === '確認最後一個月薪資').dueDate, day(15), '離職日＋5');
+  assert.equal(off.tasks.find((t) => t.title === '離職面談').dueDate, day(7), '離職日－3');
+  await expectStatus(as('hr', 'PUT', `/employees/${emp.id}/terminate`, { terminationDate: day(10), terminationReason: '再按一次' }), 200);
+  assert.equal((await expectStatus(as('hr', 'GET', '/checklists?employeeId=T90&kind=offboarding'), 200)).length, 1, '已有進行中的就不重複產生');
+  const full = (await pool.query('SELECT * FROM employees WHERE id = ?', [emp.id]))[0][0];
+  await expectStatus(as('hr', 'PUT', `/employees/${emp.id}`, { name: full.name, employeeId: 'T90', department: 'TA', position: 'x', email: 't90@test.invalid', phone: '', joinDate: day(3), active: true }), 200);
+  const [[{ openOff }]] = await pool.query("SELECT COUNT(*) AS openOff FROM employee_tasks WHERE employeeId = 'T90' AND kind = 'offboarding' AND status = 'open'");
+  assert.equal(openOff, 0, '復職後離職項目不再需要');
+
+  // 舊員工（到職很久以前）新增時不自動產生
+  await expectStatus(as('hr', 'POST', '/employees', { name: '老員工', employeeId: 'T91', department: 'TA', position: 'x', email: 't91@test.invalid', joinDate: '2015-01-01' }), 200);
+  assert.equal((await expectStatus(as('hr', 'GET', '/checklists?employeeId=T91'), 200)).length, 0);
+  await expectStatus(as('hr', 'POST', '/checklists/generate', { employeeId: 'T91', kind: 'onboarding' }), 201);
+
+  // 刪除項目與範本
+  await expectStatus(as('hr', 'DELETE', `/checklist-tasks/${extra.id}`), 200);
+  await expectStatus(as('hr', 'DELETE', `/checklist-tasks/${extra.id}`), 404);
+  const templates = await expectStatus(as('hr', 'GET', '/checklist-templates'), 200);
+  for (const t of templates) await expectStatus(as('hr', 'DELETE', `/checklist-templates/${t.id}`), 200);
+  await pool.query("DELETE FROM employee_tasks WHERE employeeId IN ('T90', 'T91')");
   mails.length = 0;
 });

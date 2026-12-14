@@ -25,6 +25,8 @@ import { toast } from "sonner";
 import PunchCard from "@/components/PunchCard";
 import ApprovalInbox from "@/components/approvals/ApprovalInbox";
 import DocumentExpiryCard from "@/components/documents/DocumentExpiryCard";
+import ChecklistSummaryCard from "@/components/checklists/ChecklistSummaryCard";
+import MyTasksCard from "@/components/checklists/MyTasksCard";
 
 interface DashboardStats {
   totalEmployees: number;
@@ -122,6 +124,8 @@ const Dashboard = () => {
 
       <ApprovalInbox />
 
+      <MyTasksCard />
+      {canSeeBenefits && <ChecklistSummaryCard />}
       {canSeeBenefits && <DocumentExpiryCard />}
 
       {/* 統計卡片：點擊直接跳到對應的功能頁面 */}

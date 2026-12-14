@@ -1,0 +1,150 @@
+{
+  "title": "Onboarding & offboarding",
+  "description": "When an employee is added or leaves, tasks are created from templates with an owner and a due date, so enrollment, withdrawal, asset return, accounts and punch devices are not forgotten. Owners see their tasks in My portal.",
+  "tabs": {
+    "runs": "Checklists",
+    "templates": "Templates"
+  },
+  "kind": {
+    "onboarding": "Onboarding",
+    "offboarding": "Offboarding",
+    "all": "All"
+  },
+  "anchor": {
+    "onboarding": "Join date",
+    "offboarding": "Last day"
+  },
+  "state": {
+    "open": "In progress",
+    "done": "Completed",
+    "all": "All"
+  },
+  "assignee": {
+    "hr": "HR",
+    "manager": "Direct manager",
+    "employee": "The employee",
+    "person": "A specific person"
+  },
+  "status": {
+    "open": "To do",
+    "done": "Done",
+    "skipped": "Skipped"
+  },
+  "runs": {
+    "search": "Search employee name or ID",
+    "empty": "No matching checklists. They are created automatically when an employee is added or leaves, or you can create one manually.",
+    "create": "Create a checklist",
+    "progress": "{{done}} / {{total}} done",
+    "overdue": "{{count}} overdue",
+    "complete": "All done",
+    "inactive": "Left",
+    "templateMissing": "No templates yet? Load the default templates in the Templates tab.",
+    "columns": {
+      "title": "Task",
+      "assignee": "Owner",
+      "due": "Due",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "overdueDays": "{{days}} days overdue",
+    "dueToday": "Due today",
+    "dueIn": "{{days}} days left",
+    "go": "Open",
+    "done": "Done",
+    "skip": "Skip",
+    "reopen": "Reopen",
+    "delete": "Delete",
+    "addTask": "Add task",
+    "doneBy": "Done by {{by}} on {{at}}",
+    "noteLabel": "Note"
+  },
+  "create": {
+    "title": "Create a checklist",
+    "hint": "Tasks are created from templates. Nothing is created if an open checklist of the same type exists.",
+    "employee": "Employee",
+    "employeePlaceholder": "Select an employee",
+    "kind": "Checklist type",
+    "anchor": "Reference date (optional)",
+    "anchorHint": "Defaults to the join date for onboarding and the last day for offboarding.",
+    "confirm": "Create",
+    "done": "{{count}} tasks created"
+  },
+  "addTask": {
+    "title": "Add task",
+    "name": "Task name",
+    "description": "Description (optional)",
+    "assignee": "Owner",
+    "person": "Person",
+    "due": "Due date",
+    "confirm": "Add",
+    "done": "Task added"
+  },
+  "confirmDelete": {
+    "title": "Delete this task?",
+    "body": "\"{{title}}\" will be deleted. Keep completed tasks as a record.",
+    "confirm": "Delete",
+    "done": "Deleted"
+  },
+  "templates": {
+    "add": "Add template",
+    "defaults": "Load default templates",
+    "defaultsDone": "Default templates loaded",
+    "empty": "No templates yet. Load the defaults and adjust them for your company.",
+    "items": "{{count}} tasks",
+    "allDepartments": "All departments",
+    "inactive": "Disabled",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteTitle": "Delete this template?",
+    "deleteBody": "\"{{name}}\" will be deleted. Checklists already created are not affected.",
+    "deleted": "Deleted",
+    "saved": "Template saved",
+    "dueRule": {
+      "onboarding": "join date",
+      "offboarding": "last day"
+    },
+    "dueText": "{{anchor}} {{sign}}{{days}} days"
+  },
+  "form": {
+    "addTitle": "Add template",
+    "editTitle": "Edit template",
+    "kind": "Type",
+    "name": "Template name",
+    "namePlaceholder": "e.g. Standard onboarding, Sales onboarding",
+    "department": "Department",
+    "active": "Enabled",
+    "itemsTitle": "Tasks",
+    "itemTitle": "Task name",
+    "itemDescription": "Description (optional)",
+    "itemAssignee": "Owner",
+    "itemPerson": "Select a person",
+    "itemOffset": "Due (days from {{anchor}})",
+    "itemOffsetHint": "Negative means before, e.g. -3 is 3 days before",
+    "itemLink": "Link (optional)",
+    "itemLinkHint": "An in-app page, e.g. /documents",
+    "addItem": "Add task",
+    "removeItem": "Remove",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "save": "Save",
+    "hint": "There can be several templates of the same type: all whose department matches (or that apply to all departments) are used."
+  },
+  "card": {
+    "title": "Onboarding & offboarding tasks",
+    "overdue": "{{count}} overdue",
+    "soon": "{{count}} due within 7 days",
+    "all": "View all",
+    "none": "Nothing needs attention"
+  },
+  "my": {
+    "title": "My tasks",
+    "description": "Onboarding and offboarding work assigned to you.",
+    "about": "For: {{name}}",
+    "done": "Marked as done",
+    "go": "Open",
+    "complete": "Done",
+    "overdue": "{{days}} days overdue",
+    "dueToday": "Due today",
+    "dueIn": "{{days}} days left"
+  }
+}

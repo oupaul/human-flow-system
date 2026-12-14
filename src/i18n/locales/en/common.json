@@ -29,7 +29,8 @@
     },
     "myPayslips": "My payslips",
     "help": "User guide",
-    "documents": "Contracts & certificates"
+    "documents": "Contracts & certificates",
+    "checklists": "Onboarding & offboarding"
   },
   "actions": {
     "save": "Save",

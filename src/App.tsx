@@ -30,6 +30,7 @@ import MyPortal from "./pages/MyPortal";
 import NotFound from "./pages/NotFound";
 import Help from "./pages/Help";
 import Documents from "./pages/Documents";
+import Checklists from "./pages/Checklists";
 import Layout from "./components/Layout";
 import EmployeeLayout from "./components/EmployeeLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -81,6 +82,7 @@ const App = () => (
                     <Route path="payroll" element={<Payroll />} />
                     <Route path="imports" element={<Imports />} />
                     <Route path="documents" element={<Documents />} />
+                    <Route path="checklists" element={<Checklists />} />
                     <Route path="attendance-review" element={<AttendanceReview />} />
                   </Route>
                   <Route element={<RoleRoute allow={["admin"]} fallback="/" />}>

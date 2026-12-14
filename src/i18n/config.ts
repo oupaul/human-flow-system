@@ -20,6 +20,7 @@ import zhTWSchedule from "./locales/zh-TW/schedule.json";
 import zhTWToast from "./locales/zh-TW/toast.json";
 import zhTWFlows from "./locales/zh-TW/flows.json";
 import zhTWDocuments from "./locales/zh-TW/documents.json";
+import zhTWChecklists from "./locales/zh-TW/checklists.json";
 
 import enCommon from "./locales/en/common.json";
 import enAuth from "./locales/en/auth.json";
@@ -39,6 +40,7 @@ import enSchedule from "./locales/en/schedule.json";
 import enToast from "./locales/en/toast.json";
 import enFlows from "./locales/en/flows.json";
 import enDocuments from "./locales/en/documents.json";
+import enChecklists from "./locales/en/checklists.json";
 
 import jaCommon from "./locales/ja/common.json";
 import jaAuth from "./locales/ja/auth.json";
@@ -58,6 +60,7 @@ import jaSchedule from "./locales/ja/schedule.json";
 import jaToast from "./locales/ja/toast.json";
 import jaFlows from "./locales/ja/flows.json";
 import jaDocuments from "./locales/ja/documents.json";
+import jaChecklists from "./locales/ja/checklists.json";
 
 export const SUPPORTED_LANGUAGES = [
   { code: "zh-TW", labelKey: "language.zhTW" },
@@ -85,6 +88,7 @@ const resources = {
     toast: zhTWToast,
     flows: zhTWFlows,
     documents: zhTWDocuments,
+    checklists: zhTWChecklists,
   },
   en: {
     common: enCommon,
@@ -105,6 +109,7 @@ const resources = {
     toast: enToast,
     flows: enFlows,
     documents: enDocuments,
+    checklists: enChecklists,
   },
   ja: {
     common: jaCommon,
@@ -125,6 +130,7 @@ const resources = {
     toast: jaToast,
     flows: jaFlows,
     documents: jaDocuments,
+    checklists: jaChecklists,
   },
 };
 
@@ -136,7 +142,7 @@ i18n
     fallbackLng: "zh-TW",
     supportedLngs: ["zh-TW", "en", "ja"],
     defaultNS: "common",
-    ns: ["common", "auth", "dashboard", "employees", "departments", "leaveManagement", "myPortal", "settings", "accounts", "reports", "seniorityBenefits", "payroll", "punch", "schedule", "audit", "toast", "flows", "documents"],
+    ns: ["common", "auth", "dashboard", "employees", "departments", "leaveManagement", "myPortal", "settings", "accounts", "reports", "seniorityBenefits", "payroll", "punch", "schedule", "audit", "toast", "flows", "documents", "checklists"],
     interpolation: {
       escapeValue: false,
     },

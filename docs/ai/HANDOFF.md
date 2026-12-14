@@ -162,3 +162,11 @@
 - 前端：頁面 `/documents`（選單「人員與假勤」、`src/pages/Documents.tsx`）、`DocumentDialog`（新增／修改／續約）、儀表板卡片 `DocumentExpiryCard`、員工詳細資料的 `EmployeeDocumentsLink`；i18n 新命名空間 `documents`（三語）。續約＝建立新的一份並把舊的標已處理。
 - 測試 114 項通過（新增 2 項）；人資手冊新增「合約與證照到期提醒」章（檔名 02b-documents.md）、PDF 與截圖已更新；示範資料有 6 份文件。
 - 已知限制／未做：刪除員工時附件檔案不會跟著清除（資料列會 CASCADE 刪除）；沒有批次匯入、沒有依類型自訂預設提醒天數、沒有員工自己看到自己的文件；到職時不會自動建立試用期。
+
+## 2026-12-14 到職／離職檢查清單（模組 2，尚未 commit，Claude Code）
+- 後端：`server/checklists.js`（範本、清單、待辦路由、`generateChecklist`、每日 `checkChecklistOverdue`）、migration 077（`checklist_templates`、`checklist_template_items`、`employee_tasks`，schema.sql 已同步）；`index.js`：`createEmployeeRecord` 結尾呼叫 `generateOnboardingForNewEmployee`（只有到職日在最近 60 天內或未來才產生，個別新增與 CSV 匯入都走這裡）、離職路由呼叫 `generateOffboardingForTerminated`、員工編輯把在職狀態改回在職時 `cancelOffboardingTasks`；排程啟動 3 分鐘後、每 12 小時檢查逾期。`auditLog.js` 標籤、`messages.js` 翻譯已加。
+- 權限：範本與清單管理只有 admin／hr；負責人（主管、員工本人、指定人員）只能處理指派給自己的項目且不能略過（`PUT /checklist-tasks/:id/status`）；`GET /my-tasks` 所有人。
+- 負責人解析：直屬主管沒設定或已離職、指定的人不在職 → 改由人資（assigneeType='hr'，人資與管理員都能完成）。同一員工同類型已有進行中的清單不重複產生（手動產生回 409）。
+- 前端：`/checklists`（選單「人員與假勤」；`Checklists.tsx`、`RunCard`、`TemplatesTab`、`TemplateDialog`）、`MyTasksCard`（我的入口與儀表板）、`ChecklistSummaryCard`（儀表板，人資）；i18n 新命名空間 `checklists`（三語）。預設範本在後端 `DEFAULTS`（畫面「載入預設範本」，只補還沒有任何範本的類型）。
+- 測試 115 項通過（新增 1 項長測試）；人資手冊新增「到職與離職檢查清單」章（02c-checklists.md），主管、員工、管理員手冊與四份 PDF 已更新；示範資料有到職與離職各一份清單。
+- 已知限制：沒有「職位」條件的範本（只有部門）；範本修改不影響已產生的清單；資產項目只是文字，尚未連到資產領用模組（模組 3 未做）；員工編號變更會被新資料表的外鍵擋下（與其他已有外鍵的表一致）。

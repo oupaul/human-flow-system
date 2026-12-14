@@ -93,6 +93,12 @@ export const SHOTS = [
   { role: 'hr', name: 'document-add', path: '/documents', width: 900, height: 900, run: async (page) => {
       await clickText(page, '新增文件'); await sleep(800);
     } },
+  { role: 'hr', name: 'checklists', path: '/checklists', fullPage: true },
+  { role: 'hr', name: 'checklist-templates', path: '/checklists?tab=templates', fullPage: true },
+  { role: 'hr', name: 'checklist-template-edit', path: '/checklists?tab=templates', width: 1100, height: 1100, run: async (page) => {
+      await page.evaluate(() => { [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '修改')?.click(); });
+      await sleep(1000);
+    } },
   { role: 'hr', name: 'payroll-rates', path: '/payroll', run: tab('費率與級距'), fullPage: true },
   { role: 'hr', name: 'payroll-rules', path: '/payroll', run: tab('計薪規則'), fullPage: true },
   { role: 'hr', name: 'reports-attendance', path: '/reports' },

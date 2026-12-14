@@ -1,0 +1,150 @@
+{
+  "title": "到離職清單",
+  "description": "新增員工、辦理離職時，依範本自動產生待辦，指定負責人與期限，避免漏掉加保、退保、資產歸還、帳號與打卡裝置等工作。負責人會在「我的入口」看到自己的待辦。",
+  "tabs": {
+    "runs": "待辦清單",
+    "templates": "範本"
+  },
+  "kind": {
+    "onboarding": "到職",
+    "offboarding": "離職",
+    "all": "全部"
+  },
+  "anchor": {
+    "onboarding": "到職日",
+    "offboarding": "離職日"
+  },
+  "state": {
+    "open": "進行中",
+    "done": "已完成",
+    "all": "全部"
+  },
+  "assignee": {
+    "hr": "人資",
+    "manager": "直屬主管",
+    "employee": "員工本人",
+    "person": "指定人員"
+  },
+  "status": {
+    "open": "待辦",
+    "done": "已完成",
+    "skipped": "已略過"
+  },
+  "runs": {
+    "search": "搜尋員工姓名或編號",
+    "empty": "沒有符合的清單。新增員工或辦理離職時會自動產生；也可以手動為員工建立。",
+    "create": "為員工建立清單",
+    "progress": "{{done}} / {{total}} 完成",
+    "overdue": "逾期 {{count}} 項",
+    "complete": "全部完成",
+    "inactive": "已離職",
+    "templateMissing": "還沒有範本？到「範本」分頁載入預設範本。",
+    "columns": {
+      "title": "項目",
+      "assignee": "負責人",
+      "due": "期限",
+      "status": "狀態",
+      "actions": "操作"
+    },
+    "overdueDays": "逾期 {{days}} 天",
+    "dueToday": "今天到期",
+    "dueIn": "剩 {{days}} 天",
+    "go": "前往",
+    "done": "完成",
+    "skip": "略過",
+    "reopen": "還原",
+    "delete": "刪除",
+    "addTask": "新增項目",
+    "doneBy": "{{by}} 於 {{at}} 完成",
+    "noteLabel": "備註"
+  },
+  "create": {
+    "title": "為員工建立清單",
+    "hint": "依範本產生待辦。已有進行中的同類清單時不會重複產生。",
+    "employee": "員工",
+    "employeePlaceholder": "選擇員工",
+    "kind": "清單類型",
+    "anchor": "基準日（選填）",
+    "anchorHint": "到職清單預設用到職日，離職清單用離職日。",
+    "confirm": "建立",
+    "done": "已建立 {{count}} 個項目"
+  },
+  "addTask": {
+    "title": "新增項目",
+    "name": "項目名稱",
+    "description": "說明（選填）",
+    "assignee": "負責人",
+    "person": "指定人員",
+    "due": "期限",
+    "confirm": "新增",
+    "done": "已新增"
+  },
+  "confirmDelete": {
+    "title": "刪除這個項目？",
+    "body": "「{{title}}」會被刪除。已經處理完的項目建議保留作為紀錄。",
+    "confirm": "刪除",
+    "done": "已刪除"
+  },
+  "templates": {
+    "add": "新增範本",
+    "defaults": "載入預設範本",
+    "defaultsDone": "已載入預設範本",
+    "empty": "還沒有範本。載入預設範本後再依公司情況修改。",
+    "items": "{{count}} 個項目",
+    "allDepartments": "所有部門",
+    "inactive": "已停用",
+    "edit": "修改",
+    "delete": "刪除",
+    "deleteTitle": "刪除這份範本？",
+    "deleteBody": "「{{name}}」會被刪除，已經產生的清單不受影響。",
+    "deleted": "已刪除",
+    "saved": "範本已儲存",
+    "dueRule": {
+      "onboarding": "到職日",
+      "offboarding": "離職日"
+    },
+    "dueText": "{{anchor}} {{sign}}{{days}} 天"
+  },
+  "form": {
+    "addTitle": "新增範本",
+    "editTitle": "修改範本",
+    "kind": "類型",
+    "name": "範本名稱",
+    "namePlaceholder": "例如：一般到職流程、業務部到職流程",
+    "department": "適用部門",
+    "active": "啟用",
+    "itemsTitle": "項目",
+    "itemTitle": "項目名稱",
+    "itemDescription": "說明（選填）",
+    "itemAssignee": "負責人",
+    "itemPerson": "選擇人員",
+    "itemOffset": "期限（相對{{anchor}}，天）",
+    "itemOffsetHint": "負數＝之前，例如 -3 是前 3 天",
+    "itemLink": "前往連結（選填）",
+    "itemLinkHint": "系統內的頁面，例如 /documents",
+    "addItem": "新增項目",
+    "removeItem": "移除",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "save": "儲存",
+    "hint": "同一類型可以有多份範本：員工的部門符合（或範本適用所有部門）的都會套用。"
+  },
+  "card": {
+    "title": "到離職待辦",
+    "overdue": "逾期 {{count}} 項",
+    "soon": "7 天內到期 {{count}} 項",
+    "all": "查看全部",
+    "none": "沒有需要處理的項目"
+  },
+  "my": {
+    "title": "我的待辦",
+    "description": "指派給你的到職、離職工作。",
+    "about": "對象：{{name}}",
+    "done": "已完成",
+    "go": "前往",
+    "complete": "完成",
+    "overdue": "逾期 {{days}} 天",
+    "dueToday": "今天到期",
+    "dueIn": "剩 {{days}} 天"
+  }
+}

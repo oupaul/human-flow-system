@@ -1,0 +1,150 @@
+{
+  "title": "入退社チェックリスト",
+  "description": "従業員の追加・退職時にテンプレートからタスクを自動作成し、担当者と期限を設定します。加入・脱退手続き、資産返却、アカウントや打刻端末の対応漏れを防ぎます。担当者は「マイポータル」で自分のタスクを確認できます。",
+  "tabs": {
+    "runs": "チェックリスト",
+    "templates": "テンプレート"
+  },
+  "kind": {
+    "onboarding": "入社",
+    "offboarding": "退社",
+    "all": "すべて"
+  },
+  "anchor": {
+    "onboarding": "入社日",
+    "offboarding": "退職日"
+  },
+  "state": {
+    "open": "進行中",
+    "done": "完了",
+    "all": "すべて"
+  },
+  "assignee": {
+    "hr": "人事",
+    "manager": "直属の上司",
+    "employee": "本人",
+    "person": "指定した人"
+  },
+  "status": {
+    "open": "未対応",
+    "done": "完了",
+    "skipped": "スキップ"
+  },
+  "runs": {
+    "search": "従業員名または番号で検索",
+    "empty": "該当するチェックリストはありません。従業員の追加・退職時に自動作成されます。手動でも作成できます。",
+    "create": "チェックリストを作成",
+    "progress": "{{done}} / {{total}} 完了",
+    "overdue": "期限超過 {{count}} 件",
+    "complete": "すべて完了",
+    "inactive": "退職済み",
+    "templateMissing": "テンプレートがありませんか？「テンプレート」タブで既定のテンプレートを読み込んでください。",
+    "columns": {
+      "title": "項目",
+      "assignee": "担当者",
+      "due": "期限",
+      "status": "状態",
+      "actions": "操作"
+    },
+    "overdueDays": "{{days}} 日超過",
+    "dueToday": "本日期限",
+    "dueIn": "残り {{days}} 日",
+    "go": "開く",
+    "done": "完了",
+    "skip": "スキップ",
+    "reopen": "元に戻す",
+    "delete": "削除",
+    "addTask": "項目を追加",
+    "doneBy": "{{by}} が {{at}} に完了",
+    "noteLabel": "メモ"
+  },
+  "create": {
+    "title": "チェックリストを作成",
+    "hint": "テンプレートからタスクを作成します。同じ種類の進行中のリストがある場合は作成されません。",
+    "employee": "従業員",
+    "employeePlaceholder": "従業員を選択",
+    "kind": "種類",
+    "anchor": "基準日（任意）",
+    "anchorHint": "入社は入社日、退社は退職日が既定です。",
+    "confirm": "作成",
+    "done": "{{count}} 件の項目を作成しました"
+  },
+  "addTask": {
+    "title": "項目を追加",
+    "name": "項目名",
+    "description": "説明（任意）",
+    "assignee": "担当者",
+    "person": "担当者を選択",
+    "due": "期限",
+    "confirm": "追加",
+    "done": "追加しました"
+  },
+  "confirmDelete": {
+    "title": "この項目を削除しますか？",
+    "body": "「{{title}}」を削除します。完了した項目は記録として残すことをお勧めします。",
+    "confirm": "削除",
+    "done": "削除しました"
+  },
+  "templates": {
+    "add": "テンプレートを追加",
+    "defaults": "既定のテンプレートを読み込む",
+    "defaultsDone": "既定のテンプレートを読み込みました",
+    "empty": "テンプレートがありません。既定のテンプレートを読み込み、会社に合わせて修正してください。",
+    "items": "{{count}} 項目",
+    "allDepartments": "すべての部門",
+    "inactive": "無効",
+    "edit": "編集",
+    "delete": "削除",
+    "deleteTitle": "このテンプレートを削除しますか？",
+    "deleteBody": "「{{name}}」を削除します。作成済みのチェックリストには影響しません。",
+    "deleted": "削除しました",
+    "saved": "テンプレートを保存しました",
+    "dueRule": {
+      "onboarding": "入社日",
+      "offboarding": "退職日"
+    },
+    "dueText": "{{anchor}} {{sign}}{{days}} 日"
+  },
+  "form": {
+    "addTitle": "テンプレートを追加",
+    "editTitle": "テンプレートを編集",
+    "kind": "種類",
+    "name": "テンプレート名",
+    "namePlaceholder": "例：標準の入社手続き、営業部の入社手続き",
+    "department": "対象部門",
+    "active": "有効",
+    "itemsTitle": "項目",
+    "itemTitle": "項目名",
+    "itemDescription": "説明（任意）",
+    "itemAssignee": "担当者",
+    "itemPerson": "担当者を選択",
+    "itemOffset": "期限（{{anchor}}からの日数）",
+    "itemOffsetHint": "負の値は前、例：-3 は3日前",
+    "itemLink": "リンク（任意）",
+    "itemLinkHint": "システム内のページ。例：/documents",
+    "addItem": "項目を追加",
+    "removeItem": "削除",
+    "moveUp": "上へ",
+    "moveDown": "下へ",
+    "save": "保存",
+    "hint": "同じ種類のテンプレートを複数作れます。従業員の部門に合うもの（または全部門対象）がすべて適用されます。"
+  },
+  "card": {
+    "title": "入退社タスク",
+    "overdue": "期限超過 {{count}} 件",
+    "soon": "7日以内に期限 {{count}} 件",
+    "all": "すべて表示",
+    "none": "対応が必要な項目はありません"
+  },
+  "my": {
+    "title": "自分のタスク",
+    "description": "あなたに割り当てられた入社・退社の作業です。",
+    "about": "対象：{{name}}",
+    "done": "完了にしました",
+    "go": "開く",
+    "complete": "完了",
+    "overdue": "{{days}} 日超過",
+    "dueToday": "本日期限",
+    "dueIn": "残り {{days}} 日"
+  }
+}
