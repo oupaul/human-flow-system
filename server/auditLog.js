@@ -104,6 +104,8 @@ const CATALOG = {
   'POST /checklists/:batchId/tasks': ['employee', '新增到離職清單項目'],
   'PUT /checklist-tasks/:id/status': ['employee', '更新到離職清單項目狀態'],
   'DELETE /checklist-tasks/:id': ['employee', '刪除到離職清單項目'],
+  'PUT /asset-source/settings': ['settings', '修改資產來源設定'],
+  'POST /asset-source/test': ['settings', '測試資產來源連線'],
   'POST /employee-documents': ['employee', '新增合約與證照'],
   'PUT /employee-documents/:id': ['employee', '修改合約與證照'],
   'DELETE /employee-documents/:id': ['employee', '刪除合約與證照'],
@@ -216,7 +218,7 @@ const FIRST_SEGMENT_CATEGORY = {
   employees: 'employee', 'employee-documents': 'employee', checklists: 'employee', 'checklist-templates': 'employee', 'checklist-tasks': 'employee', departments: 'employee', 'leave-types': 'leave', 'leave-grants': 'leave', 'leave-applications': 'leave', 'leave-balances': 'leave',
   'leave-periods': 'leave', 'my-attendance': 'attendance', 'attendance-confirmations': 'attendance', 'attendance-confirm-settings': 'attendance', leaves: 'leave', 'overtime-applications': 'leave', 'comp-time-grants': 'leave', schedule: 'schedule',
   attendance: 'attendance', 'punch-requests': 'attendance', payroll: 'payroll', compensation: 'payroll', 'seniority-benefits': 'payroll',
-  'holiday-benefits': 'payroll', settings: 'settings', branding: 'settings', holidays: 'settings', accounts: 'account', auth: 'account',
+  'holiday-benefits': 'payroll', settings: 'settings', 'asset-source': 'settings', branding: 'settings', holidays: 'settings', accounts: 'account', auth: 'account',
 };
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

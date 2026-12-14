@@ -2,6 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
+import http from 'node:http';
 import mysql from 'mysql2/promise';
 import bcrypt from 'bcryptjs';
 import * as XLSX from 'xlsx';
@@ -3675,4 +3676,81 @@ test('到離職清單：權限、範本驗證、依範本產生、負責人解�
   for (const t of templates) await expectStatus(as('hr', 'DELETE', `/checklist-templates/${t.id}`), 200);
   await pool.query("DELETE FROM employee_tasks WHERE employeeId IN ('T90', 'T91')");
   mails.length = 0;
+});
+
+test('資產來源：權限、金鑰加密、連線測試、查詢借用設備、失敗時不擋流程', async () => {
+  const KEY = 'invk_test_key_for_asset_source_123456';
+  const requests = [];
+  const provider = http.createServer((req, res) => {
+    requests.push({ url: req.url, auth: req.headers.authorization });
+    const send = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+    if (req.headers.authorization !== `Bearer ${KEY}`) return send(401, { ok: false, error: 'unauthorized' });
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/api/integrations/v1/ping') return send(200, { ok: true, service: 'inventory', version: '1.1.0' });
+    if (url.pathname === '/api/integrations/v1/holdings') {
+      const email = url.searchParams.get('email');
+      const items = email === who.a.email ? [{ partNumber: 'NB-001', partName: '筆記型電腦', quantity: 1, outDate: '2026-12-01', dueDate: '2020-01-01', overdue: true, secret: 'x' }, { partNumber: 'PB-1', partName: '行動電源', quantity: 2, outDate: '2026-12-02', dueDate: null, overdue: false }] : [];
+      return send(200, { ok: true, email, count: items.length, items });
+    }
+    return send(404, { ok: false });
+  });
+  await new Promise((r) => provider.listen(2727, '127.0.0.1', r));
+  try {
+    for (const k of ['a', 'mgr']) {
+      await expectStatus(as(k, 'GET', '/asset-source/status'), 403, k);
+      await expectStatus(as(k, 'GET', `/asset-source/holdings?employeeId=${who.a.eid}`), 403, k);
+    }
+    await expectStatus(as('hr', 'GET', '/asset-source/settings'), 403, 'hr 不能看設定');
+    await expectStatus(as('hr', 'PUT', '/asset-source/settings', { mode: 'http', baseUrl: 'http://127.0.0.1:2727', apiKey: KEY }), 403);
+
+    // 沒設定：功能關閉
+    assert.equal((await expectStatus(as('hr', 'GET', '/asset-source/status'), 200)).enabled, false);
+    assert.deepEqual(await expectStatus(as('hr', 'GET', `/asset-source/holdings?employeeId=${who.a.eid}`), 200), { enabled: false });
+
+    // 驗證輸入
+    const save = (body, status) => expectStatus(as('admin', 'PUT', '/asset-source/settings', body), status, JSON.stringify(body));
+    await save({ mode: 'x' }, 400);
+    await save({ mode: 'http', baseUrl: '', apiKey: KEY }, 400);
+    await save({ mode: 'http', baseUrl: 'ftp://127.0.0.1', apiKey: KEY }, 400);
+    await save({ mode: 'http', baseUrl: 'http://user:pw@127.0.0.1:2727', apiKey: KEY }, 400);
+    await save({ mode: 'http', baseUrl: 'http://127.0.0.1:2727', apiKey: '' }, 400);
+    await save({ mode: 'http', baseUrl: 'http://127.0.0.1:2727', apiKey: 'short' }, 400);
+
+    // 儲存：網址正規化、金鑰加密、不回傳金鑰
+    const saved = await save({ mode: 'http', baseUrl: 'http://127.0.0.1:2727/api/integrations/v1/', apiKey: KEY }, 200);
+    assert.deepEqual(saved, { mode: 'http', baseUrl: 'http://127.0.0.1:2727', hasKey: true, enabled: true });
+    assert.equal(JSON.stringify(saved).includes(KEY), false);
+    const [[row]] = await pool.query('SELECT keyEnc FROM asset_source_settings WHERE id = 1');
+    assert.ok(row.keyEnc && !row.keyEnc.includes(KEY) && !Buffer.from(row.keyEnc, 'base64').toString('utf8').includes(KEY), '金鑰加密存放');
+    assert.equal((await expectStatus(as('admin', 'GET', '/asset-source/settings'), 200)).hasKey, true);
+    assert.equal(JSON.stringify(await expectStatus(as('admin', 'GET', '/asset-source/status'), 200)).includes(KEY), false);
+
+    // 測試連線與查詢
+    assert.equal((await expectStatus(as('admin', 'POST', '/asset-source/test'), 200)).service, 'inventory');
+    const held = await expectStatus(as('hr', 'GET', `/asset-source/holdings?employeeId=${who.a.eid}`), 200);
+    assert.equal(held.enabled, true);
+    assert.equal(held.count, 2);
+    assert.equal(held.overdueCount, 1);
+    assert.equal(held.items[0].partName, '筆記型電腦');
+    assert.equal('secret' in held.items[0], false, '只轉出約定的欄位');
+    assert.ok(requests.some((r) => r.url.includes(`email=${encodeURIComponent(who.a.email)}`)), '用員工 Email 查詢');
+    assert.equal((await expectStatus(as('hr', 'GET', `/asset-source/holdings?employeeId=${who.b.eid}`), 200)).count, 0);
+    await expectStatus(as('hr', 'GET', '/asset-source/holdings?employeeId=NOPE'), 404);
+
+    // 金鑰被對方換掉：回可讀的原因，HTTP 仍是 200（不擋流程）
+    await save({ mode: 'http', baseUrl: 'http://127.0.0.1:2727', apiKey: 'invk_a_different_key_not_valid_999' }, 200);
+    const denied = await expectStatus(as('hr', 'GET', `/asset-source/holdings?employeeId=${who.mgr.eid}`), 200);
+    assert.equal(denied.enabled, true);
+    assert.match(denied.error, /不接受這把金鑰/);
+    await expectStatus(as('admin', 'POST', '/asset-source/test'), 502);
+  } finally { await new Promise((r) => provider.close(r)); }
+
+  // 對方沒開機：連不到，同樣不擋
+  await expectStatus(as('admin', 'PUT', '/asset-source/settings', { mode: 'http', baseUrl: 'http://127.0.0.1:2727', apiKey: KEY }), 200);
+  const down = await expectStatus(as('hr', 'GET', `/asset-source/holdings?employeeId=${who.hr.eid}`), 200);
+  assert.match(down.error, /連不到庫存系統/);
+
+  // 關閉
+  await expectStatus(as('admin', 'PUT', '/asset-source/settings', { mode: 'none', baseUrl: '' }), 200);
+  assert.equal((await expectStatus(as('hr', 'GET', '/asset-source/status'), 200)).enabled, false);
 });

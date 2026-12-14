@@ -27,6 +27,7 @@ import BrandingCard from "@/components/settings/BrandingCard";
 import ApprovalCard from "@/components/settings/ApprovalCard";
 import BackupCard from "@/components/settings/BackupCard";
 import PayslipMailCard from "@/components/settings/PayslipMailCard";
+import AssetSourceCard from "@/components/settings/AssetSourceCard";
 import ApprovalFlowCard from "@/components/settings/ApprovalFlowCard";
 
 const emptyForm: NotificationSettingsFormData = {
@@ -150,6 +151,7 @@ const Settings = () => {
       <ApprovalFlowCard />
 
       <PayslipMailCard />
+      <AssetSourceCard />
       <BackupCard />
 
       <Card>

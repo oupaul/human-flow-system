@@ -161,6 +161,11 @@ try {
   await call(hr, 'POST', '/checklists/generate', { employeeId: 'E007', kind: 'offboarding', anchorDate: dayFromToday(12) });
 } catch (error) { console.log('到離職清單示範資料略過：', error.message); }
 
+// ---- 10. 資產來源（虛構）：指向本機的假庫存系統（scripts/demo/asset-provider-stub.mjs） ----
+try {
+  await call(admin, 'PUT', '/asset-source/settings', { mode: 'http', baseUrl: 'http://host.docker.internal:5055', apiKey: 'invk_demo_only_fictional_key_0000000000000000000' });
+} catch (error) { console.log('資產來源示範設定略過：', error.message); }
+
 // 示範「投保資料未完整」的畫面（員工列表的紅色標示、月結檢查的連結）：最後一位新進員工還沒填勞退提繳工資
 await pool.execute("UPDATE employee_compensation SET pensionWage = NULL WHERE employeeId = 'E012'");
 

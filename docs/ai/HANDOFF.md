@@ -170,3 +170,13 @@
 - 前端：`/checklists`（選單「人員與假勤」；`Checklists.tsx`、`RunCard`、`TemplatesTab`、`TemplateDialog`）、`MyTasksCard`（我的入口與儀表板）、`ChecklistSummaryCard`（儀表板，人資）；i18n 新命名空間 `checklists`（三語）。預設範本在後端 `DEFAULTS`（畫面「載入預設範本」，只補還沒有任何範本的類型）。
 - 測試 115 項通過（新增 1 項長測試）；人資手冊新增「到職與離職檢查清單」章（02c-checklists.md），主管、員工、管理員手冊與四份 PDF 已更新；示範資料有到職與離職各一份清單。
 - 已知限制：沒有「職位」條件的範本（只有部門）；範本修改不影響已產生的清單；資產項目只是文字，尚未連到資產領用模組（模組 3 未做）；員工編號變更會被新資料表的外鍵擋下（與其他已有外鍵的表一致）。
+
+## 2026-12-14 資產來源：離職清單與員工資料顯示借用中的設備（人資系統端；尚未 commit，Claude Code）
+- 背景：公司有自家的庫存系統（專案 `Claude Code/inv`，借測記錄＝同仁領用設備）。人資系統不存資產資料，只在需要時去查。庫存系統端的改動（借用人 Email 欄位、唯讀 API、金鑰管理頁）見該專案的 `docs/ai/HANDOFF.md`，兩邊都尚未 commit。
+- 後端：`server/assetSource.js`（設定、查詢、路由）、migration 078 `asset_source_settings`（schema.sql 已同步）。金鑰用 JWT_SECRET 衍生的金鑰 AES-GCM 加密，不回傳前端。路由：`GET/PUT /asset-source/settings`、`POST /asset-source/test`（admin）、`GET /asset-source/status`、`GET /asset-source/holdings?employeeId=`（admin／hr）。查詢逾時 5 秒、同一 Email 快取 20 秒；**查不到一律回 200 並帶 error 文字，不擋流程**。
+- 前端：系統設定的「資產來源（設備借用）」卡片（`AssetSourceCard.tsx`）、`EmployeeAssetsPanel.tsx`（離職清單卡片上方，有未歸還時黃色提醒；員工詳細資料也有；沒設定資產來源就不顯示）。進行中的離職清單預設展開。
+- 規格：`docs/integrations/asset-provider.md`（通用格式：ping、holdings?email=、holdings/summary；Bearer 金鑰）。其他公司沒用庫存系統：選「不使用」，或讓他們的系統實作同樣格式。
+- 示範：`scripts/demo/asset-provider-stub.mjs`（假庫存系統，埠 5055，`up.sh` 會自動啟動與關閉，pid 檔 `.tmp-demo-stub.pid` 已加入 ignore），seed 把資產來源指向 `http://host.docker.internal:5055`。已另用真的 inv（記憶體資料庫）驗證過端到端可通。
+- 測試 116 項通過（新增 1 項，用假的 HTTP 服務驗證權限、輸入驗證、加密、查詢、金鑰被換掉、對方沒開機）。人資手冊「到職與離職檢查清單」與管理員手冊「系統設定」已更新，PDF 與截圖已重產。
+- 部署順序：先部署庫存系統（`sudo ./update.sh`）→ 庫存系統管理員產生金鑰並填人資系統的來源 IP → 人資系統部署後在系統設定填網址與金鑰、按測試連線 → 庫存系統補填既有借出的借用人 Email。
+- 未做：員工列表的「持有設備數」欄（API 已有 summary 端點可用）；離職清單「歸還公司資產」項目自動打勾（目前只提醒）；內建的簡易資產登記（沒有庫存系統又需要的公司）。

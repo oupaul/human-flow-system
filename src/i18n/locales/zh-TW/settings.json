@@ -151,5 +151,25 @@
     "note2": "信裡沒有金額也沒有密碼；PDF 在記憶體產生、寄出後不留存。",
     "note3": "員工沒有設定 PDF 密碼，就不會被寄送。",
     "saved": "薪資單寄送設定已儲存"
+  },
+  "assetSource": {
+    "title": "資產來源（設備借用）",
+    "description": "離職清單與員工資料要顯示「這位同仁還借著哪些設備」時，去哪個系統查。本系統不存資產資料，只在需要時查詢，並用員工的 Email 比對。",
+    "mode": "資產來源",
+    "modeNone": "不使用",
+    "modeHttp": "庫存系統（API）",
+    "baseUrl": "庫存系統網址",
+    "baseUrlHint": "例如 http://主機位址:埠號（不用加 /api/…）",
+    "apiKey": "API 金鑰",
+    "apiKeySaved": "已儲存（不會再顯示，要換請直接輸入新的）",
+    "apiKeyPlaceholder": "在庫存系統「系統整合（API）」頁產生後貼上",
+    "apiKeyHint": "金鑰加密保存，只有這裡能更新，不會顯示在畫面上。",
+    "save": "儲存",
+    "saved": "資產來源設定已儲存",
+    "test": "測試連線",
+    "testOk": "連線成功：{{service}} {{version}}",
+    "testFail": "連線失敗",
+    "noneNote": "不使用時，離職清單的「歸還公司資產」維持人工確認。",
+    "guide": "庫存系統那邊要先：產生金鑰、限制來源 IP（填本系統所在主機）、借測時填「借用人 Email」。格式說明見 docs/integrations/asset-provider.md。"
   }
 }

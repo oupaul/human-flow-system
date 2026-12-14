@@ -236,5 +236,20 @@
       "showAmounts": "顯示薪資",
       "hideAmounts": "隱藏薪資"
     }
+  },
+  "assets": {
+    "title": "借用中的設備",
+    "none": "目前沒有借用中的設備",
+    "count": "{{count}} 件借用中",
+    "overdue": "逾期 {{count}} 件",
+    "item": "{{name}}（{{code}}）× {{qty}}",
+    "out": "借出 {{date}}",
+    "due": "到期 {{date}}",
+    "noDue": "未設到期日",
+    "error": "暫時查不到借用中的設備：{{error}}",
+    "errorHint": "不影響離職流程，請人工確認或稍後再試。",
+    "open": "開啟庫存系統",
+    "refresh": "重新查詢",
+    "returnHint": "還有設備沒歸還，請提醒同仁歸還後再完成離職手續。"
   }
 }

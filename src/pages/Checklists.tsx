@@ -88,7 +88,7 @@ const Checklists = () => {
               <p className="mt-1">{t("checklists:runs.templateMissing")}</p>
             </div>
           )}
-          {shown.map((run, i) => <RunCard key={run.batchId} run={run} people={people} defaultOpen={run.overdue > 0 || i === 0} onChanged={load} />)}
+          {shown.map((run, i) => <RunCard key={run.batchId} run={run} people={people} defaultOpen={run.overdue > 0 || (run.kind === "offboarding" && !run.complete) || i === 0} onChanged={load} />)}
         </TabsContent>
 
         <TabsContent value="templates"><TemplatesTab departments={departments} people={people} /></TabsContent>

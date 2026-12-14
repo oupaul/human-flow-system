@@ -13,6 +13,7 @@ import * as XLSX from 'xlsx';
 import { sendNotification, getNotificationSettings, sendTestNotification, ensureNotificationColumns } from './notifications.js';
 import { checkSeniorityBenefitReminders, parseTiers, installmentsOf } from './seniorityBenefits.js';
 import { registerDocumentRoutes, checkDocumentReminders } from './employeeDocuments.js';
+import { registerAssetSourceRoutes } from './assetSource.js';
 import { registerChecklistRoutes, checkChecklistOverdue, generateOnboardingForNewEmployee, generateOffboardingForTerminated, cancelOffboardingTasks } from './checklists.js';
 import { checkHolidayBenefitReminders, parseHolidayTiers } from './holidayBenefits.js';
 import { syncHolidaysFromTaipei, checkHolidayCalendar } from './holidaySync.js';
@@ -4526,6 +4527,7 @@ api.post('/my-payslips/:month/open', async (req, res) => {
 registerPayslipMailRoutes(api, { pool, requireRole, salaryRoles: SALARY_ROLES });
 registerFlexRoutes(api, { pool, requireRole });
 registerDocumentRoutes(api, { pool, requireRole });
+registerAssetSourceRoutes(api, { pool, requireRole });
 registerChecklistRoutes(api, { pool, requireRole });
 registerDoorImportRoutes(api, { pool, requireRole, staffRoles: STAFF_ROLES, companyWide, upload: uploadImportFile });
 // 通用匯入（請假、加班、已用／結餘）與匯入批次；借用系統內申請的核准邏輯，所以餘額與薪資的算法與其他來源相同

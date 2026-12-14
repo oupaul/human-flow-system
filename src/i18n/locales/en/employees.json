@@ -236,5 +236,20 @@
       "showAmounts": "Show salary",
       "hideAmounts": "Hide salary"
     }
+  },
+  "assets": {
+    "title": "Equipment on loan",
+    "none": "No equipment currently on loan",
+    "count": "{{count}} on loan",
+    "overdue": "{{count}} overdue",
+    "item": "{{name}} ({{code}}) × {{qty}}",
+    "out": "Out {{date}}",
+    "due": "Due {{date}}",
+    "noDue": "No due date",
+    "error": "Temporarily unable to look up equipment on loan: {{error}}",
+    "errorHint": "This does not block offboarding. Check manually or try again later.",
+    "open": "Open inventory system",
+    "refresh": "Refresh",
+    "returnHint": "Some equipment has not been returned. Ask the employee to return it before completing offboarding."
   }
 }

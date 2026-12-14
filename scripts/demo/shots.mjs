@@ -99,6 +99,10 @@ export const SHOTS = [
       await page.evaluate(() => { [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '修改')?.click(); });
       await sleep(1000);
     } },
+  { role: 'admin', name: 'asset-source', path: '/settings', width: 1360, height: 860, wait: 1500, run: async (page) => {
+      await page.evaluate(() => { const el = [...document.querySelectorAll('h3, [class*="CardTitle"], div')].find((e) => e.textContent.trim() === '資產來源（設備借用）'); el?.scrollIntoView({ block: 'start' }); });
+      await sleep(500);
+    } },
   { role: 'hr', name: 'payroll-rates', path: '/payroll', run: tab('費率與級距'), fullPage: true },
   { role: 'hr', name: 'payroll-rules', path: '/payroll', run: tab('計薪規則'), fullPage: true },
   { role: 'hr', name: 'reports-attendance', path: '/reports' },

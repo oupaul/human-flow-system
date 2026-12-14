@@ -5,8 +5,12 @@
 set -eu
 cd "$(dirname "$0")/../.."
 compose() { docker compose -p hrms-demo --env-file scripts/demo/demo.env "$@"; }
-if [ "${1:-}" = "down" ]; then compose down -v --remove-orphans; rm -rf .tmp-demo-backups; exit 0; fi
+if [ "${1:-}" = "down" ]; then compose down -v --remove-orphans; rm -rf .tmp-demo-backups; [ -f .tmp-demo-stub.pid ] && kill "$(cat .tmp-demo-stub.pid)" 2>/dev/null; rm -f .tmp-demo-stub.pid; exit 0; fi
 mkdir -p .tmp-demo-backups
+# 假的庫存系統（資產來源示範用）：先確保舊的已關掉再啟動
+[ -f .tmp-demo-stub.pid ] && kill "$(cat .tmp-demo-stub.pid)" 2>/dev/null
+node scripts/demo/asset-provider-stub.mjs > /dev/null 2>&1 &
+echo $! > .tmp-demo-stub.pid
 compose up -d --build db backend frontend backup
 i=0
 until compose exec -T backend wget -q -O /dev/null http://127.0.0.1:3001/api/health 2>/dev/null; do

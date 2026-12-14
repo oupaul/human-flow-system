@@ -151,5 +151,25 @@
     "note2": "The email contains no amounts and no password; the PDF is generated in memory and not kept after sending.",
     "note3": "Employees without a PDF password are not sent to.",
     "saved": "Payslip mailing settings saved"
+  },
+  "assetSource": {
+    "title": "Asset source (equipment on loan)",
+    "description": "Where to look up which equipment an employee is still borrowing, shown in the offboarding checklist and the employee profile. This system does not store asset data; it queries on demand and matches by the employee email.",
+    "mode": "Asset source",
+    "modeNone": "Not used",
+    "modeHttp": "Inventory system (API)",
+    "baseUrl": "Inventory system URL",
+    "baseUrlHint": "e.g. http://host:port (without /api/...)",
+    "apiKey": "API key",
+    "apiKeySaved": "Saved (not shown again; type a new one to replace it)",
+    "apiKeyPlaceholder": "Generate it on the inventory system System integration (API) page and paste it here",
+    "apiKeyHint": "The key is stored encrypted and never shown on screen.",
+    "save": "Save",
+    "saved": "Asset source settings saved",
+    "test": "Test connection",
+    "testOk": "Connected: {{service}} {{version}}",
+    "testFail": "Connection failed",
+    "noneNote": "When not used, Return company assets in the offboarding checklist stays a manual check.",
+    "guide": "On the inventory system: generate a key, restrict source IPs (to the host of this system) and fill in the borrower email when lending. Format: docs/integrations/asset-provider.md."
   }
 }

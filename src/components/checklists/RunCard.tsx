@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DueBadge } from "@/components/checklists/DueBadge";
+import EmployeeAssetsPanel from "@/components/employees/EmployeeAssetsPanel";
 import { checklistApi } from "@/services/checklistApi";
 import { ASSIGNEE_TYPES, ChecklistRun, ChecklistTask, TaskStatus } from "@/types/checklist";
 
@@ -56,6 +57,7 @@ const RunCard = ({ run, people, defaultOpen, onChanged }: { run: ChecklistRun; p
       </CardHeader>
       {open && (
         <CardContent className="space-y-3">
+          {run.kind === "offboarding" && !run.complete && <EmployeeAssetsPanel employeeId={run.employeeId} offboarding />}
           <ul className="divide-y">
             {run.tasks.map((task) => (
               <li key={task.id} className={`grid items-start gap-x-3 gap-y-1 py-2 text-sm md:grid-cols-[minmax(12rem,1fr)_6rem_6.5rem_6.5rem_19rem] ${task.status !== "open" ? "text-muted-foreground" : ""}`}>
