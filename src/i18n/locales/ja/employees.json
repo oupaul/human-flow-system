@@ -10,14 +10,18 @@
     "departmentPlaceholder": "部門を選択",
     "allDepartments": "全部門",
     "statusLabel": "ステータス:",
-    "statusPlaceholder": "ステータスを選択"
+    "statusPlaceholder": "ステータスを選択",
+    "compLabel": "給与・保険",
+    "compAll": "すべて",
+    "compIncomplete": "不足あり（{{count}}）"
   },
   "table": {
     "title": "従業員一覧",
     "count": "全 {{count}} 名",
     "headers": {
       "email": "メールアドレス",
-      "attendanceAccount": "勤怠アカウント"
+      "attendanceAccount": "勤怠アカウント",
+      "compensation": "給与・保険"
     },
     "joinDateHover": "入社日: {{date}}",
     "joinTerminationHover": "入社: {{joinDate}} | 退職: {{terminationDate}}",
@@ -30,7 +34,15 @@
     },
     "empty": "条件に一致する従業員が見つかりません",
     "accountMissing": "未設定",
-    "accountEdit": "クリックして勤怠アカウントを編集"
+    "accountEdit": "クリックして勤怠アカウントを編集",
+    "comp": {
+      "ok": "保険情報あり",
+      "incomplete": "保険情報が不足",
+      "none": "未設定",
+      "excluded": "給与計算の対象外",
+      "missing": "不足：{{items}}",
+      "open": "給与・保険を開く"
+    }
   },
   "status": {
     "active": "在職中",
@@ -212,6 +224,15 @@
       "labor": "労保",
       "health": "健保",
       "pension": "年金"
+    },
+    "summary": {
+      "title": "給与・保険",
+      "since": "現在の設定（{{date}} から）",
+      "monthlySalary": "月給",
+      "none": "給与・保険のデータがないため、この人の給与は計算できません。",
+      "missing": "不足：{{items}}。給与計算でこれらの項目が計算できません。",
+      "complete": "保険情報あり",
+      "open": "給与・保険を設定・編集"
     }
   }
 }

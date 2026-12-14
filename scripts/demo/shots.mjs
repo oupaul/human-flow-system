@@ -40,6 +40,10 @@ export const SHOTS = [
   // ---- 人資 ----
   { role: 'hr', name: 'home', path: '/' },
   { role: 'hr', name: 'employees', path: '/employees' },
+  { role: 'hr', name: 'employee-detail', path: '/employees', width: 900, height: 1000, run: async (page) => {
+      await page.evaluate(() => { const row = [...document.querySelectorAll('tbody tr')].find((r) => r.textContent.includes('E012')); row?.querySelector('button[title="查看詳細資料"]')?.click(); });
+      await sleep(1500);
+    } },
   { role: 'hr', name: 'employee-add', path: '/employees', run: openDialog('新增員工'), selector: DIALOG },
   { role: 'hr', name: 'employee-import', path: '/employees', run: openDialog('批次匯入'), selector: DIALOG },
   { role: 'hr', name: 'departments', path: '/departments' },

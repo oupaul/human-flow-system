@@ -10,14 +10,18 @@
     "departmentPlaceholder": "Select department",
     "allDepartments": "All Departments",
     "statusLabel": "Status:",
-    "statusPlaceholder": "Select status"
+    "statusPlaceholder": "Select status",
+    "compLabel": "Pay & insurance",
+    "compAll": "All",
+    "compIncomplete": "Incomplete ({{count}})"
   },
   "table": {
     "title": "Employee List",
     "count": "{{count}} employees total",
     "headers": {
       "email": "Email",
-      "attendanceAccount": "Attendance account"
+      "attendanceAccount": "Attendance account",
+      "compensation": "Pay & insurance"
     },
     "joinDateHover": "Join date: {{date}}",
     "joinTerminationHover": "Joined: {{joinDate}} | Terminated: {{terminationDate}}",
@@ -30,7 +34,15 @@
     },
     "empty": "No employees match the current filters",
     "accountMissing": "Not set",
-    "accountEdit": "Click to edit the attendance account"
+    "accountEdit": "Click to edit the attendance account",
+    "comp": {
+      "ok": "Insurance complete",
+      "incomplete": "Insurance incomplete",
+      "none": "Not set up",
+      "excluded": "Excluded from payroll",
+      "missing": "Missing: {{items}}",
+      "open": "Open pay & insurance"
+    }
   },
   "status": {
     "active": "Active",
@@ -212,6 +224,15 @@
       "labor": "Labor",
       "health": "Health",
       "pension": "Pension"
+    },
+    "summary": {
+      "title": "Pay & insurance",
+      "since": "Current (effective {{date}})",
+      "monthlySalary": "Monthly salary",
+      "none": "No pay or insurance data yet, so payroll cannot be calculated for this person.",
+      "missing": "Missing: {{items}}. These items cannot be calculated in payroll.",
+      "complete": "Insurance data complete",
+      "open": "Set up or edit pay & insurance"
     }
   }
 }

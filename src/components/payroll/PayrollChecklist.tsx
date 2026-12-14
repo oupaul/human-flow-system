@@ -5,6 +5,7 @@ import { AlertCircle, AlertTriangle, CheckCircle2, Info, RefreshCw } from "lucid
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import CompensationDialog from "@/components/employees/CompensationDialog";
 import { payrollApi } from "@/services/payrollApi";
 import { ChecklistItem, PayrollChecklistResult } from "@/types/payroll";
 
@@ -16,6 +17,7 @@ const PayrollChecklist = ({ month, refreshKey = 0 }: { month: string; refreshKey
   const [result, setResult] = useState<PayrollChecklistResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [compFor, setCompFor] = useState<{ employeeId: string; name: string } | null>(null); // 從名單直接開薪資與投保視窗
 
   const load = useCallback(async () => {
     if (!month) return;
@@ -62,7 +64,12 @@ const PayrollChecklist = ({ month, refreshKey = 0 }: { month: string; refreshKey
                   {item.key !== "snapshot" && <p className="mt-1 text-xs text-muted-foreground">{t(`payroll:checklist.items.${item.key}.hint`)}</p>}
                   {item.details.length > 0 && (
                     <ul className="mt-1 list-disc pl-6 text-xs">
-                      {item.details.map((d, i) => <li key={i}>{d}</li>)}
+                      {item.details.map((d, i) => (
+                        <li key={i}>
+                          {d}
+                          {item.ids?.[i] && <button type="button" className="ml-2 font-medium text-blue-600 hover:underline" onClick={() => setCompFor({ employeeId: item.ids![i], name: d.split(/[：（]/)[0] })}>{t("payroll:checklist.openComp")}</button>}
+                        </li>
+                      ))}
                       {item.more > 0 && <li className="list-none text-muted-foreground">{t("payroll:checklist.more", { count: item.more })}</li>}
                     </ul>
                   )}
@@ -73,6 +80,7 @@ const PayrollChecklist = ({ month, refreshKey = 0 }: { month: string; refreshKey
           </>
         )}
       </CardContent>
+      <CompensationDialog employeeId={compFor?.employeeId ?? null} employeeName={compFor?.name} onClose={() => setCompFor(null)} onChanged={load} />
     </Card>
   );
 };

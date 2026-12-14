@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { Employee, EmployeeFormData } from "@/types/employee";
 import AccountCell from "@/components/employees/AccountCell";
+import CompensationCell from "@/components/employees/CompensationCell";
 
 interface EmployeeTableProps {
   filteredEmployees: Employee[];
@@ -46,6 +47,9 @@ interface EmployeeTableProps {
   onResetPassword: (employee: Employee) => void;
   canEditAccount?: boolean;
   onAccountChanged?: () => void;
+  // 人資與管理員：顯示「薪資與投保」欄，點了直接開薪資視窗
+  showCompensation?: boolean;
+  onOpenCompensation?: (employee: Employee) => void;
 }
 
 const EmployeeTable = ({
@@ -56,7 +60,9 @@ const EmployeeTable = ({
   onTerminateEmployee,
   onResetPassword,
   canEditAccount = false,
-  onAccountChanged
+  onAccountChanged,
+  showCompensation = false,
+  onOpenCompensation
 }: EmployeeTableProps) => {
   const { t } = useTranslation(["employees", "common"]);
 
@@ -79,6 +85,7 @@ const EmployeeTable = ({
                 <TableHead>{t("common:table.position")}</TableHead>
                 <TableHead>{t("employees:table.headers.email")}</TableHead>
                 <TableHead>{t("employees:table.headers.attendanceAccount")}</TableHead>
+                {showCompensation && <TableHead>{t("employees:table.headers.compensation")}</TableHead>}
                 <TableHead>{t("common:table.status")}</TableHead>
                 <TableHead className="text-right">{t("common:table.actions")}</TableHead>
               </TableRow>
@@ -132,6 +139,11 @@ const EmployeeTable = ({
                     <TableCell>{employee.position}</TableCell>
                     <TableCell>{employee.email}</TableCell>
                     <TableCell><AccountCell employee={employee} canEdit={canEditAccount} onChanged={onAccountChanged} /></TableCell>
+                    {showCompensation && (
+                      <TableCell>
+                        <CompensationCell employee={employee} onOpen={() => onOpenCompensation?.(employee)} />
+                      </TableCell>
+                    )}
                     <TableCell>
                       <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                         employee.active
@@ -197,7 +209,7 @@ const EmployeeTable = ({
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-24 text-center">
+                  <TableCell colSpan={showCompensation ? 9 : 8} className="h-24 text-center">
                     {t("employees:table.empty")}
                   </TableCell>
                 </TableRow>

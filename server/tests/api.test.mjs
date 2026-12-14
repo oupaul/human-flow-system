@@ -3440,3 +3440,26 @@ test('登入簡稱（管理員替帳號設定）：可以用簡稱登入、各�
 
   await pool.query('DELETE FROM users WHERE username IN (?)', [names]);
 });
+
+test('員工列表：人資看得到薪資與投保摘要（含是否完整），主管看不到', async () => {
+  const eid = who.a.eid;
+  const find = async (role) => (await expectStatus(as(role, 'GET', '/employees'), 200)).find((e) => e.employeeId === eid);
+  await pool.query('DELETE FROM employee_compensation WHERE employeeId = ?', [eid]);
+  assert.equal((await find('hr')).compSummary.status, 'none', '沒有薪資紀錄');
+
+  await pool.query('INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage) VALUES (?, ?, ?, ?, ?, NULL)', [eid, '2024-01-01', 40000, 40100, 40100]);
+  const incomplete = (await find('hr')).compSummary;
+  assert.equal(incomplete.status, 'incomplete', '缺勞退提繳工資');
+  assert.equal(incomplete.monthlySalary, 40000);
+  assert.equal(incomplete.pensionWage, null);
+
+  await pool.query('UPDATE employee_compensation SET pensionWage = 40100 WHERE employeeId = ?', [eid]);
+  assert.equal((await find('hr')).compSummary.status, 'ok');
+
+  // 未來才生效的紀錄不算目前的
+  await pool.query('INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary) VALUES (?, ?, ?)', [eid, '2099-01-01', 99999]);
+  assert.equal((await find('hr')).compSummary.monthlySalary, 40000);
+
+  assert.equal((await find('mgr')).compSummary, undefined, '主管看不到薪資摘要');
+  await pool.query('DELETE FROM employee_compensation WHERE employeeId = ?', [eid]);
+});

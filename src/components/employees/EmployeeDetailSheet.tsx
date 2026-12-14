@@ -10,11 +10,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { User } from "lucide-react";
 import { EmployeeFormData } from "@/types/employee";
-import { useState } from "react";
-import { Wallet } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { canViewSalary } from "@/services/authApi";
-import CompensationDialog from "@/components/employees/CompensationDialog";
+import CompensationSummaryCard from "@/components/employees/CompensationSummaryCard";
 import HistoryLink from "@/components/audit/HistoryLink";
 
 interface EmployeeDetailSheetProps {
@@ -32,7 +30,6 @@ const EmployeeDetailSheet = ({
 }: EmployeeDetailSheetProps) => {
   const { t } = useTranslation(["employees", "common"]);
   const { user } = useAuth();
-  const [compensationFor, setCompensationFor] = useState<string | null>(null);
   if (!employee) return null;
 
   return (
@@ -56,6 +53,7 @@ const EmployeeDetailSheet = ({
           </div>
           
           <div className="space-y-4">
+            {canViewSalary(user?.role) && <CompensationSummaryCard employeeId={employee.employeeId} employeeName={employee.name} />}
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <h4 className="text-sm font-semibold text-muted-foreground mb-1">{t("employees:detail.fields.name")}</h4>
@@ -139,14 +137,6 @@ const EmployeeDetailSheet = ({
               </div>
             )}
 
-            {canViewSalary(user?.role) && (
-              <div>
-                <Button variant="outline" onClick={() => setCompensationFor(employee.employeeId)}>
-                  <Wallet className="mr-2 h-4 w-4" /> {t("employees:compensation.manageButton")}
-                </Button>
-              </div>
-            )}
-
             {user?.role === "admin" && (
               <div>
                 <HistoryLink employeeId={employee.employeeId} label />
@@ -174,11 +164,6 @@ const EmployeeDetailSheet = ({
           </div>
         </div>
       </SheetContent>
-      <CompensationDialog
-        employeeId={compensationFor}
-        employeeName={employee.name}
-        onClose={() => setCompensationFor(null)}
-      />
     </Sheet>
   );
 };

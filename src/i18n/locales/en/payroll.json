@@ -589,7 +589,8 @@
         "hint": "These employees' attendance source is door import, but they have no attendance records in this pay period. The door punch file may not be imported yet, or the punches could not be matched to employees (see the unmatched list in Imports → door import).",
         "short": "Door import"
       }
-    }
+    },
+    "openComp": "Open pay & insurance"
   },
   "payslip": {
     "myTitle": "My payslips",

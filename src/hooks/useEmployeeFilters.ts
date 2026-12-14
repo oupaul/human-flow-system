@@ -6,6 +6,7 @@ export const useEmployeeFilters = (employees: Employee[]) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDepartment, setSelectedDepartment] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
+  const [compFilter, setCompFilter] = useState("all"); // all | incomplete（投保資料未完整或沒有薪資紀錄）
 
   const filteredEmployees = useMemo(() => {
     return employees.filter((employee) => {
@@ -23,9 +24,10 @@ export const useEmployeeFilters = (employees: Employee[]) => {
         (selectedStatus === "active" && employee.active) ||
         (selectedStatus === "inactive" && !employee.active);
       
-      return matchesSearch && matchesDepartment && matchesStatus;
+      const matchesComp = compFilter === "all" || (!!employee.compSummary && employee.compSummary.status !== "ok" && !employee.excludeFromPayroll);
+      return matchesSearch && matchesDepartment && matchesStatus && matchesComp;
     });
-  }, [employees, searchTerm, selectedDepartment, selectedStatus]);
+  }, [employees, searchTerm, selectedDepartment, selectedStatus, compFilter]);
 
   return {
     searchTerm,
@@ -34,6 +36,8 @@ export const useEmployeeFilters = (employees: Employee[]) => {
     setSelectedDepartment,
     selectedStatus,
     setSelectedStatus,
+    compFilter,
+    setCompFilter,
     filteredEmployees,
   };
 };

@@ -21,6 +21,8 @@ import EmployeeDetailSheet from "@/components/employees/EmployeeDetailSheet";
 import EmployeeConfirmDialogs from "@/components/employees/EmployeeConfirmDialogs";
 import ImportEmployeesDialog from "@/components/employees/ImportEmployeesDialog";
 import AttendanceAccountMapper from "@/components/AttendanceAccountMapper";
+import CompensationDialog from "@/components/employees/CompensationDialog";
+import { canViewSalary } from "@/services/authApi";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -37,8 +39,13 @@ const Employees = () => {
     setSelectedDepartment,
     selectedStatus,
     setSelectedStatus,
+    compFilter,
+    setCompFilter,
     filteredEmployees,
   } = useEmployeeFilters(employees);
+  const showComp = canViewSalary(user?.role);
+  const [compensationFor, setCompensationFor] = useState<{ employeeId: string; name: string } | null>(null);
+  const compIncompleteCount = employees.filter((e) => e.compSummary && e.compSummary.status !== "ok" && !e.excludeFromPayroll).length;
 
   const [isAddEmployeeOpen, setIsAddEmployeeOpen] = useState(false);
   const [isImportEmployeesOpen, setIsImportEmployeesOpen] = useState(false);
@@ -194,6 +201,7 @@ const Employees = () => {
         onSearchChange={setSearchTerm}
         onDepartmentChange={setSelectedDepartment}
         onStatusChange={setSelectedStatus}
+        {...(showComp ? { compFilter, compIncompleteCount, onCompFilterChange: setCompFilter } : {})}
       />
 
       {/* 員工表格 */}
@@ -206,6 +214,15 @@ const Employees = () => {
         onResetPassword={handleResetPassword}
         canEditAccount={!user?.restrictedManager}
         onAccountChanged={loadEmployees}
+        showCompensation={showComp}
+        onOpenCompensation={(e) => setCompensationFor({ employeeId: e.employeeId, name: e.name })}
+      />
+
+      <CompensationDialog
+        employeeId={compensationFor?.employeeId ?? null}
+        employeeName={compensationFor?.name}
+        onClose={() => setCompensationFor(null)}
+        onChanged={() => loadEmployees(true)}
       />
 
       <Dialog open={isMapAccountsOpen} onOpenChange={(open) => { setIsMapAccountsOpen(open); if (!open && searchParams.get("mapAccounts")) { searchParams.delete("mapAccounts"); setSearchParams(searchParams, { replace: true }); } }}>

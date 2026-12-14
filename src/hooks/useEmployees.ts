@@ -17,9 +17,9 @@ export const useEmployees = () => {
     loadEmployees();
   }, []);
 
-  const loadEmployees = async () => {
+  const loadEmployees = async (silent = false) => {
     try {
-      setLoading(true);
+      if (silent !== true) setLoading(true);
       console.log('Loading employees...');
       const data = await employeeApi.getEmployees();
       console.log('Employees loaded:', data);

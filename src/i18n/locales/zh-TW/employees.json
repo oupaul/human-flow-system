@@ -10,14 +10,18 @@
     "departmentPlaceholder": "選擇部門",
     "allDepartments": "全部部門",
     "statusLabel": "狀態:",
-    "statusPlaceholder": "選擇狀態"
+    "statusPlaceholder": "選擇狀態",
+    "compLabel": "薪資與投保",
+    "compAll": "全部",
+    "compIncomplete": "未完整（{{count}}）"
   },
   "table": {
     "title": "員工列表",
     "count": "共 {{count}} 位員工",
     "headers": {
       "email": "電子郵件",
-      "attendanceAccount": "考勤帳號"
+      "attendanceAccount": "考勤帳號",
+      "compensation": "薪資與投保"
     },
     "joinDateHover": "到職日: {{date}}",
     "joinTerminationHover": "到職: {{joinDate}} | 離職: {{terminationDate}}",
@@ -30,7 +34,15 @@
     },
     "empty": "沒有找到符合條件的員工",
     "accountMissing": "未設定",
-    "accountEdit": "點一下修改考勤帳號"
+    "accountEdit": "點一下修改考勤帳號",
+    "comp": {
+      "ok": "投保完整",
+      "incomplete": "投保未完整",
+      "none": "尚未設定",
+      "excluded": "不列入薪資",
+      "missing": "缺：{{items}}",
+      "open": "開啟薪資與投保"
+    }
   },
   "status": {
     "active": "在職中",
@@ -212,6 +224,15 @@
       "labor": "勞保",
       "health": "健保",
       "pension": "勞退"
+    },
+    "summary": {
+      "title": "薪資與投保",
+      "since": "目前生效（{{date}} 起）",
+      "monthlySalary": "月薪",
+      "none": "還沒有薪資與投保資料，薪資試算會算不出這個人。",
+      "missing": "缺少：{{items}}，試算時這幾項會算不出來。",
+      "complete": "投保資料完整",
+      "open": "設定／修改薪資與投保"
     }
   }
 }

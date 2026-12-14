@@ -25,6 +25,10 @@ interface EmployeeFiltersProps {
   onSearchChange: (value: string) => void;
   onDepartmentChange: (value: string) => void;
   onStatusChange: (value: string) => void;
+  // 只有人資與管理員才傳：依薪資與投保資料是否完整篩選
+  compFilter?: string;
+  compIncompleteCount?: number;
+  onCompFilterChange?: (value: string) => void;
 }
 
 const EmployeeFilters = ({
@@ -33,7 +37,10 @@ const EmployeeFilters = ({
   selectedStatus,
   onSearchChange,
   onDepartmentChange,
-  onStatusChange
+  onStatusChange,
+  compFilter,
+  compIncompleteCount = 0,
+  onCompFilterChange
 }: EmployeeFiltersProps) => {
   const { t } = useTranslation(["employees", "common"]);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -98,6 +105,18 @@ const EmployeeFilters = ({
                 </SelectContent>
               </Select>
             </div>
+            {onCompFilterChange && (
+              <div className="flex items-center gap-2">
+                <Label htmlFor="comp-filter" className="whitespace-nowrap">{t("employees:filters.compLabel")}</Label>
+                <Select value={compFilter ?? "all"} onValueChange={onCompFilterChange}>
+                  <SelectTrigger id="comp-filter" className="w-[150px]"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t("employees:filters.compAll")}</SelectItem>
+                    <SelectItem value="incomplete">{t("employees:filters.compIncomplete", { count: compIncompleteCount })}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
         </div>
       </CardContent>

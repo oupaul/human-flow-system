@@ -12,6 +12,12 @@ i=0
 until compose exec -T backend wget -q -O /dev/null http://127.0.0.1:3001/api/health 2>/dev/null; do
   i=$((i + 1)); [ "$i" -gt 90 ] && { compose logs --tail 40 backend; echo "後端沒有就緒"; exit 1; }; sleep 2
 done
+# 資料庫剛建好時，後端啟動當下「自動建立管理員」偶爾會連不上（ECONNREFUSED），重啟一次確保管理員帳號存在
+compose restart backend >/dev/null
+i=0
+until compose exec -T backend wget -q -O /dev/null http://127.0.0.1:3001/api/health 2>/dev/null; do
+  i=$((i + 1)); [ "$i" -gt 90 ] && { echo "後端沒有就緒"; exit 1; }; sleep 2
+done
 sleep 5
 compose cp scripts/demo/seed.mjs backend:/app/demo-seed.mjs
 compose exec -T backend node demo-seed.mjs

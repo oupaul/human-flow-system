@@ -137,5 +137,8 @@ try {
   await call(hr, 'POST', `/payroll/snapshots/${PREV_MONTH}/publish`, { payDate: `${THIS_MONTH}-05` });
 } catch (error) { console.log('薪資示範資料略過：', error.message); }
 
+// 示範「投保資料未完整」的畫面（員工列表的紅色標示、月結檢查的連結）：最後一位新進員工還沒填勞退提繳工資
+await pool.execute("UPDATE employee_compensation SET pensionWage = NULL WHERE employeeId = 'E012'");
+
 console.log(`示範資料完成：${people.length} 位員工，考勤月份 ${PREV_MONTH}、${THIS_MONTH}`);
 await pool.end();

@@ -64,7 +64,7 @@ export async function payrollChecklist(pool, month) {
     `SELECT e.employeeId, e.name FROM employees e
      WHERE e.joinDate <= ? AND (e.active = TRUE OR (e.terminationDate IS NOT NULL AND e.terminationDate >= ?)) AND e.excludeFromPayroll = FALSE
        AND NOT EXISTS (SELECT 1 FROM employee_compensation c WHERE c.employeeId = e.employeeId AND c.effectiveDate <= ?)`, [cal.end, cal.start, cal.end]);
-  items.push(item('missingCompensation', 'error', noComp.length, noComp.map((r) => `${r.name}（${r.employeeId}）`), '/employees'));
+  items.push(item('missingCompensation', 'error', noComp.length, noComp.map((r) => `${r.name}（${r.employeeId}）`), '/employees', { ids: noComp.slice(0, LIMIT).map((r) => r.employeeId) }));
 
   // 計薪區間內還在待審的請假、加班（核准後金額會變）
   const [pendingLeave] = await pool.execute(
@@ -115,7 +115,7 @@ export async function payrollChecklist(pool, month) {
     const [rows] = await pool.execute('SELECT employeeId, employeeName, warnings, variableDetail FROM payroll_snapshot_items WHERE snapshotId = ?', [snap.id]);
     // 試算警示
     const warned = rows.filter((r) => r.warnings && !/^排班制：日別與津貼依個人排班判斷$/.test(r.warnings));
-    items.push(item('snapshotWarnings', 'warn', warned.length, warned.map((r) => `${r.employeeName}：${String(r.warnings).replace(/排班制：日別與津貼依個人排班判斷；?/, '')}`), null));
+    items.push(item('snapshotWarnings', 'warn', warned.length, warned.map((r) => `${r.employeeName}：${String(r.warnings).replace(/排班制：日別與津貼依個人排班判斷；?/, '')}`), null, { ids: warned.slice(0, LIMIT).map((r) => r.employeeId) }));
     // 遲到超過 2 小時的日子
     const bigLate = [];
     for (const r of rows) {

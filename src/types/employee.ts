@@ -2,6 +2,8 @@ export type Gender = "male" | "female";
 export type ScheduleMode = "fixed" | "rotating";
 export type WorkTimeMode = "standard" | "flex2w" | "flex4w" | "flex8w";
 
+export interface CompSummary { status: "ok" | "incomplete" | "none"; effectiveDate?: string; monthlySalary?: number; laborInsuredSalary?: number | null; healthInsuredSalary?: number | null; pensionWage?: number | null }
+
 export interface Employee {
   canEdit?: boolean; // 目前登入者可否修改這位員工（後端依權限回傳）
   canManageAccount?: boolean; // 可否重設密碼、離職、刪除
@@ -19,6 +21,7 @@ export interface Employee {
   address: string;
   notes: string;
   monthlySalary?: number | null;
+  compSummary?: CompSummary; // 只有人資與管理員會收到
   gender?: Gender | null;
   scheduleMode?: ScheduleMode | null;
   workTimeMode?: WorkTimeMode;

@@ -1230,7 +1230,28 @@ api.delete('/departments/:id', requireRole(...STAFF_ROLES), companyWide(pool), a
 api.get('/employees', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
     const [rows] = await pool.execute('SELECT * FROM employees ORDER BY id');
-    res.json(await annotateManageable(pool, req.user, rows));
+    const result = await annotateManageable(pool, req.user, rows);
+    // 人資與管理員：附上目前生效的薪資與投保摘要，列表直接顯示「投保資料是否完整」（主管看不到，欄位在出口統一移除薪資）
+    if (SALARY_ROLES.includes(req.user.role)) {
+      const [comps] = await pool.execute(
+        `SELECT c.employeeId, c.effectiveDate, c.monthlySalary, c.laborInsuredSalary, c.healthInsuredSalary, c.pensionWage
+         FROM employee_compensation c
+         JOIN (SELECT employeeId, MAX(effectiveDate) AS d FROM employee_compensation WHERE effectiveDate <= CURDATE() GROUP BY employeeId) m
+           ON m.employeeId = c.employeeId AND m.d = c.effectiveDate`
+      );
+      const byId = new Map(comps.map((c) => [c.employeeId, c]));
+      for (const row of result) {
+        const c = byId.get(row.employeeId);
+        row.compSummary = c
+          ? { status: c.laborInsuredSalary == null || c.healthInsuredSalary == null || c.pensionWage == null ? 'incomplete' : 'ok',
+              effectiveDate: c.effectiveDate, monthlySalary: Number(c.monthlySalary),
+              laborInsuredSalary: c.laborInsuredSalary == null ? null : Number(c.laborInsuredSalary),
+              healthInsuredSalary: c.healthInsuredSalary == null ? null : Number(c.healthInsuredSalary),
+              pensionWage: c.pensionWage == null ? null : Number(c.pensionWage) }
+          : { status: 'none' };
+      }
+    }
+    res.json(result);
   } catch (error) {
     console.error('Error fetching employees:', error);
     res.status(500).json({ error: '獲取員工資料失敗', detail: error.message });
