@@ -29,6 +29,10 @@ interface EmployeeFiltersProps {
   compFilter?: string;
   compIncompleteCount?: number;
   onCompFilterChange?: (value: string) => void;
+  // 資產來源有設定時才傳：只看目前借著設備的人
+  assetFilter?: string;
+  assetHoldingCount?: number;
+  onAssetFilterChange?: (value: string) => void;
 }
 
 const EmployeeFilters = ({
@@ -40,7 +44,10 @@ const EmployeeFilters = ({
   onStatusChange,
   compFilter,
   compIncompleteCount = 0,
-  onCompFilterChange
+  onCompFilterChange,
+  assetFilter,
+  assetHoldingCount = 0,
+  onAssetFilterChange
 }: EmployeeFiltersProps) => {
   const { t } = useTranslation(["employees", "common"]);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -105,6 +112,18 @@ const EmployeeFilters = ({
                 </SelectContent>
               </Select>
             </div>
+            {onAssetFilterChange && (
+              <div className="flex items-center gap-2">
+                <Label htmlFor="asset-filter" className="whitespace-nowrap">{t("employees:assets.column.filterLabel")}</Label>
+                <Select value={assetFilter ?? "all"} onValueChange={onAssetFilterChange}>
+                  <SelectTrigger id="asset-filter" className="w-[130px]"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t("employees:assets.column.filterAll")}</SelectItem>
+                    <SelectItem value="holding">{t("employees:assets.column.filterHolding", { count: assetHoldingCount })}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             {onCompFilterChange && (
               <div className="flex items-center gap-2">
                 <Label htmlFor="comp-filter" className="whitespace-nowrap">{t("employees:filters.compLabel")}</Label>

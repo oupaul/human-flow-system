@@ -52,6 +52,8 @@ interface EmployeeTableProps {
   // 人資與管理員：顯示「薪資與投保」欄，點了直接開薪資視窗
   showCompensation?: boolean;
   onOpenCompensation?: (employee: Employee) => void;
+  // 資產來源有設定時：每位同仁的借用件數（key 是小寫 Email）；error 有值代表暫時查不到
+  assetSummary?: { people: Record<string, { count: number; overdueCount: number }>; error?: string } | null;
   showSalary?: boolean; // 薪資預設隱藏，表頭的眼睛切換
   onToggleSalary?: () => void;
 }
@@ -68,7 +70,8 @@ const EmployeeTable = ({
   showCompensation = false,
   onOpenCompensation,
   showSalary = false,
-  onToggleSalary
+  onToggleSalary,
+  assetSummary = null
 }: EmployeeTableProps) => {
   const { t } = useTranslation(["employees", "common"]);
 
@@ -101,6 +104,7 @@ const EmployeeTable = ({
                     </span>
                   </TableHead>
                 )}
+                {assetSummary && <TableHead>{t("employees:assets.column.header")}</TableHead>}
                 <TableHead>{t("common:table.status")}</TableHead>
                 <TableHead className="text-right">{t("common:table.actions")}</TableHead>
               </TableRow>
@@ -157,6 +161,20 @@ const EmployeeTable = ({
                     {showCompensation && (
                       <TableCell>
                         <CompensationCell employee={employee} onOpen={() => onOpenCompensation?.(employee)} reveal={showSalary} />
+                      </TableCell>
+                    )}
+                    {assetSummary && (
+                      <TableCell>
+                        {assetSummary.error ? <span className="text-xs text-muted-foreground" title={t("employees:assets.column.unavailable", { error: assetSummary.error })}>?</span> : (() => {
+                          const held = assetSummary.people[String(employee.email ?? "").toLowerCase()];
+                          if (!held || held.count === 0) return <span className="text-xs text-muted-foreground">—</span>;
+                          return (
+                            <button type="button" onClick={() => onViewEmployee(employee)} title={`${t("employees:assets.column.cellTitle", { count: held.count })}${held.overdueCount ? `；${t("employees:assets.column.overdueTitle", { overdue: held.overdueCount })}` : ""}`}
+                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${held.overdueCount ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>
+                              {held.count}
+                            </button>
+                          );
+                        })()}
                       </TableCell>
                     )}
                     <TableCell>
@@ -224,7 +242,7 @@ const EmployeeTable = ({
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={showCompensation ? 9 : 8} className="h-24 text-center">
+                  <TableCell colSpan={(showCompensation ? 9 : 8) + (assetSummary ? 1 : 0)} className="h-24 text-center">
                     {t("employees:table.empty")}
                   </TableCell>
                 </TableRow>

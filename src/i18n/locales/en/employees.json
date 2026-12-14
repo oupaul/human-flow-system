@@ -250,6 +250,15 @@
     "errorHint": "This does not block offboarding. Check manually or try again later.",
     "open": "Open inventory system",
     "refresh": "Refresh",
-    "returnHint": "Some equipment has not been returned. Ask the employee to return it before completing offboarding."
+    "returnHint": "Some equipment has not been returned. Ask the employee to return it before completing offboarding.",
+    "column": {
+      "header": "Equipment",
+      "filterLabel": "Equipment",
+      "filterAll": "All",
+      "filterHolding": "On loan ({{count}})",
+      "cellTitle": "{{count}} on loan, click for details",
+      "overdueTitle": "{{overdue}} overdue",
+      "unavailable": "Temporarily unable to look up equipment: {{error}}"
+    }
   }
 }

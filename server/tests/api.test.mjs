@@ -3692,6 +3692,7 @@ test('資產來源：權限、金鑰加密、連線測試、查詢借用設備�
       const items = email === who.a.email ? [{ partNumber: 'NB-001', partName: '筆記型電腦', quantity: 1, outDate: '2026-12-01', dueDate: '2020-01-01', overdue: true, secret: 'x' }, { partNumber: 'PB-1', partName: '行動電源', quantity: 2, outDate: '2026-12-02', dueDate: null, overdue: false }] : [];
       return send(200, { ok: true, email, count: items.length, items });
     }
+    if (url.pathname === '/api/integrations/v1/holdings/summary') return send(200, { ok: true, people: [{ email: who.a.email.toUpperCase(), count: 2, overdueCount: 1 }] });
     return send(404, { ok: false });
   });
   await new Promise((r) => provider.listen(2727, '127.0.0.1', r));
@@ -3706,6 +3707,7 @@ test('資產來源：權限、金鑰加密、連線測試、查詢借用設備�
     // 沒設定：功能關閉
     assert.equal((await expectStatus(as('hr', 'GET', '/asset-source/status'), 200)).enabled, false);
     assert.deepEqual(await expectStatus(as('hr', 'GET', `/asset-source/holdings?employeeId=${who.a.eid}`), 200), { enabled: false });
+    assert.deepEqual(await expectStatus(as('hr', 'GET', '/asset-source/summary'), 200), { enabled: false });
 
     // 驗證輸入
     const save = (body, status) => expectStatus(as('admin', 'PUT', '/asset-source/settings', body), status, JSON.stringify(body));
@@ -3736,6 +3738,9 @@ test('資產來源：權限、金鑰加密、連線測試、查詢借用設備�
     assert.ok(requests.some((r) => r.url.includes(`email=${encodeURIComponent(who.a.email)}`)), '用員工 Email 查詢');
     assert.equal((await expectStatus(as('hr', 'GET', `/asset-source/holdings?employeeId=${who.b.eid}`), 200)).count, 0);
     await expectStatus(as('hr', 'GET', '/asset-source/holdings?employeeId=NOPE'), 404);
+    const summary = await expectStatus(as('hr', 'GET', '/asset-source/summary'), 200);
+    assert.deepEqual(summary.people[who.a.email], { count: 2, overdueCount: 1 }, 'Email 轉小寫');
+    await expectStatus(as('mgr', 'GET', '/asset-source/summary'), 403);
 
     // 金鑰被對方換掉：回可讀的原因，HTTP 仍是 200（不擋流程）
     await save({ mode: 'http', baseUrl: 'http://127.0.0.1:2727', apiKey: 'invk_a_different_key_not_valid_999' }, 200);

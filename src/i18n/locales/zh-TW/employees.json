@@ -250,6 +250,15 @@
     "errorHint": "不影響離職流程，請人工確認或稍後再試。",
     "open": "開啟庫存系統",
     "refresh": "重新查詢",
-    "returnHint": "還有設備沒歸還，請提醒同仁歸還後再完成離職手續。"
+    "returnHint": "還有設備沒歸還，請提醒同仁歸還後再完成離職手續。",
+    "column": {
+      "header": "持有設備",
+      "filterLabel": "持有設備",
+      "filterAll": "全部",
+      "filterHolding": "借用中（{{count}}）",
+      "cellTitle": "{{count}} 件借用中，點一下查看明細",
+      "overdueTitle": "其中 {{overdue}} 件已逾期",
+      "unavailable": "暫時查不到持有設備：{{error}}"
+    }
   }
 }

@@ -39,7 +39,7 @@ export const SHOTS = [
 
   // ---- 人資 ----
   { role: 'hr', name: 'home', path: '/' },
-  { role: 'hr', name: 'employees', path: '/employees' },
+  { role: 'hr', name: 'employees', path: '/employees', fullPage: true },
   { role: 'hr', name: 'employee-detail', path: '/employees', width: 900, height: 1000, run: async (page) => {
       await page.evaluate(() => { const row = [...document.querySelectorAll('tbody tr')].find((r) => r.textContent.includes('E012')); row?.querySelector('button[title="查看詳細資料"]')?.click(); });
       await sleep(1500);

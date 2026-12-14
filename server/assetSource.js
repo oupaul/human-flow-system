@@ -110,6 +110,27 @@ export async function holdingsFor(pool, email) {
   }
 }
 
+// 所有同仁的借用件數（員工列表一次取回）：{ enabled, people: { email: { count, overdueCount } } }；失敗回 { enabled: true, error }
+export async function summaryByEmail(pool) {
+  const s = await loadSettings(pool);
+  if (!configured(s)) return { enabled: false };
+  const hit = cache.get('__summary__');
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.data;
+  try {
+    const r = await callProvider(s, '/holdings/summary');
+    const people = {};
+    for (const p of Array.isArray(r.people) ? r.people : []) {
+      const email = String(p.email ?? '').trim().toLowerCase();
+      if (email) people[email] = { count: Number(p.count) || 0, overdueCount: Number(p.overdueCount) || 0 };
+    }
+    const data = { enabled: true, people };
+    cache.set('__summary__', { at: Date.now(), data });
+    return data;
+  } catch (error) {
+    return { enabled: true, people: {}, error: error instanceof AssetError ? error.message : '暫時查不到' };
+  }
+}
+
 export function registerAssetSourceRoutes(api, { pool, requireRole }) {
   const staff = requireRole('admin', 'hr');
   const admin = requireRole('admin');
@@ -125,6 +146,7 @@ export function registerAssetSourceRoutes(api, { pool, requireRole }) {
   api.post('/asset-source/test', admin, async (req, res) => { try { res.json(await testConnection(pool)); } catch (e) { fail(res, e, '測試連線失敗'); } });
   // 畫面用來決定要不要顯示「借用中的設備」區塊（不含金鑰）
   api.get('/asset-source/status', staff, async (req, res) => { try { const s = await settingsView(pool); res.json({ enabled: s.enabled, baseUrl: s.enabled ? s.baseUrl : '' }); } catch (e) { fail(res, e, '讀取資產來源狀態失敗'); } });
+  api.get('/asset-source/summary', staff, async (req, res) => { try { res.json(await summaryByEmail(pool)); } catch (e) { fail(res, e, '查詢借用中的設備失敗'); } });
   api.get('/asset-source/holdings', staff, async (req, res) => {
     try {
       const [[emp]] = await pool.execute('SELECT email FROM employees WHERE employeeId = ?', [String(req.query.employeeId ?? '')]);

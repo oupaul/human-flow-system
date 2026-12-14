@@ -250,6 +250,15 @@
     "errorHint": "退社手続きには影響しません。手動で確認するか、後でもう一度お試しください。",
     "open": "在庫システムを開く",
     "refresh": "再照会",
-    "returnHint": "未返却の機器があります。返却を依頼してから退社手続きを完了してください。"
+    "returnHint": "未返却の機器があります。返却を依頼してから退社手続きを完了してください。",
+    "column": {
+      "header": "貸出機器",
+      "filterLabel": "貸出機器",
+      "filterAll": "すべて",
+      "filterHolding": "貸出中（{{count}}）",
+      "cellTitle": "貸出中 {{count}} 件、クリックで詳細",
+      "overdueTitle": "うち {{overdue}} 件が期限超過",
+      "unavailable": "貸出機器を一時的に取得できません：{{error}}"
+    }
   }
 }

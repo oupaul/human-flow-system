@@ -1,6 +1,6 @@
 
 import { useSearchParams } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Plus, Upload } from "lucide-react";
@@ -23,6 +23,7 @@ import ImportEmployeesDialog from "@/components/employees/ImportEmployeesDialog"
 import AttendanceAccountMapper from "@/components/AttendanceAccountMapper";
 import CompensationDialog from "@/components/employees/CompensationDialog";
 import { canViewSalary } from "@/services/authApi";
+import { assetSourceApi, AssetSummary } from "@/services/assetSourceApi";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -46,6 +47,13 @@ const Employees = () => {
   const showComp = canViewSalary(user?.role);
   const [showSalary, setShowSalary] = useState(false); // 每次進頁面都先隱藏薪資
   const [compensationFor, setCompensationFor] = useState<{ employeeId: string; name: string } | null>(null);
+  const [assetSummary, setAssetSummary] = useState<AssetSummary | null>(null);
+  const [assetFilter, setAssetFilter] = useState("all");
+  useEffect(() => { if (showComp) assetSourceApi.summary().then(setAssetSummary).catch(() => setAssetSummary(null)); }, [showComp]);
+  const assetActive = !!assetSummary?.enabled;
+  const holdingOf = (email?: string) => assetSummary?.people?.[String(email ?? "").toLowerCase()]?.count ?? 0;
+  const assetHoldingCount = employees.filter((e) => holdingOf(e.email) > 0).length;
+  const visibleEmployees = assetActive && assetFilter === "holding" ? filteredEmployees.filter((e) => holdingOf(e.email) > 0) : filteredEmployees;
   const compIncompleteCount = employees.filter((e) => e.compSummary && e.compSummary.status !== "ok" && !e.excludeFromPayroll).length;
 
   const [isAddEmployeeOpen, setIsAddEmployeeOpen] = useState(false);
@@ -203,11 +211,13 @@ const Employees = () => {
         onDepartmentChange={setSelectedDepartment}
         onStatusChange={setSelectedStatus}
         {...(showComp ? { compFilter, compIncompleteCount, onCompFilterChange: setCompFilter } : {})}
+        {...(assetActive ? { assetFilter, assetHoldingCount, onAssetFilterChange: setAssetFilter } : {})}
       />
 
       {/* 員工表格 */}
       <EmployeeTable
-        filteredEmployees={filteredEmployees}
+        filteredEmployees={visibleEmployees}
+        assetSummary={assetActive ? { people: assetSummary?.people ?? {}, error: assetSummary?.error } : null}
         onViewEmployee={handleViewEmployee}
         onEditEmployee={handleEditEmployee}
         onDeleteEmployee={handleDeleteEmployee}
