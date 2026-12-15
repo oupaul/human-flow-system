@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import AttendanceDayTable from "@/components/AttendanceDayTable";
@@ -26,7 +27,12 @@ const previousMonth = () => {
 // 考勤核對（人資、管理員）：看每個人本月的確認進度，逐筆核對員工的異常說明
 const AttendanceReview = () => {
   const { t } = useTranslation(["reports", "common"]);
-  const [month, setMonth] = useState(previousMonth());
+  // 從人事成本的遲到明細跳來：?month=&employee=&date=，自動開啟該員工的核對視窗並標示那一天
+  const [params] = useSearchParams();
+  const linkMonth = /^\d{4}-\d{2}$/.test(params.get("month") ?? "") ? params.get("month")! : null;
+  const [linkTarget, setLinkTarget] = useState<{ employeeId: string; date: string | null } | null>(() => (params.get("employee") ? { employeeId: params.get("employee")!, date: /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? params.get("date") : null } : null));
+  const [focusDate, setFocusDate] = useState<string | null>(linkTarget?.date ?? null);
+  const [month, setMonth] = useState(linkMonth ?? previousMonth());
   const [list, setList] = useState<ConfirmList | null>(null);
   const [deadlineDays, setDeadlineDays] = useState("3");
   const [target, setTarget] = useState<ConfirmPerson | null>(null);
@@ -51,7 +57,21 @@ const AttendanceReview = () => {
     try { setDetail(await attendanceConfirmApi.employee(p.employeeId, month)); setNotes({}); setPickedDays(new Set()); }
     catch (error) { toast.error(t("common:common.loadFailed"), { description: errorText(error) }); }
   }, [month, t]);
-  const open = (p: ConfirmPerson) => { setTarget(p); setDetail(null); setReopenNote(""); loadDetail(p); };
+  const open = (p: ConfirmPerson, keepFocus = false) => { setTarget(p); setDetail(null); setReopenNote(""); if (!keepFocus) setFocusDate(null); loadDetail(p); };
+  // 名單載入後，自動開啟連結指定的員工（只做一次）
+  useEffect(() => {
+    if (!linkTarget || !list) return;
+    const person = list.rows.find((x) => x.employeeId === linkTarget.employeeId);
+    setLinkTarget(null);
+    if (person) open(person, true);
+    else toast.error(t("reports:attendanceConfirm.linkNotFound", { id: linkTarget.employeeId, month }));
+  }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 明細載入後，把標示的那一天捲到視野內
+  useEffect(() => {
+    if (!detail || !focusDate) return;
+    const timer = window.setTimeout(() => document.getElementById(`day-${focusDate}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 150);
+    return () => window.clearTimeout(timer);
+  }, [detail, focusDate]);
 
   const act = async (action: () => Promise<unknown>, success: string) => {
     try { setBusy(true); await action(); toast.success(success); await load(); if (target) await loadDetail(target); }
@@ -161,6 +181,7 @@ const AttendanceReview = () => {
           <DialogHeader>
             <DialogTitle>{target?.employeeName}（{target?.employeeId}）{month}</DialogTitle>
             <DialogDescription>{t("reports:attendanceConfirm.dialogHint")}</DialogDescription>
+            {focusDate && <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">{t("reports:attendanceConfirm.fromPayrollHint")}</p>}
           </DialogHeader>
           {detail && (
             <div className="space-y-3">
@@ -180,7 +201,8 @@ const AttendanceReview = () => {
                   onToggle: (date) => setPickedDays((s) => { const n = new Set(s); if (n.has(date)) n.delete(date); else n.add(date); return n; }),
                   onToggleAll: (checked) => setPickedDays(checked ? new Set(detail.days.filter((d) => d.kinds.length > 0).map((d) => d.date)) : new Set()),
                 }}
-                days={detail.days.filter((d) => d.kinds.length > 0 || !!d.mismatch)}
+                highlightDate={focusDate ?? undefined}
+                days={detail.days.filter((d) => d.kinds.length > 0 || !!d.mismatch || d.date === focusDate)}
                 actionHeader={t("reports:attendanceConfirm.explanation")}
                 renderAction={(d) => {
                   const x = d.explanation;

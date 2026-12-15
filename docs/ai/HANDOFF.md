@@ -216,3 +216,10 @@
 - 前端：`/bonus`（選單「薪資與福利」；`Bonus.tsx`、`SheetDetail`、`CreateDialog`、`AddPeopleDialog`；匯入重用 `GenericImportPanel` 的 `fixedKind="bonus"` ＋ `sheetId`）；i18n 命名空間 `bonus`（三語）。
 - 測試 120 項通過（新增 2 項）；人資手冊新章「績效獎金（季獎金）」（10b-bonus.md）、PDF 與截圖已更新；示範資料有一張 2026 Q3 草稿。
 - 未做：獎金池依規則自動計算、薪資單專門顯示（目前顯示為一般加項）、每人每年累計報表、核定簽核流程（目前人資直接核定）、到職未滿一季按比例（使用者決定在職才發）、儀表板提醒、Excel 匯出獎金表、績效評比系統 API 對接（需先在對方加金鑰機制）。
+
+## 2026-12-16 人事成本明細日期可跳轉（尚未 commit，Claude Code）
+- 需求：人事成本的遲到、加班費、假日排班津貼、請假明細，點日期就跳到可調整的頁面。使用者決定：遲到→考勤核對；加班→假別管理的加班申請列表；津貼→班表；請假→請假紀錄視窗（草稿月份）。
+- 做法：`src/lib/dayLinks.ts` 產生網址（`/attendance-review?month&employee&date`、`/leave-management?tab&q&from&to`、`/schedule?month&employee&date`），`src/components/payroll/DayLink.tsx` 為連結元件（新分頁）；`DetailHover` 彈窗與 Payroll 明細視窗的日期都改成連結；`InlineRecordsDialog` 新增受控模式（`open`／`onOpenChange`／`focusDate`），草稿月份點請假日期在原頁開啟；已送審或鎖定的月份請假日期改開假別管理請假申請列表。
+- 接收端：`AttendanceReview`（自動開啟員工視窗、顯示那一天即使不是異常日、黃色標示與捲動、提示回人事成本重新產生試算）、`LeaveManagement`（從網址初始化申請篩選，狀態為全部）、`Schedule`（切月份、捲到員工、有權限時開啟該格）。`AttendanceDayTable` 新增 `highlightDate`。
+- 驗證：示範環境實測考勤核對、班表、加班列表（篩出 1 筆）與請假、加班彈窗連結；遲到與津貼彈窗因示範資料沒有這兩種明細，只驗證過程式（同一寫法）；草稿月份開啟請假紀錄視窗的路徑未在示範環境實測（示範只有鎖定月份）。
+- 注意：目前沒有自動重新產生試算，調整後需人工回人事成本重新產生；人資手冊 10-monthly-close 已加「從明細的日期直接跳去調整」。

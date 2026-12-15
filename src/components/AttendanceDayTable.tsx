@@ -39,9 +39,10 @@ interface Props {
   days: ConfirmDay[];
   actionHeader: string;
   renderAction: (day: ConfirmDay) => ReactNode;
+  highlightDate?: string; // 從別的頁面跳來要看的那一天：標示底色並捲到視野內
 }
 
-const AttendanceDayTable = ({ days, actionHeader, renderAction, selection }: Props) => {
+const AttendanceDayTable = ({ days, actionHeader, renderAction, selection, highlightDate }: Props) => {
   const { t } = useTranslation(["reports", "common"]);
   const fmt = useLeaveAmount();
   return (
@@ -64,7 +65,7 @@ const AttendanceDayTable = ({ days, actionHeader, renderAction, selection }: Pro
         </TableHeader>
         <TableBody>
           {days.map((d) => (
-            <TableRow key={d.date} className={d.kinds.length > 0 ? "bg-red-50/40" : ""}>
+            <TableRow key={d.date} id={`day-${d.date}`} className={d.date === highlightDate ? "bg-amber-100 ring-2 ring-inset ring-amber-400" : d.kinds.length > 0 ? "bg-red-50/40" : ""}>
               {selection && <TableCell className="w-8">{selection.canSelect(d) && <Checkbox checked={selection.selected.has(d.date)} onCheckedChange={() => selection.onToggle(d.date)} />}</TableCell>}
               <TableCell className="whitespace-nowrap">{d.date.slice(5)}</TableCell>
               <TableCell className="whitespace-nowrap tabular-nums">{hhmm(d.shiftStart)}–{hhmm(d.shiftEnd)}</TableCell>

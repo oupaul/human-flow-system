@@ -306,7 +306,8 @@
   },
   "hover": {
     "total": "Total ({{count}})",
-    "clickHint": "Click to open the full breakdown",
+    "clickHint": "Click to open the full breakdown; click a date to go adjust it (opens in a new tab)",
+    "dayLinkTitle": "Open this day to adjust it",
     "labor": "Labor insurance basis",
     "health": "Health insurance basis",
     "pension": "Pension basis",

@@ -306,7 +306,8 @@
   },
   "hover": {
     "total": "合計（{{count}} 筆）",
-    "clickHint": "點一下可開啟完整明細",
+    "clickHint": "點一下可開啟完整明細；點日期可前往調整（另開分頁）",
+    "dayLinkTitle": "前往調整這一天",
     "labor": "勞保計算基準",
     "health": "健保計算基準",
     "pension": "勞退計算基準",

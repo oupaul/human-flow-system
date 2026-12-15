@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, Clock, FileSpreadsheet, Send, Trash2, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -52,7 +53,11 @@ const Schedule = () => {
   const ownDepartment = user?.department ?? "";
   const canManageShifts = user?.role === "admin" || user?.role === "hr";
 
-  const [month, setMonth] = useState(currentMonthStr());
+  // 從人事成本的假日排班津貼明細跳來：?month=&employee=&date=，切到該月、捲到該員工那一列，能編輯時直接開啟那一格
+  const [params] = useSearchParams();
+  const linkMonth = /^\d{4}-\d{2}$/.test(params.get("month") ?? "") ? params.get("month")! : null;
+  const [linkCell, setLinkCell] = useState<{ employeeId: string; date: string } | null>(() => (params.get("employee") && /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? { employeeId: params.get("employee")!, date: params.get("date")! } : null));
+  const [month, setMonth] = useState(linkMonth ?? currentMonthStr());
   const [department, setDepartment] = useState(isManager && ownDepartment ? ownDepartment : "all");
   const canEdit = canManageShifts || (isManager && !!ownDepartment && department === ownDepartment);
   const [mode, setMode] = useState("all");
@@ -146,6 +151,13 @@ const Schedule = () => {
 
   const openCell = (ref: { employeeId: string; date: string }) =>
     setActive({ ...ref, name: data?.employees.find((e) => e.employeeId === ref.employeeId)?.name ?? ref.employeeId });
+  // 班表載入完成後，定位到連結指定的員工與日期（只做一次）
+  useEffect(() => {
+    if (!linkCell || !data || loading) return;
+    if (!data.employees.some((e) => e.employeeId === linkCell.employeeId) || !linkCell.date.startsWith(month)) { setLinkCell(null); return; }
+    const timer = window.setTimeout(() => { focusEmployee(linkCell.employeeId); if (canEdit) openCell(linkCell); setLinkCell(null); }, 200);
+    return () => window.clearTimeout(timer);
+  }, [linkCell, data, loading]); // eslint-disable-line react-hooks/exhaustive-deps
   const editor = useScheduleEditor({
     data, setData, canEdit: canEdit && !loading, resetKey: `${month}|${department}`,
     reload: reloadQuietly, invalidate: invalidateLoads, onOpenCell: openCell, pastAlwaysLocked: isManager,

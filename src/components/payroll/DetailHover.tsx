@@ -1,5 +1,7 @@
 import { Fragment, ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import DayLink from "@/components/payroll/DayLink";
+import { dayLinks } from "@/lib/dayLinks";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { useLeaveAmount } from "@/lib/leaveAmount";
 import { LeaveGroup, leaveGroupOf } from "@/lib/leaveGroup";
@@ -13,6 +15,7 @@ interface Props {
   children: ReactNode;
   onOpen: () => void; // 點一下（或觸控）開啟完整明細視窗
   leaveGroup?: LeaveGroup; // 請假欄位只列這一組（事假、病假、其他）；不指定就列全部
+  onEditLeave?: (date: string) => void; // 草稿月份：點請假日期直接開啟該員工的請假紀錄視窗；沒給就改開假別管理的請假申請列表
 }
 
 const money = (n: number | null | undefined) => (n === null || n === undefined ? "—" : Number(n).toLocaleString());
@@ -29,7 +32,7 @@ const parse = (raw: string | null): Lines => {
 };
 
 // 試算明細表的數字：滑鼠移上去，彈出是哪幾天的加班、請假、津貼，或勞健退的計算基準
-const DetailHover = ({ item, kind, children, onOpen, leaveGroup }: Props) => {
+const DetailHover = ({ item, kind, children, onOpen, leaveGroup, onEditLeave }: Props) => {
   const { t } = useTranslation(["payroll", "common"]);
   const fmtLeave = useLeaveAmount();
   const lines = useMemo(() => parse(item.variableDetail), [item.variableDetail]);
@@ -41,6 +44,10 @@ const DetailHover = ({ item, kind, children, onOpen, leaveGroup }: Props) => {
   const dateCell = (date: string, end?: string) => (
     <>{date.slice(5)}（{weekday(date).replace("週", "")}）{end && end !== date ? ` ~ ${end.slice(5)}` : ""}</>
   );
+
+  const linked = (date: string, to: string | undefined, end?: string, onClick?: () => void) =>
+    to || onClick ? <DayLink to={to} onClick={onClick}>{dateCell(date, end)}</DayLink> : dateCell(date, end);
+  const id = item.employeeId;
 
   let body: ReactNode = null;
   if (kind === "hours" && lines.hours) {
@@ -56,7 +63,7 @@ const DetailHover = ({ item, kind, children, onOpen, leaveGroup }: Props) => {
     const late = lines.late;
     body = (
       <Rows heading={`${t("payroll:detail.lateLines")}（${t(`payroll:detail.lateSource.${late.source}`)}，${late.hours}h）`} head={[t("common:table.date"), t("payroll:detail.lateWhy"), t("payroll:detail.lateMinutes")]}
-        rows={(late.days.length > 0 ? late.days : []).map((d) => [dateCell(d.date), d.rawMinutes !== undefined ? t(d.rule ? "payroll:detail.lateByRule" : "payroll:detail.lateByDefault", { raw: d.rawMinutes, grace: d.grace ?? 0, rule: d.rule ?? "" }) : "", d.minutes])} total={`${late.hours}h`} />
+        rows={(late.days.length > 0 ? late.days : []).map((d) => [linked(d.date, dayLinks.late(id, d.date)), d.rawMinutes !== undefined ? t(d.rule ? "payroll:detail.lateByRule" : "payroll:detail.lateByDefault", { raw: d.rawMinutes, grace: d.grace ?? 0, rule: d.rule ?? "" }) : "", d.minutes])} total={`${late.hours}h`} />
     );
   } else if (kind === "adjust" && lines.adjust.length > 0) {
     const net = lines.adjust.reduce((s, l) => s + (l.kind === "add" ? l.amount : -l.amount), 0);
@@ -73,20 +80,20 @@ const DetailHover = ({ item, kind, children, onOpen, leaveGroup }: Props) => {
     const total = lines.overtime.reduce((s, l) => s + l.amount, 0);
     body = (
       <Rows heading={t("payroll:detail.overtimeLines")} head={[t("common:table.date"), t("payroll:detail.dayType"), t("common:table.hours"), t("payroll:detail.factor"), t("payroll:detail.amount")]}
-        rows={lines.overtime.map((l) => [dateCell(l.date), t(`payroll:dayTypes.${l.dayType}`), l.hours, l.factor, money(l.amount)])} total={money(total)} />
+        rows={lines.overtime.map((l) => [linked(l.date, dayLinks.overtime(id, l.date)), t(`payroll:dayTypes.${l.dayType}`), l.hours, l.factor, money(l.amount)])} total={money(total)} />
     );
   } else if (kind === "allowance" && lines.allowance.length > 0) {
     const total = lines.allowance.reduce((s, l) => s + l.amount, 0);
     body = (
       <Rows heading={t("payroll:detail.allowanceLines")} head={[t("common:table.date"), t("payroll:detail.allowanceRule"), t("payroll:detail.amount")]}
-        rows={lines.allowance.map((l) => [dateCell(l.date), l.rule, money(l.amount)])} total={money(total)} />
+        rows={lines.allowance.map((l) => [linked(l.date, dayLinks.allowance(id, l.date)), l.rule, money(l.amount)])} total={money(total)} />
     );
   } else if (kind === "leave" && lines.leave.length > 0) {
     const shown = leaveGroup ? lines.leave.filter((l) => l.amount > 0 && leaveGroupOf(l.leaveType) === leaveGroup) : lines.leave;
     const total = shown.reduce((s, l) => s + l.amount, 0);
     body = (
       <Rows heading={t("payroll:detail.leaveLines")} head={[t("common:table.date"), t("payroll:detail.leaveType"), t("common:table.days"), t("payroll:detail.ratio"), t("payroll:detail.amount")]}
-        rows={shown.map((l) => [dateCell(l.date, l.endDate), l.leaveType, fmtLeave(l.days, l.leaveType === "補休"), l.ratio, `-${money(l.amount)}`])} total={`-${money(total)}`} />
+        rows={shown.map((l) => [linked(l.date, onEditLeave ? undefined : dayLinks.leave(id, l.date, l.endDate), l.endDate, onEditLeave ? () => onEditLeave(l.date) : undefined), l.leaveType, fmtLeave(l.days, l.leaveType === "補休"), l.ratio, `-${money(l.amount)}`])} total={`-${money(total)}`} />
     );
   } else if (kind === "labor") {
     body = <Facts heading={t("payroll:hover.labor")} rows={[[t("payroll:hover.insuredSalary"), money(item.laborInsured)], [t("payroll:hover.employee"), money(item.laborEmployee)], [t("payroll:hover.employer"), money(item.laborEmployer)]]} />;

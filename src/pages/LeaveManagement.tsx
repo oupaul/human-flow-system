@@ -139,8 +139,16 @@ const LeaveManagement = () => {
   };
 
   // 申請列表：依篩選條件向後端查詢並分頁（預設待審、最近 3 個月；待審不限日期）
-  const [leaveFilters, setLeaveFilters] = useState<ApplicationFilters>(defaultFilters());
-  const [overtimeFilters, setOvertimeFilters] = useState<ApplicationFilters>(defaultFilters());
+  // 從人事成本明細的日期跳來：?tab=&q=員工&from=&to=，預設篩出該員工那一天（所有狀態）
+  const linkFilters = (tab: string): ApplicationFilters => {
+    const q = searchParams.get("q");
+    const sameTab = (searchParams.get("tab") ?? "applications") === tab;
+    if (!q || !sameTab) return defaultFilters();
+    const isDate = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
+    return { ...defaultFilters(), status: "all", q, from: isDate(searchParams.get("from")), to: isDate(searchParams.get("to")) };
+  };
+  const [leaveFilters, setLeaveFilters] = useState<ApplicationFilters>(() => linkFilters("applications"));
+  const [overtimeFilters, setOvertimeFilters] = useState<ApplicationFilters>(() => linkFilters("overtime"));
   const leaveSearch = useApplicationSearch<LeaveApplication>("/leave-applications/search", leaveFilters, leaveVersion);
   const overtimeSearch = useApplicationSearch<OvertimeApplication>("/overtime-applications/search", overtimeFilters, overtimeVersion);
   const leaveApplications = leaveSearch.rows;

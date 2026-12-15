@@ -24,7 +24,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import OfficialBracketsDialog from "@/components/OfficialBracketsDialog";
 import OfficialRatesDialog from "@/components/OfficialRatesDialog";
 import GenerateSnapshotDialog from "@/components/payroll/GenerateSnapshotDialog";
+import DayLink from "@/components/payroll/DayLink";
 import DetailHover from "@/components/payroll/DetailHover";
+import { dayLinks } from "@/lib/dayLinks";
 import MonthInputsGrid from "@/components/payroll/MonthInputsGrid";
 import { holidayBenefitApi, DueBenefits } from "@/services/holidayBenefitApi";
 import InlineInputsPopover from "@/components/payroll/InlineInputsPopover";
@@ -62,6 +64,7 @@ const Payroll = () => {
   const [detail, setDetail] = useState<PayrollSnapshotDetail | null>(null);
   const [month, setMonth] = useState(currentMonth());
   const [detailItem, setDetailItem] = useState<PayrollItem | null>(null);
+  const [recordsFor, setRecordsFor] = useState<{ item: PayrollItem; date: string } | null>(null); // 從明細的請假日期開啟的請假紀錄視窗
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ kind: "lock" | "unlock" | "delete" | "regenerate" | "submit" | "withdraw"; month: string } | null>(null);
   const [confirmCheck, setConfirmCheck] = useState<{ errors: number; warnings: number } | null>(null);
@@ -414,23 +417,23 @@ const Payroll = () => {
                           <TableCell className="whitespace-nowrap text-xs">
                             {(() => {
                               const g = leaveGroupTotals(i.variableDetail).personal;
-                              return g.amount > 0 ? <DetailHover item={i} kind="leave" leaveGroup="personal" onOpen={() => setDetailItem(i)}>-{money(g.amount)}<span className="text-muted-foreground"> ({fmtLeave(g.days)})</span></DetailHover> : "—";
+                              return g.amount > 0 ? <DetailHover item={i} kind="leave" leaveGroup="personal" onEditLeave={detail.status === "draft" ? (date) => setRecordsFor({ item: i, date }) : undefined} onOpen={() => setDetailItem(i)}>-{money(g.amount)}<span className="text-muted-foreground"> ({fmtLeave(g.days)})</span></DetailHover> : "—";
                             })()}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {(() => {
                               const g = leaveGroupTotals(i.variableDetail).sick;
-                              return g.amount > 0 ? <DetailHover item={i} kind="leave" leaveGroup="sick" onOpen={() => setDetailItem(i)}>-{money(g.amount)}<span className="text-muted-foreground"> ({fmtLeave(g.days)})</span></DetailHover> : "—";
+                              return g.amount > 0 ? <DetailHover item={i} kind="leave" leaveGroup="sick" onEditLeave={detail.status === "draft" ? (date) => setRecordsFor({ item: i, date }) : undefined} onOpen={() => setDetailItem(i)}>-{money(g.amount)}<span className="text-muted-foreground"> ({fmtLeave(g.days)})</span></DetailHover> : "—";
                             })()}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {(() => {
                               const g = leaveGroupTotals(i.variableDetail).other;
-                              return g.amount > 0 ? <DetailHover item={i} kind="leave" leaveGroup="other" onOpen={() => setDetailItem(i)}>-{money(g.amount)}<span className="text-muted-foreground"> ({fmtLeave(g.days)})</span></DetailHover> : "—";
+                              return g.amount > 0 ? <DetailHover item={i} kind="leave" leaveGroup="other" onEditLeave={detail.status === "draft" ? (date) => setRecordsFor({ item: i, date }) : undefined} onOpen={() => setDetailItem(i)}>-{money(g.amount)}<span className="text-muted-foreground"> ({fmtLeave(g.days)})</span></DetailHover> : "—";
                             })()}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
-                            {i.leaveDeduction === null ? "—" : <DetailHover item={i} kind="leave" onOpen={() => setDetailItem(i)}>{i.leaveDeduction > 0 ? "-" : ""}{money(i.leaveDeduction)}<span className="text-muted-foreground"> ({fmtLeave(i.leaveDays)})</span></DetailHover>}
+                            {i.leaveDeduction === null ? "—" : <DetailHover item={i} kind="leave" onEditLeave={detail.status === "draft" ? (date) => setRecordsFor({ item: i, date }) : undefined} onOpen={() => setDetailItem(i)}>{i.leaveDeduction > 0 ? "-" : ""}{money(i.leaveDeduction)}<span className="text-muted-foreground"> ({fmtLeave(i.leaveDays)})</span></DetailHover>}
                             {detail.status === "draft" && <InlineRecordsDialog month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
@@ -545,6 +548,11 @@ const Payroll = () => {
         </TabsContent>
       </Tabs>
 
+      {recordsFor && detail && (
+        <InlineRecordsDialog open month={detail.month} employeeId={recordsFor.item.employeeId} employeeName={recordsFor.item.employeeName} focusDate={recordsFor.date}
+          onOpenChange={(o) => { if (!o) setRecordsFor(null); }} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />
+      )}
+
       <Dialog open={!!detailItem} onOpenChange={(open) => !open && setDetailItem(null)}>
         <DialogContent className="max-h-[90vh] max-w-3xl">
           <DialogHeader>
@@ -572,7 +580,7 @@ const Payroll = () => {
                           {lateDetail.days.length === 0 ? (
                             <TableRow><TableCell className="text-muted-foreground">{lateDetail.source === "manual" ? t("payroll:detail.lateManualNote", { auto: lateDetail.autoHours }) : t("common:common.none")}</TableCell></TableRow>
                           ) : lateDetail.days.map((d) => (
-                            <TableRow key={d.date}><TableCell>{d.date}</TableCell><TableCell className="text-right">{d.minutes} {t("payroll:detail.lateMinutes")}</TableCell></TableRow>
+                            <TableRow key={d.date}><TableCell><DayLink to={dayLinks.late(detailItem.employeeId, d.date)}>{d.date}</DayLink></TableCell><TableCell className="text-right">{d.minutes} {t("payroll:detail.lateMinutes")}</TableCell></TableRow>
                           ))}
                         </TableBody>
                       </Table>
@@ -640,7 +648,7 @@ const Payroll = () => {
                           <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">{t("common:common.none")}</TableCell></TableRow>
                         ) : overtimeLines.map((o) => (
                           <TableRow key={o.id}>
-                            <TableCell>{o.date}</TableCell>
+                            <TableCell><DayLink to={dayLinks.overtime(detailItem.employeeId, o.date)}>{o.date}</DayLink></TableCell>
                             <TableCell>{t(`payroll:dayTypes.${o.dayType}`)}</TableCell>
                             <TableCell>{o.hours}</TableCell>
                             <TableCell>{o.factor}</TableCell>
@@ -666,7 +674,7 @@ const Payroll = () => {
                         <TableBody>
                           {allowanceLines.map((a, idx) => (
                             <TableRow key={idx}>
-                              <TableCell>{a.date}</TableCell>
+                              <TableCell><DayLink to={dayLinks.allowance(detailItem.employeeId, a.date)}>{a.date}</DayLink></TableCell>
                               <TableCell>{a.rule}</TableCell>
                               <TableCell className="text-right">{money(a.amount)}</TableCell>
                             </TableRow>
@@ -694,7 +702,7 @@ const Payroll = () => {
                           <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">{t("common:common.none")}</TableCell></TableRow>
                         ) : leaveLines.map((l) => (
                           <TableRow key={l.id}>
-                            <TableCell>{l.date}{l.endDate !== l.date ? ` ~ ${l.endDate}` : ""}</TableCell>
+                            <TableCell>{detail?.status === "draft" ? <DayLink onClick={() => { setRecordsFor({ item: detailItem, date: l.date }); setDetailItem(null); }}>{l.date}</DayLink> : <DayLink to={dayLinks.leave(detailItem.employeeId, l.date, l.endDate)}>{l.date}</DayLink>}{l.endDate !== l.date ? ` ~ ${l.endDate}` : ""}</TableCell>
                             <TableCell>{l.leaveType}</TableCell>
                             <TableCell>{fmtLeave(l.days, l.leaveType === "補休")}</TableCell>
                             <TableCell>{l.ratio}</TableCell>

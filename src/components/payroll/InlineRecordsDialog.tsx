@@ -20,6 +20,9 @@ interface Props {
   employeeId: string;
   employeeName: string;
   onApplied: () => void; // 有變更時，關閉後重新計算這個月的試算
+  open?: boolean; // 由外面控制開關（例如從明細的日期連結開啟）；有給時不顯示鉛筆按鈕
+  onOpenChange?: (open: boolean) => void;
+  focusDate?: string; // 開啟時標示涵蓋這一天的請假
 }
 
 interface LeaveRow { id: number; leaveTypeId: number; leaveType: string; leaveTypeCode: string; startDate: string; endDate: string; days: number; reason: string; source: string }
@@ -35,10 +38,12 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 // 試算明細上的鉛筆：直接新增、修改、刪除這個人計薪區間內的請假與加班。
 // 一律經過原本的核准邏輯，特休、補休餘額與薪資自動連動；有變更時關閉後自動重新計算
-const InlineRecordsDialog = ({ month, employeeId, employeeName, onApplied }: Props) => {
+const InlineRecordsDialog = ({ month, employeeId, employeeName, onApplied, open: openProp, onOpenChange: onOpenChangeProp, focusDate }: Props) => {
   const { t } = useTranslation(["payroll", "common"]);
   const fmtLeave = useLeaveAmount();
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : innerOpen;
   const [data, setData] = useState<Records | null>(null);
   const [types, setTypes] = useState<LeaveType[]>([]);
   const [dirty, setDirty] = useState(false);
@@ -51,18 +56,23 @@ const InlineRecordsDialog = ({ month, employeeId, employeeName, onApplied }: Pro
       setData(await apiFetch<Records>(`/payroll/records?month=${encodeURIComponent(month)}&employeeId=${encodeURIComponent(employeeId)}`));
     } catch (error) {
       toast.error(t("common:common.loadFailed"), { description: errorText(error) });
-      setOpen(false);
+      setInnerOpen(false); onOpenChangeProp?.(false);
     }
-  }, [month, employeeId, t]);
+  }, [month, employeeId, t, onOpenChangeProp]);
 
-  const onOpenChange = (next: boolean) => {
-    setOpen(next);
-    if (next) {
-      setData(null); setDirty(false); setLeaveForm(null); setOtForm(null);
-      load();
-      leaveApi.getLeaveTypes().then(setTypes).catch(() => setTypes([]));
-    } else if (dirty) onApplied();
+  const begin = () => {
+    setData(null); setDirty(false); setLeaveForm(null); setOtForm(null);
+    load();
+    leaveApi.getLeaveTypes().then(setTypes).catch(() => setTypes([]));
   };
+  const onOpenChange = (next: boolean) => {
+    setInnerOpen(next);
+    onOpenChangeProp?.(next);
+    if (next && !controlled) begin();
+    else if (!next && dirty) onApplied();
+  };
+  // 外面控制時，開啟的瞬間載入資料
+  useEffect(() => { if (controlled && openProp) begin(); }, [openProp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (!open) setData(null); }, [open]);
 
@@ -103,7 +113,7 @@ const InlineRecordsDialog = ({ month, employeeId, employeeName, onApplied }: Pro
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <button type="button" title={t("payroll:records.edit")} onClick={() => onOpenChange(true)} className="ml-1 inline-flex align-middle text-muted-foreground hover:text-primary"><Pencil className="h-3 w-3" /></button>
+      {!controlled && <button type="button" title={t("payroll:records.edit")} onClick={() => onOpenChange(true)} className="ml-1 inline-flex align-middle text-muted-foreground hover:text-primary"><Pencil className="h-3 w-3" /></button>}
       <DialogContent className="max-h-[90vh] max-w-3xl">
         <DialogHeader>
           <DialogTitle>{employeeName} · {t("payroll:records.title", { month })}</DialogTitle>
@@ -127,7 +137,7 @@ const InlineRecordsDialog = ({ month, employeeId, employeeName, onApplied }: Pro
                   <TableHeader><TableRow><TableHead>{t("common:table.date")}</TableHead><TableHead>{t("payroll:detail.leaveType")}</TableHead><TableHead>{t("common:table.days")}</TableHead><TableHead /><TableHead /></TableRow></TableHeader>
                   <TableBody>
                     {data.leaves.length === 0 ? <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">{t("common:common.none")}</TableCell></TableRow> : data.leaves.map((l) => (
-                      <TableRow key={l.id}>
+                      <TableRow key={l.id} className={focusDate && l.startDate <= focusDate && focusDate <= l.endDate ? "bg-amber-50" : ""}>
                         <TableCell>{l.startDate}{l.endDate !== l.startDate ? ` ~ ${l.endDate}` : ""}</TableCell>
                         <TableCell>{l.leaveType}</TableCell>
                         <TableCell>{fmtLeave(l.days, l.leaveTypeCode === "COMP")}</TableCell>
