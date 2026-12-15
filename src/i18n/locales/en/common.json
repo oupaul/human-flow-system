@@ -30,7 +30,8 @@
     "myPayslips": "My payslips",
     "help": "User guide",
     "documents": "Contracts & certificates",
-    "checklists": "Onboarding & offboarding"
+    "checklists": "Onboarding & offboarding",
+    "training": "Training"
   },
   "actions": {
     "save": "Save",

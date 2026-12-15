@@ -1,0 +1,190 @@
+{
+  "title": "教育訓練",
+  "description": "記錄課程與每位員工的上課紀錄（時數、成績、證書），設定必修課程與有效期限，快到期或必修沒完成時通知人資。員工可以在「我的入口」看到自己的訓練紀錄。",
+  "tabs": {
+    "compliance": "必修與到期",
+    "records": "訓練紀錄",
+    "courses": "課程"
+  },
+  "category": {
+    "legal": "法定訓練",
+    "safety": "職業安全衛生",
+    "professional": "專業技能",
+    "onboarding": "新進人員",
+    "other": "其他"
+  },
+  "result": {
+    "pass": "通過",
+    "attended": "出席",
+    "fail": "未通過"
+  },
+  "status": {
+    "ok": "有效",
+    "expiring": "快到期",
+    "expired": "已過期",
+    "missing": "尚未完成",
+    "pending": "寬限中",
+    "attention": "需處理",
+    "all": "全部"
+  },
+  "compliance": {
+    "hint": "只列出必修課程。「尚未完成」＝超過應完成日（或不限期）還沒有通過紀錄；「已過期」要複訓；「寬限中」＝新進員工還在完成期限內。",
+    "course": "課程",
+    "allCourses": "全部課程",
+    "department": "部門",
+    "allDepartments": "全部部門",
+    "status": "狀態",
+    "columns": {
+      "employee": "員工",
+      "course": "課程",
+      "status": "狀態",
+      "due": "期限",
+      "last": "上次完成",
+      "actions": "操作"
+    },
+    "empty": "沒有需要處理的項目",
+    "noMandatory": "還沒有必修課程。到「課程」分頁新增課程並勾選「必修」。",
+    "badge": {
+      "expired": "已過期 {{days}} 天",
+      "expiring": "剩 {{days}} 天",
+      "missingDue": "逾期 {{days}} 天",
+      "missing": "尚未完成",
+      "pending": "剩 {{days}} 天",
+      "ok": "有效"
+    },
+    "record": "登錄完成",
+    "count": "{{count}} 項",
+    "never": "—"
+  },
+  "records": {
+    "search": "搜尋員工或課程",
+    "course": "課程",
+    "add": "登錄上課紀錄",
+    "empty": "沒有符合的紀錄",
+    "columns": {
+      "date": "上課日",
+      "employee": "員工",
+      "course": "課程",
+      "hours": "時數",
+      "result": "結果",
+      "expiry": "到期日",
+      "cert": "證書",
+      "actions": "操作"
+    },
+    "download": "下載",
+    "deleteTitle": "刪除這筆紀錄？",
+    "deleteBody": "{{name}} 的「{{course}}」紀錄與證書會被永久刪除。",
+    "deleted": "已刪除",
+    "count": "共 {{count}} 筆",
+    "totalHours": "合計 {{hours}} 小時",
+    "downloadFailed": "下載證書失敗"
+  },
+  "courses": {
+    "add": "新增課程",
+    "empty": "還沒有課程。先新增一門，例如法定的職業安全衛生教育訓練。",
+    "columns": {
+      "name": "課程",
+      "category": "類別",
+      "rule": "必修與期限",
+      "hours": "預設時數",
+      "records": "紀錄數",
+      "actions": "操作"
+    },
+    "mandatory": "必修",
+    "optional": "選修",
+    "scopeAll": "全公司",
+    "scopeDept": "{{dept}}",
+    "due": "到職後 {{days}} 天內",
+    "noDue": "不限期",
+    "valid": "有效 {{months}} 個月",
+    "forever": "永久有效",
+    "inactive": "已停用",
+    "deleteTitle": "刪除這門課程？",
+    "deleteBody": "「{{name}}」會被刪除。已有上課紀錄的課程不能刪除，請改為停用。",
+    "deleted": "已刪除",
+    "hours": "{{hours}} 小時"
+  },
+  "courseForm": {
+    "addTitle": "新增課程",
+    "editTitle": "修改課程",
+    "name": "課程名稱",
+    "namePlaceholder": "例如：職業安全衛生教育訓練（3 小時）",
+    "category": "類別",
+    "description": "說明（選填）",
+    "hours": "預設時數",
+    "mandatory": "必修課程",
+    "mandatoryHint": "勾選後，系統會追蹤每位適用員工是否完成，沒完成或到期會通知人資。",
+    "department": "必修對象",
+    "allDepartments": "全公司在職員工",
+    "due": "到職後幾天內要完成",
+    "dueHint": "空白＝不限期（沒有通過紀錄就算尚未完成）",
+    "valid": "有效月數",
+    "validHint": "空白＝永久有效；填 12 代表完成後 12 個月到期、要複訓。",
+    "remind": "提前提醒天數",
+    "active": "啟用",
+    "save": "儲存",
+    "saved": "課程已儲存"
+  },
+  "session": {
+    "title": "登錄上課紀錄",
+    "hint": "一場次可以一次登錄多位員工，內容相同；到期日沒填會依課程的有效月數自動計算。",
+    "course": "課程",
+    "coursePlaceholder": "選擇課程",
+    "date": "上課日期",
+    "hours": "時數",
+    "hoursHint": "空白＝課程預設",
+    "result": "結果",
+    "provider": "講師或訓練機構",
+    "providerPlaceholder": "選填",
+    "expiry": "到期日",
+    "expiryHint": "空白＝自動計算",
+    "notes": "備註",
+    "attendees": "參加人員",
+    "selected": "已選 {{count}} 位",
+    "selectShown": "全選目前列出的",
+    "search": "搜尋姓名或編號",
+    "allDepartments": "全部部門",
+    "save": "登錄",
+    "saved": "已登錄 {{count}} 位員工的上課紀錄"
+  },
+  "recordForm": {
+    "title": "修改上課紀錄",
+    "date": "上課日期",
+    "hours": "時數",
+    "result": "結果",
+    "score": "成績",
+    "cert": "證書編號",
+    "provider": "講師或訓練機構",
+    "expiry": "到期日",
+    "notes": "備註",
+    "attachment": "證書或簽到表（PDF 或圖片，5 MB 內）",
+    "attachmentCurrent": "目前檔案：{{name}}",
+    "attachmentRemove": "移除",
+    "attachmentHint": "可能含個資，人資、管理員與本人才能下載，每次下載都會記錄。",
+    "save": "儲存",
+    "saved": "已儲存"
+  },
+  "card": {
+    "title": "教育訓練待處理",
+    "expired": "已過期 {{count}} 項",
+    "missing": "尚未完成 {{count}} 項",
+    "expiring": "快到期 {{count}} 項",
+    "all": "查看全部"
+  },
+  "my": {
+    "title": "我的教育訓練",
+    "yearHours": "今年累計 {{hours}} 小時",
+    "outstanding": "需要完成",
+    "none": "還沒有訓練紀錄",
+    "hours": "{{hours}} 小時",
+    "expiry": "到期 {{date}}",
+    "certificate": "證書",
+    "contact": "請與人資聯絡安排。"
+  },
+  "employee": {
+    "title": "教育訓練",
+    "none": "必修課程都已完成",
+    "manage": "管理",
+    "open": "{{count}} 項必修需處理"
+  }
+}

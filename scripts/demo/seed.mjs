@@ -161,6 +161,25 @@ try {
   await call(hr, 'POST', '/checklists/generate', { employeeId: 'E007', kind: 'offboarding', anchorDate: dayFromToday(12) });
 } catch (error) { console.log('到離職清單示範資料略過：', error.message); }
 
+// ---- 11. 教育訓練（虛構）：必修課程、各種達成狀態的上課紀錄 ----
+try {
+  const course = (body) => call(hr, 'POST', '/training-courses', body);
+  const safety = await course({ name: '職業安全衛生教育訓練（3 小時）', category: 'safety', defaultHours: 3, mandatory: true, dueDays: 30, validMonths: 36, remindDaysBefore: 60 });
+  const harass = await course({ name: '性騷擾防治教育訓練', category: 'legal', defaultHours: 2, mandatory: true, dueDays: 90, validMonths: 12, remindDaysBefore: 45 });
+  await course({ name: '資訊安全與個資保護', category: 'legal', defaultHours: 1.5, mandatory: true, requiredDepartment: '研發部', validMonths: 12 });
+  const skill = await course({ name: '簡報與溝通技巧', category: 'professional', defaultHours: 4, validMonths: null });
+  const monthsAgo = (n) => { const d = new Date(Date.now() - n * 30.4 * 86400000); return d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }); };
+  const session = (courseId, completedDate, employeeIds, extra = {}) => call(hr, 'POST', '/training-records/batch', { courseId: courseId.id ?? courseId, completedDate, employeeIds, ...extra });
+  const everyone = ['E001', 'E002', 'E003', 'E004', 'E005', 'E006', 'E007', 'E008', 'E009', 'E010', 'E011', 'E012'];
+  await session(safety, monthsAgo(8), everyone.filter((e) => !['E011', 'E012'].includes(e)), { provider: '外部訓練機構' });
+  await session(harass, monthsAgo(11), ['E001', 'E002', 'E003', 'E004', 'E005', 'E006'], { provider: '內部講師' });
+  await session(harass, monthsAgo(15), ['E007', 'E008', 'E009', 'E010'], { provider: '內部講師' });
+  await session(skill, monthsAgo(2), ['E003', 'E004', 'E009', 'E011'], { hours: 4 });
+  // 課程建立日往前調（示範用）：讓「逾期」「寬限中」兩種狀態都看得到
+  await pool.execute("UPDATE training_courses SET created_at = NOW() - INTERVAL 75 DAY WHERE name LIKE '職業安全%'");
+  await pool.execute("UPDATE training_courses SET created_at = NOW() - INTERVAL 120 DAY WHERE name LIKE '性騷擾%'");
+} catch (error) { console.log('教育訓練示範資料略過：', error.message); }
+
 // ---- 10. 資產來源（虛構）：指向本機的假庫存系統（scripts/demo/asset-provider-stub.mjs） ----
 try {
   await call(admin, 'PUT', '/asset-source/settings', { mode: 'http', baseUrl: 'http://host.docker.internal:5055', apiKey: 'invk_demo_only_fictional_key_0000000000000000000' });

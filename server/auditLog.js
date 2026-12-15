@@ -104,6 +104,14 @@ const CATALOG = {
   'POST /checklists/:batchId/tasks': ['employee', '新增到離職清單項目'],
   'PUT /checklist-tasks/:id/status': ['employee', '更新到離職清單項目狀態'],
   'DELETE /checklist-tasks/:id': ['employee', '刪除到離職清單項目'],
+  'POST /training-courses': ['employee', '新增教育訓練課程'],
+  'PUT /training-courses/:id': ['employee', '修改教育訓練課程'],
+  'DELETE /training-courses/:id': ['employee', '刪除教育訓練課程'],
+  'POST /training-records/batch': ['employee', '登錄教育訓練紀錄'],
+  'PUT /training-records/:id': ['employee', '修改教育訓練紀錄'],
+  'DELETE /training-records/:id': ['employee', '刪除教育訓練紀錄'],
+  'POST /training-records/:id/attachment': ['employee', '上傳教育訓練證書'],
+  'DELETE /training-records/:id/attachment': ['employee', '移除教育訓練證書'],
   'PUT /asset-source/settings': ['settings', '修改資產來源設定'],
   'POST /asset-source/test': ['settings', '測試資產來源連線'],
   'POST /employee-documents': ['employee', '新增合約與證照'],
@@ -215,7 +223,7 @@ const IGNORED = new Set([
 ]);
 
 const FIRST_SEGMENT_CATEGORY = {
-  employees: 'employee', 'employee-documents': 'employee', checklists: 'employee', 'checklist-templates': 'employee', 'checklist-tasks': 'employee', departments: 'employee', 'leave-types': 'leave', 'leave-grants': 'leave', 'leave-applications': 'leave', 'leave-balances': 'leave',
+  employees: 'employee', 'employee-documents': 'employee', 'training-courses': 'employee', 'training-records': 'employee', checklists: 'employee', 'checklist-templates': 'employee', 'checklist-tasks': 'employee', departments: 'employee', 'leave-types': 'leave', 'leave-grants': 'leave', 'leave-applications': 'leave', 'leave-balances': 'leave',
   'leave-periods': 'leave', 'my-attendance': 'attendance', 'attendance-confirmations': 'attendance', 'attendance-confirm-settings': 'attendance', leaves: 'leave', 'overtime-applications': 'leave', 'comp-time-grants': 'leave', schedule: 'schedule',
   attendance: 'attendance', 'punch-requests': 'attendance', payroll: 'payroll', compensation: 'payroll', 'seniority-benefits': 'payroll',
   'holiday-benefits': 'payroll', settings: 'settings', 'asset-source': 'settings', branding: 'settings', holidays: 'settings', accounts: 'account', auth: 'account',

@@ -15,6 +15,7 @@ import { canViewSalary } from "@/services/authApi";
 import CompensationSummaryCard from "@/components/employees/CompensationSummaryCard";
 import EmployeeDocumentsLink from "@/components/documents/EmployeeDocumentsLink";
 import EmployeeAssetsPanel from "@/components/employees/EmployeeAssetsPanel";
+import EmployeeTrainingLink from "@/components/training/EmployeeTrainingLink";
 import HistoryLink from "@/components/audit/HistoryLink";
 
 interface EmployeeDetailSheetProps {
@@ -57,6 +58,7 @@ const EmployeeDetailSheet = ({
           <div className="space-y-4">
             {canViewSalary(user?.role) && <CompensationSummaryCard employeeId={employee.employeeId} employeeName={employee.name} />}
             {canViewSalary(user?.role) && <EmployeeDocumentsLink employeeId={employee.employeeId} />}
+            {canViewSalary(user?.role) && <EmployeeTrainingLink employeeId={employee.employeeId} />}
             {canViewSalary(user?.role) && <EmployeeAssetsPanel employeeId={employee.employeeId} />}
             <div className="grid grid-cols-2 gap-4">
               <div>

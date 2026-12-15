@@ -103,6 +103,11 @@ export const SHOTS = [
       await page.evaluate(() => { const el = [...document.querySelectorAll('h3, [class*="CardTitle"], div')].find((e) => e.textContent.trim() === '資產來源（設備借用）'); el?.scrollIntoView({ block: 'start' }); });
       await sleep(500);
     } },
+  { role: 'hr', name: 'training', path: '/training', fullPage: true, wait: 1500 },
+  { role: 'hr', name: 'training-records', path: '/training?tab=records', fullPage: true, wait: 1500 },
+  { role: 'hr', name: 'training-courses', path: '/training?tab=courses', fullPage: true, wait: 1200 },
+  { role: 'hr', name: 'training-session', path: '/training?tab=records', width: 1000, height: 1100, run: async (page) => { await clickText(page, '登錄上課紀錄'); await sleep(900); } },
+  { role: 'employee', name: 'training-card', path: '/my', fullPage: true, wait: 1500 },
   { role: 'hr', name: 'payroll-rates', path: '/payroll', run: tab('費率與級距'), fullPage: true },
   { role: 'hr', name: 'payroll-rules', path: '/payroll', run: tab('計薪規則'), fullPage: true },
   { role: 'hr', name: 'reports-attendance', path: '/reports' },

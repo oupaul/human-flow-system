@@ -9,6 +9,7 @@ import * as XLSX from 'xlsx';
 import { runOverdueReminders } from '../approvalNotify.js';
 import { checkDocumentReminders } from '../employeeDocuments.js';
 import { checkChecklistOverdue } from '../checklists.js';
+import { checkTrainingReminders, complianceStatus } from '../training.js';
 
 if (process.env.ALLOW_DB_TESTS !== '1' || process.env.DB_NAME !== 'hrms_test') {
   throw new Error('拒絕執行：這個測試會改資料，請用 npm test（獨立測試環境）');
@@ -3758,4 +3759,117 @@ test('資產來源：權限、金鑰加密、連線測試、查詢借用設備�
   // 關閉
   await expectStatus(as('admin', 'PUT', '/asset-source/settings', { mode: 'none', baseUrl: '' }), 200);
   assert.equal((await expectStatus(as('hr', 'GET', '/asset-source/status'), 200)).enabled, false);
+});
+
+test('教育訓練：權限、課程驗證、批次登錄、到期自動計算、必修達成狀態、我的訓練、證書權限、提醒不重複', async () => {
+  const day = (offset) => new Date(Date.now() + offset * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+  await pool.query('DELETE FROM training_records'); await pool.query('DELETE FROM training_courses');
+
+  for (const k of ['a', 'mgr']) {
+    await expectStatus(as(k, 'GET', '/training-courses'), 403, k);
+    await expectStatus(as(k, 'POST', '/training-records/batch', {}), 403, k);
+    await expectStatus(as(k, 'GET', '/training-compliance'), 403, k);
+    await expectStatus(as(k, 'GET', '/my-trainings'), 200, k);
+  }
+
+  // 課程驗證與重名
+  const bad = (over) => expectStatus(as('hr', 'POST', '/training-courses', { name: '課', category: 'legal', ...over }), 400);
+  await bad({ name: ' ' }); await bad({ category: 'x' }); await bad({ defaultHours: -1 }); await bad({ validMonths: 0 }); await bad({ mandatory: true, dueDays: -5 });
+  const safety = await expectStatus(as('hr', 'POST', '/training-courses', { name: '職安衛教育', category: 'safety', defaultHours: 3, mandatory: true, dueDays: 30, validMonths: 12, remindDaysBefore: 60 }), 201);
+  await expectStatus(as('hr', 'POST', '/training-courses', { name: '職安衛教育', category: 'safety' }), 409);
+  await pool.query('UPDATE training_courses SET created_at = NOW() - INTERVAL 60 DAY WHERE id = ?', [safety.id]); // 課程建立已超過 60 天，完成期限（30 天）已過
+  const deptCourse = await expectStatus(as('hr', 'POST', '/training-courses', { name: 'TA 部門專用', category: 'professional', mandatory: true, requiredDepartment: 'TA' }), 201);
+  const optional = await expectStatus(as('hr', 'POST', '/training-courses', { name: '選修：簡報技巧', category: 'professional', defaultHours: 2, validMonths: 24 }), 201);
+  assert.equal(optional.mandatory, false);
+  assert.equal(optional.dueDays, null, '非必修不存完成期限');
+
+  // 批次登錄驗證
+  const rec = (body, status = 201) => expectStatus(as('hr', 'POST', '/training-records/batch', body), status, JSON.stringify(body));
+  await rec({ courseId: safety.id, completedDate: 'bad', employeeIds: [who.a.eid] }, 400);
+  await rec({ courseId: safety.id, completedDate: day(0), employeeIds: [] }, 400);
+  await rec({ courseId: safety.id, completedDate: day(0), employeeIds: ['NOPE'] }, 404);
+  await rec({ courseId: safety.id, completedDate: day(0), employeeIds: [who.a.eid], result: 'x' }, 400);
+  await rec({ courseId: 99999, completedDate: day(0), employeeIds: [who.a.eid] }, 404);
+
+  // a：今天完成（ok）；b：11 個月前完成（快到期）；mgr：13 個月前（已過期）；hr：未通過（不算完成）
+  const monthsAgo = (n) => { const d = new Date(`${day(0)}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - n); return d.toISOString().slice(0, 10); };
+  await rec({ courseId: safety.id, completedDate: day(0), employeeIds: [who.a.eid] });
+  await rec({ courseId: safety.id, completedDate: monthsAgo(11), employeeIds: [who.b.eid], hours: 4.5 });
+  await rec({ courseId: safety.id, completedDate: monthsAgo(13), employeeIds: [who.mgr.eid] });
+  await rec({ courseId: safety.id, completedDate: day(0), employeeIds: [who.hr.eid], result: 'fail' });
+  const records = await expectStatus(as('hr', 'GET', `/training-records?courseId=${safety.id}`), 200);
+  const byEmp = (id) => records.find((r) => r.employeeId === id);
+  assert.equal(byEmp(who.a.eid).hours, 3, '時數預設取課程預設值');
+  assert.equal(byEmp(who.b.eid).hours, 4.5);
+  assert.equal(byEmp(who.a.eid).expiryDate > day(300), true, '依有效月數自動算到期日');
+  assert.equal(byEmp(who.hr.eid).expiryDate, null, '未通過不算到期日');
+
+  const comp = await expectStatus(as('hr', 'GET', '/training-compliance?all=1'), 200);
+  const status = (course, id) => comp.rows.find((r) => r.courseId === course && r.employeeId === id)?.status;
+  assert.equal(status(safety.id, who.a.eid), 'ok');
+  assert.equal(status(safety.id, who.b.eid), 'expiring');
+  assert.equal(status(safety.id, who.mgr.eid), 'expired');
+  assert.equal(status(safety.id, who.hr.eid), 'missing', '未通過不算完成');
+  assert.equal(status(deptCourse.id, who.a.eid), 'missing');
+  assert.equal(status(deptCourse.id, who.b.eid), undefined, '部門不符的人不在必修名單');
+  assert.equal(comp.rows.some((r) => r.courseId === optional.id), false, '選修不列入');
+  const open = await expectStatus(as('hr', 'GET', '/training-compliance'), 200);
+  assert.equal(open.rows.some((r) => r.status === 'ok'), false, '預設只列需處理的');
+
+  // 到職寬限期：剛到職的人，必修有 30 天可以完成
+  const fresh = complianceStatus({ course: { dueDays: 30, remindDaysBefore: 60 }, employee: { joinDate: day(-5) }, record: null, today: day(0) });
+  assert.equal(fresh.status, 'pending');
+  assert.equal(fresh.daysLeft, 25);
+  assert.equal(complianceStatus({ course: { dueDays: 30, remindDaysBefore: 60 }, employee: { joinDate: day(-40) }, record: null, today: day(0) }).status, 'missing');
+  // 課程是後來才建立的：既有員工從課程建立日起算，不是從好幾年前的到職日
+  const lateCourse = complianceStatus({ course: { dueDays: 30, remindDaysBefore: 60, createdDate: day(-2) }, employee: { joinDate: '2020-01-01' }, record: null, today: day(0) });
+  assert.equal(lateCourse.status, 'pending');
+  assert.equal(lateCourse.daysLeft, 28);
+
+  const summary = await expectStatus(as('hr', 'GET', '/training-compliance/summary'), 200);
+  assert.ok(summary.expired >= 1 && summary.missing >= 1 && summary.expiring >= 1);
+  assert.equal(summary.items.length <= 5, true);
+
+  // 我的教育訓練
+  const mine = await expectStatus(as('a', 'GET', '/my-trainings'), 200);
+  assert.equal(mine.records.length, 1);
+  assert.equal(mine.yearHours >= 3, true);
+  assert.ok(mine.outstanding.some((r) => r.courseId === deptCourse.id), '自己的必修未完成');
+  assert.equal((await expectStatus(as('b', 'GET', '/my-trainings'), 200)).records[0].employeeId, who.b.eid, '只看得到自己的');
+
+  // 證書附件：人資上傳，本人可下載，別人不行；下載寫操作紀錄
+  const aRec = byEmp(who.a.eid);
+  const upload = async (token, id) => {
+    const form = new FormData(); form.append('file', new Blob(['%PDF-1.4 cert'], { type: 'application/pdf' }), '證書.pdf');
+    const res = await fetch(`http://127.0.0.1:3001/api/training-records/${id}/attachment`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
+    return res.status;
+  };
+  assert.equal(await upload(who.a.token, aRec.id), 403, '員工不能上傳');
+  assert.equal(await upload(who.hr.token, aRec.id), 200);
+  const get = (k) => fetch(`http://127.0.0.1:3001/api/training-records/${aRec.id}/attachment`, { headers: { Authorization: `Bearer ${who[k].token}` } });
+  assert.equal((await get('a')).status, 200, '本人可下載');
+  assert.equal((await get('hr')).status, 200);
+  assert.equal((await get('b')).status, 403, '別人不能下載');
+  assert.equal((await get('mgr')).status, 403);
+  await sleep(300);
+  assert.ok(JSON.stringify((await expectStatus(as('admin', 'GET', '/audit-logs?pageSize=100'), 200)).rows).includes('GET /training-records/:id/attachment'));
+
+  // 修改與刪除；已有紀錄的課程不能刪
+  const edited = await expectStatus(as('hr', 'PUT', `/training-records/${aRec.id}`, { completedDate: day(0), hours: 5, result: 'pass', score: '95', certificateNo: 'C-001', provider: '外部講師', expiryDate: day(400) }), 200);
+  assert.equal(edited.certificateNo, 'C-001');
+  await expectStatus(as('hr', 'PUT', `/training-records/${aRec.id}`, { completedDate: 'x', hours: 5, result: 'pass' }), 400);
+  await expectStatus(as('hr', 'DELETE', `/training-courses/${safety.id}`), 409);
+  await expectStatus(as('hr', 'DELETE', `/training-courses/${optional.id}`), 200);
+
+  // 提醒：只通知一次；續訓（到期日改變）後才會再提醒
+  mails.length = 0;
+  const first = await checkTrainingReminders(pool);
+  assert.ok(first.notified >= 3);
+  assert.equal((await checkTrainingReminders(pool)).notified, 0, '同一情況只通知一次');
+  await rec({ courseId: safety.id, completedDate: day(0), employeeIds: [who.mgr.eid] });
+  await expectStatus(as('hr', 'GET', '/training-compliance?all=1'), 200);
+  assert.equal((await expectStatus(as('hr', 'GET', '/training-compliance?all=1'), 200)).rows.find((r) => r.courseId === safety.id && r.employeeId === who.mgr.eid).status, 'ok', '補訓後恢復正常');
+
+  await pool.query('DELETE FROM training_notices'); await pool.query('DELETE FROM training_records'); await pool.query('DELETE FROM training_courses');
+  mails.length = 0;
 });

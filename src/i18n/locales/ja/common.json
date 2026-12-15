@@ -30,7 +30,8 @@
     "myPayslips": "自分の給与明細",
     "help": "ご利用ガイド",
     "documents": "契約・資格",
-    "checklists": "入退社チェックリスト"
+    "checklists": "入退社チェックリスト",
+    "training": "研修"
   },
   "actions": {
     "save": "保存",

@@ -191,3 +191,11 @@
 - `DEPLOY.md` 新增「上線後必做設定：通知通道」「上線後必做設定：備份與還原演練」兩節；遷移章節補上 `JWT_SECRET` 也加密員工薪資單 PDF 密碼與資產來源金鑰（換掉會解不開）。管理員手冊「備份與還原」新增還原演練、概覽補通知通道提醒，管理員 PDF 已重產。
 - 通知通道已用示範環境＋本機收信服務（mailpit）端到端驗證：測試通知、新請假通知 HR 收件人、待簽通知寄給簽核者（個人通知）都收得到。
 - 正式機與新主機（內網）這次連不上（SSH 逾時，推測目前不在同一網路），沒有做任何檢查或設定。**使用者要做的**：管理員在正式機「系統設定 → 通知設定」選通道、填收件人與 SMTP／OAuth2／Teams 資訊（只在畫面輸入）、開「寄送個人通知」、按傳送測試通知；設定 NAS 並測試；下載備份跑 `scripts/restore-drill.sh`；另外保存 `.env`。
+
+## 2026-12-15 教育訓練紀錄（模組 4，尚未 commit，Claude Code）
+- 範圍決定：**只做紀錄與必修追蹤，不含報名與簽核**（規劃文件建議的最小版本）。
+- 後端：`server/training.js`（課程、上課紀錄、必修達成 `loadCompliance`／`complianceStatus`、每日 `checkTrainingReminders`）、migration 079（`training_courses`、`training_records`、`training_notices`；schema.sql 已同步）。證書存 `uploads/training-certificates/`（隨 uploads volume 與每日備份）。路由：`/training-courses`、`/training-records`（`/batch` 一場次多人、`/:id/attachment`）、`/training-compliance`（`?all=1`、`/summary`）、`/my-trainings`。權限：管理 admin／hr；員工看自己的紀錄並能下載自己的證書（`/my-trainings`、附件下載）。
+- 規則：課程可必修（全公司或某部門）、`dueDays`（到職後完成天數）、`validMonths`（有效月數，登錄時依完成日自動算到期日，也可手動覆寫）、`remindDaysBefore`。結果 pass／attended／fail，**fail 不算完成**。必修狀態 ok／expiring／expired／missing／pending。**應完成日＝max(到職日, 課程建立日)＋dueDays**（避免課程後來才設必修時，既有員工一建立就逾期好幾百天）。提醒用 `training_notices`（courseId、employeeId、kind、refDate）去重，補訓後到期日變了才會重新提醒；員工另收個人提醒（需開啟個人通知）。
+- 前端：`/training`（選單「人員與假勤」，`Training.tsx` 三分頁：必修與到期、訓練紀錄、課程；`SessionDialog` 批次登錄、`RecordDialog`、`CourseDialog`）、儀表板 `TrainingSummaryCard`、我的入口 `MyTrainingCard`、員工詳細資料 `EmployeeTrainingLink`；i18n 新命名空間 `training`（三語）。
+- 測試 117 項通過（新增 1 項長測試）；人資手冊新章「教育訓練紀錄」（02d-training.md）、員工手冊「我的教育訓練」、管理員手冊通知段落、三份 PDF 與截圖已更新；示範資料有 4 門課與各種狀態。
+- 未做：報名與簽核流程、講師與場地管理、課程附件（教材）、匯入既有訓練紀錄（Excel）、依職位指定必修、各部門主管查看部門訓練達成。

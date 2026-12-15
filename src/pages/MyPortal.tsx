@@ -48,6 +48,7 @@ import PunchExtras from "@/components/PunchExtras";
 import AttendanceConfirmCard from "@/components/AttendanceConfirmCard";
 import PayslipLinkCard from "@/components/PayslipLinkCard";
 import MyTasksCard from "@/components/checklists/MyTasksCard";
+import MyTrainingCard from "@/components/training/MyTrainingCard";
 import ApprovalInbox from "@/components/approvals/ApprovalInbox";
 import { useLeaveManagement } from "@/hooks/useLeaveManagement";
 import { useOvertimeApplications } from "@/hooks/useOvertimeApplications";
@@ -368,6 +369,8 @@ const MyPortal = () => {
       <PunchExtras />
 
       <MyTasksCard />
+
+      <MyTrainingCard />
 
       <AttendanceConfirmCard />
 

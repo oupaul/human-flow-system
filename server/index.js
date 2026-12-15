@@ -14,6 +14,7 @@ import { sendNotification, getNotificationSettings, sendTestNotification, ensure
 import { checkSeniorityBenefitReminders, parseTiers, installmentsOf } from './seniorityBenefits.js';
 import { registerDocumentRoutes, checkDocumentReminders } from './employeeDocuments.js';
 import { registerAssetSourceRoutes } from './assetSource.js';
+import { registerTrainingRoutes, checkTrainingReminders } from './training.js';
 import { registerChecklistRoutes, checkChecklistOverdue, generateOnboardingForNewEmployee, generateOffboardingForTerminated, cancelOffboardingTasks } from './checklists.js';
 import { checkHolidayBenefitReminders, parseHolidayTiers } from './holidayBenefits.js';
 import { syncHolidaysFromTaipei, checkHolidayCalendar } from './holidaySync.js';
@@ -4528,6 +4529,7 @@ registerPayslipMailRoutes(api, { pool, requireRole, salaryRoles: SALARY_ROLES })
 registerFlexRoutes(api, { pool, requireRole });
 registerDocumentRoutes(api, { pool, requireRole });
 registerAssetSourceRoutes(api, { pool, requireRole });
+registerTrainingRoutes(api, { pool, requireRole });
 registerChecklistRoutes(api, { pool, requireRole });
 registerDoorImportRoutes(api, { pool, requireRole, staffRoles: STAFF_ROLES, companyWide, upload: uploadImportFile });
 // 通用匯入（請假、加班、已用／結餘）與匯入批次；借用系統內申請的核准邏輯，所以餘額與薪資的算法與其他來源相同
@@ -4698,6 +4700,10 @@ app.listen(PORT, () => {
 
   checkSeniorityBenefitReminders(pool);
   setInterval(() => checkSeniorityBenefitReminders(pool), 24 * 60 * 60 * 1000);
+
+  // 教育訓練：必修未完成、快到期、已過期（每種情況只通知一次）
+  setTimeout(() => checkTrainingReminders(pool), 4 * 60 * 1000);
+  setInterval(() => checkTrainingReminders(pool), 12 * 60 * 60 * 1000);
 
   // 到離職清單逾期項目：通知人資與負責人（每個項目只通知一次）
   setTimeout(() => checkChecklistOverdue(pool), 3 * 60 * 1000);

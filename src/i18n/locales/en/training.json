@@ -1,0 +1,190 @@
+{
+  "title": "Training",
+  "description": "Record courses and each employee training (hours, score, certificate), set mandatory courses with validity periods, and notify HR when something is expiring or not completed. Employees see their own records in My portal.",
+  "tabs": {
+    "compliance": "Mandatory & expiry",
+    "records": "Records",
+    "courses": "Courses"
+  },
+  "category": {
+    "legal": "Legal",
+    "safety": "Occupational safety",
+    "professional": "Professional skills",
+    "onboarding": "Onboarding",
+    "other": "Other"
+  },
+  "result": {
+    "pass": "Passed",
+    "attended": "Attended",
+    "fail": "Failed"
+  },
+  "status": {
+    "ok": "Valid",
+    "expiring": "Expiring",
+    "expired": "Expired",
+    "missing": "Not completed",
+    "pending": "Grace period",
+    "attention": "Needs action",
+    "all": "All"
+  },
+  "compliance": {
+    "hint": "Mandatory courses only. Not completed = past the due date (or no deadline) without a passing record; Expired needs retraining; Grace period = a new hire still within the deadline.",
+    "course": "Course",
+    "allCourses": "All courses",
+    "department": "Department",
+    "allDepartments": "All departments",
+    "status": "Status",
+    "columns": {
+      "employee": "Employee",
+      "course": "Course",
+      "status": "Status",
+      "due": "Deadline",
+      "last": "Last completed",
+      "actions": "Actions"
+    },
+    "empty": "Nothing needs attention",
+    "noMandatory": "No mandatory courses yet. Add a course in the Courses tab and tick Mandatory.",
+    "badge": {
+      "expired": "Expired {{days}} days ago",
+      "expiring": "{{days}} days left",
+      "missingDue": "{{days}} days overdue",
+      "missing": "Not completed",
+      "pending": "{{days}} days left",
+      "ok": "Valid"
+    },
+    "record": "Record completion",
+    "count": "{{count}} items",
+    "never": "—"
+  },
+  "records": {
+    "search": "Search employee or course",
+    "course": "Course",
+    "add": "Record a session",
+    "empty": "No matching records",
+    "columns": {
+      "date": "Date",
+      "employee": "Employee",
+      "course": "Course",
+      "hours": "Hours",
+      "result": "Result",
+      "expiry": "Expires",
+      "cert": "Certificate",
+      "actions": "Actions"
+    },
+    "download": "Download",
+    "deleteTitle": "Delete this record?",
+    "deleteBody": "The record of {{course}} for {{name}} and its certificate will be permanently deleted.",
+    "deleted": "Deleted",
+    "count": "{{count}} records",
+    "totalHours": "Total {{hours}} hours",
+    "downloadFailed": "Failed to download the certificate"
+  },
+  "courses": {
+    "add": "Add course",
+    "empty": "No courses yet. Add one first, for example the legally required occupational safety training.",
+    "columns": {
+      "name": "Course",
+      "category": "Category",
+      "rule": "Mandatory & validity",
+      "hours": "Default hours",
+      "records": "Records",
+      "actions": "Actions"
+    },
+    "mandatory": "Mandatory",
+    "optional": "Optional",
+    "scopeAll": "Whole company",
+    "scopeDept": "{{dept}}",
+    "due": "Within {{days}} days of joining",
+    "noDue": "No deadline",
+    "valid": "Valid {{months}} months",
+    "forever": "Never expires",
+    "inactive": "Inactive",
+    "deleteTitle": "Delete this course?",
+    "deleteBody": "{{name}} will be deleted. A course with training records cannot be deleted; deactivate it instead.",
+    "deleted": "Deleted",
+    "hours": "{{hours}} hours"
+  },
+  "courseForm": {
+    "addTitle": "Add course",
+    "editTitle": "Edit course",
+    "name": "Course name",
+    "namePlaceholder": "e.g. Occupational safety training (3 hours)",
+    "category": "Category",
+    "description": "Description (optional)",
+    "hours": "Default hours",
+    "mandatory": "Mandatory course",
+    "mandatoryHint": "When ticked, the system tracks whether each applicable employee has completed it and notifies HR when it is missing or expired.",
+    "department": "Required for",
+    "allDepartments": "All active employees",
+    "due": "Complete within (days after joining)",
+    "dueHint": "Blank = no deadline (no passing record means not completed)",
+    "valid": "Validity (months)",
+    "validHint": "Blank = never expires; 12 means it expires 12 months after completion and needs retraining.",
+    "remind": "Reminder days before",
+    "active": "Enabled",
+    "save": "Save",
+    "saved": "Course saved"
+  },
+  "session": {
+    "title": "Record a training session",
+    "hint": "Several employees can be recorded at once with the same details. If the expiry date is blank it is calculated from the course validity.",
+    "course": "Course",
+    "coursePlaceholder": "Select a course",
+    "date": "Date",
+    "hours": "Hours",
+    "hoursHint": "Blank = course default",
+    "result": "Result",
+    "provider": "Instructor or provider",
+    "providerPlaceholder": "Optional",
+    "expiry": "Expiry date",
+    "expiryHint": "Blank = automatic",
+    "notes": "Notes",
+    "attendees": "Attendees",
+    "selected": "{{count}} selected",
+    "selectShown": "Select all shown",
+    "search": "Search name or ID",
+    "allDepartments": "All departments",
+    "save": "Record",
+    "saved": "Recorded training for {{count}} employees"
+  },
+  "recordForm": {
+    "title": "Edit training record",
+    "date": "Date",
+    "hours": "Hours",
+    "result": "Result",
+    "score": "Score",
+    "cert": "Certificate no.",
+    "provider": "Instructor or provider",
+    "expiry": "Expiry date",
+    "notes": "Notes",
+    "attachment": "Certificate or sign-in sheet (PDF or image, up to 5 MB)",
+    "attachmentCurrent": "Current file: {{name}}",
+    "attachmentRemove": "Remove",
+    "attachmentHint": "May contain personal data. Only HR, administrators and the employee can download it, and every download is logged.",
+    "save": "Save",
+    "saved": "Saved"
+  },
+  "card": {
+    "title": "Training to handle",
+    "expired": "{{count}} expired",
+    "missing": "{{count}} not completed",
+    "expiring": "{{count}} expiring",
+    "all": "View all"
+  },
+  "my": {
+    "title": "My training",
+    "yearHours": "{{hours}} hours this year",
+    "outstanding": "To complete",
+    "none": "No training records yet",
+    "hours": "{{hours}} hours",
+    "expiry": "Expires {{date}}",
+    "certificate": "Certificate",
+    "contact": "Contact HR to arrange it."
+  },
+  "employee": {
+    "title": "Training",
+    "none": "All mandatory courses completed",
+    "manage": "Manage",
+    "open": "{{count}} mandatory items to handle"
+  }
+}

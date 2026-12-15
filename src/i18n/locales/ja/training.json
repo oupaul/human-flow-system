@@ -1,0 +1,190 @@
+{
+  "title": "研修",
+  "description": "コースと従業員ごとの受講記録（時間・成績・修了証）を管理し、必須コースと有効期限を設定します。期限が近い、または未完了の場合は人事に通知します。従業員は「マイポータル」で自分の記録を確認できます。",
+  "tabs": {
+    "compliance": "必須と期限",
+    "records": "受講記録",
+    "courses": "コース"
+  },
+  "category": {
+    "legal": "法定研修",
+    "safety": "労働安全衛生",
+    "professional": "専門スキル",
+    "onboarding": "新入社員",
+    "other": "その他"
+  },
+  "result": {
+    "pass": "合格",
+    "attended": "出席",
+    "fail": "不合格"
+  },
+  "status": {
+    "ok": "有効",
+    "expiring": "期限間近",
+    "expired": "期限切れ",
+    "missing": "未完了",
+    "pending": "猶予中",
+    "attention": "要対応",
+    "all": "すべて"
+  },
+  "compliance": {
+    "hint": "必須コースのみ表示します。未完了＝期限を過ぎても（または期限なしで）合格記録がない状態、期限切れ＝再受講が必要、猶予中＝新入社員が期限内にある状態です。",
+    "course": "コース",
+    "allCourses": "すべてのコース",
+    "department": "部門",
+    "allDepartments": "すべての部門",
+    "status": "状態",
+    "columns": {
+      "employee": "従業員",
+      "course": "コース",
+      "status": "状態",
+      "due": "期限",
+      "last": "前回完了",
+      "actions": "操作"
+    },
+    "empty": "対応が必要な項目はありません",
+    "noMandatory": "必須コースがありません。「コース」タブでコースを追加し、「必須」にチェックを入れてください。",
+    "badge": {
+      "expired": "期限切れ {{days}} 日",
+      "expiring": "残り {{days}} 日",
+      "missingDue": "{{days}} 日超過",
+      "missing": "未完了",
+      "pending": "残り {{days}} 日",
+      "ok": "有効"
+    },
+    "record": "完了を登録",
+    "count": "{{count}} 件",
+    "never": "—"
+  },
+  "records": {
+    "search": "従業員またはコースで検索",
+    "course": "コース",
+    "add": "受講を登録",
+    "empty": "該当する記録はありません",
+    "columns": {
+      "date": "受講日",
+      "employee": "従業員",
+      "course": "コース",
+      "hours": "時間",
+      "result": "結果",
+      "expiry": "有効期限",
+      "cert": "修了証",
+      "actions": "操作"
+    },
+    "download": "ダウンロード",
+    "deleteTitle": "この記録を削除しますか？",
+    "deleteBody": "{{name}} の「{{course}}」の記録と修了証は完全に削除されます。",
+    "deleted": "削除しました",
+    "count": "{{count}} 件",
+    "totalHours": "合計 {{hours}} 時間",
+    "downloadFailed": "修了証のダウンロードに失敗しました"
+  },
+  "courses": {
+    "add": "コースを追加",
+    "empty": "コースがありません。まず法定の労働安全衛生教育などを追加してください。",
+    "columns": {
+      "name": "コース",
+      "category": "分類",
+      "rule": "必須と有効期間",
+      "hours": "標準時間",
+      "records": "記録数",
+      "actions": "操作"
+    },
+    "mandatory": "必須",
+    "optional": "任意",
+    "scopeAll": "全社",
+    "scopeDept": "{{dept}}",
+    "due": "入社後 {{days}} 日以内",
+    "noDue": "期限なし",
+    "valid": "有効 {{months}} か月",
+    "forever": "無期限",
+    "inactive": "無効",
+    "deleteTitle": "このコースを削除しますか？",
+    "deleteBody": "「{{name}}」を削除します。受講記録のあるコースは削除できないため、無効にしてください。",
+    "deleted": "削除しました",
+    "hours": "{{hours}} 時間"
+  },
+  "courseForm": {
+    "addTitle": "コースを追加",
+    "editTitle": "コースを編集",
+    "name": "コース名",
+    "namePlaceholder": "例：労働安全衛生教育（3時間）",
+    "category": "分類",
+    "description": "説明（任意）",
+    "hours": "標準時間",
+    "mandatory": "必須コース",
+    "mandatoryHint": "チェックすると、対象の従業員が修了したかを追跡し、未完了や期限切れの場合は人事に通知します。",
+    "department": "必須の対象",
+    "allDepartments": "在職中の全従業員",
+    "due": "入社後の完了期限（日数）",
+    "dueHint": "空欄＝期限なし（合格記録がなければ未完了）",
+    "valid": "有効月数",
+    "validHint": "空欄＝無期限。12 は修了から12か月で期限切れ（再受講が必要）です。",
+    "remind": "事前通知日数",
+    "active": "有効",
+    "save": "保存",
+    "saved": "コースを保存しました"
+  },
+  "session": {
+    "title": "受講を登録",
+    "hint": "同じ内容で複数の従業員をまとめて登録できます。有効期限が空欄の場合は、コースの有効月数から自動計算します。",
+    "course": "コース",
+    "coursePlaceholder": "コースを選択",
+    "date": "受講日",
+    "hours": "時間",
+    "hoursHint": "空欄＝コースの標準",
+    "result": "結果",
+    "provider": "講師または研修機関",
+    "providerPlaceholder": "任意",
+    "expiry": "有効期限",
+    "expiryHint": "空欄＝自動計算",
+    "notes": "備考",
+    "attendees": "受講者",
+    "selected": "{{count}} 人選択",
+    "selectShown": "表示中をすべて選択",
+    "search": "氏名または番号で検索",
+    "allDepartments": "すべての部門",
+    "save": "登録",
+    "saved": "{{count}} 人の受講記録を登録しました"
+  },
+  "recordForm": {
+    "title": "受講記録を編集",
+    "date": "受講日",
+    "hours": "時間",
+    "result": "結果",
+    "score": "成績",
+    "cert": "修了証番号",
+    "provider": "講師または研修機関",
+    "expiry": "有効期限",
+    "notes": "備考",
+    "attachment": "修了証または出席簿（PDF または画像、5 MB まで）",
+    "attachmentCurrent": "現在のファイル：{{name}}",
+    "attachmentRemove": "削除",
+    "attachmentHint": "個人情報が含まれる場合があります。人事・管理者・本人のみダウンロードでき、毎回記録されます。",
+    "save": "保存",
+    "saved": "保存しました"
+  },
+  "card": {
+    "title": "研修の対応事項",
+    "expired": "期限切れ {{count}} 件",
+    "missing": "未完了 {{count}} 件",
+    "expiring": "期限間近 {{count}} 件",
+    "all": "すべて表示"
+  },
+  "my": {
+    "title": "自分の研修",
+    "yearHours": "今年の累計 {{hours}} 時間",
+    "outstanding": "完了が必要",
+    "none": "受講記録はまだありません",
+    "hours": "{{hours}} 時間",
+    "expiry": "期限 {{date}}",
+    "certificate": "修了証",
+    "contact": "人事に連絡して手配してください。"
+  },
+  "employee": {
+    "title": "研修",
+    "none": "必須コースはすべて完了",
+    "manage": "管理",
+    "open": "対応が必要な必須 {{count}} 件"
+  }
+}
