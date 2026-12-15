@@ -31,7 +31,7 @@ const CredentialsDialog = ({ items, onClose }: { items: Credential[]; onClose: (
 
   const download = () => {
     const lines = [header, ...items.map((c) => [c.name, c.employeeId, c.username, c.password])].map((row) => row.map(cell).join(","));
-    const url = URL.createObjectURL(new Blob([`﻿${lines.join("\r\n")}\r\n`], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob([`\uFEFF${lines.join("\r\n")}\r\n`], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = "temporary-passwords.csv";

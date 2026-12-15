@@ -181,7 +181,7 @@ const ApprovalFlowCard = () => {
                   <li key={i}>
                     {t(`flows:stepType.${s.type}`)}：{s.names.join("、") || "-"}
                     {s.mode === "all" && `（${t("flows:mode.all")}）`}
-                    {s.fallback && <span className="text-amber-700">　{t("flows:test.fallback")}</span>}
+                    {s.fallback && <span className="text-amber-700">{"\u3000"}{t("flows:test.fallback")}</span>}
                   </li>
                 ))}
               </ol>

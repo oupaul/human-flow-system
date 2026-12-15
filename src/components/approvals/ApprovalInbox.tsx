@@ -104,7 +104,7 @@ const ApprovalInbox = () => {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{selected && t(selected.action === "approve" ? "common:actions.approve" : "common:actions.reject")}</DialogTitle>
-            <DialogDescription>{selected && `${selected.item.name}　${selected.item.summary}`}</DialogDescription>
+            <DialogDescription>{selected && `${selected.item.name}\u3000${selected.item.summary}`}</DialogDescription>
           </DialogHeader>
           {canAdjustDays && (
             <div className="space-y-2">
