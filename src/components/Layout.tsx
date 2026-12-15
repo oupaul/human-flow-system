@@ -126,7 +126,7 @@ const Layout = () => {
           )}
         </div>
 
-        <nav className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+        <nav className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-2 py-1">
           {menuGroups.map((group) => {
             const isCollapsed = !!collapsed[group.key];
             const visible = isCollapsed ? group.items.filter((item) => isActivePath(item.to)) : group.items;
@@ -136,7 +136,7 @@ const Layout = () => {
                   type="button"
                   onClick={() => toggleGroup(group.key)}
                   aria-expanded={!isCollapsed}
-                  className="flex w-full items-center justify-between rounded-md px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400 hover:text-white"
+                  className="flex w-full items-center justify-between rounded-md px-4 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400 hover:text-white"
                 >
                   {t(`nav.groups.${group.key}`)}
                   <ChevronDown className={cn("h-4 w-4 transition-transform", isCollapsed && "-rotate-90")} />
@@ -150,7 +150,7 @@ const Layout = () => {
                         onClick={closeSidebarIfMobile}
                         className={({ isActive }) =>
                           cn(
-                            "flex items-center rounded-md px-4 py-2 text-sm font-medium transition-colors",
+                            "flex items-center rounded-md px-4 py-1.5 text-sm font-medium transition-colors",
                             isActive
                               ? "bg-hrms-secondary text-white"
                               : "text-gray-300 hover:bg-hrms-dark hover:text-white"
