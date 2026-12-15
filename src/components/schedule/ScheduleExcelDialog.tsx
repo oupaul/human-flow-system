@@ -101,7 +101,7 @@ const ScheduleExcelDialog = ({ open, onOpenChange, month, department, employees,
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) reset(); onOpenChange(o); }}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5" />{t("schedule:excel.title")}</DialogTitle>
           <DialogDescription>{t("schedule:excel.description")}</DialogDescription>

@@ -104,7 +104,7 @@ const InlineRecordsDialog = ({ month, employeeId, employeeName, onApplied }: Pro
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <button type="button" title={t("payroll:records.edit")} onClick={() => onOpenChange(true)} className="ml-1 inline-flex align-middle text-muted-foreground hover:text-primary"><Pencil className="h-3 w-3" /></button>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-3xl">
         <DialogHeader>
           <DialogTitle>{employeeName} · {t("payroll:records.title", { month })}</DialogTitle>
           <DialogDescription>{t("payroll:records.hint")}</DialogDescription>

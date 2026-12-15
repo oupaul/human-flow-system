@@ -122,7 +122,7 @@ const RuleDialog = ({ open, onOpenChange, rule, onSubmit }: Props) => {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-3xl">
         <DialogHeader>
           <DialogTitle>{rule ? t("seniorityBenefits:rules.editTitle") : t("seniorityBenefits:rules.addTitle")}</DialogTitle>
         </DialogHeader>

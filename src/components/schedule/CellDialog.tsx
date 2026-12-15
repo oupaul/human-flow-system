@@ -72,7 +72,7 @@ const CellDialog = ({ active, holidayName, shiftTypes, shiftIndex, onApply, onCl
 
   return (
     <Dialog open={!!active} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-md">
         <DialogHeader>
           <DialogTitle>{active?.name} · {active?.date}</DialogTitle>
           <DialogDescription>{holidayName ? `${holidayName} · ` : ""}{t("schedule:cell.choose")}</DialogDescription>

@@ -108,7 +108,7 @@ const GenericImportPanel = ({ onDone, fixedKind, sheetId }: { onDone: () => void
       </CardContent>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
+        <DialogContent className="max-h-[92vh] max-w-5xl">
           <DialogHeader>
             <DialogTitle>{t("reports:genericImport.previewTitle", { kind: t(`reports:genericImport.kind.${kind}`) })}</DialogTitle>
             <DialogDescription>{t("reports:genericImport.previewHint")}</DialogDescription>

@@ -69,7 +69,7 @@ const DocumentDialog = ({ mode, employees, onClose, onSaved }: { mode: DocumentD
   const title = mode?.kind === "edit" ? t("documents:form.editTitle") : mode?.kind === "renew" ? t("documents:form.renewTitle") : t("documents:form.addTitle");
   return (
     <Dialog open={!!mode} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{mode?.kind === "renew" ? t("documents:form.renewHint") : t("documents:form.attachmentSensitive")}</DialogDescription>

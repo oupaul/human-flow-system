@@ -157,7 +157,7 @@ const AttendanceReview = () => {
       </Card>
 
       <Dialog open={!!target} onOpenChange={(o) => !o && setTarget(null)}>
-        <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+        <DialogContent className="max-h-[92vh] w-[96vw] max-w-7xl">
           <DialogHeader>
             <DialogTitle>{target?.employeeName}（{target?.employeeId}）{month}</DialogTitle>
             <DialogDescription>{t("reports:attendanceConfirm.dialogHint")}</DialogDescription>

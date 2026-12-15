@@ -41,7 +41,7 @@ const RecordDialog = ({ record, onClose, onSaved }: { record: TrainingRecord | n
 
   return (
     <Dialog open={!!record} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-xl">
         <DialogHeader><DialogTitle>{t("training:recordForm.title")}</DialogTitle><DialogDescription>{record ? `${record.employeeName}（${record.employeeId}）· ${record.courseName}` : ""}</DialogDescription></DialogHeader>
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">

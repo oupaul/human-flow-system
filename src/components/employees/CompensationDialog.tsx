@@ -226,7 +226,7 @@ const CompensationDialog = ({ employeeId, employeeName, onClose, onChanged }: Pr
 
   return (
     <Dialog open={!!employeeId} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl max-h-[90vh]">
         <DialogHeader>
           <DialogTitle>{t("employees:compensation.title")}{employeeName ? ` · ${employeeName}` : ""}</DialogTitle>
           <DialogDescription>{t("employees:compensation.description")}</DialogDescription>

@@ -37,7 +37,7 @@ const CourseDialog = ({ open, course, departments, onClose, onSaved }: { open: b
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-xl">
         <DialogHeader><DialogTitle>{course ? t("training:courseForm.editTitle") : t("training:courseForm.addTitle")}</DialogTitle></DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1"><Label>{t("training:courseForm.name")}</Label><Input value={f.name} maxLength={100} placeholder={t("training:courseForm.namePlaceholder")} onChange={(e) => set("name", e.target.value)} /></div>

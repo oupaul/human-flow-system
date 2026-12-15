@@ -51,7 +51,7 @@ const TemplateDialog = ({ open, template, departments, people, onClose, onSaved 
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[92vh] max-w-3xl">
         <DialogHeader>
           <DialogTitle>{template ? t("checklists:form.editTitle") : t("checklists:form.addTitle")}</DialogTitle>
           <DialogDescription>{t("checklists:form.hint")}</DialogDescription>

@@ -58,7 +58,7 @@ const SessionDialog = ({ open, preset, courses, employees, departments, onClose,
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[92vh] max-w-2xl">
         <DialogHeader><DialogTitle>{t("training:session.title")}</DialogTitle><DialogDescription>{t("training:session.hint")}</DialogDescription></DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1">

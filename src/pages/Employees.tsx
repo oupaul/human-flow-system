@@ -239,7 +239,7 @@ const Employees = () => {
       />
 
       <Dialog open={isMapAccountsOpen} onOpenChange={(open) => { setIsMapAccountsOpen(open); if (!open && searchParams.get("mapAccounts")) { searchParams.delete("mapAccounts"); setSearchParams(searchParams, { replace: true }); } }}>
-        <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-4xl">
           <DialogHeader>
             <DialogTitle>{t("reports:accountMap.title")}</DialogTitle>
             <DialogDescription>{t("reports:accountMap.description")}</DialogDescription>

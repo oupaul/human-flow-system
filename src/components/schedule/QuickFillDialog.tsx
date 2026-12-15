@@ -164,7 +164,7 @@ const QuickFillDialog = ({ open, onOpenChange, month, employees, shiftTypes, onD
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("schedule:quickFill.title")}</DialogTitle>
           <DialogDescription>{t("schedule:quickFill.description")}</DialogDescription>

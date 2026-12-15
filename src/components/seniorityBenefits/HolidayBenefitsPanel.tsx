@@ -262,7 +262,7 @@ const HolidayBenefitsPanel = () => {
 
       {/* 年資階梯的分階明細與員工名單 */}
       <Dialog open={!!viewingRecord} onOpenChange={(open) => !open && setViewingRecord(null)}>
-        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-lg">
           <DialogHeader><DialogTitle>{viewingRecord?.year} · {viewingRecord?.ruleName}（{viewingRecord?.eventDate}）</DialogTitle></DialogHeader>
           {viewingRecord?.breakdown && (
             <div className="space-y-3 text-sm">
@@ -289,7 +289,7 @@ const HolidayBenefitsPanel = () => {
 
       {/* 規則 */}
       <Dialog open={ruleOpen} onOpenChange={setRuleOpen}>
-        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-lg">
           <DialogHeader><DialogTitle>{editingRule ? t("seniorityBenefits:holiday.editRuleTitle") : t("seniorityBenefits:holiday.addRuleTitle")}</DialogTitle></DialogHeader>
           <form onSubmit={saveRule} className="space-y-4">
             <div className="space-y-2">

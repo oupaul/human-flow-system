@@ -546,7 +546,7 @@ const Payroll = () => {
       </Tabs>
 
       <Dialog open={!!detailItem} onOpenChange={(open) => !open && setDetailItem(null)}>
-        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-3xl">
           <DialogHeader>
             <DialogTitle>{detailItem?.employeeName}（{detailItem?.employeeId}）</DialogTitle>
             <DialogDescription>

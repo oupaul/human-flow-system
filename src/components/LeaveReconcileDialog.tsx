@@ -54,7 +54,7 @@ const LeaveReconcileDialog = ({ open, onOpenChange, onApplied }: Props) => {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t("leaveManagement:reconcile.title")}</DialogTitle>
           <DialogDescription>{t("leaveManagement:reconcile.description")}</DialogDescription>

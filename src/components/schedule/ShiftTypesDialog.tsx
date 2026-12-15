@@ -70,7 +70,7 @@ const ShiftTypesDialog = ({ open, onOpenChange, canEdit, onChanged }: Props) => 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("schedule:shiftTypes.title")}</DialogTitle>
           <DialogDescription>{t("schedule:shiftTypes.description")}</DialogDescription>

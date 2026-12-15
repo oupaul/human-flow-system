@@ -113,7 +113,7 @@ const SheetDetail = ({ data, employees, departments, onChange, onBack }: { data:
 
       <AddPeopleDialog open={adding} employees={employees} departments={departments} existing={new Set(rows.map((r) => r.employeeId))} onClose={() => setAdding(false)} onAdd={(ids) => { setAdding(false); act(() => bonusApi.addPeople(sheet.id, ids)); }} />
       <Dialog open={importing} onOpenChange={setImporting}>
-        <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
+        <DialogContent className="max-h-[92vh] max-w-3xl">
           <DialogHeader><DialogTitle>{t("import.title")}</DialogTitle><DialogDescription>{t("import.hint")}</DialogDescription></DialogHeader>
           <GenericImportPanel fixedKind="bonus" sheetId={sheet.id} onDone={() => { setImporting(false); act(() => bonusApi.get(sheet.id)); }} />
         </DialogContent>
