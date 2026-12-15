@@ -57,9 +57,6 @@ const EmployeeDetailSheet = ({
           
           <div className="space-y-4">
             {canViewSalary(user?.role) && <CompensationSummaryCard employeeId={employee.employeeId} employeeName={employee.name} />}
-            {canViewSalary(user?.role) && <EmployeeDocumentsLink employeeId={employee.employeeId} />}
-            {canViewSalary(user?.role) && <EmployeeTrainingLink employeeId={employee.employeeId} />}
-            {canViewSalary(user?.role) && <EmployeeAssetsPanel employeeId={employee.employeeId} />}
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <h4 className="text-sm font-semibold text-muted-foreground mb-1">{t("employees:detail.fields.name")}</h4>
@@ -142,6 +139,11 @@ const EmployeeDetailSheet = ({
                 <p>{employee.address}</p>
               </div>
             )}
+
+            {/* 相關資料（合約與證照、教育訓練、借用中的設備）放在基本資料之後，基本資料不會被推到畫面下方 */}
+            {canViewSalary(user?.role) && <EmployeeDocumentsLink employeeId={employee.employeeId} />}
+            {canViewSalary(user?.role) && <EmployeeTrainingLink employeeId={employee.employeeId} />}
+            {canViewSalary(user?.role) && <EmployeeAssetsPanel employeeId={employee.employeeId} />}
 
             {user?.role === "admin" && (
               <div>

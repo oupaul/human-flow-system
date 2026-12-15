@@ -92,6 +92,13 @@ export async function revertBatch(pool, id, actor, deps) {
         if (!it.before) await pool.execute('DELETE FROM leave_used_base WHERE employeeId = ? AND leaveTypeId = ? AND year = ?', [empId, typeId, year]);
         else await pool.execute('UPDATE leave_used_base SET baseDays = ? WHERE employeeId = ? AND leaveTypeId = ? AND year = ?', [it.before.baseDays, empId, typeId, year]);
         reverted += 1;
+      } else if (it.itemType === 'training_record') {
+        const [[rec]] = await pool.execute(`SELECT completedDate, hours, result, expiryDate, attachment FROM training_records WHERE id = ?`, [it.itemKey]);
+        if (!rec) continue;   // 已經刪掉了（上次還原過、或被人手動刪除）
+        const a = it.after;
+        if (rec.attachment || day(rec.completedDate) !== a.completedDate || !near(rec.hours, a.hours) || rec.result !== a.result || !same(rec.expiryDate ? day(rec.expiryDate) : null, a.expiryDate)) { conflict(it, '這筆上課紀錄在匯入後又被修改或上傳了證書，未還原'); continue; }
+        await pool.execute('DELETE FROM training_records WHERE id = ?', [it.itemKey]);
+        reverted += 1;
       } else if (it.itemType === 'comp_grant') {
         const [[g]] = await pool.execute('SELECT usedHours, settledAt FROM comp_time_grants WHERE id = ?', [it.itemKey]);
         if (!g) continue;
@@ -100,6 +107,12 @@ export async function revertBatch(pool, id, actor, deps) {
         reverted += 1;
       }
     } catch (error) { conflict(it, error.message); }
+  }
+
+  // 這批自動建立的課程：沒有其他上課紀錄才刪除（還有紀錄的課程保留，不算衝突）
+  for (const it of items.filter((x) => x.itemType === 'training_course')) {
+    const [[left]] = await pool.execute('SELECT COUNT(*) AS n FROM training_records WHERE courseId = ?', [it.itemKey]);
+    if (Number(left.n) === 0) await pool.execute('DELETE FROM training_courses WHERE id = ?', [it.itemKey]);
   }
 
   // 門禁匯入：刪除這批寫入的原始刷卡；員工若已沒有任何門禁來源的考勤，來源改回外部匯入

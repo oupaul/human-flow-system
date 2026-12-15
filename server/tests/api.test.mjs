@@ -10,6 +10,7 @@ import { runOverdueReminders } from '../approvalNotify.js';
 import { checkDocumentReminders } from '../employeeDocuments.js';
 import { checkChecklistOverdue } from '../checklists.js';
 import { checkTrainingReminders, complianceStatus } from '../training.js';
+import { parseTrainingResult } from '../genericImport.js';
 
 if (process.env.ALLOW_DB_TESTS !== '1' || process.env.DB_NAME !== 'hrms_test') {
   throw new Error('拒絕執行：這個測試會改資料，請用 npm test（獨立測試環境）');
@@ -3872,4 +3873,91 @@ test('教育訓練：權限、課程驗證、批次登錄、到期自動計算�
 
   await pool.query('DELETE FROM training_notices'); await pool.query('DELETE FROM training_records'); await pool.query('DELETE FROM training_courses');
   mails.length = 0;
+});
+
+test('教育訓練匯入：結果文字判讀、預覽不寫入、自動建立課程、到期日自動算、重複略過、整批還原與衝突', async () => {
+  const sheet = (rows) => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'x'); return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }); };
+  const post = async (path, rows, fields = {}, who2 = 'hr') => {
+    const form = new FormData(); form.append('file', new Blob([sheet(rows)]), 'training.xlsx');
+    for (const [k, v] of Object.entries(fields)) form.append(k, typeof v === 'string' ? v : JSON.stringify(v));
+    const res = await fetch(`http://127.0.0.1:3001/api${path}`, { method: 'POST', headers: { Authorization: `Bearer ${who[who2].token}` }, body: form });
+    return { s: res.status, d: await res.json() };
+  };
+  const imp = (rows, fields, who2) => post('/imports/training', rows, fields, who2);
+  await pool.query('DELETE FROM training_records'); await pool.query('DELETE FROM training_courses');
+  await pool.query("DELETE FROM import_batch_items"); await pool.query("DELETE FROM import_logs WHERE kind = 'training'");
+
+  assert.deepEqual(['通過', '合格', '', 'pass', '出席', '參加', '完成', '未通過', '不合格', '否', 'FAIL', '是'].map(parseTrainingResult), ['pass', 'pass', 'pass', 'pass', 'attended', 'attended', 'attended', 'fail', 'fail', 'fail', 'fail', 'pass']);
+
+  // 範本與權限：只有人資與管理員
+  const tpl = await fetch('http://127.0.0.1:3001/api/imports/training/template', { headers: { Authorization: `Bearer ${who.hr.token}` } });
+  assert.equal(tpl.status, 200);
+  for (const k of ['mgr', 'a']) assert.equal((await fetch('http://127.0.0.1:3001/api/imports/training/template', { headers: { Authorization: `Bearer ${who[k].token}` } })).status, 403, k);
+  const header = ['員編', '姓名', '課程', '上課日期', '時數', '結果', '成績', '證書編號', '講師或機構', '到期日', '備註'];
+  assert.equal((await imp([header], {}, 'mgr')).s, 403);
+
+  const safety = await expectStatus(as('hr', 'POST', '/training-courses', { name: '匯入測試職安', category: 'safety', defaultHours: 3, validMonths: 12 }), 201);
+  const rows = [header,
+    [who.a.eid, '', '匯入測試職安', '2025/03/10', 3, '通過', '', '', '外部機構', '', ''],
+    [who.b.eid, '', '匯入測試職安', '2025/03/10', '', '', '', '', '', '', ''],
+    [who.a.eid, '', '匯入測試新課程', '2024/11/20', 18, '通過', '92', 'C-001', '認可機構', '2027/11/19', '備註'],
+    [who.b.eid, '', '匯入測試職安', '不是日期', 3, '通過', '', '', '', '', ''],
+    ['NOBODY', '查無此人', '匯入測試職安', '2025/03/10', 3, '通過', '', '', '', '', ''],
+    [who.a.eid, '', '匯入測試職安', '2025/03/10', 3, '通過', '', '', '', '', ''],
+    [who.b.eid, '', '匯入測試新課程', '2024/11/21', 2, '未通過', '', '', '', '', ''],
+  ];
+
+  const dry = await imp(rows);
+  assert.equal(dry.s, 200);
+  assert.equal(dry.d.dryRun, true);
+  assert.deepEqual(dry.d.unmatchedTypes, ['匯入測試新課程'], '找不到的課程');
+  assert.equal(dry.d.imported, 2, '只有課程存在的兩筆會匯入');
+  assert.equal(dry.d.existing, 1, '檔案內重複');
+  assert.equal(dry.d.rows.invalidCount, 1);
+  assert.equal(dry.d.employees.unmatched.length, 1);
+  assert.equal((await pool.query('SELECT COUNT(*) AS n FROM training_records'))[0][0].n, 0, '預覽不寫入');
+
+  const dry2 = await imp(rows, { createCourses: '1' });
+  assert.deepEqual(dry2.d.coursesToCreate, ['匯入測試新課程']);
+  assert.equal(dry2.d.imported, 4);
+  assert.equal((await pool.query('SELECT COUNT(*) AS n FROM training_courses'))[0][0].n, 1, '預覽也不建立課程');
+
+  const done = await imp(rows, { createCourses: '1', dryRun: '0' });
+  assert.equal(done.s, 200);
+  assert.equal(done.d.imported, 4);
+  assert.ok(done.d.logId);
+  const rec = async (eid, course) => (await expectStatus(as('hr', 'GET', `/training-records?employeeId=${eid}`), 200)).find((r) => r.courseName === course);
+  const a1 = await rec(who.a.eid, '匯入測試職安'); const b1 = await rec(who.b.eid, '匯入測試職安');
+  assert.equal(a1.expiryDate, '2026-03-10', '依課程有效月數自動算到期日');
+  assert.equal(b1.hours, 3, '時數沒填用課程預設');
+  assert.equal(b1.result, 'pass', '結果沒填視為通過');
+  const a2 = await rec(who.a.eid, '匯入測試新課程');
+  assert.deepEqual([a2.hours, a2.score, a2.certificateNo, a2.provider, a2.expiryDate], [18, '92', 'C-001', '認可機構', '2027-11-19']);
+  assert.equal((await rec(who.b.eid, '匯入測試新課程')).expiryDate, null, '未通過沒有到期日');
+  const created = (await expectStatus(as('hr', 'GET', '/training-courses'), 200)).find((c) => c.name === '匯入測試新課程');
+  assert.equal(created.mandatory, false, '自動建立的課程是選修');
+
+  // 再匯入一次：全部已存在
+  const again = await imp(rows, { createCourses: '1', dryRun: '0' });
+  assert.equal(again.d.imported, 0);
+  assert.ok(again.d.existing >= 4);
+
+  // 匯入紀錄與整批還原：被修改過的紀錄不覆蓋，課程仍有紀錄就保留
+  const batch = await expectStatus(as('hr', 'GET', `/import-batches/${done.d.logId}`), 200);
+  assert.equal(batch.revertable, true);
+  assert.deepEqual([batch.items.training_record, batch.items.training_course], [4, 1]);
+  await expectStatus(as('hr', 'PUT', `/training-records/${a2.id}`, { completedDate: '2024-11-20', hours: 20, result: 'pass', expiryDate: '2027-11-19' }), 200);
+  const partial = await expectStatus(as('hr', 'POST', `/import-batches/${done.d.logId}/revert`), 200);
+  assert.equal(partial.done, false);
+  assert.equal(partial.reverted, 3);
+  assert.equal(partial.conflictCount, 1);
+  assert.ok((await expectStatus(as('hr', 'GET', '/training-courses'), 200)).some((c) => c.name === '匯入測試新課程'), '還有紀錄的課程保留');
+  await expectStatus(as('hr', 'DELETE', `/training-records/${a2.id}`), 200);
+  const final = await expectStatus(as('hr', 'POST', `/import-batches/${done.d.logId}/revert`), 200);
+  assert.equal(final.done, true);
+  assert.equal((await expectStatus(as('hr', 'GET', '/training-courses'), 200)).some((c) => c.name === '匯入測試新課程'), false, '沒有紀錄了，自動建立的課程一併刪除');
+  assert.ok((await expectStatus(as('hr', 'GET', '/training-courses'), 200)).some((c) => c.id === safety.id), '原本的課程不動');
+
+  await pool.query('DELETE FROM training_records'); await pool.query('DELETE FROM training_courses');
+  await pool.query("DELETE FROM import_batch_items"); await pool.query("DELETE FROM import_logs WHERE kind = 'training'");
 });

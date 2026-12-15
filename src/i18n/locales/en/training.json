@@ -186,5 +186,6 @@
     "none": "All mandatory courses completed",
     "manage": "Manage",
     "open": "{{count}} mandatory items to handle"
-  }
+  },
+  "importLink": "Import existing records"
 }

@@ -4,13 +4,14 @@ import { GenericImportResult, ImportBatch, ImportKind, ImportMapping, RevertResu
 
 export const genericImportApi = {
   template(kind: ImportKind): Promise<Blob> { return apiFetchBlob(`/imports/${kind}/template`); },
-  run(kind: ImportKind, file: File, o: { dryRun: boolean; mapping?: ImportMapping; aliases?: DoorAlias[]; balanceMode?: "apply" | "none" }): Promise<GenericImportResult> {
+  run(kind: ImportKind, file: File, o: { dryRun: boolean; mapping?: ImportMapping; aliases?: DoorAlias[]; balanceMode?: "apply" | "none"; createCourses?: boolean }): Promise<GenericImportResult> {
     const form = new FormData();
     form.append("file", file);
     form.append("dryRun", o.dryRun ? "1" : "0");
     if (o.mapping) form.append("mapping", JSON.stringify(o.mapping));
     if (o.aliases && o.aliases.length > 0) form.append("aliases", JSON.stringify(o.aliases));
     if (o.balanceMode) form.append("balanceMode", o.balanceMode);
+    if (o.createCourses) form.append("createCourses", "1");
     return apiFetch<GenericImportResult>(`/imports/${kind}`, { method: "POST", body: form });
   },
   batches(params: { kind?: string; limit?: number; offset?: number }): Promise<{ total: number; rows: ImportBatch[] }> {

@@ -113,7 +113,8 @@
         "attendance": "attendance",
         "overtime": "overtime",
         "door": "Door attendance",
-        "balance": "Used / balance"
+        "balance": "Used / balance",
+        "training": "Training"
       }
     },
     "amountText": "Leave amount (days / hours)"
@@ -462,18 +463,20 @@
     "confirm": "Import ({{count}} days)"
   },
   "genericImport": {
-    "title": "Other source: leave, overtime and used/balance from paper or other systems",
-    "description": "Put data from paper or another system into Excel and import it: leave, overtime, and pre-adoption \"days already taken\" and comp-time balances. The system detects columns and matches employees automatically; you preview first and nothing is written until you confirm. What is written are normal leave and overtime records, so balances and payroll are computed exactly as if the employee had applied in the system. Every batch can be reverted.",
+    "title": "Other source: leave, overtime and used/balance and training from paper or other systems",
+    "description": "Put data from paper or another system into Excel and import it: leave, overtime, and pre-adoption \"days already taken\" comp-time balances, and existing training records. The system detects columns and matches employees automatically; you preview first and nothing is written until you confirm. What is written are normal leave and overtime records, so balances and payroll are computed exactly as if the employee had applied in the system. Every batch can be reverted.",
     "kindLabel": "Import type",
     "kind": {
       "leave": "Leave",
       "overtime": "Overtime",
-      "balance": "Used / balance"
+      "balance": "Used / balance",
+      "training": "Training (existing records)"
     },
     "hint": {
       "leave": "Columns: employee number or name, leave type, start date, end date (blank = same day), start and end time (only for half-day or hourly leave), days or hours (a single day with none counts as 1 day), reason, status (without a status column everything is treated as approved).",
       "overtime": "Columns: employee number or name, date, start time, end time, hours (calculated from the times if blank), compensation (comp time or pay), day type (weekday, rest day, holiday), reason, status.",
-      "balance": "Columns: employee number or name, leave type, plus \"days used / hours used\" (already taken before adoption; for annual leave enter the running total of the current period) or \"comp-time balance\" + \"use-by date\". Only HR and administrators can import this."
+      "balance": "Columns: employee number or name, leave type, plus \"days used / hours used\" (already taken before adoption; for annual leave enter the running total of the current period) or \"comp-time balance\" + \"use-by date\". Only HR and administrators can import this.",
+      "training": "Columns: employee ID or name, course, date, hours (blank = course default), result (passed / attended / failed; blank = passed), score, certificate no., instructor or provider, expiry date (blank = calculated from the course validity), notes. A record for the same person, course and date is skipped. Only HR and administrators can import."
     },
     "previewFailed": "Preview failed",
     "importFailed": "Import failed",
@@ -497,7 +500,14 @@
       "usedHours": "Hours used",
       "grantHours": "Comp-time balance (hours)",
       "deadline": "Use-by date",
-      "year": "Year"
+      "year": "Year",
+      "course": "Course",
+      "result": "Result",
+      "score": "Score",
+      "certificateNo": "Certificate no.",
+      "provider": "Instructor or provider",
+      "expiryDate": "Expiry date",
+      "notes": "Notes"
     },
     "balanceMode": "Deduct balances on approval?",
     "modeApply": "Deduct balances (recommended)",
@@ -534,11 +544,18 @@
       "compensation": "Compensation",
       "onHoliday": "Holiday",
       "change": "Item",
-      "value": "Value"
+      "value": "Value",
+      "course": "Course",
+      "result": "Result",
+      "expiryDate": "Expires"
     },
     "invalidRows": "Some rows could not be read: {{rows}}…; they are not imported.",
     "footer": "The same file can be imported again without creating duplicates, and you can revert the whole batch below in Import records.",
-    "confirm": "Import ({{count}} records)"
+    "confirm": "Import ({{count}} records)",
+    "unmatchedCourses": "These courses were not found, so their rows will not be imported: {{courses}}. Tick Create missing courses below, or create them first under Training > Courses (do that first if they need to be mandatory or have a validity period).",
+    "createCourses": "Create missing courses",
+    "createCoursesHint": "They are created as optional with no validity period; change them to mandatory with validity months later under Training > Courses. For expiry dates to be calculated automatically, create the course with its validity months before importing.",
+    "willCreate": "{{count}} courses will be created: {{courses}}"
   },
   "batches": {
     "hint": "One row per import. New imports (door attendance, generic leave / overtime / used balance) can be reverted as a whole batch; imports from the external punch app are shown only.",
@@ -567,7 +584,9 @@
       "annual_used": "Annual leave used",
       "sick_used": "Sick leave used",
       "leave_used": "Other leave used",
-      "comp_grant": "Comp-time balance"
+      "comp_grant": "Comp-time balance",
+      "training_record": "Training records",
+      "training_course": "Courses created"
     },
     "notRevertableHint": "Imports from the external punch app have no revert details and cannot be reverted here.",
     "confirmTitle": "Revert import #{{id}} as a whole?",

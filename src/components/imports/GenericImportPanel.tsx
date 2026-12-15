@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { FileDown, RefreshCw, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -22,13 +23,14 @@ const FIELDS: Record<ImportKind, string[]> = {
   leave: ["employeeNo", "name", "leaveType", "startDate", "endDate", "startTime", "endTime", "days", "hours", "reason", "status"],
   overtime: ["employeeNo", "name", "date", "startTime", "endTime", "hours", "compensation", "dayType", "reason", "status"],
   balance: ["employeeNo", "name", "leaveType", "usedDays", "usedHours", "grantHours", "deadline", "year"],
+  training: ["employeeNo", "name", "course", "date", "hours", "result", "score", "certificateNo", "provider", "expiryDate", "notes"],
 };
 const normHeader = (s: string) => s.replace(/[\s\u3000]+/g, "").replace(/[()（）:：*]/g, "").toLowerCase();
 const errorText = (error: unknown) => (error instanceof Error ? error.message : undefined);
 
 // 通用匯入：紙本或其他系統的請假、加班、已用／結餘。欄位自動辨識 → 對應員工 → 預覽 → 確認才寫入，每批都能整批還原
 const GenericImportPanel = ({ onDone }: { onDone: () => void }) => {
-  const { t } = useTranslation(["reports", "common"]);
+  const { t } = useTranslation(["reports", "common", "training"]);
   const { user } = useAuth();
   const canBalance = user?.role === "admin" || user?.role === "hr";
   const [kind, setKind] = useState<ImportKind>("leave");
@@ -38,17 +40,18 @@ const GenericImportPanel = ({ onDone }: { onDone: () => void }) => {
   const [busy, setBusy] = useState(false);
   const [mapping, setMapping] = useState<ImportMapping>({});
   const [mode, setMode] = useState<"apply" | "none">("apply");
+  const [createCourses, setCreateCourses] = useState(false);
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [people, setPeople] = useState<{ employeeId: string; name: string; active: boolean }[]>([]);
   useEffect(() => { apiFetch<{ employeeId: string; name: string; active: boolean }[]>("/employees").then((l) => setPeople(l.filter((e) => e.active))).catch(() => setPeople([])); }, []);
 
   const aliases = useMemo<DoorAlias[]>(() => (result?.employees.unmatched ?? []).flatMap((u) => (picked[`${u.externalId}|${u.name}`] ? [{ externalId: u.externalId, externalName: u.name, employeeId: picked[`${u.externalId}|${u.name}`] }] : [])), [result, picked]);
 
-  const run = async (dryRun: boolean, over?: { mapping?: ImportMapping; mode?: "apply" | "none" }) => {
+  const run = async (dryRun: boolean, over?: { mapping?: ImportMapping; mode?: "apply" | "none"; createCourses?: boolean }) => {
     if (!file) return null;
-    return genericImportApi.run(kind, file, { dryRun, mapping: over?.mapping ?? mapping, aliases, balanceMode: over?.mode ?? mode });
+    return genericImportApi.run(kind, file, { dryRun, mapping: over?.mapping ?? mapping, aliases, balanceMode: over?.mode ?? mode, createCourses: over?.createCourses ?? createCourses });
   };
-  const preview = async (over?: { mapping?: ImportMapping; mode?: "apply" | "none" }) => {
+  const preview = async (over?: { mapping?: ImportMapping; mode?: "apply" | "none"; createCourses?: boolean }) => {
     try {
       setBusy(true);
       const r = await run(true, over);
@@ -62,7 +65,7 @@ const GenericImportPanel = ({ onDone }: { onDone: () => void }) => {
       const r = await run(false);
       if (r) {
         toast.success(t("reports:genericImport.done", { count: r.imported }));
-        setOpen(false); setFile(null); setResult(null); setPicked({}); onDone();
+        setOpen(false); setFile(null); setResult(null); setPicked({}); setCreateCourses(false); onDone();
       }
     } catch (error) { toast.error(t("reports:genericImport.importFailed"), { description: errorText(error) }); }
     finally { setBusy(false); }
@@ -81,12 +84,13 @@ const GenericImportPanel = ({ onDone }: { onDone: () => void }) => {
         <div className="flex flex-wrap items-end gap-4">
           <div className="space-y-2">
             <Label>{t("reports:genericImport.kindLabel")}</Label>
-            <Select value={kind} onValueChange={(v) => { setKind(v as ImportKind); setMapping({}); setPicked({}); }}>
+            <Select value={kind} onValueChange={(v) => { setKind(v as ImportKind); setMapping({}); setPicked({}); setCreateCourses(false); }}>
               <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="leave">{t("reports:genericImport.kind.leave")}</SelectItem>
                 <SelectItem value="overtime">{t("reports:genericImport.kind.overtime")}</SelectItem>
                 {canBalance && <SelectItem value="balance">{t("reports:genericImport.kind.balance")}</SelectItem>}
+                {canBalance && <SelectItem value="training">{t("reports:genericImport.kind.training")}</SelectItem>}
               </SelectContent>
             </Select>
           </div>
@@ -129,7 +133,7 @@ const GenericImportPanel = ({ onDone }: { onDone: () => void }) => {
                 </div>
               </section>
 
-              {kind !== "balance" && (
+              {(kind === "leave" || kind === "overtime") && (
                 <section className="space-y-2 rounded-md border p-3 text-sm">
                   <h4 className="font-semibold">{t("reports:genericImport.balanceMode")}</h4>
                   <RadioGroup value={mode} onValueChange={(v) => { setMode(v as "apply" | "none"); preview({ mode: v as "apply" | "none" }); }} className="space-y-1">
@@ -150,8 +154,18 @@ const GenericImportPanel = ({ onDone }: { onDone: () => void }) => {
                 {result.skippedSystem.length > 0 && <Badge variant="outline">{t("reports:genericImport.stat.skippedSystem", { count: result.skippedSystem.length })}</Badge>}
               </section>
 
+              {kind === "training" && (
+                <section className="space-y-2 rounded-md border p-3 text-sm">
+                  <label className="flex items-start gap-2">
+                    <Checkbox checked={createCourses} className="mt-0.5" onCheckedChange={(on) => { setCreateCourses(!!on); preview({ createCourses: !!on }); }} />
+                    <span className="font-semibold">{t("reports:genericImport.createCourses")}<span className="block text-xs font-normal text-muted-foreground">{t("reports:genericImport.createCoursesHint")}</span></span>
+                  </label>
+                  {(result.coursesToCreate?.length ?? 0) > 0 && <p className="text-xs text-green-800">{t("reports:genericImport.willCreate", { count: result.coursesToCreate!.length, courses: result.coursesToCreate!.join("、") })}</p>}
+                </section>
+              )}
+
               {result.unmatchedTypes.length > 0 && (
-                <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{t("reports:genericImport.unmatchedTypes", { types: result.unmatchedTypes.join("、") })}</p>
+                <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{kind === "training" ? t("reports:genericImport.unmatchedCourses", { courses: result.unmatchedTypes.join("、") }) : t("reports:genericImport.unmatchedTypes", { types: result.unmatchedTypes.join("、") })}</p>
               )}
 
               {result.employees.unmatched.length > 0 && (
@@ -203,7 +217,7 @@ const GenericImportPanel = ({ onDone }: { onDone: () => void }) => {
                         {result.items.map((it, i) => (
                           <TableRow key={`${it.row}-${i}`}>
                             <TableCell>{it.name}</TableCell>
-                            {cols.map((c) => <TableCell key={c} className="text-xs tabular-nums">{String(it[c] ?? "—")}</TableCell>)}
+                            {cols.map((c) => <TableCell key={c} className="text-xs tabular-nums">{c === "result" ? t(`training:result.${String(it[c])}`, { defaultValue: String(it[c] ?? "—") }) : String(it[c] ?? "—")}</TableCell>)}
                           </TableRow>
                         ))}
                       </TableBody>

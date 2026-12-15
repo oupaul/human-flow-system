@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import * as XLSX from 'xlsx';
 import { clickText, sleep } from './helpers.mjs';
 
 export const ACCOUNTS = {
@@ -108,6 +109,29 @@ export const SHOTS = [
   { role: 'hr', name: 'training-courses', path: '/training?tab=courses', fullPage: true, wait: 1200 },
   { role: 'hr', name: 'training-session', path: '/training?tab=records', width: 1000, height: 1100, run: async (page) => { await clickText(page, '登錄上課紀錄'); await sleep(900); } },
   { role: 'employee', name: 'training-card', path: '/my', fullPage: true, wait: 1500 },
+  { role: 'hr', name: 'import-training-preview', path: '/imports', width: 1360, height: 1150, run: async (page) => {
+      // 虛構的既有訓練紀錄（一門已存在的課程、一門還沒建立的課程、一位查無此人）
+      const header = ['員編', '姓名', '課程', '上課日期', '時數', '結果', '成績', '證書編號', '講師或機構', '到期日', '備註'];
+      const rows = [header,
+        ['E003', '張志豪', '職業安全衛生教育訓練（3 小時）', '2025/06/12', 3, '通過', '', '', '外部訓練機構', '', ''],
+        ['E004', '李雅婷', '職業安全衛生教育訓練（3 小時）', '2025/06/12', 3, '通過', '', '', '外部訓練機構', '', ''],
+        ['E009', '鄭宗翰', '職業安全衛生教育訓練（3 小時）', '2025/06/12', 3, '出席', '', '', '外部訓練機構', '', ''],
+        ['E005', '黃建國', '消防安全講習', '2025/09/18', 4, '通過', '', 'F-2025-031', '地方消防單位', '2028/09/17', '自衛消防編組'],
+        ['E006', '吳淑芬', '消防安全講習', '2025/09/18', 4, '通過', '', 'F-2025-032', '地方消防單位', '2028/09/17', ''],
+        ['E010', '許惠君', '消防安全講習', '2025/09/18', 4, '未通過', '', '', '地方消防單位', '', '補考中'],
+        ['X999', '查無此人', '消防安全講習', '2025/09/18', 4, '通過', '', '', '', '', ''],
+      ];
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '訓練紀錄');
+      const file = path.join(os.tmpdir(), 'training-import-demo.xlsx');
+      fs.writeFileSync(file, XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+      await clickText(page, '請假', '[role="combobox"]');
+      await clickText(page, '教育訓練（既有的上課紀錄）', '[role="option"]');
+      await (await page.$('#genericImportFile')).uploadFile(file);
+      await sleep(400);
+      await page.evaluate(() => { [...document.querySelector('#genericImportFile').closest('.flex-wrap').querySelectorAll('button')].find((b) => b.textContent.includes('預覽'))?.click(); });
+      await sleep(2500);
+      await clickText(page, '自動建立找不到的課程', 'label'); await sleep(2000);
+    }, selector: DIALOG },
   { role: 'hr', name: 'payroll-rates', path: '/payroll', run: tab('費率與級距'), fullPage: true },
   { role: 'hr', name: 'payroll-rules', path: '/payroll', run: tab('計薪規則'), fullPage: true },
   { role: 'hr', name: 'reports-attendance', path: '/reports' },

@@ -13,7 +13,7 @@ export function registerImportRoutes(api, { pool, requireRole, staffRoles, salar
   const kindGuard = (req, res, next) => {
     if (!KINDS[req.params.kind]) return res.status(404).json({ error: '不支援的匯入類型' });
     // 已用／結餘會改動假期餘額，只有人資與管理員能匯入（比照手動調整）
-    if (req.params.kind === 'balance' && !salaryRoles.includes(req.user.role)) return res.status(403).json({ error: '權限不足' });
+    if (['balance', 'training'].includes(req.params.kind) && !salaryRoles.includes(req.user.role)) return res.status(403).json({ error: '權限不足' });
     next();
   };
 
@@ -31,6 +31,7 @@ export function registerImportRoutes(api, { pool, requireRole, staffRoles, salar
       res.json(await runGenericImport(pool, req.params.kind, req.file.buffer, {
         dryRun, fileName: Buffer.from(req.file.originalname, 'latin1').toString('utf8'), actor: req.user.username, role: req.user.role,
         mapping: json(req.body.mapping, undefined), aliases: json(req.body.aliases, []), balanceMode: req.body.balanceMode,
+        createCourses: req.body.createCourses === '1' || req.body.createCourses === 'true',
       }, deps));
     } catch (e) { fail(res, e, '匯入失敗'); }
   });

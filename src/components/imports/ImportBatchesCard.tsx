@@ -15,7 +15,7 @@ import { ImportBatch, RevertResult } from "@/types/genericImport";
 
 const PAGE = 20;
 const ALL = "all";
-const KINDS = ["leave", "attendance", "overtime", "door", "balance"];
+const KINDS = ["leave", "attendance", "overtime", "door", "balance", "training"];
 const fmtTime = (v: string) => String(v).replace("T", " ").slice(0, 16);
 
 // 匯入紀錄：每次匯入一列，可看詳情；新的匯入（門禁考勤、通用請假／加班／已用結餘）可整批還原，外勤筋斗雲的匯入只顯示

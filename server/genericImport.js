@@ -1,4 +1,4 @@
-// 通用匯入（不限外部系統）：請假、加班、已用／結餘。紙本或其他系統的資料整理成 Excel 後匯入，
+// 通用匯入（不限外部系統）：請假、加班、已用／結餘、教育訓練（既有的上課紀錄）。紙本或其他系統的資料整理成 Excel 後匯入，
 // 流程與門禁考勤匯入相同：欄位自動辨識（可修改並記住）→ 員工對應（共用別名）→ 預覽 → 確認才寫入，每批都能整批還原。
 // 寫入的是系統正式的請假、加班紀錄（核准後比照系統內申請：扣抵餘額、納入薪資），所以薪資與報表的算法與其他來源完全相同。
 // 外勤筋斗雲的請假／加班匯入（externalImport.js）完全不動；這裡只借用它匯出的「是否已核准」與「已改用系統的員工只匯入啟用日之前」規則。
@@ -8,6 +8,7 @@ import { parseDate, parseTime, normalizeHeader } from './doorImport.js';
 import { importAllowed, isApprovedStatus } from './externalImport.js';
 import { approvedAnnualSum } from './leaveReconcile.js';
 import { logLeaveAdjustment } from './leaveAudit.js';
+import { addMonths } from './seniorityBenefits.js';
 import { ImportError, normId, normName, loadMatchContext, matchGroup, saveAliases, createBatch, addBatchItems } from './importCommon.js';
 
 const round3 = (n) => Math.round(Number(n) * 1000) / 1000;
@@ -62,6 +63,33 @@ export const KINDS = {
     valid: (m) => (m.employeeNo || m.name) && m.leaveType && (m.usedDays || m.usedHours || m.grantHours),
   },
 };
+
+KINDS.training = {
+  label: '教育訓練',
+  fields: {
+    employeeNo: ID_ALIASES, name: NAME_ALIASES,
+    course: ['課程', '課程名稱', '訓練名稱', '訓練課程', '教育訓練', '訓練項目', 'course', 'coursename'],
+    date: ['上課日期', '訓練日期', '完成日期', '受訓日期', '日期', 'date'],
+    hours: ['時數', '訓練時數', '上課時數', '受訓時數', '小時', 'hours'],
+    result: ['結果', '是否通過', '通過', '成績結果', 'result'],
+    score: ['成績', '分數', 'score'],
+    certificateNo: ['證書編號', '證號', '證書號碼', '證照編號', '字號', 'certificate', 'certificateno'],
+    provider: ['講師或機構', '講師', '訓練機構', '主辦單位', '機構', 'provider'],
+    expiryDate: ['到期日', '有效期限', '有效日期', '證書到期日', '效期', 'expiry', 'expirydate'],
+    notes: ['備註', '說明', 'notes', 'note'],
+  },
+  order: ['employeeNo', 'name', 'course', 'date', 'hours', 'result', 'score', 'certificateNo', 'provider', 'expiryDate', 'notes'],
+  valid: (m) => (m.employeeNo || m.name) && m.course && m.date,
+};
+
+// 結果欄：通過／合格／pass → pass；出席／參加／完成 → attended；未通過／不合格／fail → fail；沒填視為通過
+export function parseTrainingResult(text) {
+  const s = String(text ?? '').trim().toLowerCase();
+  if (!s) return 'pass';
+  if (/^(未通過|不通過|不合格|未合格|沒過|fail|failed|n|no|否|x)$/.test(s) || /未通過|不合格|不通過/.test(s)) return 'fail';
+  if (/出席|參加|到課|完成|attend|done/.test(s)) return 'attended';
+  return 'pass';
+}
 
 export function kindOf(kind) {
   const k = KINDS[kind];
@@ -130,6 +158,15 @@ export function parseRowsFor(kind, sheet, mapping) {
       if (minutes <= 0) minutes += 24 * 60;   // 跨午夜
       const given = num(cell('hours'));
       records.push({ ...base, date, startTime, endTime, hours: Math.round((given ?? minutes / 60) * 10) / 10, comp: /補休|comp/i.test(text('compensation')), onHoliday: /假日|休息|例假|國定|holiday|rest/i.test(text('dayType')) });
+    } else if (kind === 'training') {
+      const date = parseDate(cell('date'));
+      if (!date) { invalid.push({ row: rowNo, reason: '上課日期無法辨識' }); return; }
+      if (!text('course')) { invalid.push({ row: rowNo, reason: '沒有課程名稱' }); return; }
+      const hours = text('hours') ? num(cell('hours')) : null;
+      if (text('hours') && (hours === null || hours < 0 || hours > 999)) { invalid.push({ row: rowNo, reason: '時數必須是 0～999 的數字' }); return; }
+      const expiryDate = text('expiryDate') ? parseDate(cell('expiryDate')) : null;
+      if (text('expiryDate') && !expiryDate) { invalid.push({ row: rowNo, reason: '到期日無法辨識' }); return; }
+      records.push({ ...base, course: text('course'), date, hours, result: parseTrainingResult(text('result')), score: text('score').slice(0, 20), certificateNo: text('certificateNo').slice(0, 60), provider: text('provider').slice(0, 100), expiryDate, notes: (text('notes') || '').slice(0, 500) });
     } else {
       const grantHours = num(cell('grantHours'));
       const usedDays = num(cell('usedDays')); const usedHours = num(cell('usedHours'));
@@ -173,12 +210,15 @@ export async function runGenericImport(pool, kind, buffer, options = {}, deps = 
   }
 
   const [types] = await pool.execute('SELECT id, name, code, annualLimitDays FROM leave_types');
+  const [courseRows] = kind === 'training' ? await pool.execute('SELECT id, name, defaultHours, validMonths FROM training_courses') : [[]];
+  const courseByName = new Map(courseRows.map((c) => [c.name.trim(), { ...c, defaultHours: Number(c.defaultHours) }]));
+  const coursesToCreate = new Set();
   const typeByName = new Map(types.flatMap((t) => [[t.name, t], [t.code, t]]));
   const result = {
     kind, dryRun, fileName: options.fileName ?? null, sheetName: sheet.sheetName, headers: sheet.headers, mapping, balanceMode,
     rows: { total: records.length + invalid.length, valid: records.length, invalid: invalid.slice(0, 20), invalidCount: invalid.length, blank },
     employees: { matched: new Set(matched.values()).size, unmatched },
-    unmatchedTypes: new Set(), skippedSystem: new Set(), skippedStatus: {}, existing: 0, failed: [], imported: 0, items: [],
+    unmatchedTypes: new Set(), coursesToCreate: [], skippedSystem: new Set(), skippedStatus: {}, existing: 0, failed: [], imported: 0, items: [],
   };
   const batchItems = [];
   const logId = dryRun ? null : await createBatch(pool, { kind, fileName: options.fileName, actor: options.actor, total: records.length + invalid.length, imported: 0, skipped: 0, summary: null });
@@ -237,6 +277,36 @@ export async function runGenericImport(pool, kind, buffer, options = {}, deps = 
         result.imported += 1;
         batchItems.push({ itemType: 'overtime', itemKey: ins.insertId, employeeId: employee.employeeId, after: { date: r.date } });
       } catch (error) { await pool.execute('DELETE FROM overtime_applications WHERE id = ?', [ins.insertId]); fail(r, error.message); }
+    } else if (kind === 'training') {
+      let course = courseByName.get(r.course);
+      if (!course) {
+        if (!options.createCourses) { result.unmatchedTypes.add(r.course); continue; }
+        // 自動建立找不到的課程：選修、不設有效期限（之後到「教育訓練 → 課程」再改成必修與有效月數）
+        if (dryRun) { coursesToCreate.add(r.course); course = { id: null, name: r.course, defaultHours: 0, validMonths: null }; }
+        else {
+          const [made] = await pool.execute(`INSERT INTO training_courses (name, category, defaultHours, mandatory, validMonths, remindDaysBefore, active) VALUES (?, 'other', 0, FALSE, NULL, 60, TRUE)`, [r.course.slice(0, 100)]);
+          course = { id: made.insertId, name: r.course, defaultHours: 0, validMonths: null };
+          courseByName.set(r.course, course);
+          batchItems.push({ itemType: 'training_course', itemKey: made.insertId, employeeId: null, after: { name: r.course } });
+          coursesToCreate.add(r.course);
+        }
+      }
+      const key = `${employee.employeeId}|${course.name}|${r.date}`;
+      if (seen.has(key)) { result.existing += 1; continue; }
+      if (course.id !== null) {
+        const [dup] = await pool.execute('SELECT id FROM training_records WHERE employeeId = ? AND courseId = ? AND completedDate = ? LIMIT 1', [employee.employeeId, course.id, r.date]);
+        if (dup[0]) { result.existing += 1; seen.add(key); continue; }
+      }
+      seen.add(key);
+      const hours = r.hours ?? course.defaultHours;
+      const expiry = r.result === 'fail' ? null : (r.expiryDate ?? (course.validMonths ? addMonths(r.date, Number(course.validMonths)) : null));
+      addItem({ ...label, course: course.name, date: r.date, hours, result: r.result, expiryDate: expiry });
+      if (dryRun) { result.imported += 1; continue; }
+      const [ins] = await pool.execute(
+        `INSERT INTO training_records (courseId, employeeId, completedDate, hours, result, score, certificateNo, provider, expiryDate, notes, createdBy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [course.id, employee.employeeId, r.date, hours, r.result, r.score || null, r.certificateNo || null, r.provider || null, expiry, r.notes || null, options.actor ?? null]);
+      result.imported += 1;
+      batchItems.push({ itemType: 'training_record', itemKey: ins.insertId, employeeId: employee.employeeId, after: { completedDate: r.date, hours, result: r.result, expiryDate: expiry } });
     } else {
       const type = typeByName.get(r.leaveType);
       if (!type) { result.unmatchedTypes.add(r.leaveType); continue; }
@@ -301,7 +371,7 @@ export async function runGenericImport(pool, kind, buffer, options = {}, deps = 
     }
   }
 
-  const final = { ...result, unmatchedTypes: [...result.unmatchedTypes], skippedSystem: [...result.skippedSystem] };
+  const final = { ...result, unmatchedTypes: [...result.unmatchedTypes], coursesToCreate: [...coursesToCreate], skippedSystem: [...result.skippedSystem] };
   if (dryRun) return final;
   await saveAliases(pool, ctx, options.actor);
   await addBatchItems(pool, logId, batchItems);
@@ -325,6 +395,12 @@ export function buildGenericTemplate(kind) {
       ['員編', '姓名', '日期', '開始時間', '結束時間', '時數', '補償方式', '日別', '事由', '狀態'],
       ['A001', '範例員工一', '2026/01/07', '18:30', '20:30', 2, '加班費', '平日', '專案趕工', '已核准'],
       ['A002', '範例員工二', '2026/01/10', '09:00', '13:00', 4, '補休', '休息日', '活動支援', '已核准'],
+    ],
+    training: [
+      ['員編', '姓名', '課程', '上課日期', '時數', '結果', '成績', '證書編號', '講師或機構', '到期日', '備註'],
+      ['A001', '範例員工一', '職業安全衛生教育訓練', '2025/03/10', 3, '通過', '', '', '外部訓練機構', '', ''],
+      ['A002', '範例員工二', '職業安全衛生教育訓練', '2025/03/10', 3, '通過', '', '', '外部訓練機構', '', ''],
+      ['A001', '範例員工一', '甲種職業安全衛生業務主管', '2024/11/20', 18, '通過', '92', 'C-2024-001', '勞動部認可機構', '2027/11/19', '證書另存檔案'],
     ],
     balance: [
       ['員編', '姓名', '假別', '已用天數', '已用時數', '補休結餘', '應休畢期限', '年度'],

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ComplianceTab from "@/components/training/ComplianceTab";
 import CoursesTab from "@/components/training/CoursesTab";
@@ -36,9 +37,12 @@ const Training = () => {
 
   return (
     <div className="space-y-6">
-      <div className="max-w-3xl">
-        <h1 className="text-2xl font-bold tracking-tight">{t("training:title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("training:description")}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="max-w-3xl">
+          <h1 className="text-2xl font-bold tracking-tight">{t("training:title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("training:description")}</p>
+        </div>
+        <Button variant="outline" asChild><Link to="/imports">{t("training:importLink")}</Link></Button>
       </div>
       <Tabs value={tab} onValueChange={(v) => { params.set("tab", v); setParams(params, { replace: true }); }}>
         <TabsList>
