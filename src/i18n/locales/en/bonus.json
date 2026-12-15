@@ -1,0 +1,108 @@
+{
+  "title": "Performance bonus",
+  "description": "One sheet per quarter: enter the bonus pool and each person's performance rating. The system allocates by contribution ratio, adds any extra reward, and pays it with the payout month's payroll once approved. Ratings can be imported from the performance system's Excel export.",
+  "list": {
+    "add": "New bonus sheet",
+    "empty": "No bonus sheets yet. Click New bonus sheet to create this quarter's.",
+    "columns": {
+      "period": "Quarter",
+      "payout": "Payout month",
+      "pool": "Pool",
+      "people": "People",
+      "total": "Total paid",
+      "status": "Status"
+    },
+    "open": "Open"
+  },
+  "status": {
+    "draft": "Draft",
+    "approved": "Approved"
+  },
+  "reason": {
+    "excluded": "Not paid",
+    "left": "Left",
+    "noPayroll": "Not on payroll",
+    "noRatio": "No rating"
+  },
+  "create": {
+    "title": "New bonus sheet",
+    "year": "Year",
+    "quarter": "Quarter",
+    "payout": "Payout month",
+    "payoutHint": "Company rule: Q1 → Aug, Q2 → Nov, Q3 → Feb next year, Q4 → May next year. You can change it.",
+    "pool": "Bonus pool",
+    "redistribute": "Redistribute shares of people who are not paid",
+    "redistributeHint": "When off, the share of people who left or are marked not paid is kept back and not given to others.",
+    "note": "Notes",
+    "department": "Add people",
+    "allEngineers": "None (add or import later)",
+    "byDepartment": "Active employees of {{dept}}",
+    "save": "Create",
+    "saved": "Created"
+  },
+  "detail": {
+    "back": "Back to list",
+    "pool": "Pool",
+    "payout": "Payout month",
+    "allocated": "Allocated",
+    "extra": "Extra rewards",
+    "total": "Total paid",
+    "unallocated": "Unallocated (kept)",
+    "ratioSum": "Rating total",
+    "people": "{{count}} people paid",
+    "poolOk": "Allocation equals the pool",
+    "poolLeft": "{{amount}} unallocated",
+    "approvedBy": "Approved by {{by}} on {{at}}",
+    "redistribute": "Redistribute unpaid shares",
+    "edit": "Edit",
+    "save": "Save",
+    "saved": "Saved",
+    "columns": {
+      "employee": "Employee",
+      "ratio": "Rating",
+      "share": "Share",
+      "base": "Allocated",
+      "extra": "Extra reward",
+      "final": "Payout",
+      "state": "Note",
+      "actions": "Actions"
+    },
+    "addPeople": "Add people",
+    "import": "Import from the performance system",
+    "approve": "Approve",
+    "reopen": "Reopen",
+    "delete": "Delete sheet",
+    "approveTitle": "Approve this bonus sheet?",
+    "approveBody": "Amounts are frozen and written to the payroll item {{name}} for {{month}}, paid with that month's payroll. Reopen it to make changes.",
+    "approved": "Approved",
+    "reopened": "Reopened",
+    "deleteTitle": "Delete this bonus sheet?",
+    "deleteBody": "{{name}} and everyone's ratings will be deleted.",
+    "deleted": "Deleted",
+    "removeRow": "Remove",
+    "extraNote": "Note",
+    "excludeReason": "Reason for not paying",
+    "exclude": "Not paid",
+    "include": "Pay again",
+    "noRows": "No people yet. Click Add people, or import from the performance system.",
+    "payrollHint": "After approval, regenerate the {{month}} estimate under Payroll > Monthly estimate so the amounts appear in payroll."
+  },
+  "addDialog": {
+    "title": "Add people",
+    "search": "Search name or ID",
+    "department": "Department",
+    "allDepartments": "All departments",
+    "selected": "{{count}} selected",
+    "selectShown": "Select all shown",
+    "confirm": "Add"
+  },
+  "import": {
+    "title": "Import from the performance system",
+    "hint": "Download the performance report Excel from the performance system (the Overview sheet has the engineer and the bonus ratio) and import it here. Employees are matched by name; unmatched ones can be assigned manually. Importing the same person again overwrites the rating."
+  },
+  "card": {
+    "title": "Performance bonus to handle",
+    "draft": "{{name}} is not approved yet, payout month {{month}}",
+    "go": "Open"
+  }
+}

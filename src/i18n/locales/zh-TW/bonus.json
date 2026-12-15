@@ -1,0 +1,108 @@
+{
+  "title": "績效獎金",
+  "description": "每季一張獎金表：填獎金池總額與每位同仁的績效評比，系統按貢獻比例分配，再加上額外獎勵；核定後隨發放月份的薪資發放。評比可以從績效評比系統匯出的 Excel 匯入。",
+  "list": {
+    "add": "新增獎金表",
+    "empty": "還沒有獎金表。按「新增獎金表」建立這一季的。",
+    "columns": {
+      "period": "季別",
+      "payout": "發放月份",
+      "pool": "獎金池",
+      "people": "人數",
+      "total": "合計發放",
+      "status": "狀態"
+    },
+    "open": "開啟"
+  },
+  "status": {
+    "draft": "草稿",
+    "approved": "已核定"
+  },
+  "reason": {
+    "excluded": "不發",
+    "left": "已離職",
+    "noPayroll": "不列入薪資",
+    "noRatio": "沒有評比"
+  },
+  "create": {
+    "title": "新增獎金表",
+    "year": "年度",
+    "quarter": "季別",
+    "payout": "發放月份",
+    "payoutHint": "依公司規定：Q1→8 月、Q2→11 月、Q3→次年 2 月、Q4→次年 5 月，可以修改。",
+    "pool": "獎金池總額",
+    "redistribute": "不發放者的比例重新分配給其他人",
+    "redistributeHint": "關閉的話，離職或設為不發的人那一份會保留，不分給別人。",
+    "note": "備註",
+    "department": "帶入人員",
+    "allEngineers": "不帶入（之後再加或匯入）",
+    "byDepartment": "帶入「{{dept}}」的在職員工",
+    "save": "建立",
+    "saved": "已建立"
+  },
+  "detail": {
+    "back": "回到列表",
+    "pool": "獎金池",
+    "payout": "發放月份",
+    "allocated": "已分配",
+    "extra": "額外獎勵",
+    "total": "合計發放",
+    "unallocated": "未分配（保留）",
+    "ratioSum": "評比合計",
+    "people": "{{count}} 人領取",
+    "poolOk": "分配合計等於獎金池",
+    "poolLeft": "有 {{amount}} 未分配",
+    "approvedBy": "{{by}} 於 {{at}} 核定",
+    "redistribute": "不發者的比例重新分配",
+    "edit": "修改",
+    "save": "儲存",
+    "saved": "已儲存",
+    "columns": {
+      "employee": "員工",
+      "ratio": "績效評比",
+      "share": "分配比例",
+      "base": "分配金額",
+      "extra": "額外獎勵",
+      "final": "發放金額",
+      "state": "備註",
+      "actions": "操作"
+    },
+    "addPeople": "加入人員",
+    "import": "從績效評比系統匯入",
+    "approve": "核定",
+    "reopen": "取消核定",
+    "delete": "刪除獎金表",
+    "approveTitle": "核定這張獎金表？",
+    "approveBody": "核定後金額會凍結，並寫入 {{month}} 的薪資加項「{{name}}」，隨該月薪資發放。之後要修改請先取消核定。",
+    "approved": "已核定",
+    "reopened": "已取消核定",
+    "deleteTitle": "刪除這張獎金表？",
+    "deleteBody": "{{name}} 與所有人的評比會被刪除。",
+    "deleted": "已刪除",
+    "removeRow": "移除",
+    "extraNote": "說明",
+    "excludeReason": "不發的原因",
+    "exclude": "不發",
+    "include": "改為發放",
+    "noRows": "還沒有人員。按「加入人員」，或從績效評比系統匯入。",
+    "payrollHint": "核定後，到「人事成本 → 每月試算」重新產生 {{month}} 的試算，金額就會出現在薪資裡。"
+  },
+  "addDialog": {
+    "title": "加入人員",
+    "search": "搜尋姓名或編號",
+    "department": "部門",
+    "allDepartments": "全部部門",
+    "selected": "已選 {{count}} 位",
+    "selectShown": "全選目前列出的",
+    "confirm": "加入"
+  },
+  "import": {
+    "title": "從績效評比系統匯入",
+    "hint": "到績效評比系統下載「績效報告」Excel（績效總覽有「工程人員」與「獎金分配比例(%)」），在這裡匯入；系統依姓名對應員工，對不上的可以手動指定。同一人再匯入會覆蓋評比。"
+  },
+  "card": {
+    "title": "績效獎金待處理",
+    "draft": "{{name}} 尚未核定，發放月份 {{month}}",
+    "go": "前往"
+  }
+}

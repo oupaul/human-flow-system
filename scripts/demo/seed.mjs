@@ -180,6 +180,17 @@ try {
   await pool.execute("UPDATE training_courses SET created_at = NOW() - INTERVAL 120 DAY WHERE name LIKE '性騷擾%'");
 } catch (error) { console.log('教育訓練示範資料略過：', error.message); }
 
+// ---- 12. 績效獎金（虛構）：一張草稿的 2026 Q3 獎金表（隨 2027 年 2 月薪資發放） ----
+try {
+  const sheet = await call(hr, 'POST', '/bonus-sheets', { year: 2026, quarter: 3, poolAmount: 400000, redistribute: true, note: '研發部工程師季獎金（示範）', employeeIds: ['E005', 'E006', 'E007', 'E010'] });
+  const id = sheet.sheet.id;
+  const row = (employeeId, body) => call(hr, 'PUT', `/bonus-sheets/${id}/rows/${employeeId}`, body);
+  await row('E005', { ratio: 31.2 });
+  await row('E006', { ratio: 27.5, extraAmount: 8000, extraNote: '專案救援' });
+  await row('E007', { ratio: 22.8 });
+  await row('E010', { ratio: 18.5, excluded: true, excludeReason: '考核期間留職停薪' });
+} catch (error) { console.log('績效獎金示範資料略過：', error.message); }
+
 // ---- 10. 資產來源（虛構）：指向本機的假庫存系統（scripts/demo/asset-provider-stub.mjs） ----
 try {
   await call(admin, 'PUT', '/asset-source/settings', { mode: 'http', baseUrl: 'http://host.docker.internal:5055', apiKey: 'invk_demo_only_fictional_key_0000000000000000000' });

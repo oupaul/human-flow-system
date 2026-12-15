@@ -132,6 +132,20 @@ export const SHOTS = [
       await sleep(2500);
       await clickText(page, '自動建立找不到的課程', 'label'); await sleep(2000);
     }, selector: DIALOG },
+  { role: 'hr', name: 'bonus', path: '/bonus', fullPage: true, wait: 1200 },
+  { role: 'hr', name: 'bonus-detail', path: '/bonus?sheet=1', fullPage: true, wait: 1800 },
+  { role: 'hr', name: 'bonus-import-preview', path: '/bonus?sheet=1', width: 1360, height: 1200, wait: 1800, run: async (page) => {
+      const header = ['工程人員', '績效排名', '綜合績效分數', '工單完成數', '獎金分配比例(%)', '純工單數分配(%)', '分配差異(%)'];
+      const rows = [header, ['黃建國', 1, 88.4, 52, 31.2, 28.0, 3.2], ['吳淑芬', 2, 78.1, 47, 27.5, 26.1, 1.4], ['劉俊傑', 3, 64.7, 41, 22.8, 24.4, -1.6], ['許惠君', 4, 52.3, 33, 18.5, 21.5, -3.0]];
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '績效總覽');
+      const file = path.join(os.tmpdir(), 'performance-report-demo.xlsx');
+      fs.writeFileSync(file, XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+      await clickText(page, '從績效評比系統匯入'); await sleep(900);
+      await (await page.$('#genericImportFile')).uploadFile(file); await sleep(400);
+      await page.evaluate(() => { [...document.querySelector('#genericImportFile').closest('.flex-wrap').querySelectorAll('button')].find((b) => b.textContent.includes('預覽'))?.click(); });
+      await sleep(2500);
+      await page.evaluate(() => { const d = [...document.querySelectorAll('[role="dialog"]')].pop(); d?.setAttribute('data-shot', '1'); });
+    }, selector: '[data-shot]' },
   { role: 'hr', name: 'payroll-rates', path: '/payroll', run: tab('費率與級距'), fullPage: true },
   { role: 'hr', name: 'payroll-rules', path: '/payroll', run: tab('計薪規則'), fullPage: true },
   { role: 'hr', name: 'reports-attendance', path: '/reports' },

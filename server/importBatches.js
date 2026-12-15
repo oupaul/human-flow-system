@@ -92,6 +92,18 @@ export async function revertBatch(pool, id, actor, deps) {
         if (!it.before) await pool.execute('DELETE FROM leave_used_base WHERE employeeId = ? AND leaveTypeId = ? AND year = ?', [empId, typeId, year]);
         else await pool.execute('UPDATE leave_used_base SET baseDays = ? WHERE employeeId = ? AND leaveTypeId = ? AND year = ?', [it.before.baseDays, empId, typeId, year]);
         reverted += 1;
+      } else if (it.itemType === 'bonus_row') {
+        const [sheetId, empId] = it.itemKey.split('|');
+        const [[sheet]] = await pool.execute('SELECT status FROM bonus_sheets WHERE id = ?', [sheetId]);
+        if (!sheet) continue;
+        const [[cur]] = await pool.execute('SELECT ratio, extraAmount FROM bonus_rows WHERE sheetId = ? AND employeeId = ?', [sheetId, empId]);
+        if (!cur) continue;
+        if (sheet.status !== 'draft') { conflict(it, '這張獎金表已核定，未還原；請先取消核定'); continue; }
+        const a = it.after;
+        if (!near(cur.ratio ?? 0, a.ratio) || (a.extra !== null && a.extra !== undefined && !near(cur.extraAmount, a.extra))) { conflict(it, '這位的績效評比在匯入後又被修改，未還原'); continue; }
+        if (!it.before) await pool.execute('DELETE FROM bonus_rows WHERE sheetId = ? AND employeeId = ?', [sheetId, empId]);
+        else await pool.execute('UPDATE bonus_rows SET ratio = ?, extraAmount = ? WHERE sheetId = ? AND employeeId = ?', [it.before.ratio, it.before.extraAmount, sheetId, empId]);
+        reverted += 1;
       } else if (it.itemType === 'training_record') {
         const [[rec]] = await pool.execute(`SELECT completedDate, hours, result, expiryDate, attachment FROM training_records WHERE id = ?`, [it.itemKey]);
         if (!rec) continue;   // 已經刪掉了（上次還原過、或被人手動刪除）

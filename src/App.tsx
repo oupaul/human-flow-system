@@ -32,6 +32,7 @@ import Help from "./pages/Help";
 import Documents from "./pages/Documents";
 import Checklists from "./pages/Checklists";
 import Training from "./pages/Training";
+import Bonus from "./pages/Bonus";
 import Layout from "./components/Layout";
 import EmployeeLayout from "./components/EmployeeLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -81,6 +82,7 @@ const App = () => (
                   <Route element={<RoleRoute allow={["admin", "hr"]} fallback="/" />}>
                     <Route path="seniority-benefits" element={<SeniorityBenefits />} />
                     <Route path="payroll" element={<Payroll />} />
+                    <Route path="bonus" element={<Bonus />} />
                     <Route path="imports" element={<Imports />} />
                     <Route path="documents" element={<Documents />} />
                     <Route path="checklists" element={<Checklists />} />

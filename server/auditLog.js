@@ -104,6 +104,14 @@ const CATALOG = {
   'POST /checklists/:batchId/tasks': ['employee', '新增到離職清單項目'],
   'PUT /checklist-tasks/:id/status': ['employee', '更新到離職清單項目狀態'],
   'DELETE /checklist-tasks/:id': ['employee', '刪除到離職清單項目'],
+  'POST /bonus-sheets': ['payroll', '新增績效獎金表'],
+  'PUT /bonus-sheets/:id': ['payroll', '修改績效獎金表'],
+  'DELETE /bonus-sheets/:id': ['payroll', '刪除績效獎金表'],
+  'POST /bonus-sheets/:id/rows': ['payroll', '績效獎金表加入人員'],
+  'PUT /bonus-sheets/:id/rows/:employeeId': ['payroll', '修改績效獎金評比或額外獎勵'],
+  'DELETE /bonus-sheets/:id/rows/:employeeId': ['payroll', '績效獎金表移除人員'],
+  'POST /bonus-sheets/:id/approve': ['payroll', '核定績效獎金'],
+  'POST /bonus-sheets/:id/reopen': ['payroll', '取消核定績效獎金'],
   'POST /training-courses': ['employee', '新增教育訓練課程'],
   'PUT /training-courses/:id': ['employee', '修改教育訓練課程'],
   'DELETE /training-courses/:id': ['employee', '刪除教育訓練課程'],
@@ -223,7 +231,7 @@ const IGNORED = new Set([
 ]);
 
 const FIRST_SEGMENT_CATEGORY = {
-  employees: 'employee', 'employee-documents': 'employee', 'training-courses': 'employee', 'training-records': 'employee', checklists: 'employee', 'checklist-templates': 'employee', 'checklist-tasks': 'employee', departments: 'employee', 'leave-types': 'leave', 'leave-grants': 'leave', 'leave-applications': 'leave', 'leave-balances': 'leave',
+  employees: 'employee', 'employee-documents': 'employee', 'bonus-sheets': 'payroll', 'training-courses': 'employee', 'training-records': 'employee', checklists: 'employee', 'checklist-templates': 'employee', 'checklist-tasks': 'employee', departments: 'employee', 'leave-types': 'leave', 'leave-grants': 'leave', 'leave-applications': 'leave', 'leave-balances': 'leave',
   'leave-periods': 'leave', 'my-attendance': 'attendance', 'attendance-confirmations': 'attendance', 'attendance-confirm-settings': 'attendance', leaves: 'leave', 'overtime-applications': 'leave', 'comp-time-grants': 'leave', schedule: 'schedule',
   attendance: 'attendance', 'punch-requests': 'attendance', payroll: 'payroll', compensation: 'payroll', 'seniority-benefits': 'payroll',
   'holiday-benefits': 'payroll', settings: 'settings', 'asset-source': 'settings', branding: 'settings', holidays: 'settings', accounts: 'account', auth: 'account',

@@ -207,3 +207,12 @@
 - 前端：`GenericImportPanel` 多「教育訓練（既有的上課紀錄）」選項與「自動建立找不到的課程」勾選、找不到課程的提示；教育訓練頁右上角「匯入既有紀錄」連到資料匯入頁；匯入紀錄卡片類型篩選多教育訓練。i18n 在 `reports.json` 與 `training.json`（三語）。
 - 測試 118 項通過（新增 1 項）；人資手冊「教育訓練紀錄」新增「匯入既有的訓練紀錄」一節、資料匯入章補上教育訓練；PDF 與截圖已更新。
 - 未做：證書檔案隨匯入帶入（要逐筆上傳）、依課程代碼比對（目前只比課程名稱，需完全一致）、匯入時順便建立必修與有效月數。
+
+## 2026-12-15 績效獎金（季獎金）（尚未 commit，Claude Code）
+- 需求來源：公司規則（使用者提供）＝每季一個獎金池，依績效評比按貢獻比例分配，特殊表現另加額外獎勵；Q1→8 月、Q2→11 月、Q3→次年 2 月、Q4→次年 5 月隨薪資發放。使用者決定：獎金池每季由人資手動輸入；只有在職才發；先做功能、細節之後補。
+- 評比來源：使用者的「維護記錄單績效評比系統」（專案 `Claude Code/performance-system`，Node＋SQLite；內網位址連不上，只讀了原始碼）已算出每位工程師的 `bonus_ratio`（獎金分配比例，總和 100%），Excel 匯出的「績效總覽」分頁有「工程人員」（只有姓名）與「獎金分配比例(%)」。所以**不做 API 整合**，用 Excel 匯入（依姓名對應員工，共用別名）。該系統的 API 是登入 session、沒有金鑰機制；批次不綁季別。
+- 後端：`server/bonus.js`、migration 080（`bonus_sheets`：年、季、發放月份、獎金池、redistribute、狀態；`bonus_rows`：評比 ratio、額外獎勵、不發與原因、核定時凍結的 baseAmount／finalAmount）。分配＝`allocate`（最大餘數法，合計剛好等於獎金池）；`calculate` 判斷誰領（排除、離職、不列入薪資、沒評比；額外獎勵只要在職且沒被設為不發就給）；`redistribute` 開啟時不發者的比例重新分配。核定＝凍結金額＋寫入發放月份 `payroll_adjustments`（名稱「{年} Q{季} 績效獎金」）＋`payroll_adjustment_columns`；取消核定移除；發放月份薪資 locked／pending_review 時兩者都擋（409）。
+- 匯入：通用匯入新增 `bonus` 類型（`genericImport.js`，需 `sheetId`，只能匯入草稿；欄位別名含「工程人員」「獎金分配比例(%)」）；`importBatches.js` 還原 `bonus_row`（已核定或評比被改過列為衝突）。權限：只有 admin／hr。
+- 前端：`/bonus`（選單「薪資與福利」；`Bonus.tsx`、`SheetDetail`、`CreateDialog`、`AddPeopleDialog`；匯入重用 `GenericImportPanel` 的 `fixedKind="bonus"` ＋ `sheetId`）；i18n 命名空間 `bonus`（三語）。
+- 測試 120 項通過（新增 2 項）；人資手冊新章「績效獎金（季獎金）」（10b-bonus.md）、PDF 與截圖已更新；示範資料有一張 2026 Q3 草稿。
+- 未做：獎金池依規則自動計算、薪資單專門顯示（目前顯示為一般加項）、每人每年累計報表、核定簽核流程（目前人資直接核定）、到職未滿一季按比例（使用者決定在職才發）、儀表板提醒、Excel 匯出獎金表、績效評比系統 API 對接（需先在對方加金鑰機制）。

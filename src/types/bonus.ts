@@ -1,0 +1,17 @@
+export type BonusReason = "excluded" | "left" | "noPayroll" | "noRatio" | null;
+export interface BonusTotals { pool: number; baseTotal: number; extraTotal: number; total: number; unallocated: number; ratioSum: number; paidCount: number }
+export interface BonusSheet {
+  id: number; year: number; quarter: number; name: string; payoutMonth: string; poolAmount: number; redistribute: boolean; note: string | null;
+  status: "draft" | "approved"; approvedBy: string | null; approvedAt: string | null;
+}
+export interface BonusRow {
+  id: number; employeeId: string; employeeName: string; department: string | null; employeeActive: boolean; noPayroll: boolean;
+  ratio: number | null; extraAmount: number; extraNote: string | null; excluded: boolean; excludeReason: string | null;
+  reason: BonusReason; eligible: boolean; share: number; baseAmount: number; finalAmount: number;
+}
+export interface BonusDetail { sheet: BonusSheet; rows: BonusRow[]; totals: BonusTotals }
+export interface BonusSummary extends BonusSheet { rowCount: number; totals: BonusTotals }
+export const defaultPayoutMonth = (year: number, quarter: number) => {
+  const [plus, month] = ({ 1: [0, 8], 2: [0, 11], 3: [1, 2], 4: [1, 5] } as Record<number, [number, number]>)[quarter];
+  return `${year + plus}-${String(month).padStart(2, "0")}`;
+};

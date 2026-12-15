@@ -24,16 +24,17 @@ const FIELDS: Record<ImportKind, string[]> = {
   overtime: ["employeeNo", "name", "date", "startTime", "endTime", "hours", "compensation", "dayType", "reason", "status"],
   balance: ["employeeNo", "name", "leaveType", "usedDays", "usedHours", "grantHours", "deadline", "year"],
   training: ["employeeNo", "name", "course", "date", "hours", "result", "score", "certificateNo", "provider", "expiryDate", "notes"],
+  bonus: ["employeeNo", "name", "ratio", "extra"],
 };
 const normHeader = (s: string) => s.replace(/[\s\u3000]+/g, "").replace(/[()（）:：*]/g, "").toLowerCase();
 const errorText = (error: unknown) => (error instanceof Error ? error.message : undefined);
 
 // 通用匯入：紙本或其他系統的請假、加班、已用／結餘。欄位自動辨識 → 對應員工 → 預覽 → 確認才寫入，每批都能整批還原
-const GenericImportPanel = ({ onDone }: { onDone: () => void }) => {
+const GenericImportPanel = ({ onDone, fixedKind, sheetId }: { onDone: () => void; fixedKind?: ImportKind; sheetId?: number }) => {
   const { t } = useTranslation(["reports", "common", "training"]);
   const { user } = useAuth();
   const canBalance = user?.role === "admin" || user?.role === "hr";
-  const [kind, setKind] = useState<ImportKind>("leave");
+  const [kind, setKind] = useState<ImportKind>(fixedKind ?? "leave");
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<GenericImportResult | null>(null);
   const [open, setOpen] = useState(false);
@@ -49,7 +50,7 @@ const GenericImportPanel = ({ onDone }: { onDone: () => void }) => {
 
   const run = async (dryRun: boolean, over?: { mapping?: ImportMapping; mode?: "apply" | "none"; createCourses?: boolean }) => {
     if (!file) return null;
-    return genericImportApi.run(kind, file, { dryRun, mapping: over?.mapping ?? mapping, aliases, balanceMode: over?.mode ?? mode, createCourses: over?.createCourses ?? createCourses });
+    return genericImportApi.run(kind, file, { dryRun, mapping: over?.mapping ?? mapping, aliases, balanceMode: over?.mode ?? mode, createCourses: over?.createCourses ?? createCourses, sheetId });
   };
   const preview = async (over?: { mapping?: ImportMapping; mode?: "apply" | "none"; createCourses?: boolean }) => {
     try {
@@ -76,13 +77,13 @@ const GenericImportPanel = ({ onDone }: { onDone: () => void }) => {
 
   return (
     <Card>
-      <CardHeader>
+      {!fixedKind && <CardHeader>
         <CardTitle>{t("reports:genericImport.title")}</CardTitle>
         <CardDescription>{t("reports:genericImport.description")}</CardDescription>
-      </CardHeader>
-      <CardContent>
+      </CardHeader>}
+      <CardContent className={fixedKind ? "pt-6" : ""}>
         <div className="flex flex-wrap items-end gap-4">
-          <div className="space-y-2">
+          {!fixedKind && <div className="space-y-2">
             <Label>{t("reports:genericImport.kindLabel")}</Label>
             <Select value={kind} onValueChange={(v) => { setKind(v as ImportKind); setMapping({}); setPicked({}); setCreateCourses(false); }}>
               <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
@@ -93,7 +94,7 @@ const GenericImportPanel = ({ onDone }: { onDone: () => void }) => {
                 {canBalance && <SelectItem value="training">{t("reports:genericImport.kind.training")}</SelectItem>}
               </SelectContent>
             </Select>
-          </div>
+          </div>}
           <div className="space-y-2">
             <Label htmlFor="genericImportFile">{t("reports:leave.fileLabel")}</Label>
             <Input id="genericImportFile" type="file" accept=".xls,.xlsx,.csv" className="w-64" onChange={(e) => setFile(e.target.files?.[0] || null)} />

@@ -18,7 +18,7 @@ import {
   CalendarRange,
   Settings as SettingsIcon,
   UserCog,
-  ScrollText, Activity, UserRound, Upload, ClipboardList, ClipboardCheck, ChevronDown, Receipt, BookOpen, FileClock, ListChecks, GraduationCap } from "lucide-react";
+  ScrollText, Activity, UserRound, Upload, ClipboardList, ClipboardCheck, ChevronDown, Receipt, BookOpen, FileClock, ListChecks, GraduationCap, Award } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -81,6 +81,7 @@ const Layout = () => {
     ] },
     { key: "payroll", items: staff ? [
       { to: "/payroll", icon: <Calculator className="h-5 w-5" />, label: t("nav.payroll") },
+      { to: "/bonus", icon: <Award className="h-5 w-5" />, label: t("nav.bonus") },
       { to: "/seniority-benefits", icon: <Gift className="h-5 w-5" />, label: t("nav.seniorityBenefits") },
     ] : [] },
     { key: "analytics", items: [{ to: "/reports", icon: <BarChart3 className="h-5 w-5" />, label: t("nav.reports") }] },

@@ -31,7 +31,8 @@
     "help": "使用說明",
     "documents": "合約與證照",
     "checklists": "到離職清單",
-    "training": "教育訓練"
+    "training": "教育訓練",
+    "bonus": "績效獎金"
   },
   "actions": {
     "save": "儲存",

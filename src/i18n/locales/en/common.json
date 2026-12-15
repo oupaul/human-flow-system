@@ -31,7 +31,8 @@
     "help": "User guide",
     "documents": "Contracts & certificates",
     "checklists": "Onboarding & offboarding",
-    "training": "Training"
+    "training": "Training",
+    "bonus": "Performance bonus"
   },
   "actions": {
     "save": "Save",

@@ -11,6 +11,7 @@ import { checkDocumentReminders } from '../employeeDocuments.js';
 import { checkChecklistOverdue } from '../checklists.js';
 import { checkTrainingReminders, complianceStatus } from '../training.js';
 import { parseTrainingResult } from '../genericImport.js';
+import { allocate, defaultPayoutMonth } from '../bonus.js';
 
 if (process.env.ALLOW_DB_TESTS !== '1' || process.env.DB_NAME !== 'hrms_test') {
   throw new Error('拒絕執行：這個測試會改資料，請用 npm test（獨立測試環境）');
@@ -3960,4 +3961,157 @@ test('教育訓練匯入：結果文字判讀、預覽不寫入、自動建立�
 
   await pool.query('DELETE FROM training_records'); await pool.query('DELETE FROM training_courses');
   await pool.query("DELETE FROM import_batch_items"); await pool.query("DELETE FROM import_logs WHERE kind = 'training'");
+});
+
+test('績效獎金：最大餘數分配、發放月份預設、評比與額外獎勵、不發與離職、核定寫入薪資加項、鎖定月份、取消核定', async () => {
+  // 分配：合計一定等於獎金池
+  assert.deepEqual(allocate(100000, [1, 1, 1]), [33334, 33333, 33333]);
+  assert.equal(allocate(100001, [50, 30, 20]).reduce((a, b) => a + b, 0), 100001);
+  assert.deepEqual(allocate(100, [0, 0]), [0, 0]);
+  assert.deepEqual(allocate(0, [5, 5]), [0, 0]);
+  // 公司規則：Q1→8 月、Q2→11 月、Q3→次年 2 月、Q4→次年 5 月
+  assert.deepEqual([1, 2, 3, 4].map((q) => defaultPayoutMonth(2026, q)), ['2026-08', '2026-11', '2027-02', '2027-05']);
+
+  await pool.query('DELETE FROM bonus_sheets');
+  await pool.query("DELETE FROM payroll_adjustments WHERE month = '2090-08'");
+  await pool.query("DELETE FROM payroll_snapshots WHERE month = '2090-08'");
+  for (const k of ['a', 'mgr']) { await expectStatus(as(k, 'GET', '/bonus-sheets'), 403, k); await expectStatus(as(k, 'POST', '/bonus-sheets', { year: 2090, quarter: 1 }), 403, k); }
+  const bad = (over, st = 400) => expectStatus(as('hr', 'POST', '/bonus-sheets', { year: 2090, quarter: 1, poolAmount: 1000, ...over }), st, JSON.stringify(over));
+  await bad({ year: 1999 }); await bad({ quarter: 5 }); await bad({ poolAmount: -1 }); await bad({ poolAmount: 1.5 }); await bad({ payoutMonth: '2090-13' });
+
+  const created = await expectStatus(as('hr', 'POST', '/bonus-sheets', { year: 2090, quarter: 1, poolAmount: 100001, employeeIds: [who.a.eid, who.b.eid, who.mgr.eid, who.hr.eid] }), 201);
+  const id = created.sheet.id;
+  assert.equal(created.sheet.payoutMonth, '2090-08', '預設發放月份');
+  assert.equal(created.rows.length, 4);
+  assert.equal(created.rows.every((r) => r.reason === 'noRatio'), true, '還沒填評比');
+  await bad({}, 409);
+
+  const setRow = (k, body) => expectStatus(as('hr', 'PUT', `/bonus-sheets/${id}/rows/${who[k].eid}`, body), 200);
+  await setRow('a', { ratio: 50 }); await setRow('b', { ratio: 30 }); await setRow('mgr', { ratio: 20 });
+  await expectStatus(as('hr', 'PUT', `/bonus-sheets/${id}/rows/${who.a.eid}`, { ratio: -1 }), 400);
+  await expectStatus(as('hr', 'PUT', `/bonus-sheets/${id}/rows/NOPE`, { ratio: 1 }), 404);
+  let sheet = await expectStatus(as('hr', 'GET', `/bonus-sheets/${id}`), 200);
+  const amount = (k) => sheet.rows.find((r) => r.employeeId === who[k].eid);
+  assert.deepEqual([amount('a').baseAmount, amount('b').baseAmount, amount('mgr').baseAmount], [50001, 30000, 20000]);
+  assert.equal(sheet.totals.baseTotal, 100001, '分配合計剛好等於獎金池');
+  assert.equal(sheet.totals.unallocated, 0);
+  assert.equal(amount('hr').finalAmount, 0, '沒有評比不發');
+
+  // 額外獎勵疊加；設為不發 → 比例重新分配
+  await setRow('a', { ratio: 50, extraAmount: 5000, extraNote: '專案救援' });
+  await setRow('b', { ratio: 30, excluded: true, excludeReason: '考核期間留職停薪' });
+  sheet = await expectStatus(as('hr', 'GET', `/bonus-sheets/${id}`), 200);
+  assert.equal(amount('b').reason, 'excluded');
+  assert.equal(amount('b').finalAmount, 0);
+  assert.deepEqual([amount('a').baseAmount, amount('mgr').baseAmount], [71429, 28572]);
+  assert.equal(amount('a').finalAmount, 76429, '分配＋額外獎勵');
+  assert.equal(sheet.totals.baseTotal, 100001);
+  assert.equal(sheet.totals.extraTotal, 5000);
+
+  // 不重新分配：沒發的那份保留
+  await expectStatus(as('hr', 'PUT', `/bonus-sheets/${id}`, { redistribute: false }), 200);
+  sheet = await expectStatus(as('hr', 'GET', `/bonus-sheets/${id}`), 200);
+  assert.ok(sheet.totals.unallocated > 0, '不重新分配時有保留金額');
+  assert.equal(amount('a').baseAmount, 50001);
+  await expectStatus(as('hr', 'PUT', `/bonus-sheets/${id}`, { redistribute: true }), 200);
+
+  // 離職的人不發（只在職才發）
+  await pool.query('UPDATE employees SET active = FALSE WHERE employeeId = ?', [who.mgr.eid]);
+  sheet = await expectStatus(as('hr', 'GET', `/bonus-sheets/${id}`), 200);
+  assert.equal(amount('mgr').reason, 'left');
+  assert.equal(amount('a').baseAmount, 100001, '只剩一人時獨拿整個獎金池');
+  await pool.query('UPDATE employees SET active = TRUE WHERE employeeId = ?', [who.mgr.eid]);
+
+  // 發放月份薪資已鎖定：不能核定
+  await pool.query("INSERT INTO payroll_snapshots (month, status) VALUES ('2090-08', 'locked')");
+  await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/approve`), 409);
+  await pool.query("DELETE FROM payroll_snapshots WHERE month = '2090-08'");
+
+  // 核定：凍結金額、寫入薪資加項
+  const approved = await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/approve`), 200);
+  assert.equal(approved.sheet.status, 'approved');
+  const [adj] = await pool.query("SELECT employeeId, amount, name FROM payroll_adjustments WHERE month = '2090-08' ORDER BY employeeId");
+  assert.deepEqual(adj.map((r) => [r.employeeId, Number(r.amount), r.name]).sort(), [[who.a.eid, 76429, '2090 Q1 績效獎金'], [who.mgr.eid, 28572, '2090 Q1 績效獎金']].sort());
+  const [[col]] = await pool.query("SELECT COUNT(*) AS n FROM payroll_adjustment_columns WHERE month = '2090-08' AND name = '2090 Q1 績效獎金'");
+  assert.equal(col.n, 1, '批次輸入表出現這個欄位');
+  await expectStatus(as('hr', 'PUT', `/bonus-sheets/${id}/rows/${who.a.eid}`, { ratio: 1 }), 409);
+  await expectStatus(as('hr', 'DELETE', `/bonus-sheets/${id}`), 409);
+  await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/approve`), 409);
+  // 核定後員工離職也不改變已核定的金額
+  await pool.query('UPDATE employees SET active = FALSE WHERE employeeId = ?', [who.mgr.eid]);
+  sheet = await expectStatus(as('hr', 'GET', `/bonus-sheets/${id}`), 200);
+  assert.equal(amount('mgr').finalAmount, 28572);
+  await pool.query('UPDATE employees SET active = TRUE WHERE employeeId = ?', [who.mgr.eid]);
+
+  // 薪資鎖定後不能取消核定；解除後可以，加項一併移除
+  await pool.query("INSERT INTO payroll_snapshots (month, status) VALUES ('2090-08', 'locked')");
+  await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/reopen`), 409);
+  await pool.query("DELETE FROM payroll_snapshots WHERE month = '2090-08'");
+  const reopened = await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/reopen`), 200);
+  assert.equal(reopened.sheet.status, 'draft');
+  assert.equal((await pool.query("SELECT COUNT(*) AS n FROM payroll_adjustments WHERE month = '2090-08'"))[0][0].n, 0);
+  await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/reopen`), 409);
+
+  // 草稿可以刪除
+  await expectStatus(as('hr', 'DELETE', `/bonus-sheets/${id}/rows/${who.hr.eid}`), 200);
+  await expectStatus(as('hr', 'DELETE', `/bonus-sheets/${id}`), 200);
+  await expectStatus(as('hr', 'GET', `/bonus-sheets/${id}`), 404);
+});
+
+test('績效獎金匯入（績效評比系統匯出的 Excel）：欄位辨識、依姓名對應、預覽不寫入、重複匯入、整批還原', async () => {
+  const sheetFile = (rows) => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '績效總覽'); return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }); };
+  const post = async (path, rows, fields = {}, who2 = 'hr') => {
+    const form = new FormData(); form.append('file', new Blob([sheetFile(rows)]), 'performance.xlsx');
+    for (const [k, v] of Object.entries(fields)) form.append(k, typeof v === 'string' ? v : JSON.stringify(v));
+    const res = await fetch(`http://127.0.0.1:3001/api${path}`, { method: 'POST', headers: { Authorization: `Bearer ${who[who2].token}` }, body: form });
+    return { s: res.status, d: await res.json() };
+  };
+  await pool.query('DELETE FROM bonus_sheets'); await pool.query("DELETE FROM import_batch_items"); await pool.query("DELETE FROM import_logs WHERE kind = 'bonus'");
+  const tpl = await fetch('http://127.0.0.1:3001/api/imports/bonus/template', { headers: { Authorization: `Bearer ${who.hr.token}` } });
+  assert.equal(tpl.status, 200);
+  const created = await expectStatus(as('hr', 'POST', '/bonus-sheets', { year: 2091, quarter: 2, poolAmount: 100000 }), 201);
+  const sheetId = created.sheet.id;
+  const header = ['工程人員', '績效排名', '綜合績效分數', '獎金分配比例(%)', '純工單數分配(%)'];
+  // 姓名用系統裡的員工姓名（測試員工名稱是「測試a」這類）
+  const rows = [header, [`測試a`, 1, 90, 55.5, 40], [`測試b`, 2, 70, 44.5, 60], ['查無此人', 3, 10, 0, 0]];
+
+  assert.equal((await post('/imports/bonus', rows, {}, 'mgr')).s, 403);
+  assert.equal((await post('/imports/bonus', rows, {})).s, 400, '沒選獎金表');
+  const dry = await post('/imports/bonus', rows, { sheetId: String(sheetId) });
+  assert.equal(dry.s, 200);
+  assert.equal(dry.d.mapping.ratio, '獎金分配比例%', '辨識「獎金分配比例(%)」欄（對應值是去掉括號的標準化名稱）');
+  assert.equal(dry.d.imported, 2);
+  assert.equal(dry.d.employees.unmatched.length, 1);
+  assert.equal((await pool.query('SELECT COUNT(*) AS n FROM bonus_rows'))[0][0].n, 0, '預覽不寫入');
+
+  const done = await post('/imports/bonus', rows, { sheetId: String(sheetId), dryRun: '0' });
+  assert.equal(done.d.imported, 2);
+  let sheet = await expectStatus(as('hr', 'GET', `/bonus-sheets/${sheetId}`), 200);
+  assert.deepEqual(sheet.rows.map((r) => [r.employeeId, r.ratio]).sort(), [[who.a.eid, 55.5], [who.b.eid, 44.5]].sort());
+  assert.equal(sheet.rows.find((r) => r.employeeId === who.a.eid).baseAmount, 55500, '依比例分配獎金池');
+
+  // 再匯入：覆蓋評比（同一人不會重複一列）
+  const again = await post('/imports/bonus', [header, ['測試a', 1, 90, 60, 40], ['測試b', 2, 70, 40, 60]], { sheetId: String(sheetId), dryRun: '0' });
+  assert.equal(again.d.imported, 2);
+  sheet = await expectStatus(as('hr', 'GET', `/bonus-sheets/${sheetId}`), 200);
+  assert.equal(sheet.rows.length, 2);
+  assert.equal(sheet.rows.find((r) => r.employeeId === who.a.eid).ratio, 60);
+
+  // 整批還原：最近一批還原成上一次的評比；第一批還原會移除新增的列
+  const r2 = await expectStatus(as('hr', 'POST', `/import-batches/${again.d.logId}/revert`), 200);
+  assert.equal(r2.done, true);
+  sheet = await expectStatus(as('hr', 'GET', `/bonus-sheets/${sheetId}`), 200);
+  assert.equal(sheet.rows.find((r) => r.employeeId === who.a.eid).ratio, 55.5);
+  const r1 = await expectStatus(as('hr', 'POST', `/import-batches/${done.d.logId}/revert`), 200);
+  assert.equal(r1.done, true);
+  assert.equal((await expectStatus(as('hr', 'GET', `/bonus-sheets/${sheetId}`), 200)).rows.length, 0);
+
+  // 已核定的獎金表不能匯入
+  await expectStatus(as('hr', 'POST', `/bonus-sheets/${sheetId}/rows`, { employeeIds: [who.a.eid] }), 201);
+  await expectStatus(as('hr', 'PUT', `/bonus-sheets/${sheetId}/rows/${who.a.eid}`, { ratio: 10 }), 200);
+  await expectStatus(as('hr', 'POST', `/bonus-sheets/${sheetId}/approve`), 200);
+  assert.equal((await post('/imports/bonus', rows, { sheetId: String(sheetId) })).s, 409);
+  await expectStatus(as('hr', 'POST', `/bonus-sheets/${sheetId}/reopen`), 200);
+  await pool.query('DELETE FROM bonus_sheets'); await pool.query("DELETE FROM import_batch_items"); await pool.query("DELETE FROM import_logs WHERE kind = 'bonus'");
+  await pool.query("DELETE FROM payroll_adjustments WHERE month LIKE '2091-%'");
 });

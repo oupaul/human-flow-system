@@ -1,0 +1,108 @@
+{
+  "title": "業績賞与",
+  "description": "四半期ごとに賞与表を作成します。賞与プールの総額と各人の業績評価を入力すると、貢献比率で配分し、追加報奨を加えます。承認すると支給月の給与で支給されます。評価は業績評価システムの Excel から取り込めます。",
+  "list": {
+    "add": "賞与表を追加",
+    "empty": "賞与表がありません。「賞与表を追加」で今期分を作成してください。",
+    "columns": {
+      "period": "四半期",
+      "payout": "支給月",
+      "pool": "賞与プール",
+      "people": "人数",
+      "total": "支給合計",
+      "status": "状態"
+    },
+    "open": "開く"
+  },
+  "status": {
+    "draft": "下書き",
+    "approved": "承認済み"
+  },
+  "reason": {
+    "excluded": "支給しない",
+    "left": "退職",
+    "noPayroll": "給与対象外",
+    "noRatio": "評価なし"
+  },
+  "create": {
+    "title": "賞与表を追加",
+    "year": "年度",
+    "quarter": "四半期",
+    "payout": "支給月",
+    "payoutHint": "会社の規定：Q1→8月、Q2→11月、Q3→翌年2月、Q4→翌年5月。変更できます。",
+    "pool": "賞与プール総額",
+    "redistribute": "支給しない人の割合を他の人に再配分する",
+    "redistributeHint": "オフにすると、退職者や支給しない人の分は保留され、他の人には配分されません。",
+    "note": "備考",
+    "department": "人員を追加",
+    "allEngineers": "追加しない（後で追加または取り込み）",
+    "byDepartment": "{{dept}} の在職者",
+    "save": "作成",
+    "saved": "作成しました"
+  },
+  "detail": {
+    "back": "一覧に戻る",
+    "pool": "賞与プール",
+    "payout": "支給月",
+    "allocated": "配分済み",
+    "extra": "追加報奨",
+    "total": "支給合計",
+    "unallocated": "未配分（保留）",
+    "ratioSum": "評価の合計",
+    "people": "{{count}} 人に支給",
+    "poolOk": "配分合計がプールと一致",
+    "poolLeft": "{{amount}} が未配分",
+    "approvedBy": "{{by}} が {{at}} に承認",
+    "redistribute": "支給しない分を再配分",
+    "edit": "編集",
+    "save": "保存",
+    "saved": "保存しました",
+    "columns": {
+      "employee": "従業員",
+      "ratio": "業績評価",
+      "share": "配分率",
+      "base": "配分額",
+      "extra": "追加報奨",
+      "final": "支給額",
+      "state": "備考",
+      "actions": "操作"
+    },
+    "addPeople": "人員を追加",
+    "import": "業績評価システムから取り込む",
+    "approve": "承認",
+    "reopen": "承認を取り消す",
+    "delete": "賞与表を削除",
+    "approveTitle": "この賞与表を承認しますか？",
+    "approveBody": "金額が確定し、{{month}} の給与項目「{{name}}」に書き込まれ、その月の給与で支給されます。変更するには承認を取り消してください。",
+    "approved": "承認しました",
+    "reopened": "承認を取り消しました",
+    "deleteTitle": "この賞与表を削除しますか？",
+    "deleteBody": "{{name}} と全員の評価が削除されます。",
+    "deleted": "削除しました",
+    "removeRow": "削除",
+    "extraNote": "説明",
+    "excludeReason": "支給しない理由",
+    "exclude": "支給しない",
+    "include": "支給に戻す",
+    "noRows": "人員がいません。「人員を追加」または業績評価システムから取り込んでください。",
+    "payrollHint": "承認後、「人件費 > 月次試算」で {{month}} の試算を再作成すると、金額が給与に反映されます。"
+  },
+  "addDialog": {
+    "title": "人員を追加",
+    "search": "氏名または番号で検索",
+    "department": "部門",
+    "allDepartments": "すべての部門",
+    "selected": "{{count}} 人選択",
+    "selectShown": "表示中をすべて選択",
+    "confirm": "追加"
+  },
+  "import": {
+    "title": "業績評価システムから取り込む",
+    "hint": "業績評価システムから業績レポートの Excel（総覧シートに技術者と賞与配分率があります）をダウンロードして取り込みます。氏名で従業員を照合し、一致しない人は手動で指定できます。同じ人を再度取り込むと評価が上書きされます。"
+  },
+  "card": {
+    "title": "業績賞与の対応事項",
+    "draft": "{{name}} は未承認です。支給月 {{month}}",
+    "go": "開く"
+  }
+}

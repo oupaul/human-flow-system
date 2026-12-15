@@ -1,4 +1,4 @@
-export type ImportKind = "leave" | "overtime" | "balance" | "training";
+export type ImportKind = "leave" | "overtime" | "balance" | "training" | "bonus";
 export type ImportMapping = Record<string, string>;
 
 export interface GenericUnmatched { externalId: string; name: string; count: number; reason: "notFound" | "nameMismatch" | "ambiguousName"; suggestions: { employeeId: string; name: string }[] }

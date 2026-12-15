@@ -22,6 +22,7 @@ import zhTWFlows from "./locales/zh-TW/flows.json";
 import zhTWDocuments from "./locales/zh-TW/documents.json";
 import zhTWChecklists from "./locales/zh-TW/checklists.json";
 import zhTWTraining from "./locales/zh-TW/training.json";
+import zhTWBonus from "./locales/zh-TW/bonus.json";
 
 import enCommon from "./locales/en/common.json";
 import enAuth from "./locales/en/auth.json";
@@ -43,6 +44,7 @@ import enFlows from "./locales/en/flows.json";
 import enDocuments from "./locales/en/documents.json";
 import enChecklists from "./locales/en/checklists.json";
 import enTraining from "./locales/en/training.json";
+import enBonus from "./locales/en/bonus.json";
 
 import jaCommon from "./locales/ja/common.json";
 import jaAuth from "./locales/ja/auth.json";
@@ -64,6 +66,7 @@ import jaFlows from "./locales/ja/flows.json";
 import jaDocuments from "./locales/ja/documents.json";
 import jaChecklists from "./locales/ja/checklists.json";
 import jaTraining from "./locales/ja/training.json";
+import jaBonus from "./locales/ja/bonus.json";
 
 export const SUPPORTED_LANGUAGES = [
   { code: "zh-TW", labelKey: "language.zhTW" },
@@ -93,6 +96,7 @@ const resources = {
     documents: zhTWDocuments,
     checklists: zhTWChecklists,
     training: zhTWTraining,
+    bonus: zhTWBonus,
   },
   en: {
     common: enCommon,
@@ -115,6 +119,7 @@ const resources = {
     documents: enDocuments,
     checklists: enChecklists,
     training: enTraining,
+    bonus: enBonus,
   },
   ja: {
     common: jaCommon,
@@ -137,6 +142,7 @@ const resources = {
     documents: jaDocuments,
     checklists: jaChecklists,
     training: jaTraining,
+    bonus: jaBonus,
   },
 };
 
@@ -148,7 +154,7 @@ i18n
     fallbackLng: "zh-TW",
     supportedLngs: ["zh-TW", "en", "ja"],
     defaultNS: "common",
-    ns: ["common", "auth", "dashboard", "employees", "departments", "leaveManagement", "myPortal", "settings", "accounts", "reports", "seniorityBenefits", "payroll", "punch", "schedule", "audit", "toast", "flows", "documents", "checklists", "training"],
+    ns: ["common", "auth", "dashboard", "employees", "departments", "leaveManagement", "myPortal", "settings", "accounts", "reports", "seniorityBenefits", "payroll", "punch", "schedule", "audit", "toast", "flows", "documents", "checklists", "training", "bonus"],
     interpolation: {
       escapeValue: false,
     },

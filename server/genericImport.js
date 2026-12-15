@@ -91,6 +91,17 @@ export function parseTrainingResult(text) {
   return 'pass';
 }
 
+KINDS.bonus = {
+  label: '績效獎金',
+  fields: {
+    employeeNo: ID_ALIASES, name: [...NAME_ALIASES, '工程人員', '工程師', '人員', '同仁'],
+    ratio: ['獎金分配比例', '獎金分配比例%', '分配比例', '比例', '績效評比', '績效比例', '綜合績效分數', '綜合分數', '績效分數', '分數', '權重', 'ratio', 'score'],
+    extra: ['額外獎勵', '額外獎金', '加碼獎金', '加碼', 'extra'],
+  },
+  order: ['employeeNo', 'name', 'ratio', 'extra'],
+  valid: (m) => (m.employeeNo || m.name) && m.ratio,
+};
+
 export function kindOf(kind) {
   const k = KINDS[kind];
   if (!k) throw new ImportError(404, '不支援的匯入類型');
@@ -158,6 +169,12 @@ export function parseRowsFor(kind, sheet, mapping) {
       if (minutes <= 0) minutes += 24 * 60;   // 跨午夜
       const given = num(cell('hours'));
       records.push({ ...base, date, startTime, endTime, hours: Math.round((given ?? minutes / 60) * 10) / 10, comp: /補休|comp/i.test(text('compensation')), onHoliday: /假日|休息|例假|國定|holiday|rest/i.test(text('dayType')) });
+    } else if (kind === 'bonus') {
+      const ratio = num(cell('ratio'));
+      if (ratio === null || ratio < 0) { invalid.push({ row: rowNo, reason: '績效評比（比例或分數）必須是 0 以上的數字' }); return; }
+      const extra = idx.extra >= 0 && text('extra') ? num(cell('extra')) : null;
+      if (extra !== null && (extra < 0 || !Number.isInteger(extra))) { invalid.push({ row: rowNo, reason: '額外獎勵必須是 0 以上的整數' }); return; }
+      records.push({ ...base, ratio, extra });
     } else if (kind === 'training') {
       const date = parseDate(cell('date'));
       if (!date) { invalid.push({ row: rowNo, reason: '上課日期無法辨識' }); return; }
@@ -213,6 +230,13 @@ export async function runGenericImport(pool, kind, buffer, options = {}, deps = 
   const [courseRows] = kind === 'training' ? await pool.execute('SELECT id, name, defaultHours, validMonths FROM training_courses') : [[]];
   const courseByName = new Map(courseRows.map((c) => [c.name.trim(), { ...c, defaultHours: Number(c.defaultHours) }]));
   const coursesToCreate = new Set();
+  let bonusSheet = null;
+  if (kind === 'bonus') {
+    const [[sheetRow]] = await pool.execute('SELECT id, year, quarter, status FROM bonus_sheets WHERE id = ?', [Number(options.sheetId) || 0]);
+    if (!sheetRow) throw new ImportError(400, '請先選擇要匯入的獎金表');
+    if (sheetRow.status !== 'draft') throw new ImportError(409, '這張獎金表已核定，要匯入請先取消核定');
+    bonusSheet = sheetRow;
+  }
   const typeByName = new Map(types.flatMap((t) => [[t.name, t], [t.code, t]]));
   const result = {
     kind, dryRun, fileName: options.fileName ?? null, sheetName: sheet.sheetName, headers: sheet.headers, mapping, balanceMode,
@@ -277,6 +301,16 @@ export async function runGenericImport(pool, kind, buffer, options = {}, deps = 
         result.imported += 1;
         batchItems.push({ itemType: 'overtime', itemKey: ins.insertId, employeeId: employee.employeeId, after: { date: r.date } });
       } catch (error) { await pool.execute('DELETE FROM overtime_applications WHERE id = ?', [ins.insertId]); fail(r, error.message); }
+    } else if (kind === 'bonus') {
+      const key = employee.employeeId;
+      if (seen.has(key)) { result.existing += 1; continue; }
+      seen.add(key);
+      addItem({ ...label, ratio: r.ratio, extra: r.extra ?? '—' });
+      if (dryRun) { result.imported += 1; continue; }
+      const [[old]] = await pool.execute('SELECT ratio, extraAmount FROM bonus_rows WHERE sheetId = ? AND employeeId = ?', [bonusSheet.id, employee.employeeId]);
+      await pool.execute(`INSERT INTO bonus_rows (sheetId, employeeId, ratio, extraAmount) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE ratio = VALUES(ratio), extraAmount = IF(? IS NULL, extraAmount, VALUES(extraAmount))`, [bonusSheet.id, employee.employeeId, r.ratio, r.extra ?? 0, r.extra]);
+      result.imported += 1;
+      batchItems.push({ itemType: 'bonus_row', itemKey: `${bonusSheet.id}|${employee.employeeId}`, employeeId: employee.employeeId, before: old ? { ratio: old.ratio === null ? null : Number(old.ratio), extraAmount: Number(old.extraAmount) } : null, after: { ratio: r.ratio, extra: r.extra } });
     } else if (kind === 'training') {
       let course = courseByName.get(r.course);
       if (!course) {
@@ -395,6 +429,12 @@ export function buildGenericTemplate(kind) {
       ['員編', '姓名', '日期', '開始時間', '結束時間', '時數', '補償方式', '日別', '事由', '狀態'],
       ['A001', '範例員工一', '2026/01/07', '18:30', '20:30', 2, '加班費', '平日', '專案趕工', '已核准'],
       ['A002', '範例員工二', '2026/01/10', '09:00', '13:00', 4, '補休', '休息日', '活動支援', '已核准'],
+    ],
+    bonus: [
+      ['工程人員', '獎金分配比例(%)', '額外獎勵'],
+      ['範例員工一', 28.5, ''],
+      ['範例員工二', 24.1, 5000],
+      ['範例員工三', 47.4, ''],
     ],
     training: [
       ['員編', '姓名', '課程', '上課日期', '時數', '結果', '成績', '證書編號', '講師或機構', '到期日', '備註'],

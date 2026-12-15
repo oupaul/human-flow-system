@@ -31,7 +31,8 @@
     "help": "ご利用ガイド",
     "documents": "契約・資格",
     "checklists": "入退社チェックリスト",
-    "training": "研修"
+    "training": "研修",
+    "bonus": "業績賞与"
   },
   "actions": {
     "save": "保存",

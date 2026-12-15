@@ -114,7 +114,8 @@
         "overtime": "overtime",
         "door": "Door attendance",
         "balance": "Used / balance",
-        "training": "Training"
+        "training": "Training",
+        "bonus": "Performance bonus"
       }
     },
     "amountText": "Leave amount (days / hours)"
@@ -470,13 +471,15 @@
       "leave": "Leave",
       "overtime": "Overtime",
       "balance": "Used / balance",
-      "training": "Training (existing records)"
+      "training": "Training (existing records)",
+      "bonus": "Performance bonus (ratings)"
     },
     "hint": {
       "leave": "Columns: employee number or name, leave type, start date, end date (blank = same day), start and end time (only for half-day or hourly leave), days or hours (a single day with none counts as 1 day), reason, status (without a status column everything is treated as approved).",
       "overtime": "Columns: employee number or name, date, start time, end time, hours (calculated from the times if blank), compensation (comp time or pay), day type (weekday, rest day, holiday), reason, status.",
       "balance": "Columns: employee number or name, leave type, plus \"days used / hours used\" (already taken before adoption; for annual leave enter the running total of the current period) or \"comp-time balance\" + \"use-by date\". Only HR and administrators can import this.",
-      "training": "Columns: employee ID or name, course, date, hours (blank = course default), result (passed / attended / failed; blank = passed), score, certificate no., instructor or provider, expiry date (blank = calculated from the course validity), notes. A record for the same person, course and date is skipped. Only HR and administrators can import."
+      "training": "Columns: employee ID or name, course, date, hours (blank = course default), result (passed / attended / failed; blank = passed), score, certificate no., instructor or provider, expiry date (blank = calculated from the course validity), notes. A record for the same person, course and date is skipped. Only HR and administrators can import.",
+      "bonus": "Columns: employee name or ID (the engineer column of the performance system export), rating (the bonus ratio % or a score; only relative values matter), extra reward (optional whole number). Imported into the bonus sheet you chose; importing the same person again overwrites the rating."
     },
     "previewFailed": "Preview failed",
     "importFailed": "Import failed",
@@ -507,7 +510,9 @@
       "certificateNo": "Certificate no.",
       "provider": "Instructor or provider",
       "expiryDate": "Expiry date",
-      "notes": "Notes"
+      "notes": "Notes",
+      "ratio": "Rating",
+      "extra": "Extra reward"
     },
     "balanceMode": "Deduct balances on approval?",
     "modeApply": "Deduct balances (recommended)",
@@ -547,7 +552,9 @@
       "value": "Value",
       "course": "Course",
       "result": "Result",
-      "expiryDate": "Expires"
+      "expiryDate": "Expires",
+      "ratio": "Rating",
+      "extra": "Extra reward"
     },
     "invalidRows": "Some rows could not be read: {{rows}}…; they are not imported.",
     "footer": "The same file can be imported again without creating duplicates, and you can revert the whole batch below in Import records.",
@@ -586,7 +593,8 @@
       "leave_used": "Other leave used",
       "comp_grant": "Comp-time balance",
       "training_record": "Training records",
-      "training_course": "Courses created"
+      "training_course": "Courses created",
+      "bonus_row": "Bonus ratings"
     },
     "notRevertableHint": "Imports from the external punch app have no revert details and cannot be reverted here.",
     "confirmTitle": "Revert import #{{id}} as a whole?",
