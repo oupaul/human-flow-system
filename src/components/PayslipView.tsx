@@ -8,13 +8,14 @@ const PayslipView = ({ slip }: { slip: Payslip }) => {
   const { t } = useTranslation("payroll");
   const name = (l: PayslipLine) => {
     const base = t(`payslip.lines.${l.key}`, { defaultValue: l.label ?? l.key });
-    return l.key === "fixed" || l.key === "adjust" ? (l.label ?? base) : l.key === "leave" && l.label ? `${base}（${l.label}）` : base;
+    return l.key === "fixed" || l.key === "adjust" || l.key === "bonus" ? (l.label ?? base) : l.key === "leave" && l.label ? `${base}（${l.label}）` : base;
   };
   const note = (l: PayslipLine) => {
     if (l.key === "hourlyPay") return t("payslip.hourlyNote", { rate: l.hourlyRate, hours: l.workHours });
     if (l.key === "overtime" && l.hours) return t("payslip.hoursNote", { hours: l.hours });
     if (l.key === "allowance" && l.days) return t("payslip.daysNote", { days: l.days });
     if (l.key === "late" && l.hours) return t("payslip.hoursNote", { hours: l.hours });
+    if (l.key === "bonus") return t("payslip.bonusNote");
     return "";
   };
   const section = (title: string, lines: PayslipLine[], total: number, totalLabel: string) => (
@@ -23,7 +24,7 @@ const PayslipView = ({ slip }: { slip: Payslip }) => {
       <table className="w-full text-sm">
         <tbody>
           {lines.map((l, i) => (
-            <tr key={`${l.key}${i}`} className="border-b">
+            <tr key={`${l.key}${i}`} className={l.key === "bonus" ? "border-b bg-amber-50 font-medium" : "border-b"}>
               <td className="py-1.5">{name(l)}{note(l) && <span className="ml-2 text-xs text-muted-foreground">{note(l)}</span>}</td>
               <td className="py-1.5 text-right tabular-nums">{money(l.amount)}</td>
             </tr>

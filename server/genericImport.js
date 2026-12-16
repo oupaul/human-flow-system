@@ -234,6 +234,7 @@ export async function runGenericImport(pool, kind, buffer, options = {}, deps = 
   if (kind === 'bonus') {
     const [[sheetRow]] = await pool.execute('SELECT id, year, quarter, status FROM bonus_sheets WHERE id = ?', [Number(options.sheetId) || 0]);
     if (!sheetRow) throw new ImportError(400, '請先選擇要匯入的獎金表');
+    if (sheetRow.status === 'pending_review') throw new ImportError(409, '這張獎金表已送審，要匯入請先取消送審');
     if (sheetRow.status !== 'draft') throw new ImportError(409, '這張獎金表已核定，要匯入請先取消核定');
     bonusSheet = sheetRow;
   }

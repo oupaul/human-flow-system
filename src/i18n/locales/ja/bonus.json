@@ -16,7 +16,8 @@
   },
   "status": {
     "draft": "下書き",
-    "approved": "承認済み"
+    "approved": "承認済み",
+    "pending_review": "審査待ち"
   },
   "reason": {
     "excluded": "支給しない",
@@ -85,7 +86,24 @@
     "exclude": "支給しない",
     "include": "支給に戻す",
     "noRows": "人員がいません。「人員を追加」または業績評価システムから取り込んでください。",
-    "payrollHint": "承認後、「人件費 > 月次試算」で {{month}} の試算を再作成すると、金額が給与に反映されます。"
+    "payrollHint": "承認後、「人件費 > 月次試算」で {{month}} の試算を再作成すると、金額が給与に反映されます。",
+    "submit": "審査に提出",
+    "submitTitle": "審査に提出しますか？",
+    "submitBody": "「{{name}}」を審査担当者に送ります。審査中は編集できず、審査担当者が承認または差し戻します。",
+    "submitted": "提出しました",
+    "withdraw": "取り下げ",
+    "withdrawn": "取り下げました",
+    "return": "差し戻し",
+    "returnTitle": "この賞与表を差し戻す",
+    "returnBody": "理由を書いてください。提出者に通知され、修正して再提出します。",
+    "returnReason": "差し戻し理由（必須）",
+    "returnedDone": "差し戻しました",
+    "reviewApprove": "承認",
+    "submittedBy": "{{by}} が {{at}} に提出",
+    "returned": "{{by}} が差し戻し：{{note}}",
+    "reviewNote": "審査メモ：{{note}}",
+    "pendingForReviewer": "この賞与表はあなたの審査待ちです。金額を確認して承認すると金額が確定し給与に反映されます。問題があれば理由を書いて差し戻してください。",
+    "pendingForMaker": "提出済みで審査担当者の承認待ちです。審査中は編集できません。"
   },
   "addDialog": {
     "title": "人員を追加",

@@ -4132,3 +4132,66 @@ test('主管送出月薪一律明確拒絕（403），沒帶月薪的一般編�
   assert.equal(Number(created.n), 0);
   await pool.query('UPDATE employees SET notes = ? WHERE id = ?', [body.notes ?? null, who.a.id]);
 });
+
+test('績效獎金簽核：有覆核人員就要先送審、由別人核准；退回、取消送審；薪資單單獨顯示獎金', async () => {
+  const setReviewers = (ids) => expectStatus(as('admin', 'PUT', '/payroll/review-settings', { reviewerEmployeeIds: ids, signLabels: ['製表人', '覆核'], companyName: '測試' }), 200);
+  const created = await expectStatus(as('hr', 'POST', '/bonus-sheets', { year: 2092, quarter: 1, poolAmount: 10000, employeeIds: [who.a.eid, who.b.eid] }), 201);
+  const id = created.sheet.id;
+  const rate = (k, ratio) => expectStatus(as('hr', 'PUT', `/bonus-sheets/${id}/rows/${who[k].eid}`, { ratio, extraAmount: 0, extraNote: '', excluded: false, excludeReason: '' }), 200);
+  await rate('a', 60); await rate('b', 40);
+  try {
+    // 沒有覆核人員：人資直接核定的規則維持
+    let sheet = await expectStatus(as('hr', 'GET', `/bonus-sheets/${id}`), 200);
+    assert.equal(sheet.review.directApprove, true);
+    await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/submit`), 409);
+
+    // 指定覆核人員後：不能直接核定，要先送審
+    await setReviewers([who.boss.eid]);
+    await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/approve`), 409);
+    sheet = await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/submit`), 200);
+    assert.equal(sheet.sheet.status, 'pending_review');
+    assert.equal(sheet.review.canWithdraw, true);
+    assert.equal(sheet.review.canReview, false, '送審人自己不能覆核');
+    // 送審中不能修改，也不能再次送審
+    await expectStatus(as('hr', 'PUT', `/bonus-sheets/${id}/rows/${who.a.eid}`, { ratio: 1 }), 409);
+    await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/submit`), 409);
+    // 不是被指定的覆核人員（人資自己、其他管理員）一律不行
+    await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/approve`), 403);
+    await expectStatus(as('admin', 'POST', `/bonus-sheets/${id}/approve`), 403);
+    await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/return`, { note: 'x' }), 403);
+    assert.equal((await expectStatus(as('boss', 'GET', `/bonus-sheets/${id}`), 200)).review.canReview, true);
+
+    // 退回要寫原因，退回後回草稿並留下原因，可以修改
+    await expectStatus(as('boss', 'POST', `/bonus-sheets/${id}/return`, { note: ' ' }), 400);
+    sheet = await expectStatus(as('boss', 'POST', `/bonus-sheets/${id}/return`, { note: '比例要再確認' }), 200);
+    assert.equal(sheet.sheet.status, 'draft'); assert.equal(sheet.sheet.returnNote, '比例要再確認');
+    await rate('a', 55);
+    // 取消送審
+    await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/submit`), 200);
+    sheet = await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/withdraw`), 200);
+    assert.equal(sheet.sheet.status, 'draft');
+
+    // 重新送審、覆核人員核准：金額凍結並寫入薪資加項
+    await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/submit`), 200);
+    sheet = await expectStatus(as('boss', 'POST', `/bonus-sheets/${id}/approve`, { note: '確認無誤' }), 200);
+    assert.equal(sheet.sheet.status, 'approved'); assert.ok(sheet.sheet.approvedBy); assert.equal(sheet.sheet.reviewNote, '確認無誤');
+    const [adj] = await pool.query("SELECT employeeId, amount, note FROM payroll_adjustments WHERE month = '2092-08' AND name = '2092 Q1 績效獎金' ORDER BY employeeId");
+    assert.equal(adj.length, 2); assert.equal(adj.reduce((s, r) => s + Number(r.amount), 0), 10000);
+    // 取消核定仍然可以，並清掉加項
+    await expectStatus(as('hr', 'POST', `/bonus-sheets/${id}/reopen`), 200);
+    const [gone] = await pool.query("SELECT COUNT(*) AS n FROM payroll_adjustments WHERE month = '2092-08'");
+    assert.equal(Number(gone[0].n), 0);
+
+    // 薪資單：獎金單獨一行（key = bonus），其他加項仍是 adjust
+    const { buildPayslip } = await import('../payslips.js');
+    const slip = buildPayslip({ employeeId: 'X', employeeName: 'X', payType: 'monthly', monthlySalary: 30000, adjustmentAdd: 5300, netPay: 35300,
+      variableDetail: JSON.stringify({ adjust: [{ name: '全勤', kind: 'add', amount: 300, note: '' }, { name: '2092 Q1 績效獎金', kind: 'add', amount: 5000, note: '績效獎金表 1' }] }) }, { month: '2092-08' });
+    assert.deepEqual(slip.earnings.filter((l) => l.key === 'bonus').map((l) => [l.label, l.amount]), [['2092 Q1 績效獎金', 5000]]);
+    assert.deepEqual(slip.earnings.filter((l) => l.key === 'adjust').map((l) => [l.label, l.amount]), [['全勤', 300]]);
+  } finally {
+    await pool.query("UPDATE payroll_review_settings SET reviewerEmployeeIds = '[]' WHERE id = 1");
+    await pool.query('DELETE FROM bonus_sheets WHERE year = 2092');
+    await pool.query("DELETE FROM payroll_adjustments WHERE month = '2092-08'");
+    await pool.query("DELETE FROM payroll_adjustment_columns WHERE month = '2092-08'");
+  }
+});

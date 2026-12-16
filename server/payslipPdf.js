@@ -7,16 +7,17 @@ import { fileURLToPath } from 'url';
 import PDFDocument from 'pdfkit';
 
 const FONT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fonts', 'NotoSansTC-Regular.ttf');
-const LINE_NAMES = { salary: '本薪', hourlyPay: '時薪薪資', fixed: '固定津貼', overtime: '加班費', allowance: '值班津貼', adjust: '其他', leave: '請假扣款', late: '遲到扣款', labor: '勞保費（自付）', health: '健保費（自付）', pensionSelf: '勞退自提' };
+const LINE_NAMES = { salary: '本薪', hourlyPay: '時薪薪資', fixed: '固定津貼', overtime: '加班費', allowance: '值班津貼', adjust: '其他', bonus: '績效獎金', leave: '請假扣款', late: '遲到扣款', labor: '勞保費（自付）', health: '健保費（自付）', pensionSelf: '勞退自提' };
 const money = (v) => Number(v ?? 0).toLocaleString('en-US');
 
 const noteOf = (l) => {
   if (l.key === 'hourlyPay') return `時薪 ${l.hourlyRate} × ${l.workHours} 小時`;
   if ((l.key === 'overtime' || l.key === 'late') && l.hours) return `${l.hours} 小時`;
   if (l.key === 'allowance' && l.days) return `${l.days} 天`;
+  if (l.key === 'bonus') return '隨本月薪資發放';
   return '';
 };
-const nameOf = (l) => (l.key === 'leave' || l.key === 'fixed' || l.key === 'adjust') && l.label ? (l.key === 'leave' ? `${LINE_NAMES.leave}（${l.label}）` : l.label) : LINE_NAMES[l.key] ?? l.key;
+const nameOf = (l) => (l.key === 'leave' || l.key === 'fixed' || l.key === 'adjust' || l.key === 'bonus') && l.label ? (l.key === 'leave' ? `${LINE_NAMES.leave}（${l.label}）` : l.label) : LINE_NAMES[l.key] ?? l.key;
 
 // payslip：buildPayslip 的結果；password：開啟密碼（必填）；company：公司名稱（可空）
 export function renderPayslipPdf(payslip, { password, company = '' }) {
@@ -52,6 +53,7 @@ export function renderPayslipPdf(payslip, { password, company = '' }) {
         doc.y = y0 + 26;
         for (const l of lines) {
           const y = doc.y;
+          if (l.key === 'bonus') doc.rect(left, y - 3, width, 20).fill('#fef3c7');   // 績效獎金：單獨醒目的一行
           doc.fillColor('#0f172a').fontSize(10).text(nameOf(l), left + 8, y, { width: width * 0.5 });
           const note = noteOf(l);
           if (note) doc.fillColor('#64748b').fontSize(9).text(note, left + width * 0.5, y + 1, { width: width * 0.28 });

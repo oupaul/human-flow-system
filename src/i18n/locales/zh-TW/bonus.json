@@ -16,7 +16,8 @@
   },
   "status": {
     "draft": "草稿",
-    "approved": "已核定"
+    "approved": "已核定",
+    "pending_review": "送審中（待覆核）"
   },
   "reason": {
     "excluded": "不發",
@@ -85,7 +86,24 @@
     "exclude": "不發",
     "include": "改為發放",
     "noRows": "還沒有人員。按「加入人員」，或從績效評比系統匯入。",
-    "payrollHint": "核定後，到「人事成本 → 每月試算」重新產生 {{month}} 的試算，金額就會出現在薪資裡。"
+    "payrollHint": "核定後，到「人事成本 → 每月試算」重新產生 {{month}} 的試算，金額就會出現在薪資裡。",
+    "submit": "送審",
+    "submitTitle": "送出覆核？",
+    "submitBody": "「{{name}}」會送給覆核人員，覆核期間不能修改，覆核人員可以核准或退回。",
+    "submitted": "已送審",
+    "withdraw": "取消送審",
+    "withdrawn": "已取消送審",
+    "return": "退回",
+    "returnTitle": "退回這張獎金表",
+    "returnBody": "請寫明退回的原因，送審的人會收到通知並修正後重新送審。",
+    "returnReason": "退回原因（必填）",
+    "returnedDone": "已退回",
+    "reviewApprove": "核准",
+    "submittedBy": "{{by}} 於 {{at}} 送審",
+    "returned": "{{by}} 退回：{{note}}",
+    "reviewNote": "覆核備註：{{note}}",
+    "pendingForReviewer": "這張獎金表等待你覆核：確認金額無誤後核准，核准後金額凍結並寫入薪資；有問題請退回並寫明原因。",
+    "pendingForMaker": "已送出，等待覆核人員核准；覆核期間不能修改。"
   },
   "addDialog": {
     "title": "加入人員",

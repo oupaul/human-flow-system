@@ -16,7 +16,8 @@
   },
   "status": {
     "draft": "Draft",
-    "approved": "Approved"
+    "approved": "Approved",
+    "pending_review": "Pending review"
   },
   "reason": {
     "excluded": "Not paid",
@@ -85,7 +86,24 @@
     "exclude": "Not paid",
     "include": "Pay again",
     "noRows": "No people yet. Click Add people, or import from the performance system.",
-    "payrollHint": "After approval, regenerate the {{month}} estimate under Payroll > Monthly estimate so the amounts appear in payroll."
+    "payrollHint": "After approval, regenerate the {{month}} estimate under Payroll > Monthly estimate so the amounts appear in payroll.",
+    "submit": "Submit for review",
+    "submitTitle": "Submit for review?",
+    "submitBody": "“{{name}}” will be sent to the reviewers. It cannot be edited during review; a reviewer can approve or return it.",
+    "submitted": "Submitted",
+    "withdraw": "Withdraw",
+    "withdrawn": "Withdrawn",
+    "return": "Return",
+    "returnTitle": "Return this bonus sheet",
+    "returnBody": "Say why it is returned. The submitter is notified, fixes it and submits again.",
+    "returnReason": "Reason (required)",
+    "returnedDone": "Returned",
+    "reviewApprove": "Approve",
+    "submittedBy": "Submitted by {{by}} at {{at}}",
+    "returned": "Returned by {{by}}: {{note}}",
+    "reviewNote": "Review note: {{note}}",
+    "pendingForReviewer": "This sheet is waiting for your review. Approve it once the amounts are right — the amounts are then frozen and written into payroll. Return it with a reason if something is wrong.",
+    "pendingForMaker": "Submitted and waiting for a reviewer. It cannot be edited during review."
   },
   "addDialog": {
     "title": "Add people",

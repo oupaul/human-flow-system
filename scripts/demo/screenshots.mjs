@@ -47,6 +47,7 @@ for (const shot of SHOTS) {
     const file = path.join(OUT, shot.role.replace(/\d+$/, ''), `${shot.name}.jpg`);   // employee2 也放在 employee/
     fs.mkdirSync(path.dirname(file), { recursive: true });
     await (shot.selector ? (await page.$(shot.selector)) : page).screenshot({ path: file, type: 'jpeg', quality: 82, fullPage: false });
+    if (shot.cleanup) await shot.cleanup({ api, tokens });
     done += 1;
     console.log(`✓ ${shot.role}/${shot.name}`);
   } catch (error) {

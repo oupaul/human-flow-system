@@ -11,6 +11,9 @@ export const bonusApi = {
   addPeople(id: number, employeeIds: string[]): Promise<BonusDetail> { return apiFetch(`/bonus-sheets/${id}/rows`, { method: "POST", body: JSON.stringify({ employeeIds }) }); },
   updateRow(id: number, employeeId: string, d: RowInput): Promise<BonusDetail> { return apiFetch(`/bonus-sheets/${id}/rows/${encodeURIComponent(employeeId)}`, { method: "PUT", body: JSON.stringify(d) }); },
   removeRow(id: number, employeeId: string): Promise<BonusDetail> { return apiFetch(`/bonus-sheets/${id}/rows/${encodeURIComponent(employeeId)}`, { method: "DELETE" }); },
-  approve(id: number): Promise<BonusDetail> { return apiFetch(`/bonus-sheets/${id}/approve`, { method: "POST" }); },
+  approve(id: number, note = ""): Promise<BonusDetail> { return apiFetch(`/bonus-sheets/${id}/approve`, { method: "POST", body: JSON.stringify({ note }) }); },
+  submit(id: number): Promise<BonusDetail> { return apiFetch(`/bonus-sheets/${id}/submit`, { method: "POST" }); },
+  withdraw(id: number): Promise<BonusDetail> { return apiFetch(`/bonus-sheets/${id}/withdraw`, { method: "POST" }); },
+  returnBack(id: number, note: string): Promise<BonusDetail> { return apiFetch(`/bonus-sheets/${id}/return`, { method: "POST", body: JSON.stringify({ note }) }); },
   reopen(id: number): Promise<BonusDetail> { return apiFetch(`/bonus-sheets/${id}/reopen`, { method: "POST" }); },
 };

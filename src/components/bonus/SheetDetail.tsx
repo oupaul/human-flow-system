@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { ArrowLeft, CheckCircle2, Plus, Trash2, Upload, Undo2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Plus, Send, Trash2, Upload, Undo2, XCircle } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -58,7 +58,11 @@ const Row = ({ row, locked, onSave, onRemove }: { row: BonusRow; locked: boolean
 const SheetDetail = ({ data, employees, departments, onChange, onBack }: { data: BonusDetail; employees: Employee[]; departments: string[]; onChange: (d: BonusDetail | null) => void; onBack: () => void }) => {
   const { t } = useTranslation(["bonus", "common"]);
   const { sheet, rows, totals } = data;
-  const locked = sheet.status === "approved";
+  const review = data.review;
+  const approved = sheet.status === "approved";
+  const locked = sheet.status !== "draft"; // 送審中與已核定都不能編輯
+  const [confirmSubmit, setConfirmSubmit] = useState(false);
+  const [returning, setReturning] = useState<string | null>(null);
   const [pool, setPool] = useState(String(sheet.poolAmount));
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -77,15 +81,24 @@ const SheetDetail = ({ data, employees, departments, onChange, onBack }: { data:
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="ghost" size="sm" onClick={onBack}><ArrowLeft className="mr-1 h-4 w-4" />{t("detail.back")}</Button>
         <h2 className="text-xl font-bold">{sheet.name}</h2>
-        <Badge variant={locked ? "default" : "outline"}>{t(`status.${sheet.status}`)}</Badge>
-        {locked && sheet.approvedAt && <span className="text-xs text-muted-foreground">{t("detail.approvedBy", { by: sheet.approvedBy, at: String(sheet.approvedAt).replace("T", " ").slice(0, 16) })}</span>}
+        <Badge variant={approved ? "default" : sheet.status === "pending_review" ? "secondary" : "outline"}>{t(`status.${sheet.status}`)}</Badge>
+        {sheet.status === "pending_review" && sheet.submittedAt && <span className="text-xs text-muted-foreground">{t("detail.submittedBy", { by: sheet.submittedBy, at: String(sheet.submittedAt).replace("T", " ").slice(0, 16) })}</span>}
+        {approved && sheet.approvedAt && <span className="text-xs text-muted-foreground">{t("detail.approvedBy", { by: sheet.approvedBy, at: String(sheet.approvedAt).replace("T", " ").slice(0, 16) })}</span>}
         <div className="ml-auto flex gap-2">
           {!locked && <Button variant="outline" onClick={() => setImporting(true)}><Upload className="mr-1 h-4 w-4" />{t("detail.import")}</Button>}
           {!locked && <Button variant="outline" onClick={() => setAdding(true)}><Plus className="mr-1 h-4 w-4" />{t("detail.addPeople")}</Button>}
-          {!locked ? <Button disabled={totals.total <= 0} onClick={() => setConfirmApprove(true)}><CheckCircle2 className="mr-1 h-4 w-4" />{t("detail.approve")}</Button>
-            : <Button variant="outline" onClick={() => act(() => bonusApi.reopen(sheet.id), t("detail.reopened"))}><Undo2 className="mr-1 h-4 w-4" />{t("detail.reopen")}</Button>}
+          {review?.directApprove && <Button disabled={totals.total <= 0} onClick={() => setConfirmApprove(true)}><CheckCircle2 className="mr-1 h-4 w-4" />{t("detail.approve")}</Button>}
+          {review?.canSubmit && <Button disabled={totals.total <= 0} onClick={() => setConfirmSubmit(true)}><Send className="mr-1 h-4 w-4" />{t("detail.submit")}</Button>}
+          {sheet.status === "pending_review" && review?.canWithdraw && <Button variant="outline" onClick={() => act(() => bonusApi.withdraw(sheet.id), t("detail.withdrawn"))}><Undo2 className="mr-1 h-4 w-4" />{t("detail.withdraw")}</Button>}
+          {sheet.status === "pending_review" && review?.canReview && <Button variant="outline" onClick={() => setReturning("")}><XCircle className="mr-1 h-4 w-4" />{t("detail.return")}</Button>}
+          {sheet.status === "pending_review" && review?.canReview && <Button onClick={() => setConfirmApprove(true)}><CheckCircle2 className="mr-1 h-4 w-4" />{t("detail.reviewApprove")}</Button>}
+          {approved && <Button variant="outline" onClick={() => act(() => bonusApi.reopen(sheet.id), t("detail.reopened"))}><Undo2 className="mr-1 h-4 w-4" />{t("detail.reopen")}</Button>}
         </div>
       </div>
+
+      {sheet.status === "draft" && sheet.returnNote && <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{t("detail.returned", { by: sheet.returnedBy, note: sheet.returnNote })}</p>}
+      {sheet.status === "pending_review" && <p className="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">{review?.canReview ? t("detail.pendingForReviewer") : t("detail.pendingForMaker")}</p>}
+      {approved && sheet.reviewNote && <p className="text-xs text-muted-foreground">{t("detail.reviewNote", { note: sheet.reviewNote })}</p>}
 
       <Card><CardContent className="grid gap-4 p-4 sm:grid-cols-3 lg:grid-cols-6">
         <div><p className="text-xs text-muted-foreground">{t("detail.pool")}</p>{locked ? <p className="text-lg font-semibold tabular-nums">{money(sheet.poolAmount)}</p> : <Input className="h-9 tabular-nums" type="number" min={0} value={pool} onChange={(e) => setPool(e.target.value)} onBlur={() => Number(pool) !== sheet.poolAmount && act(() => bonusApi.update(sheet.id, { poolAmount: Number(pool || 0) }))} />}</div>
@@ -108,7 +121,7 @@ const SheetDetail = ({ data, employees, departments, onChange, onBack }: { data:
           </Table>
         </div>
       )}
-      {locked && <p className="text-xs text-muted-foreground">{t("detail.payrollHint", { month: sheet.payoutMonth })}</p>}
+      {approved && <p className="text-xs text-muted-foreground">{t("detail.payrollHint", { month: sheet.payoutMonth })}</p>}
       {!locked && <Button variant="ghost" size="sm" className="text-red-600" onClick={() => setConfirmDelete(true)}><Trash2 className="mr-1 h-4 w-4" />{t("detail.delete")}</Button>}
 
       <AddPeopleDialog open={adding} employees={employees} departments={departments} existing={new Set(rows.map((r) => r.employeeId))} onClose={() => setAdding(false)} onAdd={(ids) => { setAdding(false); act(() => bonusApi.addPeople(sheet.id, ids)); }} />
@@ -124,6 +137,22 @@ const SheetDetail = ({ data, employees, departments, onChange, onBack }: { data:
           <AlertDialogFooter><AlertDialogCancel>{t("common:actions.cancel")}</AlertDialogCancel><AlertDialogAction onClick={() => act(() => bonusApi.approve(sheet.id), t("detail.approved"))}>{t("detail.approve")}</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <AlertDialog open={confirmSubmit} onOpenChange={setConfirmSubmit}>
+        <AlertDialogContent>
+          <AlertDialogHeader><AlertDialogTitle>{t("detail.submitTitle")}</AlertDialogTitle><AlertDialogDescription>{t("detail.submitBody", { name: sheet.name })}</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>{t("common:actions.cancel")}</AlertDialogCancel><AlertDialogAction onClick={() => act(() => bonusApi.submit(sheet.id), t("detail.submitted"))}>{t("detail.submit")}</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <Dialog open={returning !== null} onOpenChange={(o) => !o && setReturning(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>{t("detail.returnTitle")}</DialogTitle><DialogDescription>{t("detail.returnBody")}</DialogDescription></DialogHeader>
+          <Input value={returning ?? ""} placeholder={t("detail.returnReason")} onChange={(e) => setReturning(e.target.value)} />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setReturning(null)}>{t("common:actions.cancel")}</Button>
+            <Button disabled={!(returning ?? "").trim()} onClick={() => { const note = (returning ?? "").trim(); setReturning(null); act(() => bonusApi.returnBack(sheet.id, note), t("detail.returnedDone")); }}>{t("detail.return")}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle>{t("detail.deleteTitle")}</AlertDialogTitle><AlertDialogDescription>{t("detail.deleteBody", { name: sheet.name })}</AlertDialogDescription></AlertDialogHeader>

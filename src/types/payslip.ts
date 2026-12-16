@@ -1,5 +1,5 @@
 export interface PayslipLine {
-  key: string; // salary、hourlyPay、fixed、overtime、allowance、adjust、leave、late、labor、health、pensionSelf
+  key: string; // salary、hourlyPay、fixed、overtime、allowance、adjust、bonus（績效獎金）、leave、late、labor、health、pensionSelf
   label?: string;
   amount: number;
   hours?: number;

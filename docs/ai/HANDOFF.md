@@ -227,3 +227,9 @@
 ## 2026-12-16 主管送出月薪改為明確拒絕（尚未 commit，Claude Code）
 - 實測（示範環境，主管帳號）確認：主管看不到薪資（選單、網址導回、員工列表欄位、詳細資料、113 條 GET 路由比對）；原本改月薪是「靜默忽略」，現在改成 HTTP 403「主管不能設定或修改薪資」。
 - `server/index.js`：`hasSalaryInput`／`denySalaryInput`，套用在 `POST /employees`、`PUT /employees/:id`、`POST /employees/import`（CSV 任一列帶月薪就整批拒絕）；只有送出非空、非 0 的月薪才拒絕（主管畫面沒有月薪欄位，正常編輯不會帶）；`excludeFromPayroll`、工時制度、直屬主管等其他非薪資欄位仍維持靜默忽略。三語訊息已加；測試 121 項通過（新增 1 項）。
+
+## 2026-12-16 績效獎金：核定簽核＋薪資單單獨顯示（尚未 commit，Claude Code）
+- 簽核：沿用薪資的覆核人員（`payroll_review_settings.reviewerEmployeeIds`）。有指定覆核人員 → 人資「送審」（`POST /bonus-sheets/:id/submit`，狀態 `pending_review`）→ 覆核人員 `approve`（凍結金額、寫入薪資加項）或 `return`（必填原因，回草稿並顯示原因）；送審人可 `withdraw`；覆核人不能是送審人；沒有覆核人員 → 維持人資直接核定。送審中不能編輯／匯入。取消核定（`reopen`）仍可用。migration 081（status 改 VARCHAR(20)，新增 submittedBy/At、returnedBy/At、returnNote、reviewNote）；`GET /bonus-sheets/:id` 回傳多一個 `review`（required／canSubmit／directApprove／canWithdraw／canReview／isReviewer）。送審、核准、退回會寄個人通知（沿用 `sendPersonal`，只有中文）。
+- 薪資單：核定寫入的加項備註以 `BONUS_NOTE_PREFIX`（`績效獎金表`）標記，`buildPayslip` 把它們獨立成 `key: 'bonus'`（其他加項仍 `adjust`）；網頁 `PayslipView` 淡黃底＋「隨本月薪資發放」、PDF（`payslipPdf.js`）淡黃底；三語翻譯已加；金額仍算入應領合計。
+- 測試 122 項通過（新增簽核流程與薪資單各一）；示範截圖 `hr/bonus-review`（`scripts/demo/shots.mjs` 臨時設覆核人員再還原，`screenshots.mjs` 新增 `cleanup`）；人資手冊 10b-bonus 已加簽核與薪資單說明。
+- 注意：獎金核准時才用「當下」的在職狀態重新計算並凍結，送審期間沒有另存快照；覆核人員設定是共用的（薪資與獎金同一批人），若要分開需另做設定。

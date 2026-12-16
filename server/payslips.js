@@ -3,6 +3,7 @@
 import bcrypt from 'bcryptjs';
 import { getSnapshot } from './payroll.js';
 import { sendPersonal } from './notifications.js';
+import { BONUS_NOTE_PREFIX } from './bonus.js';
 
 export class PayslipError extends Error {
   constructor(status, message, code = null) { super(message); this.status = status; this.code = code; }
@@ -95,7 +96,10 @@ export function buildPayslip(item, snapshot) {
   for (const f of d.fixed ?? []) earnings.push({ key: 'fixed', label: f.name, amount: n(f.amount) });
   if (n(item.overtimePay) > 0) earnings.push({ key: 'overtime', amount: n(item.overtimePay), hours: n(item.overtimeHours) });
   if (n(item.allowancePay) > 0) earnings.push({ key: 'allowance', amount: n(item.allowancePay), days: n(item.allowanceDays) });
-  for (const a of d.adjust ?? []) if (a.kind === 'add') earnings.push({ key: 'adjust', label: a.name, amount: n(a.amount) });
+  // 績效獎金（核定時寫進加項、備註以固定前綴標記）單獨成一行，其他加項仍是「其他」
+  const isBonus = (a) => String(a.note ?? '').startsWith(BONUS_NOTE_PREFIX);
+  for (const a of d.adjust ?? []) if (a.kind === 'add' && !isBonus(a)) earnings.push({ key: 'adjust', label: a.name, amount: n(a.amount) });
+  for (const a of d.adjust ?? []) if (a.kind === 'add' && isBonus(a)) earnings.push({ key: 'bonus', label: a.name, amount: n(a.amount) });
   if (n(item.leaveDeduction) > 0) deductions.push({ key: 'leave', label: [...new Set((d.leave ?? []).filter((l) => n(l.amount) > 0).map((l) => l.leaveType))].join('、'), amount: n(item.leaveDeduction) });
   if (n(item.lateDeduction) > 0) deductions.push({ key: 'late', amount: n(item.lateDeduction), hours: n(item.lateHours) });
   if (n(item.laborEmployee) > 0) deductions.push({ key: 'labor', amount: n(item.laborEmployee) });

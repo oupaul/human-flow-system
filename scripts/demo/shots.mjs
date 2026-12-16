@@ -134,6 +134,18 @@ export const SHOTS = [
     }, selector: DIALOG },
   { role: 'hr', name: 'bonus', path: '/bonus', fullPage: true, wait: 1200 },
   { role: 'hr', name: 'bonus-detail', path: '/bonus?sheet=1', fullPage: true, wait: 1800 },
+  // 簽核：臨時指定人資為覆核人員，由管理員送審，截圖覆核人員看到的畫面；截完還原（cleanup）
+  { role: 'hr', name: 'bonus-review', path: '/bonus?sheet=1', fullPage: true, wait: 1800,
+    run: async (page, { api, tokens }) => {
+      await api(tokens.admin, 'PUT', '/payroll/review-settings', { reviewerEmployeeIds: ['E002'], signLabels: ['製表人', '覆核'], companyName: '示範公司' });
+      await api(tokens.admin, 'POST', '/bonus-sheets/1/submit');
+      await page.reload({ waitUntil: 'networkidle2' });
+      await new Promise((r) => setTimeout(r, 1500));
+    },
+    cleanup: async ({ api, tokens }) => {
+      await api(tokens.admin, 'POST', '/bonus-sheets/1/withdraw').catch(() => {});
+      await api(tokens.admin, 'PUT', '/payroll/review-settings', { reviewerEmployeeIds: [], signLabels: ['製表人', '覆核'], companyName: '示範公司' }).catch(() => {});
+    } },
   { role: 'hr', name: 'bonus-import-preview', path: '/bonus?sheet=1', width: 1360, height: 1200, wait: 1800, run: async (page) => {
       const header = ['工程人員', '績效排名', '綜合績效分數', '工單完成數', '獎金分配比例(%)', '純工單數分配(%)', '分配差異(%)'];
       const rows = [header, ['黃建國', 1, 88.4, 52, 31.2, 28.0, 3.2], ['吳淑芬', 2, 78.1, 47, 27.5, 26.1, 1.4], ['劉俊傑', 3, 64.7, 41, 22.8, 24.4, -1.6], ['許惠君', 4, 52.3, 33, 18.5, 21.5, -3.0]];

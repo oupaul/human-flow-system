@@ -5,8 +5,12 @@
 //   * 只有「在職」的人發：已離職、不列入薪資計算、或手動設為不發的，比例預設重新分配給其他人（可關閉＝保留不發）
 //   * 核定：凍結每人金額，寫入發放月份的薪資加項（名稱「2026 Q3 績效獎金」）；發放月份薪資已鎖定或送審就不能核定／取消核定
 import { logAudit } from './auditLog.js';
+import { sendPersonal } from './notifications.js';
+import { getReviewSettings } from './payrollReview.js';
 
 const MANAGE = ['admin', 'hr'];
+// 核定時寫進薪資加項的備註前綴：薪資單靠它把獎金單獨顯示
+export const BONUS_NOTE_PREFIX = '績效獎金表';
 class BonusError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const isMonth = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(m ?? ''));
 
@@ -98,6 +102,7 @@ export function registerBonusRoutes(api, { pool, requireRole }) {
   const draftSheet = async (id) => {
     const [[sheet]] = await pool.execute('SELECT * FROM bonus_sheets WHERE id = ?', [id]);
     if (!sheet) throw new BonusError(404, '找不到這張獎金表');
+    if (sheet.status === 'pending_review') throw new BonusError(409, '這張獎金表已送審，要修改請先取消送審或由覆核人員退回');
     if (sheet.status !== 'draft') throw new BonusError(409, '這張獎金表已核定，要修改請先取消核定');
     return sheet;
   };
@@ -132,11 +137,11 @@ export function registerBonusRoutes(api, { pool, requireRole }) {
         const [found] = await pool.query('SELECT employeeId FROM employees WHERE employeeId IN (?)', [ids]);
         for (const e of found) await pool.execute('INSERT IGNORE INTO bonus_rows (sheetId, employeeId) VALUES (?, ?)', [r.insertId, e.employeeId]);
       }
-      res.status(201).json(await loadSheet(pool, r.insertId));
+      res.status(201).json(await view(r.insertId, req.user));
     } catch (e) { fail(res, e, '新增獎金表失敗'); }
   });
 
-  api.get('/bonus-sheets/:id', manage, async (req, res) => { try { res.json(await loadSheet(pool, req.params.id)); } catch (e) { fail(res, e, '讀取績效獎金失敗'); } });
+  api.get('/bonus-sheets/:id', manage, async (req, res) => { try { res.json(await view(req.params.id, req.user)); } catch (e) { fail(res, e, '讀取績效獎金失敗'); } });
 
   api.put('/bonus-sheets/:id', manage, async (req, res) => {
     try {
@@ -146,7 +151,7 @@ export function registerBonusRoutes(api, { pool, requireRole }) {
       const poolAmount = req.body.poolAmount === undefined ? Number(sheet.poolAmount) : num(req.body.poolAmount, '獎金池必須是大於等於 0 的整數', { integer: true });
       const note = req.body.note === undefined ? sheet.note : (String(req.body.note).trim().slice(0, 500) || null);
       await pool.execute('UPDATE bonus_sheets SET payoutMonth = ?, poolAmount = ?, redistribute = ?, note = ? WHERE id = ?', [payoutMonth, poolAmount, req.body.redistribute === undefined ? sheet.redistribute : !!req.body.redistribute, note, req.params.id]);
-      res.json(await loadSheet(pool, req.params.id));
+      res.json(await view(req.params.id, req.user));
     } catch (e) { fail(res, e, '修改獎金表失敗'); }
   });
 
@@ -164,7 +169,7 @@ export function registerBonusRoutes(api, { pool, requireRole }) {
       const [found] = await pool.query('SELECT employeeId FROM employees WHERE employeeId IN (?)', [ids]);
       if (found.length !== ids.length) throw new BonusError(404, '有員工找不到');
       for (const id of ids) await pool.execute('INSERT IGNORE INTO bonus_rows (sheetId, employeeId) VALUES (?, ?)', [req.params.id, id]);
-      res.status(201).json(await loadSheet(pool, req.params.id));
+      res.status(201).json(await view(req.params.id, req.user));
     } catch (e) { fail(res, e, '加入人員失敗'); }
   });
 
@@ -178,7 +183,7 @@ export function registerBonusRoutes(api, { pool, requireRole }) {
       const extra = req.body.extraAmount === undefined || req.body.extraAmount === '' ? 0 : num(req.body.extraAmount, '額外獎勵必須是大於等於 0 的整數', { integer: true });
       const cut = (v) => (v ? String(v).trim().slice(0, 255) || null : null);
       await pool.execute('UPDATE bonus_rows SET ratio = ?, extraAmount = ?, extraNote = ?, excluded = ?, excludeReason = ? WHERE id = ?', [ratio, extra, cut(req.body.extraNote), !!req.body.excluded, req.body.excluded ? cut(req.body.excludeReason) : null, row.id]);
-      res.json(await loadSheet(pool, req.params.id));
+      res.json(await view(req.params.id, req.user));
     } catch (e) { fail(res, e, '修改績效獎金失敗'); }
   });
   api.delete('/bonus-sheets/:id/rows/:employeeId', manage, async (req, res) => {
@@ -186,18 +191,22 @@ export function registerBonusRoutes(api, { pool, requireRole }) {
       await draftSheet(req.params.id);
       const [r] = await pool.execute('DELETE FROM bonus_rows WHERE sheetId = ? AND employeeId = ?', [req.params.id, req.params.employeeId]);
       if (r.affectedRows === 0) throw new BonusError(404, '這張獎金表沒有這位員工');
-      res.json(await loadSheet(pool, req.params.id));
+      res.json(await view(req.params.id, req.user));
     } catch (e) { fail(res, e, '移除人員失敗'); }
   });
 
-  // 核定：凍結金額，寫入發放月份的薪資加項
-  api.post('/bonus-sheets/:id/approve', manage, async (req, res) => {
-    try {
-      const sheet = await draftSheet(req.params.id);
-      await assertPayoutEditable(pool, sheet.payoutMonth);
-      const { sheet: s, rows, totals } = await loadSheet(pool, req.params.id);
-      if (s.poolAmount <= 0 && totals.extraTotal <= 0) throw new BonusError(400, '獎金池是 0，沒有可發放的金額');
-      if (totals.total <= 0) throw new BonusError(400, '沒有任何人可發放：請確認績效評比與在職狀態');
+  // 驗證並把金額凍結、寫入發放月份的薪資加項（送審與核定前都用同一組檢查）
+  const checkReady = async (id) => {
+    const [[sheet]] = await pool.execute('SELECT * FROM bonus_sheets WHERE id = ?', [id]);
+    if (!sheet) throw new BonusError(404, '找不到這張獎金表');
+    await assertPayoutEditable(pool, sheet.payoutMonth);
+    const { sheet: s, rows, totals } = await loadSheet(pool, id);
+    if (s.poolAmount <= 0 && totals.extraTotal <= 0) throw new BonusError(400, '獎金池是 0，沒有可發放的金額');
+    if (totals.total <= 0) throw new BonusError(400, '沒有任何人可發放：請確認績效評比與在職狀態');
+    return { s, rows };
+  };
+  const applyApproval = async (id, approver, note) => {
+    const { s, rows } = await checkReady(id);
       const name = bonusName(s);
       const conn = await pool.getConnection();
       try {
@@ -205,13 +214,86 @@ export function registerBonusRoutes(api, { pool, requireRole }) {
         for (const r of rows) {
           await conn.execute('UPDATE bonus_rows SET baseAmount = ?, finalAmount = ? WHERE sheetId = ? AND employeeId = ?', [r.baseAmount, r.finalAmount, s.id, r.employeeId]);
           await conn.execute('DELETE FROM payroll_adjustments WHERE month = ? AND employeeId = ? AND kind = ? AND name = ?', [s.payoutMonth, r.employeeId, 'add', name]);
-          if (r.finalAmount > 0) await conn.execute('INSERT INTO payroll_adjustments (month, employeeId, kind, name, amount, note, createdBy) VALUES (?, ?, ?, ?, ?, ?, ?)', [s.payoutMonth, r.employeeId, 'add', name, r.finalAmount, `績效獎金表 ${s.id}`, req.user.username]);
+          if (r.finalAmount > 0) await conn.execute('INSERT INTO payroll_adjustments (month, employeeId, kind, name, amount, note, createdBy) VALUES (?, ?, ?, ?, ?, ?, ?)', [s.payoutMonth, r.employeeId, 'add', name, r.finalAmount, `${BONUS_NOTE_PREFIX} ${s.id}`, approver]);
         }
         await conn.execute('INSERT IGNORE INTO payroll_adjustment_columns (month, kind, name) VALUES (?, ?, ?)', [s.payoutMonth, 'add', name]);
-        await conn.execute(`UPDATE bonus_sheets SET status = 'approved', approvedBy = ?, approvedAt = NOW() WHERE id = ?`, [req.user.username, s.id]);
+        await conn.execute(`UPDATE bonus_sheets SET status = 'approved', approvedBy = ?, approvedAt = NOW(), reviewNote = ?, returnNote = NULL WHERE id = ?`, [approver, note, s.id]);
         await conn.commit();
       } catch (error) { await conn.rollback(); throw error; } finally { conn.release(); }
-      res.json(await loadSheet(pool, req.params.id));
+  };
+
+  // 簽核：沿用「薪資覆核人員」。有指定覆核人員就要先送審、由別人核准；沒有指定就由人資直接核定
+  const abilities = async (sheet, user) => {
+    const settings = await getReviewSettings(pool);
+    const required = settings.reviewers.length > 0;
+    const reviewer = !!user.employeeId && settings.reviewers.some((r) => r.employeeId === user.employeeId);
+    return {
+      required,
+      canSubmit: required && sheet.status === 'draft',
+      directApprove: !required && sheet.status === 'draft',
+      canWithdraw: sheet.status === 'pending_review' && (user.role === 'admin' || sheet.submittedBy === user.username),
+      canReview: sheet.status === 'pending_review' && reviewer && sheet.submittedBy !== user.username,
+      isReviewer: reviewer,
+    };
+  };
+  const view = async (id, user) => { const d = await loadSheet(pool, id); return { ...d, review: await abilities(d.sheet, user) }; };
+
+  api.post('/bonus-sheets/:id/submit', manage, async (req, res) => {
+    try {
+      const sheet = await draftSheet(req.params.id);
+      const settings = await getReviewSettings(pool);
+      if (settings.reviewers.length === 0) throw new BonusError(409, '尚未指定覆核人員，請直接核定，或先到「計薪規則」指定覆核人員');
+      const { s } = await checkReady(sheet.id);
+      await pool.execute(`UPDATE bonus_sheets SET status = 'pending_review', submittedBy = ?, submittedAt = NOW(), returnedBy = NULL, returnedAt = NULL, returnNote = NULL, reviewNote = NULL WHERE id = ?`, [req.user.username, sheet.id]);
+      const others = settings.reviewers.filter((r) => r.username !== req.user.username);
+      await sendPersonal(pool, others.map((r) => r.email ?? r.username), `績效獎金待覆核：${bonusName(s)}`, `${req.user.username} 已送出 ${bonusName(s)}（隨 ${s.payoutMonth} 薪資發放），請登入系統到「績效獎金」覆核（核准或退回）。`);
+      res.json(await view(sheet.id, req.user));
+    } catch (e) { fail(res, e, '送審失敗'); }
+  });
+
+  api.post('/bonus-sheets/:id/withdraw', manage, async (req, res) => {
+    try {
+      const [[sheet]] = await pool.execute('SELECT * FROM bonus_sheets WHERE id = ?', [req.params.id]);
+      if (!sheet) throw new BonusError(404, '找不到這張獎金表');
+      if (sheet.status !== 'pending_review') throw new BonusError(409, '這張獎金表目前不是待覆核狀態');
+      if (req.user.role !== 'admin' && sheet.submittedBy !== req.user.username) throw new BonusError(403, '只有送審的人或管理員可以取消送審');
+      await pool.execute(`UPDATE bonus_sheets SET status = 'draft', submittedBy = NULL, submittedAt = NULL WHERE id = ?`, [sheet.id]);
+      res.json(await view(sheet.id, req.user));
+    } catch (e) { fail(res, e, '取消送審失敗'); }
+  });
+
+  api.post('/bonus-sheets/:id/return', manage, async (req, res) => {
+    try {
+      const [[sheet]] = await pool.execute('SELECT * FROM bonus_sheets WHERE id = ?', [req.params.id]);
+      if (!sheet) throw new BonusError(404, '找不到這張獎金表');
+      const ab = await abilities(sheet, req.user);
+      if (sheet.status !== 'pending_review') throw new BonusError(409, '這張獎金表目前不是待覆核狀態');
+      if (!ab.isReviewer) throw new BonusError(403, '您不是被指定的覆核人員');
+      if (!ab.canReview) throw new BonusError(403, '送審人與覆核人不能是同一個人');
+      const reason = String(req.body.note ?? '').trim();
+      if (!reason) throw new BonusError(400, '退回請填寫原因');
+      await pool.execute(`UPDATE bonus_sheets SET status = 'draft', returnedBy = ?, returnedAt = NOW(), returnNote = ?, submittedBy = NULL, submittedAt = NULL WHERE id = ?`, [req.user.username, reason.slice(0, 255), sheet.id]);
+      await sendPersonal(pool, [sheet.submittedBy], `績效獎金被退回：${bonusName(sheet)}`, `${bonusName(sheet)} 被 ${req.user.username} 退回，原因：${reason}。請修正後重新送審。`);
+      res.json(await view(sheet.id, req.user));
+    } catch (e) { fail(res, e, '退回失敗'); }
+  });
+
+  // 核定：沒有覆核人員 → 人資直接核定；有覆核人員 → 只有待覆核的表、由被指定且不是送審人的覆核人員核准
+  api.post('/bonus-sheets/:id/approve', manage, async (req, res) => {
+    try {
+      const [[sheet]] = await pool.execute('SELECT * FROM bonus_sheets WHERE id = ?', [req.params.id]);
+      if (!sheet) throw new BonusError(404, '找不到這張獎金表');
+      if (sheet.status === 'approved') throw new BonusError(409, '這張獎金表已經核定了');
+      const ab = await abilities(sheet, req.user);
+      if (ab.required) {
+        if (sheet.status === 'draft') throw new BonusError(409, '已指定覆核人員：請先送審，由覆核人員核准');
+        if (!ab.isReviewer) throw new BonusError(403, '您不是被指定的覆核人員');
+        if (!ab.canReview) throw new BonusError(403, '送審人與覆核人不能是同一個人');
+      } else if (sheet.status !== 'draft') throw new BonusError(409, '這張獎金表目前不是草稿');
+      const note = String(req.body?.note ?? '').trim().slice(0, 255) || null;
+      await applyApproval(sheet.id, req.user.username, note);
+      if (sheet.submittedBy) await sendPersonal(pool, [sheet.submittedBy], `績效獎金已核准：${bonusName(sheet)}`, `${bonusName(sheet)} 已由 ${req.user.username} 核准，金額已寫入 ${sheet.payoutMonth} 的薪資加項；請到人事成本重新產生該月試算。`);
+      res.json(await view(sheet.id, req.user));
     } catch (e) { fail(res, e, '核定績效獎金失敗'); }
   });
 
@@ -229,10 +311,10 @@ export function registerBonusRoutes(api, { pool, requireRole }) {
         await conn.execute('DELETE FROM payroll_adjustments WHERE month = ? AND kind = ? AND name = ?', [sheet.payoutMonth, 'add', name]);
         await conn.execute('DELETE FROM payroll_adjustment_columns WHERE month = ? AND kind = ? AND name = ?', [sheet.payoutMonth, 'add', name]);
         await conn.execute('UPDATE bonus_rows SET baseAmount = NULL, finalAmount = NULL WHERE sheetId = ?', [sheet.id]);
-        await conn.execute(`UPDATE bonus_sheets SET status = 'draft', approvedBy = NULL, approvedAt = NULL WHERE id = ?`, [sheet.id]);
+        await conn.execute(`UPDATE bonus_sheets SET status = 'draft', approvedBy = NULL, approvedAt = NULL, submittedBy = NULL, submittedAt = NULL, reviewNote = NULL WHERE id = ?`, [sheet.id]);
         await conn.commit();
       } catch (error) { await conn.rollback(); throw error; } finally { conn.release(); }
-      res.json(await loadSheet(pool, req.params.id));
+      res.json(await view(req.params.id, req.user));
     } catch (e) { fail(res, e, '取消核定失敗'); }
   });
 }
