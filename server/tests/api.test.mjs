@@ -4115,3 +4115,20 @@ test('績效獎金匯入（績效評比系統匯出的 Excel）：欄位辨識�
   await pool.query('DELETE FROM bonus_sheets'); await pool.query("DELETE FROM import_batch_items"); await pool.query("DELETE FROM import_logs WHERE kind = 'bonus'");
   await pool.query("DELETE FROM payroll_adjustments WHERE month LIKE '2091-%'");
 });
+
+test('主管送出月薪一律明確拒絕（403），沒帶月薪的一般編輯照常運作', async () => {
+  const [[before]] = await pool.query('SELECT monthlySalary FROM employees WHERE id = ?', [who.a.id]);
+  const body = await employeeBody('a');
+  // 主管畫面看不到月薪欄位，所以正常編輯不會帶月薪
+  const { monthlySalary: _omit, ...plain } = body;
+  await expectStatus(as('mgr', 'PUT', `/employees/${who.a.id}`, { ...plain, notes: '主管備註' }), 200);
+  // 帶了月薪（不論是不是改變）就拒絕，而且不會有任何副作用
+  await expectStatus(as('mgr', 'PUT', `/employees/${who.a.id}`, { ...plain, monthlySalary: 99999, notes: '不該存進去' }), 403);
+  const [[after]] = await pool.query('SELECT monthlySalary, notes FROM employees WHERE id = ?', [who.a.id]);
+  assert.equal(Number(after.monthlySalary), Number(before.monthlySalary));
+  assert.equal(after.notes, '主管備註');
+  await expectStatus(as('mgr', 'POST', '/employees', { name: '主管新增', employeeId: 'T97', department: 'TA', position: 'x', email: 't97@test.invalid', joinDate: '2026-01-05', monthlySalary: 50000 }), 403);
+  const [[created]] = await pool.query("SELECT COUNT(*) AS n FROM employees WHERE employeeId = 'T97'");
+  assert.equal(Number(created.n), 0);
+  await pool.query('UPDATE employees SET notes = ? WHERE id = ?', [body.notes ?? null, who.a.id]);
+});

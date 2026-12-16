@@ -73,6 +73,7 @@ export const MESSAGES = [
   ['主管不能管理具有管理權限的帳號', 'Managers cannot manage accounts with administrative roles', 'マネージャーは管理権限のあるアカウントを管理できません'],
   ['只有管理員可以對管理員、最終簽核者或代理簽核者的帳號執行這個動作', 'Only administrators can do this to administrator, final approver or deputy accounts', '管理者・最終承認者・代理承認者のアカウントへの操作は管理者のみ可能です'],
   ['主管只能新增自己部門的員工', 'Managers can only add employees to their own department', 'マネージャーは自部署の従業員のみ追加できます'],
+  ['主管不能設定或修改薪資', 'Managers cannot set or change salaries', 'マネージャーは給与を設定・変更できません'],
   ['主管不能把員工調到其他部門', 'Managers cannot move employees to another department', 'マネージャーは従業員を他部署へ異動できません'],
   ['取得簽核設定失敗', 'Failed to load approval settings', '承認設定の取得に失敗しました'],
   ['最終簽核者必須是在職、且有管理端帳號（管理員、HR 或主管）的員工', 'The final approver must be an active employee with an admin, HR or manager account', '最終承認者は在職中で管理側アカウントを持つ従業員である必要があります'],

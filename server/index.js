@@ -925,6 +925,12 @@ function requireRole(...roles) {
 // 之後新增的路由即使 SELECT * 也不會漏出去
 const SALARY_ROLES = ['admin', 'hr'];
 const SALARY_FIELDS = new Set(['monthlySalary', 'cashOutAmount']);
+const SALARY_DENIED = '主管不能設定或修改薪資';
+// 非 admin／hr 的人送來任何月薪數值，一律明確拒絕（403），而不是悄悄忽略；
+// 一般表單對這些角色隱藏月薪欄位，所以正常操作不會送到這裡
+const hasSalaryInput = (user, body) => !SALARY_ROLES.includes(user.role)
+  && body && body.monthlySalary !== undefined && body.monthlySalary !== null && String(body.monthlySalary).trim() !== '' && Number(body.monthlySalary) !== 0;
+const denySalaryInput = (res) => res.status(403).json({ error: SALARY_DENIED, code: 'FORBIDDEN' });
 
 function stripSalaryFields(value) {
   if (Array.isArray(value)) return value.map(stripSalaryFields);
@@ -1265,6 +1271,7 @@ api.get('/employees', requireRole(...STAFF_ROLES), async (req, res) => {
 });
 
 api.post('/employees', requireRole(...STAFF_ROLES), async (req, res) => {
+  if (hasSalaryInput(req.user, req.body)) return denySalaryInput(res);
   try {
     if (req.user.role === 'manager') {
       const scope = await getScope(pool, req.user);
@@ -1296,6 +1303,7 @@ api.post('/employees/import', requireRole(...STAFF_ROLES), companyWide(pool), as
     if (rows.length === 0) {
       return res.status(400).json({ error: 'CSV 中沒有可匯入的員工資料' });
     }
+    if (rows.some((row) => hasSalaryInput(req.user, row))) return denySalaryInput(res);
 
     const canSetSalary = SALARY_ROLES.includes(req.user.role);
     let created = 0;
@@ -1321,6 +1329,7 @@ api.post('/employees/import', requireRole(...STAFF_ROLES), companyWide(pool), as
 });
 
 api.put('/employees/:id', requireRole(...STAFF_ROLES), async (req, res) => {
+  if (hasSalaryInput(req.user, req.body)) return denySalaryInput(res);
   try {
     const { id } = req.params;
     const { name, employeeId, department, position, email, phone, joinDate, active, address, notes, monthlySalary, gender, attendanceAccount, scheduleMode, attendanceSource, punchIpExempt } = req.body;
