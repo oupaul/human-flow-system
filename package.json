@@ -66,10 +66,10 @@
     "input-otp": "^1.2.4",
     "jsonwebtoken": "^9.0.2",
     "lucide-react": "^0.462.0",
-    "multer": "^1.4.5-lts.2",
+    "multer": "^2.5.0",
     "mysql2": "^3.11.0",
     "next-themes": "^0.3.0",
-    "nodemailer": "^6.10.1",
+    "nodemailer": "^10.6.7",
     "pdfkit": "^0.21.0",
     "react": "^18.3.1",
     "react-day-picker": "^8.10.1",
@@ -85,7 +85,7 @@
     "tailwind-merge": "^2.5.2",
     "tailwindcss-animate": "^1.0.7",
     "vaul": "^0.9.3",
-    "xlsx": "^0.18.5",
+    "xlsx": "file:server/vendor/xlsx-0.20.3.tgz",
     "zod": "^3.23.8"
   },
   "devDependencies": {

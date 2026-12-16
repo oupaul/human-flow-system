@@ -233,3 +233,10 @@
 - 薪資單：核定寫入的加項備註以 `BONUS_NOTE_PREFIX`（`績效獎金表`）標記，`buildPayslip` 把它們獨立成 `key: 'bonus'`（其他加項仍 `adjust`）；網頁 `PayslipView` 淡黃底＋「隨本月薪資發放」、PDF（`payslipPdf.js`）淡黃底；三語翻譯已加；金額仍算入應領合計。
 - 測試 122 項通過（新增簽核流程與薪資單各一）；示範截圖 `hr/bonus-review`（`scripts/demo/shots.mjs` 臨時設覆核人員再還原，`screenshots.mjs` 新增 `cleanup`）；人資手冊 10b-bonus 已加簽核與薪資單說明。
 - 注意：獎金核准時才用「當下」的在職狀態重新計算並凍結，送審期間沒有另存快照；覆核人員設定是共用的（薪資與獎金同一批人），若要分開需另做設定。
+
+## 2026-12-16 資安套件檢查與修補（尚未 commit，Claude Code）
+- 檢查方式：`npm audit`（根目錄鎖定檔）＋用 `server/package.json` 產生臨時鎖定檔稽核「正式後端實際會裝的」＋容器基底映像版本。
+- 修補：`nodemailer` 6.10.1→10.6.7（含 OAuth2 取 token 的 TLS 驗證、收件人網域解析繞過等十多項）、`multer` 1.4.5→2.5.0（1.x 官方標示已棄用且有多項漏洞）、`xlsx` 0.18.5→0.20.3（npm 上的 xlsx 停在 0.18.5 有原型污染與 ReDoS，修補版只在 SheetJS 官方 CDN）→ 把官方 tgz 放進 `server/vendor/xlsx-0.20.3.tgz`（sha256 8dc73fc3…99fe8），兩個 package.json 都用 `file:` 指向它（根目錄 `file:server/vendor/…`，server `file:vendor/…`）；兩個 Dockerfile 在安裝前複製 vendor。基底映像 `node:20-alpine`（2026-04 已終止維護）→ `node:24-alpine`，`nginx:1.27-alpine`（已終止維護的分支）→ `nginx:1.30-alpine`。
+- 結果：正式後端依賴 0 個已知漏洞；測試 122 項通過（含 Node 24）；示範環境重建確認 health、前端與 nginx 正常。
+- 沒處理（原因）：根目錄鎖定檔剩餘 19 項皆是建置／測試／開發工具（cross-spawn、glob、minimatch、lodash、postcss、nanoid、express 的 body-parser／qs／proxy-addr 只在根目錄鎖定檔、不隨正式後端出貨），或前端 `react-router-dom`（要升 v7 大版本；本系統所有跳轉都是固定站內路徑、沒有使用者可控的網址，不受該漏洞影響）、`zod`（前端表單，要升 v4 大版本；風險是自己輸入過大造成自己的瀏覽器變慢）。`npm audit fix` 會順帶升級 eslint 造成 lint 壞掉，所以沒有執行。
+- 部署注意：下次部署會重新抓 Node 24 與 nginx 1.30 映像，需要主機可連外；第一次建置比較久。
