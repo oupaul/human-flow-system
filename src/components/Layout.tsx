@@ -18,7 +18,7 @@ import {
   CalendarRange,
   Settings as SettingsIcon,
   UserCog,
-  ScrollText, Activity, UserRound, Upload, ClipboardList, ClipboardCheck, ChevronDown, Receipt, BookOpen, FileClock, ListChecks, GraduationCap, Award } from "lucide-react";
+  ScrollText, Activity, UserRound, Upload, ClipboardList, ClipboardCheck, ChevronDown, Receipt, BookOpen, FileClock, ListChecks, GraduationCap, Award, HeartPulse } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -89,6 +89,7 @@ const Layout = () => {
       { to: "/accounts", icon: <UserCog className="h-5 w-5" />, label: t("nav.accounts") },
       { to: "/audit-logs", icon: <ScrollText className="h-5 w-5" />, label: t("nav.auditLogs") },
       { to: "/online-users", icon: <Activity className="h-5 w-5" />, label: t("nav.onlineUsers") },
+      { to: "/system-status", icon: <HeartPulse className="h-5 w-5" />, label: t("nav.systemStatus") },
       { to: "/settings", icon: <SettingsIcon className="h-5 w-5" />, label: t("nav.settings") },
     ] : [] },
   ].filter((g) => g.items.length > 0);

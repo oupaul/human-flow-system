@@ -89,6 +89,7 @@ export const SHOTS = [
   { role: 'admin', name: 'accounts', path: '/accounts', fullPage: true },
   { role: 'admin', name: 'audit-logs', path: '/audit-logs', fullPage: true },
   { role: 'admin', name: 'online-users', path: '/online-users', fullPage: true },
+  { role: 'admin', name: 'system-status', path: '/system-status', fullPage: true, wait: 2500 },
   { role: 'admin', name: 'settings', path: '/settings', fullPage: true, wait: 1500 },
   { role: 'hr', name: 'documents', path: '/documents', fullPage: true },
   { role: 'hr', name: 'document-add', path: '/documents', width: 900, height: 900, run: async (page) => {

@@ -4195,3 +4195,80 @@ test('績效獎金簽核：有覆核人員就要先送審、由別人核准；�
     await pool.query("DELETE FROM payroll_adjustment_columns WHERE month = '2092-08'");
   }
 });
+
+test('系統狀態：只有管理員看得到；背景工作停擺與失敗會被標出；公開健康端點只回正常或異常', async () => {
+  for (const k of ['hr', 'mgr', 'a']) { await expectStatus(as(k, 'GET', '/system-status'), 403, k); await expectStatus(as(k, 'GET', '/system-status/summary'), 403, k); }
+  const status = await expectStatus(as('admin', 'GET', '/system-status?force=1'), 200);
+  const byKey = Object.fromEntries(status.items.map((i) => [i.key, i]));
+  assert.equal(byKey['core.api'].status, 'ok');
+  assert.equal(byKey['core.database'].status, 'ok');
+  assert.ok(Number.isFinite(byKey['core.database'].params.ms));
+  assert.ok(status.items.some((i) => i.key.startsWith('job:')), '定時工作有登記');
+  assert.equal(byKey['notify.channel'].status, 'warn'); // 測試環境沒有設定通知通道
+  assert.ok(['ok', 'warn', 'error'].includes(status.overall));
+
+  // 假的背景工作：剛跑過＝正常；超過間隔兩倍沒跑＝停擺；最近一次失敗＝失敗
+  await pool.query("DELETE FROM system_jobs WHERE name LIKE 'test-job-%'");
+  await pool.query("INSERT INTO system_jobs (name, label, intervalMinutes, lastRunAt, lastOk, runCount) VALUES ('test-job-ok', '測試正常', 60, NOW(), 1, 1), ('test-job-stalled', '測試停擺', 60, DATE_SUB(NOW(), INTERVAL 300 MINUTE), 1, 1)");
+  await pool.query("INSERT INTO system_jobs (name, label, intervalMinutes, lastRunAt, lastOk, lastError, runCount, failCount) VALUES ('test-job-failed', '測試失敗', 60, NOW(), 0, 'boom', 1, 1)");
+  try {
+    const again = await expectStatus(as('admin', 'GET', '/system-status?force=1'), 200);
+    const j = Object.fromEntries(again.items.map((i) => [i.key, i]));
+    assert.equal(j['job:test-job-ok'].status, 'ok');
+    assert.deepEqual([j['job:test-job-stalled'].status, j['job:test-job-stalled'].code], ['error', 'stalled']);
+    assert.deepEqual([j['job:test-job-failed'].status, j['job:test-job-failed'].code, j['job:test-job-failed'].params.error], ['error', 'failed', 'boom']);
+    assert.equal(again.overall, 'error');
+    const summary = await expectStatus(as('admin', 'GET', '/system-status/summary'), 200);
+    assert.ok(summary.errorCount >= 2 && summary.overall === 'error');
+    // 公開端點：不需登入，有異常就 503，內容只有 status，不透露內部細節
+    const res = await fetch('http://127.0.0.1:3001/api/health/status');
+    assert.equal(res.status, 503);
+    assert.deepEqual(Object.keys(await res.json()), ['status']);
+  } finally { await pool.query("DELETE FROM system_jobs WHERE name LIKE 'test-job-%'"); }
+});
+
+test('系統狀態警示：變成異常通知一次、持續異常 24 小時內不重複、恢復再通知一次；沒有通道就不記狀態', async () => {
+  const { planAlerts, runStatusAlerts, resetStatusCache } = await import('../systemStatus.js');
+  const bad = (key, over = {}) => ({ key, status: 'error', alert: true, alertText: `${key} 壞了`, label: key, ...over });
+  const good = (key) => ({ key, status: 'ok', alert: true, label: key });
+  // 純規則
+  assert.deepEqual(planAlerts([bad('a')], []).notify.map((i) => i.key), ['a'], '新的異常要通知');
+  assert.equal(planAlerts([bad('a')], [{ checkKey: 'a', notifiedMinutesAgo: 30 }]).notify.length, 0, '24 小時內不重複');
+  assert.equal(planAlerts([bad('a')], [{ checkKey: 'a', notifiedMinutesAgo: 1500 }]).notify.length, 1, '超過 24 小時再通知一次');
+  assert.deepEqual(planAlerts([good('a')], [{ checkKey: 'a', notifiedMinutesAgo: 30 }]).recovered.map((i) => i.key), ['a'], '恢復要通知');
+  assert.equal(planAlerts([{ ...bad('b'), alert: false }], []).notify.length, 0, '不要求警示的項目（如備份，已有專用警示）不通知');
+  assert.deepEqual(planAlerts([], [{ checkKey: 'gone', notifiedMinutesAgo: 1 }]).stale, ['gone'], '項目消失就清掉狀態');
+
+  // 實際流程：設好通知通道，製造一個停擺的工作
+  await pool.query("DELETE FROM system_jobs WHERE name LIKE 'test-job-%'"); await pool.query('DELETE FROM system_alert_state');
+  await pool.query("INSERT INTO system_jobs (name, label, intervalMinutes, lastRunAt, lastOk, runCount) VALUES ('test-job-stalled', '測試停擺', 60, DATE_SUB(NOW(), INTERVAL 300 MINUTE), 1, 1)");
+  try {
+    resetStatusCache();
+    assert.deepEqual(await runStatusAlerts(pool), { skipped: 'noChannel' }, '通知通道沒設定');
+    const [none] = await pool.query('SELECT COUNT(*) AS n FROM system_alert_state'); assert.equal(Number(none[0].n), 0);
+    await expectStatus(as('admin', 'PUT', '/settings/notifications', { channel: 'smtp', notificationToEmails: 'admin@test.invalid', notifyIndividuals: false, smtpHost: '127.0.0.1', smtpPort: 2525, smtpFrom: 'hr@test.invalid', smtpAuthMethod: 'basic' }), 200);
+    mails.length = 0;
+    const first = await runStatusAlerts(pool);
+    assert.ok(first.notified >= 1);
+    for (let i = 0; i < 40 && mails.length < 1; i += 1) await sleep(100);
+    const mailText = (m) => { const part = m.body.split('\n\n').slice(1).join('\n\n'); return `${m.body}\n${Buffer.from(part.replace(/\s/g, ''), 'base64').toString('utf8')}`; };
+    assert.ok(mails.some((m) => mailText(m).includes('測試停擺')), '警示信要列出異常的項目');
+    const subjectsBefore = mails.length;
+    const second = await runStatusAlerts(pool);
+    assert.equal(second.notified, 0, '同一項 24 小時內不重複通知');
+    await sleep(300); assert.equal(mails.length, subjectsBefore);
+    // 恢復
+    await pool.query("UPDATE system_jobs SET lastRunAt = NOW() WHERE name = 'test-job-stalled'");
+    const third = await runStatusAlerts(pool);
+    assert.equal(third.recovered, 1);
+    for (let i = 0; i < 40 && mails.length <= subjectsBefore; i += 1) await sleep(100);
+    assert.ok(mails.some((m) => mailText(m).includes('已恢復正常')), '恢復要通知');
+    const [left] = await pool.query("SELECT COUNT(*) AS n FROM system_alert_state WHERE checkKey = 'job:test-job-stalled'"); assert.equal(Number(left[0].n), 0);
+    // 通道寄送結果有記錄（系統狀態的「通知」項目）
+    const after = await expectStatus(as('admin', 'GET', '/system-status?force=1'), 200);
+    assert.equal(after.items.find((i) => i.key === 'notify.channel').status, 'ok');
+  } finally {
+    await pool.query("DELETE FROM system_jobs WHERE name LIKE 'test-job-%'"); await pool.query('DELETE FROM system_alert_state');
+    await expectStatus(as('admin', 'PUT', '/settings/notifications', { channel: 'none', notifyIndividuals: true, smtpHost: '127.0.0.1', smtpPort: 2525, smtpFrom: 'hr@test.invalid', smtpAuthMethod: 'basic' }), 200);
+  }
+});

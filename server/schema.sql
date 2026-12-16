@@ -1377,3 +1377,24 @@ ALTER TABLE bonus_sheets ADD COLUMN IF NOT EXISTS returnedBy VARCHAR(100) NULL;
 ALTER TABLE bonus_sheets ADD COLUMN IF NOT EXISTS returnedAt DATETIME NULL;
 ALTER TABLE bonus_sheets ADD COLUMN IF NOT EXISTS returnNote VARCHAR(255) NULL;
 ALTER TABLE bonus_sheets ADD COLUMN IF NOT EXISTS reviewNote VARCHAR(255) NULL;
+
+-- 系統狀態（082）
+CREATE TABLE IF NOT EXISTS system_jobs (
+  name VARCHAR(60) PRIMARY KEY,
+  label VARCHAR(100) NOT NULL,
+  intervalMinutes INT NULL,                      -- 預期多久跑一次；NULL＝事件觸發（例如通知寄送）
+  lastRunAt DATETIME NULL,
+  lastOk BOOLEAN NULL,
+  lastError VARCHAR(255) NULL,
+  lastDurationMs INT NULL,
+  runCount INT NOT NULL DEFAULT 0,
+  failCount INT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS system_alert_state (
+  checkKey VARCHAR(80) PRIMARY KEY,
+  status VARCHAR(10) NOT NULL,                   -- error（目前異常）
+  since DATETIME NOT NULL,
+  lastNotifiedAt DATETIME NULL,
+  detail VARCHAR(255) NULL
+);

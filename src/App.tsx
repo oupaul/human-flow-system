@@ -18,6 +18,7 @@ import MyAttendance from "./pages/MyAttendance";
 import MyPayslips from "./pages/MyPayslips";
 import PayslipPrint from "./pages/PayslipPrint";
 import AttendanceReview from "./pages/AttendanceReview";
+import SystemStatus from "./pages/SystemStatus";
 import Punch from "./pages/Punch";
 import Schedule from "./pages/Schedule";
 import Settings from "./pages/Settings";
@@ -94,6 +95,7 @@ const App = () => (
                     <Route path="accounts" element={<Accounts />} />
                     <Route path="audit-logs" element={<AuditLogs />} />
                     <Route path="online-users" element={<OnlineUsers />} />
+                    <Route path="system-status" element={<SystemStatus />} />
                   </Route>
                   <Route path="*" element={<NotFound />} />
                 </Route>

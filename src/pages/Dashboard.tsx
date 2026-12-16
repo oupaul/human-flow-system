@@ -21,6 +21,7 @@ import { useCompTimeExpiringSoon } from "@/hooks/useCompTimeExpiringSoon";
 import { useSeniorityBenefitsOpen } from "@/hooks/useSeniorityBenefitsOpen";
 import { useHolidayBenefitsOpen } from "@/hooks/useHolidayBenefitsOpen";
 import { useAuth } from "@/contexts/AuthContext";
+import SystemStatusBanner from "@/components/SystemStatusBanner";
 import { toast } from "sonner";
 import PunchCard from "@/components/PunchCard";
 import ApprovalInbox from "@/components/approvals/ApprovalInbox";
@@ -119,6 +120,8 @@ const Dashboard = () => {
           {t("dashboard:updatedAt", { time: new Date().toLocaleString('zh-TW') })}
         </div>
       </div>
+
+      {user?.role === "admin" && <SystemStatusBanner />}
 
       {/* 管理端人員（admin/hr/manager）自己也要打卡：有綁員工且出勤來源為「系統打卡」才會顯示，否則不佔版面 */}
       <PunchCard />

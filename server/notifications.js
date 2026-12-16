@@ -5,6 +5,11 @@
 // 發送失敗都只會記錄一行 log，絕對不會讓申請/審核這類主要業務動作失敗。
 
 import nodemailer from 'nodemailer';
+import { recordSignal } from './jobTracker.js';
+
+// 通知寄送的結果會記一筆（給「系統狀態」顯示通道是不是正常）；記錄失敗不影響寄送
+const SIGNAL = 'notify:send';
+const signal = (pool, ok, error) => recordSignal(pool, SIGNAL, '通知寄送', ok, error).catch(() => {});
 
 function envDefaults() {
   return {
@@ -82,12 +87,13 @@ function buildTransporter(settings) {
 async function sendEmail(settings, subject, message) {
   if (!settings.notification_to_emails) {
     console.warn('[notifications] 未設定收件信箱，略過寄送 email 通知');
-    return;
+    return false;
   }
 
   const from = settings.smtp_from || settings.smtp_user || settings.smtp_oauth_user;
   const transporter = buildTransporter(settings);
   await transporter.sendMail({ from, to: settings.notification_to_emails, subject, text: message });
+  return true;
 }
 
 // Microsoft Teams「傳入 Webhook」連接器格式（MessageCard）。若貴組織改用較新的
@@ -95,7 +101,7 @@ async function sendEmail(settings, subject, message) {
 async function sendTeams(settings, subject, message) {
   if (!settings.teams_webhook_url) {
     console.warn('[notifications] 未設定 Teams Webhook 網址，略過發送通知');
-    return;
+    return false;
   }
 
   const response = await fetch(settings.teams_webhook_url, {
@@ -114,14 +120,13 @@ async function sendTeams(settings, subject, message) {
   if (!response.ok) {
     throw new Error(`Teams webhook 回應 ${response.status}`);
   }
+  return true;
 }
 
 async function dispatch(settings, subject, message) {
-  if (settings.channel === 'smtp') {
-    await sendEmail(settings, subject, message);
-  } else if (settings.channel === 'teams') {
-    await sendTeams(settings, subject, message);
-  }
+  if (settings.channel === 'smtp') return sendEmail(settings, subject, message);
+  if (settings.channel === 'teams') return sendTeams(settings, subject, message);
+  return false;
 }
 
 export async function ensureNotificationColumns(pool) {
@@ -138,14 +143,17 @@ export async function sendPersonal(pool, recipients, subject, message) {
     if (!settings.notify_individuals || !settings.smtp_host || list.length === 0) return 0;
     const transporter = buildTransporter(settings);
     const from = settings.smtp_from || settings.smtp_user || settings.smtp_oauth_user;
+    let lastError = null;
     for (const to of list) {
       try {
         await transporter.sendMail({ from, to, subject, text: message });
         sent += 1;
       } catch (error) {
+        lastError = error.message;
         console.error(`[notifications] 個人通知寄送失敗（${to}）：`, error.message);
       }
     }
+    if (lastError && sent === 0) await signal(pool, false, lastError); else if (sent > 0) await signal(pool, true);
   } catch (error) {
     console.error('[notifications] 個人通知失敗：', error.message);
   }
@@ -159,9 +167,10 @@ export async function sendNotification(pool, subject, message) {
     if (settings.channel === 'none') {
       return;
     }
-    await dispatch(settings, subject, message);
+    if (await dispatch(settings, subject, message)) await signal(pool, true);
   } catch (error) {
     console.error('[notifications] 發送通知失敗：', error.message);
+    await signal(pool, false, error.message);
   }
 }
 
@@ -171,7 +180,10 @@ export async function sendTestNotification(pool) {
   if (settings.channel === 'none') {
     throw new Error('尚未選擇通知通道');
   }
-  await dispatch(settings, 'HRMS 測試通知', '這是一封測試通知，收到代表通知設定正確。');
+  try {
+    await dispatch(settings, 'HRMS 測試通知', '這是一封測試通知，收到代表通知設定正確。');
+    await signal(pool, true);
+  } catch (error) { await signal(pool, false, error.message); throw error; }
 }
 
 // 薪資單 PDF 這類「一定要讓人知道成功或失敗」的寄信：需要已設定 SMTP 主機；失敗會拋出例外（不像 sendPersonal 只記 log）
@@ -184,5 +196,6 @@ export async function sendMailDirect(pool, { to, subject, text, attachments }) {
   const settings = await getNotificationSettings(pool);
   if (!settings.smtp_host) throw new Error('尚未設定 SMTP 郵件伺服器');
   const from = settings.smtp_from || settings.smtp_user || settings.smtp_oauth_user;
-  await buildTransporter(settings).sendMail({ from, to, subject, text, attachments });
+  try { await buildTransporter(settings).sendMail({ from, to, subject, text, attachments }); await signal(pool, true); }
+  catch (error) { await signal(pool, false, error.message); throw error; }
 }

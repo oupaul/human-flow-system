@@ -1320,6 +1320,7 @@ export const MESSAGES = [
   ['已指定覆核人員：請先送審，由覆核人員核准', 'Reviewers are designated: submit it for review first, and a reviewer approves it', '審査担当者が指定されています。先に提出し、審査担当者が承認してください'],
   ['這張獎金表已經核定了', 'This bonus sheet is already approved', 'この賞与表はすでに承認済みです'],
   ['這張獎金表目前不是草稿', 'This bonus sheet is not a draft', 'この賞与表は下書きではありません'],
+  ['讀取系統狀態失敗', 'Failed to read the system status', 'システム状態の取得に失敗しました'],
   ['核定績效獎金失敗', 'Failed to approve the performance bonus', '業績賞与の承認に失敗しました'],
   ['取消核定失敗', 'Failed to reopen the bonus sheet', '承認の取り消しに失敗しました'],
 ];

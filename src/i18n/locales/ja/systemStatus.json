@@ -1,0 +1,154 @@
+{
+  "title": "システム状態",
+  "description": "データベース、バックアップ、通知、バックグラウンド処理、連携、ディスク容量が正常かどうかを表示します。管理者のみ閲覧できます。",
+  "refresh": "今すぐ確認",
+  "refreshing": "確認中…",
+  "checkedAt": "最終確認：{{at}}（1分ごとに自動更新）",
+  "startedAt": "稼働時間 {{duration}}",
+  "overall": {
+    "ok": "すべて正常",
+    "warn": "注意が必要な項目があります",
+    "error": "異常な項目があります"
+  },
+  "status": {
+    "ok": "正常",
+    "warn": "注意",
+    "error": "異常",
+    "off": "未使用"
+  },
+  "groups": {
+    "core": "基本サービス",
+    "backup": "バックアップ",
+    "notify": "通知",
+    "jobs": "バックグラウンド処理",
+    "integrations": "連携",
+    "storage": "ストレージ"
+  },
+  "labels": {
+    "core.api": "バックエンド",
+    "core.database": "データベース",
+    "backup.worker": "バックアップサービス",
+    "backup.last": "直近のバックアップ",
+    "backup.upload": "NAS へのアップロード",
+    "backup.disk": "バックアップフォルダの容量",
+    "notify.channel": "通知チャネル",
+    "integration.assetSource": "資産ソース（在庫システム）",
+    "integration.microsoft": "Microsoft シングルサインオン",
+    "integration.google": "Google シングルサインオン",
+    "storage.uploads": "添付フォルダの容量"
+  },
+  "items": {
+    "core.api": {
+      "ok": "稼働中（バージョン {{version}}、Node {{node}}）"
+    },
+    "core.database": {
+      "ok": "応答 {{ms}} ミリ秒、接続 {{conns}}／{{max}}",
+      "slow": "応答が遅い（{{ms}} ミリ秒）",
+      "highConn": "接続数が多い（{{conns}}／{{max}}）",
+      "down": "接続できません：{{error}}"
+    },
+    "backup.worker": {
+      "ok": "稼働中",
+      "down": "停止中（90 秒以上ハートビートなし）",
+      "unknown": "バックアップ状態を取得できません"
+    },
+    "backup.last": {
+      "ok": "{{at}}（{{hours}} 時間前）",
+      "stale": "{{hours}} 時間バックアップが成功していません（直近：{{at}}）",
+      "never": "成功したバックアップがまだありません"
+    },
+    "backup.upload": {
+      "disabled": "NAS アップロードは未設定",
+      "ok": "直近のアップロードは成功",
+      "failed": "直近2日間のアップロードが失敗"
+    },
+    "backup.disk": {
+      "space": "空き {{freeGb}} GB（{{pct}}%）",
+      "unavailable": "バックアップフォルダを読めません（マウントされていない可能性。再デプロイしてください）"
+    },
+    "notify.channel": {
+      "none": "チャネル未設定：リマインドメールは送信されません",
+      "incomplete": "「{{channel}}」が選択されていますが設定が不完全です",
+      "noSendYet": "チャネル {{channel}}。起動後の送信履歴なし",
+      "ok": "チャネル {{channel}}。直近の送信は成功（{{ago}}）",
+      "failed": "チャネル {{channel}}。直近の送信に失敗（{{ago}}）：{{error}}",
+      "unknown": "通知設定を取得できません"
+    },
+    "job": {
+      "pending": "起動直後でまだ実行時刻ではありません",
+      "neverRun": "起動後まだ実行されていません",
+      "failed": "直近の実行が失敗（{{ago}}）：{{error}}",
+      "stalled": "{{ago}} 実行されていません（想定は {{every}} ごと）",
+      "ok": "最終実行 {{ago}}、成功（想定 {{every}} ごと、累計 {{runs}} 回、失敗 {{fails}} 回）"
+    },
+    "integration.assetSource": {
+      "disabled": "無効",
+      "ok": "接続正常（{{ms}} ミリ秒、{{service}} {{version}}）",
+      "unreachable": "接続できません：{{error}}",
+      "unknown": "設定を取得できません"
+    },
+    "integration.microsoft": {
+      "disabled": "未設定（ログイン画面にボタンなし）",
+      "configured": "設定済み"
+    },
+    "integration.google": {
+      "disabled": "未設定（ログイン画面にボタンなし）",
+      "configured": "設定済み"
+    },
+    "storage.uploads": {
+      "space": "空き {{freeGb}} GB（{{pct}}%）",
+      "unavailable": "添付フォルダを読めません"
+    }
+  },
+  "jobs": {
+    "officialRates": "公的な保険等級・料率の確認",
+    "overdueReminders": "承認期限超過のリマインド",
+    "backupHealth": "バックアップの健全性確認",
+    "purgeActivity": "利用記録の削除",
+    "purgeAuditLogs": "期限切れ操作ログの削除",
+    "compTimeExpiry": "代休期限のリマインド",
+    "seniorityBenefits": "勤続給付のリマインド",
+    "trainingReminders": "研修のリマインド",
+    "checklistOverdue": "入退社チェックリスト期限超過のリマインド",
+    "documentReminders": "契約・資格の期限リマインド",
+    "leaveSettlement": "有給精算のリマインド",
+    "confirmReminders": "勤怠確認のリマインド",
+    "punchExceptions": "打刻漏れ検知",
+    "syncSalaries": "給与改定の反映",
+    "holidayChecks": "祝日カレンダーと祝日給付の確認",
+    "statusAlerts": "システム状態アラート"
+  },
+  "fix": "対処する",
+  "ago": {
+    "minutes": "{{n}} 分前",
+    "hours": "{{n}} 時間前",
+    "days": "{{n}} 日前",
+    "justNow": "たった今"
+  },
+  "every": {
+    "minutes": "{{n}} 分",
+    "hours": "{{n}} 時間",
+    "days": "{{n}} 日"
+  },
+  "dur": {
+    "d": "{{n}} 日",
+    "h": "{{n}} 時間",
+    "m": "{{n}} 分"
+  },
+  "external": {
+    "title": "外部監視",
+    "body": "システム停止時にも通知を受けるには、外部監視サービス（例：Uptime Kuma）から下記 URL を定期的に呼び出してください。正常なら 200、異常があれば 503 を返します。ログイン不要で、内部情報は公開されません。",
+    "url": "監視 URL",
+    "copy": "コピー",
+    "copied": "コピーしました"
+  },
+  "alerts": {
+    "title": "自動通知",
+    "body": "項目が正常から異常に変わると、通知設定のチャネルで 1 回通知します。異常が続く場合は 24 時間ごとに再通知し、復旧時にも 1 回通知します。バックアップには専用の毎日アラートがあるため、ここでは表示のみで重複通知しません。通知チャネル自体が故障している場合、これらの通知は送信されません。上の「通知」項目に注意するか、外部監視を併用してください。"
+  },
+  "banner": {
+    "error": "システムに異常が {{count}} 件あります",
+    "warn": "システムに注意が必要な項目が {{count}} 件あります",
+    "go": "システム状態を見る"
+  }
+}

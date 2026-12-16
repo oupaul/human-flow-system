@@ -16,6 +16,8 @@ import { registerDocumentRoutes, checkDocumentReminders } from './employeeDocume
 import { registerAssetSourceRoutes } from './assetSource.js';
 import { registerTrainingRoutes, checkTrainingReminders } from './training.js';
 import { registerBonusRoutes } from './bonus.js';
+import { trackJob } from './jobTracker.js';
+import { registerSystemStatusRoutes, registerPublicHealth, runStatusAlerts } from './systemStatus.js';
 import { registerChecklistRoutes, checkChecklistOverdue, generateOnboardingForNewEmployee, generateOffboardingForTerminated, cancelOffboardingTasks } from './checklists.js';
 import { checkHolidayBenefitReminders, parseHolidayTiers } from './holidayBenefits.js';
 import { syncHolidaysFromTaipei, checkHolidayCalendar } from './holidaySync.js';
@@ -707,6 +709,8 @@ app.get('/api/health', (req, res) => {
     message: 'HRMS API Server is running',
   });
 });
+
+registerPublicHealth(app, { pool });
 
 // 登入端點（公開）
 app.post('/api/auth/login', async (req, res) => {
@@ -4541,6 +4545,7 @@ registerDocumentRoutes(api, { pool, requireRole });
 registerAssetSourceRoutes(api, { pool, requireRole });
 registerTrainingRoutes(api, { pool, requireRole });
 registerBonusRoutes(api, { pool, requireRole });
+registerSystemStatusRoutes(api, { pool, requireRole });
 registerChecklistRoutes(api, { pool, requireRole });
 registerDoorImportRoutes(api, { pool, requireRole, staffRoles: STAFF_ROLES, companyWide, upload: uploadImportFile });
 // 通用匯入（請假、加班、已用／結餘）與匯入批次；借用系統內申請的核准邏輯，所以餘額與薪資的算法與其他來源相同
@@ -4687,65 +4692,69 @@ app.listen(PORT, () => {
   console.log(`📊 Health check: http://localhost:${PORT}/api/health`);
   console.log('⚠️  請確保 MariaDB 資料庫已運行並且 .env 連接設定正確');
 
+  // 定時工作都用 trackJob 包起來：每次執行的時間與結果會記錄，「系統 → 系統狀態」才看得出有沒有在跑
+  const job = (name, label, minutes, fn) => trackJob(pool, name, label, minutes, fn);
+  const DAY = 24 * 60;
+
   // 投保級距有新版本時通知 HR（每天一次；不會自動匯入）
-  const checkOfficial = () => checkOfficialBrackets(pool).then(() => checkOfficialRates(pool));
+  const checkOfficial = job('officialRates', '官方投保級距與費率檢查', DAY, () => checkOfficialBrackets(pool).then(() => checkOfficialRates(pool)));
   setTimeout(checkOfficial, 60 * 1000);
-  setInterval(checkOfficial, 24 * 60 * 60 * 1000);
+  setInterval(checkOfficial, DAY * 60 * 1000);
 
   // 逾期未簽核提醒：每 30 分鐘檢查一次，每天上午 9 點後最多寄一次
-  runOverdueReminders(pool);
-  setInterval(() => runOverdueReminders(pool), 30 * 60 * 1000);
+  const overdue = job('overdueReminders', '逾期未簽核提醒', 30, () => runOverdueReminders(pool));
+  overdue();
+  setInterval(overdue, 30 * 60 * 1000);
 
   // 備份健康檢查：超過 36 小時沒有成功備份、或備份服務沒在跑，通知管理員（每天最多一次）
-  setTimeout(() => checkBackupHealth(pool), 5 * 60 * 1000);
-  setInterval(() => checkBackupHealth(pool), 6 * 60 * 60 * 1000);
+  const backupHealth = job('backupHealth', '備份健康檢查', 6 * 60, () => checkBackupHealth(pool));
+  setTimeout(backupHealth, 5 * 60 * 1000);
+  setInterval(backupHealth, 6 * 60 * 60 * 1000);
 
-  purgeOldActivity(pool);
-  setInterval(() => purgeOldActivity(pool), 24 * 60 * 60 * 1000);
-
-  purgeOldAuditLogs(pool);
-  setInterval(() => purgeOldAuditLogs(pool), 24 * 60 * 60 * 1000);
-
-  checkCompTimeExpiryReminders();
-  setInterval(checkCompTimeExpiryReminders, 24 * 60 * 60 * 1000);
-
-  checkSeniorityBenefitReminders(pool);
-  setInterval(() => checkSeniorityBenefitReminders(pool), 24 * 60 * 60 * 1000);
+  const daily = (name, label, fn) => { const run = job(name, label, DAY, fn); run(); setInterval(run, DAY * 60 * 1000); };
+  daily('purgeActivity', '清理使用者活動紀錄', () => purgeOldActivity(pool));
+  daily('purgeAuditLogs', '清理過期操作紀錄', () => purgeOldAuditLogs(pool));
+  daily('compTimeExpiry', '補休到期提醒', checkCompTimeExpiryReminders);
+  daily('seniorityBenefits', '年資福利提醒', () => checkSeniorityBenefitReminders(pool));
 
   // 教育訓練：必修未完成、快到期、已過期（每種情況只通知一次）
-  setTimeout(() => checkTrainingReminders(pool), 4 * 60 * 1000);
-  setInterval(() => checkTrainingReminders(pool), 12 * 60 * 60 * 1000);
+  const training = job('trainingReminders', '教育訓練提醒', 12 * 60, () => checkTrainingReminders(pool));
+  setTimeout(training, 4 * 60 * 1000);
+  setInterval(training, 12 * 60 * 60 * 1000);
 
   // 到離職清單逾期項目：通知人資與負責人（每個項目只通知一次）
-  setTimeout(() => checkChecklistOverdue(pool), 3 * 60 * 1000);
-  setInterval(() => checkChecklistOverdue(pool), 12 * 60 * 60 * 1000);
+  const checklists = job('checklistOverdue', '到離職清單逾期提醒', 12 * 60, () => checkChecklistOverdue(pool));
+  setTimeout(checklists, 3 * 60 * 1000);
+  setInterval(checklists, 12 * 60 * 60 * 1000);
 
   // 合約與證照到期提醒（進入提醒期與逾期各通知 HR 一次）
-  setTimeout(() => checkDocumentReminders(pool), 2 * 60 * 1000);
-  setInterval(() => checkDocumentReminders(pool), 12 * 60 * 60 * 1000);
+  const documents = job('documentReminders', '合約與證照到期提醒', 12 * 60, () => checkDocumentReminders(pool));
+  setTimeout(documents, 2 * 60 * 1000);
+  setInterval(documents, 12 * 60 * 60 * 1000);
 
-  checkLeaveSettlementReminders(pool);
-  setInterval(() => checkLeaveSettlementReminders(pool), 24 * 60 * 60 * 1000);
+  daily('leaveSettlement', '特休結算提醒', () => checkLeaveSettlementReminders(pool));
 
   // 每月考勤確認：月初與截止日提醒還沒確認的員工，截止日隔天通知 HR
-  checkConfirmReminders(pool);
-  setInterval(() => checkConfirmReminders(pool), 6 * 60 * 60 * 1000);
+  const confirms = job('confirmReminders', '考勤確認提醒', 6 * 60, () => checkConfirmReminders(pool));
+  confirms();
+  setInterval(confirms, 6 * 60 * 60 * 1000);
 
   // 缺卡偵測：每天找出該上班卻沒完整打卡的員工（往回檢查最近 3 天），通知 HR
-  detectPunchExceptions(pool);
-  setInterval(() => detectPunchExceptions(pool), 6 * 60 * 60 * 1000);
+  const punch = job('punchExceptions', '缺卡偵測', 6 * 60, () => detectPunchExceptions(pool));
+  punch();
+  setInterval(punch, 6 * 60 * 60 * 1000);
 
   // 處理「未來生效」的調薪：每天把到期的薪資異動同步回 employees.monthlySalary
-  const syncSalaries = () => syncCurrentSalary(pool).catch((error) =>
-    console.error('薪資快取同步失敗（可能尚未套用 migration 014）：', error.message));
-  syncSalaries();
-  setInterval(syncSalaries, 24 * 60 * 60 * 1000);
+  daily('syncSalaries', '調薪生效同步', () => syncCurrentSalary(pool));
 
   // 先確認行事曆（缺就自動同步），再用行事曆日期檢查節日福利，順序不能反
-  const runHolidayChecks = async () => {
+  daily('holidayChecks', '行事曆與節日福利檢查', async () => {
     await checkHolidayCalendar(pool);
     await checkHolidayBenefitReminders(pool);
-  };
-  runHolidayChecks();
-  setInterval(runHolidayChecks, 24 * 60 * 60 * 1000);
+  });
+
+  // 系統狀態：每 5 分鐘檢查一次，有項目變成異常就通知管理員，恢復時再通知一次
+  const statusAlerts = job('statusAlerts', '系統狀態警示', 5, () => runStatusAlerts(pool));
+  setTimeout(statusAlerts, 2 * 60 * 1000);
+  setInterval(statusAlerts, 5 * 60 * 1000);
 });

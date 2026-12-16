@@ -1,0 +1,154 @@
+{
+  "title": "系統狀態",
+  "description": "各項服務目前是否正常：資料庫、備份、通知、背景工作、整合與磁碟空間。只有管理員看得到。",
+  "refresh": "立即檢查",
+  "refreshing": "檢查中…",
+  "checkedAt": "最後檢查：{{at}}（每分鐘自動更新）",
+  "startedAt": "服務已執行 {{duration}}",
+  "overall": {
+    "ok": "全部正常",
+    "warn": "有項目需要注意",
+    "error": "有項目異常"
+  },
+  "status": {
+    "ok": "正常",
+    "warn": "注意",
+    "error": "異常",
+    "off": "未啟用"
+  },
+  "groups": {
+    "core": "核心服務",
+    "backup": "備份",
+    "notify": "通知",
+    "jobs": "背景工作",
+    "integrations": "整合",
+    "storage": "儲存空間"
+  },
+  "labels": {
+    "core.api": "後端服務",
+    "core.database": "資料庫",
+    "backup.worker": "備份服務",
+    "backup.last": "最近一次備份",
+    "backup.upload": "上傳到 NAS",
+    "backup.disk": "備份資料夾空間",
+    "notify.channel": "通知通道",
+    "integration.assetSource": "資產來源（庫存系統）",
+    "integration.microsoft": "Microsoft 單一登入",
+    "integration.google": "Google 單一登入",
+    "storage.uploads": "附件資料夾空間"
+  },
+  "items": {
+    "core.api": {
+      "ok": "運作中（版本 {{version}}，Node {{node}}）"
+    },
+    "core.database": {
+      "ok": "回應 {{ms}} 毫秒，連線 {{conns}}／{{max}}",
+      "slow": "回應偏慢（{{ms}} 毫秒）",
+      "highConn": "連線數偏高（{{conns}}／{{max}}）",
+      "down": "連不上：{{error}}"
+    },
+    "backup.worker": {
+      "ok": "正在執行",
+      "down": "沒有在執行（超過 90 秒沒有心跳）",
+      "unknown": "讀不到備份狀態"
+    },
+    "backup.last": {
+      "ok": "{{at}}（{{hours}} 小時前）",
+      "stale": "已 {{hours}} 小時沒有成功備份（最近一次：{{at}}）",
+      "never": "還沒有任何成功的備份"
+    },
+    "backup.upload": {
+      "disabled": "沒有設定 NAS 上傳",
+      "ok": "最近上傳正常",
+      "failed": "最近兩天上傳都失敗"
+    },
+    "backup.disk": {
+      "space": "剩餘 {{freeGb}} GB（{{pct}}%）",
+      "unavailable": "讀不到備份資料夾（可能沒有掛載，請重新部署）"
+    },
+    "notify.channel": {
+      "none": "還沒設定通道，所有提醒信都不會寄出",
+      "incomplete": "已選擇「{{channel}}」，但設定還沒填完整",
+      "noSendYet": "通道 {{channel}}，啟動後還沒有寄送紀錄",
+      "ok": "通道 {{channel}}，最近一次寄送成功（{{ago}}）",
+      "failed": "通道 {{channel}}，最近一次寄送失敗（{{ago}}）：{{error}}",
+      "unknown": "讀不到通知設定"
+    },
+    "job": {
+      "pending": "剛啟動，還沒輪到執行",
+      "neverRun": "啟動後還沒有執行過",
+      "failed": "最近一次執行失敗（{{ago}}）：{{error}}",
+      "stalled": "已 {{ago}} 沒有執行（預期每 {{every}} 一次）",
+      "ok": "最近執行 {{ago}}，成功（預期每 {{every}}，累計 {{runs}} 次、失敗 {{fails}} 次）"
+    },
+    "integration.assetSource": {
+      "disabled": "沒有啟用",
+      "ok": "連線正常（{{ms}} 毫秒，{{service}} {{version}}）",
+      "unreachable": "連不上：{{error}}",
+      "unknown": "讀不到設定"
+    },
+    "integration.microsoft": {
+      "disabled": "沒有設定（登入頁不顯示）",
+      "configured": "已設定"
+    },
+    "integration.google": {
+      "disabled": "沒有設定（登入頁不顯示）",
+      "configured": "已設定"
+    },
+    "storage.uploads": {
+      "space": "剩餘 {{freeGb}} GB（{{pct}}%）",
+      "unavailable": "讀不到附件資料夾"
+    }
+  },
+  "jobs": {
+    "officialRates": "官方投保級距與費率檢查",
+    "overdueReminders": "逾期未簽核提醒",
+    "backupHealth": "備份健康檢查",
+    "purgeActivity": "清理使用者活動紀錄",
+    "purgeAuditLogs": "清理過期操作紀錄",
+    "compTimeExpiry": "補休到期提醒",
+    "seniorityBenefits": "年資福利提醒",
+    "trainingReminders": "教育訓練提醒",
+    "checklistOverdue": "到離職清單逾期提醒",
+    "documentReminders": "合約與證照到期提醒",
+    "leaveSettlement": "特休結算提醒",
+    "confirmReminders": "考勤確認提醒",
+    "punchExceptions": "缺卡偵測",
+    "syncSalaries": "調薪生效同步",
+    "holidayChecks": "行事曆與節日福利檢查",
+    "statusAlerts": "系統狀態警示"
+  },
+  "fix": "前往處理",
+  "ago": {
+    "minutes": "{{n}} 分鐘前",
+    "hours": "{{n}} 小時前",
+    "days": "{{n}} 天前",
+    "justNow": "剛剛"
+  },
+  "every": {
+    "minutes": "{{n}} 分鐘",
+    "hours": "{{n}} 小時",
+    "days": "{{n}} 天"
+  },
+  "dur": {
+    "d": "{{n}} 天",
+    "h": "{{n}} 小時",
+    "m": "{{n}} 分鐘"
+  },
+  "external": {
+    "title": "外部監控",
+    "body": "要在系統掛掉時也能收到通知，可以用外部監控服務（例如 Uptime Kuma）定期呼叫下面的網址：正常回 200，有任何異常項目回 503。不需要登入，也不會透露內部細節。",
+    "url": "監控網址",
+    "copy": "複製",
+    "copied": "已複製"
+  },
+  "alerts": {
+    "title": "主動通知",
+    "body": "項目從正常變成異常時，會用「通知設定」的通道通知一次；持續異常每 24 小時再通知一次；恢復時再通知一次。備份有自己的每日警示，這裡只顯示不重複通知。通知通道本身壞了的話，這類警示不會送出，請留意上面的「通知」項目或搭配外部監控。"
+  },
+  "banner": {
+    "error": "系統有 {{count}} 項異常",
+    "warn": "系統有 {{count}} 項需要注意",
+    "go": "查看系統狀態"
+  }
+}

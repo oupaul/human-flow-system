@@ -240,3 +240,11 @@
 - 結果：正式後端依賴 0 個已知漏洞；測試 122 項通過（含 Node 24）；示範環境重建確認 health、前端與 nginx 正常。
 - 沒處理（原因）：根目錄鎖定檔剩餘 19 項皆是建置／測試／開發工具（cross-spawn、glob、minimatch、lodash、postcss、nanoid、express 的 body-parser／qs／proxy-addr 只在根目錄鎖定檔、不隨正式後端出貨），或前端 `react-router-dom`（要升 v7 大版本；本系統所有跳轉都是固定站內路徑、沒有使用者可控的網址，不受該漏洞影響）、`zod`（前端表單，要升 v4 大版本；風險是自己輸入過大造成自己的瀏覽器變慢）。`npm audit fix` 會順帶升級 eslint 造成 lint 壞掉，所以沒有執行。
 - 部署注意：下次部署會重新抓 Node 24 與 nginx 1.30 映像，需要主機可連外；第一次建置比較久。
+
+## 2026-12-16 系統狀態頁（尚未 commit，Claude Code）
+- 需求：顯示系統各項服務健康狀態，只有管理員看得到。使用者同意的範圍：狀態頁、背景工作執行紀錄、儀表板提示、外部監控端點、異常主動通知。
+- 後端：migration 082（`system_jobs`：定時工作最後執行時間／結果；`system_alert_state`：主動警示狀態）；`server/jobTracker.js`（`trackJob`／`recordSignal`）；`server/systemStatus.js`（檢查項目、`planAlerts` 純規則、`runStatusAlerts`、`GET /system-status`［admin，`?force=1` 略過 30 秒快取］、`/system-status/summary`、公開 `GET /api/health/status`［200／503，只回 status］）；`index.js` 所有定時工作改用 `trackJob` 包住（16 個，含每 5 分鐘的 `statusAlerts`）；`notifications.js` 記錄每次寄送結果（`notify:send`）。
+- 項目：後端、資料庫（量時間與連線數）、備份服務／最近備份／NAS 上傳／備份資料夾空間（沿用 `backupSummary`）、通知通道、每個背景工作（停擺＝超過間隔 2 倍＋10 分鐘）、資產來源連線測試、SSO 設定、附件資料夾空間。每項回傳「狀態＋代碼＋參數」，畫面依代碼翻譯；`alertText`（中文）只給警示信用，欄位名刻意不叫 `message`（避免被 API 訊息翻譯測試掃到）。
+- 主動通知：只通知 `alert=true` 且為「異常」的項目（備份已有每日警示、通知通道本身壞了寄不出，所以都不在內）；變成異常通知一次、持續異常每 24 小時一次、恢復一次，同一輪合併成一封；通知通道沒設定時不記狀態。
+- 前端：`/system-status`（選單「系統」群組，admin 專用路由）、`SystemStatusBanner`（admin 儀表板頂端，異常紅／注意黃，正常不顯示）、`systemStatus` 命名空間三語；管理員手冊新章 04b-system-status、截圖 `admin/system-status`。
+- 測試 124 項通過（新增 2 項）。注意：剛啟動 20 分鐘內「還沒輪到」的工作不算有問題；背景工作函式若在內部自己吞掉錯誤，會被記為成功。

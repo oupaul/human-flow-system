@@ -1,0 +1,154 @@
+{
+  "title": "System status",
+  "description": "Whether each service is healthy right now: database, backups, notifications, background jobs, integrations and disk space. Admins only.",
+  "refresh": "Check now",
+  "refreshing": "Checking…",
+  "checkedAt": "Last checked: {{at}} (refreshes every minute)",
+  "startedAt": "Running for {{duration}}",
+  "overall": {
+    "ok": "All healthy",
+    "warn": "Some items need attention",
+    "error": "Some items are failing"
+  },
+  "status": {
+    "ok": "OK",
+    "warn": "Attention",
+    "error": "Failing",
+    "off": "Off"
+  },
+  "groups": {
+    "core": "Core services",
+    "backup": "Backups",
+    "notify": "Notifications",
+    "jobs": "Background jobs",
+    "integrations": "Integrations",
+    "storage": "Storage"
+  },
+  "labels": {
+    "core.api": "Backend service",
+    "core.database": "Database",
+    "backup.worker": "Backup service",
+    "backup.last": "Latest backup",
+    "backup.upload": "Upload to NAS",
+    "backup.disk": "Backup folder space",
+    "notify.channel": "Notification channel",
+    "integration.assetSource": "Asset source (inventory system)",
+    "integration.microsoft": "Microsoft single sign-on",
+    "integration.google": "Google single sign-on",
+    "storage.uploads": "Attachment folder space"
+  },
+  "items": {
+    "core.api": {
+      "ok": "Running (version {{version}}, Node {{node}})"
+    },
+    "core.database": {
+      "ok": "Responds in {{ms}} ms, connections {{conns}}/{{max}}",
+      "slow": "Slow response ({{ms}} ms)",
+      "highConn": "High connection count ({{conns}}/{{max}})",
+      "down": "Unreachable: {{error}}"
+    },
+    "backup.worker": {
+      "ok": "Running",
+      "down": "Not running (no heartbeat for over 90 seconds)",
+      "unknown": "Cannot read the backup state"
+    },
+    "backup.last": {
+      "ok": "{{at}} ({{hours}} h ago)",
+      "stale": "No successful backup for {{hours}} hours (latest: {{at}})",
+      "never": "No successful backup yet"
+    },
+    "backup.upload": {
+      "disabled": "NAS upload is not set up",
+      "ok": "Recent uploads succeeded",
+      "failed": "Uploads failed for the last two days"
+    },
+    "backup.disk": {
+      "space": "{{freeGb}} GB free ({{pct}}%)",
+      "unavailable": "Cannot read the backup folder (may not be mounted; redeploy)"
+    },
+    "notify.channel": {
+      "none": "No channel set up: no reminder emails are sent",
+      "incomplete": "“{{channel}}” is selected but its settings are incomplete",
+      "noSendYet": "Channel {{channel}}; nothing sent since startup",
+      "ok": "Channel {{channel}}; last send succeeded ({{ago}})",
+      "failed": "Channel {{channel}}; last send failed ({{ago}}): {{error}}",
+      "unknown": "Cannot read the notification settings"
+    },
+    "job": {
+      "pending": "Just started; not due yet",
+      "neverRun": "Has not run since startup",
+      "failed": "Last run failed ({{ago}}): {{error}}",
+      "stalled": "Has not run for {{ago}} (expected every {{every}})",
+      "ok": "Last ran {{ago}}, succeeded (every {{every}}; {{runs}} runs, {{fails}} failures)"
+    },
+    "integration.assetSource": {
+      "disabled": "Not enabled",
+      "ok": "Connected ({{ms}} ms, {{service}} {{version}})",
+      "unreachable": "Unreachable: {{error}}",
+      "unknown": "Cannot read the settings"
+    },
+    "integration.microsoft": {
+      "disabled": "Not set up (no button on the login page)",
+      "configured": "Set up"
+    },
+    "integration.google": {
+      "disabled": "Not set up (no button on the login page)",
+      "configured": "Set up"
+    },
+    "storage.uploads": {
+      "space": "{{freeGb}} GB free ({{pct}}%)",
+      "unavailable": "Cannot read the attachment folder"
+    }
+  },
+  "jobs": {
+    "officialRates": "Official insurance bracket & rate check",
+    "overdueReminders": "Overdue approval reminders",
+    "backupHealth": "Backup health check",
+    "purgeActivity": "Purge user activity records",
+    "purgeAuditLogs": "Purge expired audit logs",
+    "compTimeExpiry": "Comp time expiry reminders",
+    "seniorityBenefits": "Seniority benefit reminders",
+    "trainingReminders": "Training reminders",
+    "checklistOverdue": "Onboarding/offboarding overdue reminders",
+    "documentReminders": "Contract & certificate expiry reminders",
+    "leaveSettlement": "Leave settlement reminders",
+    "confirmReminders": "Attendance confirmation reminders",
+    "punchExceptions": "Missing punch detection",
+    "syncSalaries": "Scheduled salary change sync",
+    "holidayChecks": "Holiday calendar & benefit checks",
+    "statusAlerts": "System status alerts"
+  },
+  "fix": "Go fix it",
+  "ago": {
+    "minutes": "{{n}} min ago",
+    "hours": "{{n}} h ago",
+    "days": "{{n}} d ago",
+    "justNow": "just now"
+  },
+  "every": {
+    "minutes": "{{n}} min",
+    "hours": "{{n}} h",
+    "days": "{{n}} d"
+  },
+  "dur": {
+    "d": "{{n}} d",
+    "h": "{{n}} h",
+    "m": "{{n}} min"
+  },
+  "external": {
+    "title": "External monitoring",
+    "body": "To be alerted even when this system is down, have an external monitor (for example Uptime Kuma) call the URL below regularly: it returns 200 when healthy and 503 when anything is failing. No login needed, and no internal details are revealed.",
+    "url": "Monitoring URL",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "alerts": {
+    "title": "Proactive alerts",
+    "body": "When an item goes from healthy to failing, one message is sent through the channel in Notification settings; if it keeps failing, once more every 24 hours; and once when it recovers. Backups already have their own daily alert, so they are shown here without duplicate messages. If the notification channel itself is broken, these alerts cannot be sent — watch the Notifications item above or use external monitoring."
+  },
+  "banner": {
+    "error": "{{count}} system item(s) failing",
+    "warn": "{{count}} system item(s) need attention",
+    "go": "View system status"
+  }
+}
