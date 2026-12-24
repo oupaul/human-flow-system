@@ -262,3 +262,7 @@
 - 前端：`Accounts.tsx` 分成「帳號」「權限對照表」兩個分頁（`?tab=permissions`）；`components/accounts/PermissionMatrix.tsx`（搜尋、突顯角色、只顯示該角色可用、分組收合、匯出 CSV［含 BOM］、列印［`index.css` 的 `.permission-print`］）。
 - 手冊：管理員手冊 02-accounts 新增一節＋截圖 `admin/permissions`，PDF 已重產。測試 125 項通過。
 - 已知限制：`dept` 欄只能表示「部門主管限同部門」，最終簽核者／代理人的例外寫在圖例與條件欄；`gm` 條件列（公司層級才可做）在主管欄顯示「無」並附條件說明。
+
+## 2026-12-25 右下角通知不會自動消失（尚未 commit，Claude Code）
+- 原因：sonner 在滑鼠停在通知上時會暫停倒數；儲存按鈕常在右下角，通知剛好出現在滑鼠底下，就一直不消失、還擋住按鈕。（headless 實測：滑鼠在通知上輕微移動，8 秒後通知還在；滑鼠移開才消失。）
+- 修正：`src/components/ui/sonner.tsx` 預設 `duration={3500}`；`src/index.css` 讓 `[data-sonner-toaster]` 與 `[data-sonner-toast]` 為 `pointer-events: none !important`（滑鼠碰不到通知→不會暫停，也不會擋住底下的按鈕）。已確認系統內沒有任何通知帶按鈕，所以不影響操作；代價是通知文字不能用滑鼠選取複製。各處自訂較長的錯誤通知時間（8～15 秒）維持不變。

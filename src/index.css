@@ -117,3 +117,9 @@
   .permission-print table { min-width: 0 !important; font-size: 11px; }
   .permission-print thead { position: static !important; }
 }
+
+/* 右下角的通知：不接收滑鼠事件。
+   原本滑鼠停在通知上（儲存按鈕常在右下角，通知剛好出現在滑鼠底下）會暫停倒數，通知就不會自動消失，還會擋住底下的按鈕；
+   現在滑鼠碰不到它，幾秒後一定自動消失，也不會擋住任何功能。（系統內沒有任何通知帶按鈕，所以不影響操作） */
+[data-sonner-toaster],
+[data-sonner-toaster] [data-sonner-toast] { pointer-events: none !important; }
