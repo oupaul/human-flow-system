@@ -16,6 +16,7 @@ import { registerDocumentRoutes, checkDocumentReminders } from './employeeDocume
 import { registerAssetSourceRoutes } from './assetSource.js';
 import { registerTrainingRoutes, checkTrainingReminders } from './training.js';
 import { registerBonusRoutes } from './bonus.js';
+import { registerPermissionRoutes } from './permissions.js';
 import { trackJob } from './jobTracker.js';
 import { registerSystemStatusRoutes, registerPublicHealth, runStatusAlerts } from './systemStatus.js';
 import { registerChecklistRoutes, checkChecklistOverdue, generateOnboardingForNewEmployee, generateOffboardingForTerminated, cancelOffboardingTasks } from './checklists.js';
@@ -4546,6 +4547,7 @@ registerAssetSourceRoutes(api, { pool, requireRole });
 registerTrainingRoutes(api, { pool, requireRole });
 registerBonusRoutes(api, { pool, requireRole });
 registerSystemStatusRoutes(api, { pool, requireRole });
+registerPermissionRoutes(api, { requireRole });
 registerChecklistRoutes(api, { pool, requireRole });
 registerDoorImportRoutes(api, { pool, requireRole, staffRoles: STAFF_ROLES, companyWide, upload: uploadImportFile });
 // 通用匯入（請假、加班、已用／結餘）與匯入批次；借用系統內申請的核准邏輯，所以餘額與薪資的算法與其他來源相同

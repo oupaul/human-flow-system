@@ -98,5 +98,151 @@
     "hint": "英数字・ドット・アンダースコア・ハイフン、2〜30文字、大文字小文字は区別しません。他のアカウントの短縮名・完全なアカウント名、他の人のメールアドレスの @ より前の部分と同じにはできません。空欄で削除します。",
     "save": "保存",
     "saved": "ログイン短縮名を保存しました"
+  },
+  "tabs": {
+    "accounts": "アカウント",
+    "permissions": "権限一覧"
+  },
+  "matrix": {
+    "title": "権限一覧",
+    "description": "4 つのロールごとに、各機能のアクセス範囲を示します。この表は説明用で、ここでは権限を変更できません。個人の権限を変えるには「アカウント」タブでロールを変更してください。",
+    "search": "機能名を検索",
+    "highlight": "ロールを強調",
+    "allRoles": "すべてのロール",
+    "onlyAllowed": "このロールで使える機能のみ表示",
+    "count": "{{count}} 機能",
+    "noResult": "該当する機能がありません",
+    "function": "機能",
+    "conditions": "条件",
+    "collapse": "折りたたむ",
+    "expand": "展開",
+    "exportCsv": "CSV 出力",
+    "print": "印刷",
+    "loadFailed": "権限一覧の取得に失敗しました",
+    "legendTitle": "凡例",
+    "legendDeptNote": "「自部署」：部門マネージャーは自分の部署のデータのみ扱えます。最終承認者（会社レベルのマネージャー）とその代理人は制限されません。",
+    "level": {
+      "all": "全て",
+      "dept": "自部署",
+      "self": "本人のみ",
+      "none": "なし"
+    },
+    "levelHint": {
+      "all": "利用可・全社のデータ",
+      "dept": "利用可・マネージャーは自部署のみ",
+      "self": "利用可・自分のデータのみ",
+      "none": "この機能の権限はありません"
+    },
+    "printedAt": "印刷日時：{{at}}"
+  },
+  "permissions": {
+    "groups": {
+      "my": "自分用（ログインした全員）",
+      "people": "人事・組織",
+      "leave": "休暇・残業・残日数",
+      "attendance": "勤怠・シフト",
+      "payroll": "給与・福利",
+      "reports": "分析",
+      "system": "システム"
+    },
+    "notes": {
+      "needsEmployee": "アカウントが従業員情報に紐づいている必要があります",
+      "gm": "マネージャーのうち「最終承認者」（会社レベル）のみ。一般の部門マネージャーは不可",
+      "flow": "実際の承認者は承認フローで決まります（部門マネージャー・最終承認者・指定者）",
+      "reviewers": "「給与審査担当者」に指定されている必要があり、自分が提出したものは審査できません",
+      "taskOwner": "自分に割り当てられた項目のみ",
+      "flowPerson": "承認フローで承認者に指定されたロールは、ここで承認待ちの申請を見られます"
+    },
+    "items": {
+      "my": {
+        "punch": "出退勤打刻",
+        "attendance": "自分の勤怠（確認・異常の説明・確定）",
+        "apply": "休暇・残業の申請",
+        "corrections": "打刻修正・外出申請",
+        "schedule": "自分のシフト",
+        "payslips": "自分の給与明細",
+        "tasks": "自分のタスク（入退社チェックリスト）",
+        "trainings": "自分の研修",
+        "pending": "自分の承認待ち",
+        "password": "自分のパスワード変更"
+      },
+      "people": {
+        "employeesView": "従業員情報（閲覧）",
+        "employeesEdit": "従業員情報（追加・編集・退職・削除・仮パスワード再発行）",
+        "employeesImport": "従業員の一括取込（CSV）",
+        "employeesTransfer": "従業員の部署変更",
+        "attendanceAccounts": "勤怠アカウントの対応付け（変更）",
+        "compensation": "給与履歴・標準報酬（閲覧・設定）",
+        "departmentsView": "部署（閲覧）",
+        "departmentsEdit": "部署（追加・編集・削除）",
+        "documents": "契約・資格",
+        "checklists": "入退社チェックリスト（テンプレート・作成・管理）",
+        "checklistTask": "チェックリストのタスク（自分に割り当てられた項目の更新）",
+        "training": "研修（コース・記録・達成率）"
+      },
+      "leave": {
+        "typesView": "休暇種別（閲覧）",
+        "typesEdit": "休暇種別の設定（追加・分類・上限）",
+        "appsView": "休暇・残業申請（閲覧）",
+        "review": "休暇・残業の承認",
+        "balancesView": "有給・代休の残日数（閲覧）",
+        "balancesEdit": "残日数の調整",
+        "balancesRecalc": "全社の残日数の再計算",
+        "grantsView": "有給付与履歴（閲覧）",
+        "grantsEdit": "有給付与（追加・削除）",
+        "settle": "有給・代休の精算・買い取り",
+        "reconcile": "残日数の照合",
+        "compView": "代休付与（閲覧）",
+        "compEdit": "代休付与（削除）",
+        "import": "休暇・残業の取込",
+        "holidaysView": "カレンダー・祝日（閲覧）",
+        "holidaysEdit": "カレンダー・祝日（追加・同期・取込・削除）"
+      },
+      "attendance": {
+        "scheduleView": "シフト（閲覧）",
+        "scheduleEdit": "シフト作成・一括入力・公開",
+        "shiftTypesView": "シフト種別（閲覧）",
+        "shiftTypesEdit": "シフト種別の設定（追加・編集・削除）",
+        "recordsView": "勤怠記録（閲覧）",
+        "recordsEdit": "勤怠記録（手動の追加・編集・削除）",
+        "summary": "出勤集計・異常の確認",
+        "import": "勤怠取込（Excel・入退室）",
+        "settings": "打刻ルール・猶予・フレックス・端末",
+        "punchEvents": "打刻明細（閲覧）",
+        "voidPunch": "打刻の取消・追加",
+        "punchRequests": "打刻修正・外出の承認",
+        "confirmReview": "勤怠照合（従業員の確認を人事が検証）",
+        "imports": "汎用データ取込",
+        "importBatches": "取込履歴・一括取消"
+      },
+      "payroll": {
+        "view": "人件費の試算（閲覧）",
+        "edit": "給与調整・一括入力・ルール設定",
+        "lock": "給与のロック・公開・印刷",
+        "review": "給与の提出・審査",
+        "unlock": "給与のロック解除",
+        "reviewSettingsView": "審査担当者・署名欄（閲覧）",
+        "reviewSettingsEdit": "審査担当者・署名欄（設定）",
+        "rates": "保険料率・等級表",
+        "payslipMail": "給与明細 PDF の送信",
+        "payslipMailSettings": "給与明細 PDF 送信の設定",
+        "bonus": "業績賞与（作成・評価・提出）",
+        "bonusApprove": "業績賞与の承認",
+        "benefits": "勤続・祝日給付"
+      },
+      "reports": {
+        "dashboard": "ダッシュボード・レポート分析"
+      },
+      "system": {
+        "accounts": "アカウントと権限",
+        "audit": "操作ログ（出力を含む）",
+        "onlineUsers": "本日の利用者",
+        "settings": "システム設定（通知・バックアップ・外観）",
+        "approvalFlows": "承認フローと設定",
+        "status": "システム状態",
+        "assetView": "貸出機器データ（閲覧）",
+        "assetSettings": "資産ソース設定"
+      }
+    }
   }
 }

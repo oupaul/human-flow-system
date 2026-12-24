@@ -254,3 +254,11 @@
 - 備份 `BackupHistory.tsx`：近 30 天由 30 列表格改成「一天一格」色塊（本機一排、啟用 NAS 時上傳一排細的，綠＝有備份、紅＝失敗、灰＝沒有、虛線＝今天還沒到時間），點格子在下方看那天的時間、大小、失敗原因；主機備份檔由「一個檔案一列」改成「一次備份一列」（資料庫與附件並排各有大小與下載鈕），預設只列最近 7 份，可展開全部，完整檔名放在滑鼠提示。三語翻譯已加（`settings.tabs`、`settings.backup.history.strip` 等）。
 - 手冊：管理員手冊 03-settings（分頁表與圓點說明）、04-backup（色塊與檔案列表）更新，截圖 `admin/settings`、`settings-approval`、`settings-backup`、`asset-source` 重拍（`shots.mjs`），PDF 已重產。
 - 注意：通知設定表單仍在 `Settings.tsx` 內（未抽成元件），要再拆可另做。
+
+## 2026-12-24 帳號與權限：權限對照表（第一階段，尚未 commit，Claude Code）
+- 需求：「帳號與權限」要有逐項功能的權限列表。使用者同意：功能層級（約 75 列）、含特殊身分說明、可匯出與列印、先做第一階段（第二階段「每個帳號的有效權限側欄」還沒做）。
+- 單一來源：`server/permissions.js` 的 `PERMISSIONS`（組別→功能代號→四種角色的範圍 all／dept／self／none＋說明代號＋測試用 probe）；`GET /permissions`（admin 專用，不含 probe）。說明文字（功能名稱、條件、組別）只放前端 `accounts.json` 三語（鍵：`permissions.groups|notes|items.<組別>.<代號>`、`matrix.*`、`tabs.*`），後端不維護多語。
+- 驗證：`tests/api.test.mjs`「權限目錄」用真實的四種角色帳號呼叫每個 probe（約 170 個組合），目錄寫 none 的必須 403、寫有的不能 403；`scopeSensitive`（假資料可能被主管範圍檢查擋）只驗證「該擋的有擋」、`negativeOnly`（呼叫會真的做事）只在該被擋的角色上試、沒有 probe 的列（申請送出、改密碼）靠人工維護。**新增或調整權限時要同步改這份目錄，否則測試會失敗**（反過來，新增功能忘了加進目錄，測試不會發現）。
+- 前端：`Accounts.tsx` 分成「帳號」「權限對照表」兩個分頁（`?tab=permissions`）；`components/accounts/PermissionMatrix.tsx`（搜尋、突顯角色、只顯示該角色可用、分組收合、匯出 CSV［含 BOM］、列印［`index.css` 的 `.permission-print`］）。
+- 手冊：管理員手冊 02-accounts 新增一節＋截圖 `admin/permissions`，PDF 已重產。測試 125 項通過。
+- 已知限制：`dept` 欄只能表示「部門主管限同部門」，最終簽核者／代理人的例外寫在圖例與條件欄；`gm` 條件列（公司層級才可做）在主管欄顯示「無」並附條件說明。

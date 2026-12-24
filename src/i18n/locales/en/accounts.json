@@ -98,5 +98,151 @@
     "hint": "Letters, digits, dots, underscores and hyphens, 2 to 30 characters, case-insensitive. It cannot match the short name or full account name of another account, or the part before the @ of someone else's email. Leave blank to clear.",
     "save": "Save",
     "saved": "Login short name saved"
+  },
+  "tabs": {
+    "accounts": "Accounts",
+    "permissions": "Permission table"
+  },
+  "matrix": {
+    "title": "Permission table",
+    "description": "What each of the four roles can access, feature by feature. This table is for reference only and cannot change permissions; to change someone’s access, change their role in the Accounts tab.",
+    "search": "Search features",
+    "highlight": "Highlight role",
+    "allRoles": "All roles",
+    "onlyAllowed": "Only features this role can use",
+    "count": "{{count}} features",
+    "noResult": "No matching features",
+    "function": "Feature",
+    "conditions": "Conditions",
+    "collapse": "Collapse",
+    "expand": "Expand",
+    "exportCsv": "Export CSV",
+    "print": "Print",
+    "loadFailed": "Failed to load the permission table",
+    "legendTitle": "Legend",
+    "legendDeptNote": "“Own department”: a department manager can only work with their own department’s data; the final approver (company-level manager) and their deputy are not limited.",
+    "level": {
+      "all": "All",
+      "dept": "Own dept",
+      "self": "Own only",
+      "none": "None"
+    },
+    "levelHint": {
+      "all": "Allowed, company-wide data",
+      "dept": "Allowed; managers are limited to their own department",
+      "self": "Allowed; only their own data",
+      "none": "No access to this feature"
+    },
+    "printedAt": "Printed: {{at}}"
+  },
+  "permissions": {
+    "groups": {
+      "my": "Mine (every signed-in user)",
+      "people": "People & organization",
+      "leave": "Leave, overtime & balances",
+      "attendance": "Attendance & schedules",
+      "payroll": "Payroll & benefits",
+      "reports": "Analytics",
+      "system": "System"
+    },
+    "notes": {
+      "needsEmployee": "The account must be linked to an employee record",
+      "gm": "Among managers, only the final approver (company level); ordinary department managers cannot",
+      "flow": "The actual approver follows the approval flow (department manager, final approver, designated people)",
+      "reviewers": "Must be designated as a payroll reviewer, and cannot review what they submitted themselves",
+      "taskOwner": "Only items assigned to themselves",
+      "flowPerson": "Any role designated as an approver in a flow sees the requests waiting for them here"
+    },
+    "items": {
+      "my": {
+        "punch": "Clock in/out",
+        "attendance": "My attendance (view, explain, confirm)",
+        "apply": "Apply for leave and overtime",
+        "corrections": "Punch correction & outing requests",
+        "schedule": "My schedule",
+        "payslips": "My payslips",
+        "tasks": "My tasks (onboarding/offboarding)",
+        "trainings": "My training",
+        "pending": "Requests waiting for my approval",
+        "password": "Change my own password"
+      },
+      "people": {
+        "employeesView": "Employees (view)",
+        "employeesEdit": "Employees (add, edit, terminate, delete, reset temporary password)",
+        "employeesImport": "Bulk employee import (CSV)",
+        "employeesTransfer": "Change an employee’s department",
+        "attendanceAccounts": "Attendance account mapping (change)",
+        "compensation": "Salary history & insured salary (view, set)",
+        "departmentsView": "Departments (view)",
+        "departmentsEdit": "Departments (add, edit, delete)",
+        "documents": "Contracts & certificates",
+        "checklists": "Onboarding/offboarding checklists (templates, generate, manage)",
+        "checklistTask": "Checklist tasks (update items assigned to me)",
+        "training": "Training (courses, records, compliance)"
+      },
+      "leave": {
+        "typesView": "Leave types (view)",
+        "typesEdit": "Leave type settings (add, category, limit)",
+        "appsView": "Leave & overtime requests (view)",
+        "review": "Leave & overtime approval",
+        "balancesView": "Annual & comp leave balances (view)",
+        "balancesEdit": "Balance adjustments",
+        "balancesRecalc": "Recalculate all balances",
+        "grantsView": "Annual leave grants (view)",
+        "grantsEdit": "Annual leave grants (add, delete)",
+        "settle": "Leave & comp time settlement / cash-out",
+        "reconcile": "Balance reconciliation",
+        "compView": "Comp time grants (view)",
+        "compEdit": "Comp time grants (delete)",
+        "import": "Leave & overtime import",
+        "holidaysView": "Calendar & holidays (view)",
+        "holidaysEdit": "Calendar & holidays (add, sync, import, delete)"
+      },
+      "attendance": {
+        "scheduleView": "Schedules (view)",
+        "scheduleEdit": "Scheduling, fill, publish",
+        "shiftTypesView": "Shift types (view)",
+        "shiftTypesEdit": "Shift type settings (add, edit, delete)",
+        "recordsView": "Attendance records (view)",
+        "recordsEdit": "Attendance records (add, edit, delete manually)",
+        "summary": "Attendance summary & exceptions",
+        "import": "Attendance import (Excel, door access)",
+        "settings": "Punch rules, grace, flexible hours, devices",
+        "punchEvents": "Punch details (view)",
+        "voidPunch": "Void or add punches",
+        "punchRequests": "Punch correction & outing approval",
+        "confirmReview": "Attendance review (HR verifies employee confirmations)",
+        "imports": "General data import",
+        "importBatches": "Import history & batch revert"
+      },
+      "payroll": {
+        "view": "Payroll estimates (view)",
+        "edit": "Payroll adjustments, batch input, rule settings",
+        "lock": "Lock, publish, print payroll",
+        "review": "Payroll submit & review",
+        "unlock": "Unlock payroll",
+        "reviewSettingsView": "Reviewers & sign-off labels (view)",
+        "reviewSettingsEdit": "Reviewers & sign-off labels (set)",
+        "rates": "Insurance rates & brackets",
+        "payslipMail": "Payslip PDF sending",
+        "payslipMailSettings": "Payslip PDF sending settings",
+        "bonus": "Performance bonus (create, rate, submit)",
+        "bonusApprove": "Performance bonus approval",
+        "benefits": "Seniority & holiday benefits"
+      },
+      "reports": {
+        "dashboard": "Dashboard & analytics"
+      },
+      "system": {
+        "accounts": "Accounts & permissions",
+        "audit": "Audit logs (incl. export)",
+        "onlineUsers": "Today’s users",
+        "settings": "System settings (notifications, backups, appearance)",
+        "approvalFlows": "Approval flows & settings",
+        "status": "System status",
+        "assetView": "Equipment on loan (view)",
+        "assetSettings": "Asset source settings"
+      }
+    }
   }
 }

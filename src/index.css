@@ -108,3 +108,12 @@
 .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
 .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.28); border-radius: 4px; }
 .sidebar-scroll::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.45); }
+
+/* 權限對照表列印：只印表格本身（隱藏側邊選單、標題列與操作區），並讓表格展開到整頁寬 */
+@media print {
+  body * { visibility: hidden; }
+  .permission-print, .permission-print * { visibility: visible; }
+  .permission-print { position: absolute; left: 0; top: 0; width: 100%; }
+  .permission-print table { min-width: 0 !important; font-size: 11px; }
+  .permission-print thead { position: static !important; }
+}

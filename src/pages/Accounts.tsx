@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { History, KeyRound, Pencil, ShieldCheck } from "lucide-react";
@@ -16,6 +17,8 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import AccountAuditDialog from "@/components/AccountAuditDialog";
+import PermissionMatrix from "@/components/accounts/PermissionMatrix";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { ApiError } from "@/lib/apiClient";
 import { accountsApi } from "@/services/accountsApi";
@@ -24,6 +27,8 @@ import { ACCOUNT_ROLES, Account, AccountRole } from "@/types/accounts";
 const Accounts = () => {
   const { t } = useTranslation(["accounts", "common"]);
   const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "permissions" ? "permissions" : "accounts";
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
@@ -128,110 +133,122 @@ const Accounts = () => {
         </Button>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base"><ShieldCheck className="h-4 w-4" />{t("accounts:roles.title")}</CardTitle>
-          <CardDescription>{t("accounts:roles.description")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-3 md:grid-cols-2">
-            {ACCOUNT_ROLES.map((r) => (
-              <div key={r} className="rounded-md border p-3">
-                <dt className="font-medium">{t(`common:role.${r}`)}</dt>
-                <dd className="text-sm text-muted-foreground">{t(`accounts:roles.${r}`)}</dd>
-              </div>
-            ))}
-          </dl>
-        </CardContent>
-      </Card>
+      <Tabs value={tab} onValueChange={(v) => setParams(v === "accounts" ? {} : { tab: v }, { replace: true })}>
+        <TabsList>
+          <TabsTrigger value="accounts">{t("accounts:tabs.accounts")}</TabsTrigger>
+          <TabsTrigger value="permissions">{t("accounts:tabs.permissions")}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="accounts" className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base"><ShieldCheck className="h-4 w-4" />{t("accounts:roles.title")}</CardTitle>
+            <CardDescription>{t("accounts:roles.description")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid gap-3 md:grid-cols-2">
+              {ACCOUNT_ROLES.map((r) => (
+                <div key={r} className="rounded-md border p-3">
+                  <dt className="font-medium">{t(`common:role.${r}`)}</dt>
+                  <dd className="text-sm text-muted-foreground">{t(`accounts:roles.${r}`)}</dd>
+                </div>
+              ))}
+            </dl>
+          </CardContent>
+        </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("accounts:list.title")}</CardTitle>
-          <CardDescription>{t("accounts:list.hint")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <Input className="w-64" placeholder={t("accounts:list.searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} />
-            <Select value={roleFilter} onValueChange={setRoleFilter}>
-              <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("accounts:list.allRoles")}</SelectItem>
-                {ACCOUNT_ROLES.map((r) => <SelectItem key={r} value={r}>{t(`common:role.${r}`)}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <span className="text-sm text-muted-foreground">{t("accounts:list.count", { count: filtered.length })}</span>
-          </div>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("accounts:list.title")}</CardTitle>
+            <CardDescription>{t("accounts:list.hint")}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <Input className="w-64" placeholder={t("accounts:list.searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} />
+              <Select value={roleFilter} onValueChange={setRoleFilter}>
+                <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t("accounts:list.allRoles")}</SelectItem>
+                  {ACCOUNT_ROLES.map((r) => <SelectItem key={r} value={r}>{t(`common:role.${r}`)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <span className="text-sm text-muted-foreground">{t("accounts:list.count", { count: filtered.length })}</span>
+            </div>
 
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("accounts:columns.username")}</TableHead>
-                  <TableHead>{t("accounts:columns.employee")}</TableHead>
-                  <TableHead>{t("accounts:columns.loginAlias")}</TableHead>
-                  <TableHead>{t("accounts:columns.role")}</TableHead>
-                  <TableHead>{t("accounts:columns.status")}</TableHead>
-                  <TableHead className="text-right">{t("accounts:columns.actions")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow><TableCell colSpan={6} className="py-8 text-center">{t("common:common.loading")}</TableCell></TableRow>
-                ) : filtered.length === 0 ? (
-                  <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">{t("accounts:list.empty")}</TableCell></TableRow>
-                ) : filtered.map((a) => {
-                  const isSelf = a.id === user?.id;
-                  return (
-                    <TableRow key={a.id} className={a.active ? "" : "opacity-60"}>
-                      <TableCell className="whitespace-nowrap">
-                        {a.username}
-                        {isSelf && <Badge variant="secondary" className="ml-2">{t("accounts:you")}</Badge>}
-                        {a.mustChangePassword && <Badge variant="outline" className="ml-2">{t("accounts:mustChange")}</Badge>}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {a.employeeName ? `${a.employeeName}（${a.employeeId}）` : <span className="text-muted-foreground">{t("accounts:noEmployee")}</span>}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1">
-                          {a.loginAlias ? <span className="font-mono text-sm">{a.loginAlias}</span> : <span className="text-muted-foreground">{t("accounts:loginAlias.none")}</span>}
-                          <Button size="icon" variant="ghost" className="h-6 w-6" title={t("accounts:loginAlias.edit")} disabled={busy} onClick={() => { setAliasTarget(a); setAliasValue(a.loginAlias ?? ""); }}><Pencil className="h-3 w-3" /></Button>
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <Select
-                          value={a.role}
-                          disabled={busy || isSelf}
-                          onValueChange={(v) => v !== a.role && setPendingRole({ account: a, role: v as AccountRole })}
-                        >
-                          <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            {ACCOUNT_ROLES.map((r) => <SelectItem key={r} value={r}>{t(`common:role.${r}`)}</SelectItem>)}
-                          </SelectContent>
-                        </Select>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Switch checked={a.active} disabled={busy || isSelf} onCheckedChange={() => setPendingActive(a)} aria-label={t("accounts:columns.status")} />
-                          <span className="text-sm">{a.active ? t("accounts:active") : t("accounts:inactive")}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button size="sm" variant="outline" disabled={busy || isSelf} onClick={() => setPendingReset(a)}>
-                          <KeyRound className="mr-1 h-3 w-3" />{t("accounts:resetPassword")}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-          <p className="text-xs text-muted-foreground">{t("accounts:selfHint")}</p>
-        </CardContent>
-      </Card>
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("accounts:columns.username")}</TableHead>
+                    <TableHead>{t("accounts:columns.employee")}</TableHead>
+                    <TableHead>{t("accounts:columns.loginAlias")}</TableHead>
+                    <TableHead>{t("accounts:columns.role")}</TableHead>
+                    <TableHead>{t("accounts:columns.status")}</TableHead>
+                    <TableHead className="text-right">{t("accounts:columns.actions")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loading ? (
+                    <TableRow><TableCell colSpan={6} className="py-8 text-center">{t("common:common.loading")}</TableCell></TableRow>
+                  ) : filtered.length === 0 ? (
+                    <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">{t("accounts:list.empty")}</TableCell></TableRow>
+                  ) : filtered.map((a) => {
+                    const isSelf = a.id === user?.id;
+                    return (
+                      <TableRow key={a.id} className={a.active ? "" : "opacity-60"}>
+                        <TableCell className="whitespace-nowrap">
+                          {a.username}
+                          {isSelf && <Badge variant="secondary" className="ml-2">{t("accounts:you")}</Badge>}
+                          {a.mustChangePassword && <Badge variant="outline" className="ml-2">{t("accounts:mustChange")}</Badge>}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {a.employeeName ? `${a.employeeName}（${a.employeeId}）` : <span className="text-muted-foreground">{t("accounts:noEmployee")}</span>}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1">
+                            {a.loginAlias ? <span className="font-mono text-sm">{a.loginAlias}</span> : <span className="text-muted-foreground">{t("accounts:loginAlias.none")}</span>}
+                            <Button size="icon" variant="ghost" className="h-6 w-6" title={t("accounts:loginAlias.edit")} disabled={busy} onClick={() => { setAliasTarget(a); setAliasValue(a.loginAlias ?? ""); }}><Pencil className="h-3 w-3" /></Button>
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <Select
+                            value={a.role}
+                            disabled={busy || isSelf}
+                            onValueChange={(v) => v !== a.role && setPendingRole({ account: a, role: v as AccountRole })}
+                          >
+                            <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {ACCOUNT_ROLES.map((r) => <SelectItem key={r} value={r}>{t(`common:role.${r}`)}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Switch checked={a.active} disabled={busy || isSelf} onCheckedChange={() => setPendingActive(a)} aria-label={t("accounts:columns.status")} />
+                            <span className="text-sm">{a.active ? t("accounts:active") : t("accounts:inactive")}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button size="sm" variant="outline" disabled={busy || isSelf} onClick={() => setPendingReset(a)}>
+                            <KeyRound className="mr-1 h-3 w-3" />{t("accounts:resetPassword")}
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+            <p className="text-xs text-muted-foreground">{t("accounts:selfHint")}</p>
+          </CardContent>
+        </Card>
 
-      {/* 變更角色確認 */}
+        {/* 變更角色確認 */}
+        </TabsContent>
+        <TabsContent value="permissions">
+          <PermissionMatrix />
+        </TabsContent>
+      </Tabs>
+
       <AlertDialog open={!!pendingRole} onOpenChange={(open) => !open && setPendingRole(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

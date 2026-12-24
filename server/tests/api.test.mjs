@@ -4272,3 +4272,35 @@ test('系統狀態警示：變成異常通知一次、持續異常 24 小時內�
     await expectStatus(as('admin', 'PUT', '/settings/notifications', { channel: 'none', notifyIndividuals: true, smtpHost: '127.0.0.1', smtpPort: 2525, smtpFrom: 'hr@test.invalid', smtpAuthMethod: 'basic' }), 200);
   }
 });
+
+test('權限目錄：每個功能實際擋與放行的角色，和「帳號與權限」的權限對照表一致', async () => {
+  const { PERMISSIONS, ROLES } = await import('../permissions.js');
+  const sub = (p) => p.replace('{month}', '2027-01').replace('{peer}', who.a.eid);
+  const asRole = { admin: 'admin', hr: 'hr', manager: 'mgr', employee: 'a' };
+  const problems = [];
+  let probed = 0;
+  for (const g of PERMISSIONS) {
+    for (const item of g.items) {
+      const p = item.probe;
+      if (!p) continue;
+      for (const role of ROLES) {
+        const level = item.levels[role];
+        if (level !== 'none' && p.negativeOnly) continue;                                   // 會真的做事，只在該被擋的角色上試
+        if (level !== 'none' && p.scopeSensitive && role !== 'admin' && role !== 'hr') continue; // 目標是假資料，主管可能被範圍檢查擋
+        const r = await as(asRole[role], p.method, sub(p.path), p.body);
+        probed += 1;
+        const blocked = r.s === 403 || r.s === 401;
+        if ((level === 'none') !== blocked) problems.push(`${g.group}.${item.key} / ${role}：目錄寫「${level}」，實際 HTTP ${r.s}（${p.method} ${p.path}）`);
+      }
+    }
+  }
+  assert.ok(probed > 150, `只驗證了 ${probed} 個組合`);
+  assert.deepEqual(problems, []);
+
+  // 權限對照表的 API：只有管理員看得到，而且不透露測試用的 probe
+  for (const k of ['hr', 'mgr', 'a']) await expectStatus(as(k, 'GET', '/permissions'), 403, k);
+  const catalog = await expectStatus(as('admin', 'GET', '/permissions'), 200);
+  assert.deepEqual(catalog.roles, ['admin', 'hr', 'manager', 'employee']);
+  assert.equal(JSON.stringify(catalog).includes('probe'), false);
+  assert.ok(catalog.groups.length >= 6 && catalog.groups.every((g) => g.items.length > 0));
+});

@@ -98,5 +98,151 @@
     "hint": "英文字母、數字、點、底線、減號，2 到 30 個字元，不分大小寫。不能與其他帳號的簡稱、完整帳號，或別人 Email @ 前面的部分相同。留空代表清除。",
     "save": "儲存",
     "saved": "登入簡稱已儲存"
+  },
+  "tabs": {
+    "accounts": "帳號",
+    "permissions": "權限對照表"
+  },
+  "matrix": {
+    "title": "權限對照表",
+    "description": "每個功能在四種角色的存取範圍。這張表只是說明，不能在這裡修改權限；要調整某個人的權限，請到「帳號」分頁變更他的角色。",
+    "search": "搜尋功能名稱",
+    "highlight": "突顯角色",
+    "allRoles": "全部角色",
+    "onlyAllowed": "只顯示這個角色用得到的功能",
+    "count": "共 {{count}} 項功能",
+    "noResult": "沒有符合的功能",
+    "function": "功能",
+    "conditions": "條件",
+    "collapse": "收合",
+    "expand": "展開",
+    "exportCsv": "匯出 CSV",
+    "print": "列印",
+    "loadFailed": "讀取權限對照表失敗",
+    "legendTitle": "符號說明",
+    "legendDeptNote": "「同部門」：部門主管只能處理自己部門的資料；最終簽核者（公司層級的主管）與其代理人不受限。",
+    "level": {
+      "all": "全部",
+      "dept": "同部門",
+      "self": "僅自己",
+      "none": "無"
+    },
+    "levelHint": {
+      "all": "可使用，全公司的資料",
+      "dept": "可使用，主管限同部門的資料",
+      "self": "可使用，只看得到自己的資料",
+      "none": "沒有這個功能的權限"
+    },
+    "printedAt": "列印時間：{{at}}"
+  },
+  "permissions": {
+    "groups": {
+      "my": "我的（每位登入者）",
+      "people": "人員與組織",
+      "leave": "請假、加班與餘額",
+      "attendance": "考勤與班表",
+      "payroll": "薪資與福利",
+      "reports": "分析",
+      "system": "系統"
+    },
+    "notes": {
+      "needsEmployee": "帳號要綁定員工資料才能使用",
+      "gm": "主管角色中，只有「最終簽核者」（公司層級）可以；一般部門主管不行",
+      "flow": "實際審核者依「簽核流程」決定（部門主管、最終簽核者、指定人員）",
+      "reviewers": "需被指定為「薪資覆核人員」，且不能審核自己送審的",
+      "taskOwner": "只能更新指派給自己的項目",
+      "flowPerson": "任何角色只要被簽核流程指定為簽核者，就會在這裡看到待簽核的申請"
+    },
+    "items": {
+      "my": {
+        "punch": "出勤打卡",
+        "attendance": "我的考勤（查看、說明異常、確認）",
+        "apply": "申請請假、加班",
+        "corrections": "補卡與外出申請",
+        "schedule": "我的班表",
+        "payslips": "我的薪資單",
+        "tasks": "我的待辦（到離職清單）",
+        "trainings": "我的教育訓練",
+        "pending": "待我簽核的申請",
+        "password": "修改自己的密碼"
+      },
+      "people": {
+        "employeesView": "員工資料（查看）",
+        "employeesEdit": "員工資料（新增、修改、離職、刪除、重設臨時密碼）",
+        "employeesImport": "員工批次匯入（CSV）",
+        "employeesTransfer": "調整員工部門",
+        "attendanceAccounts": "考勤帳號對照（調整）",
+        "compensation": "薪資異動與投保薪資（查看、設定）",
+        "departmentsView": "部門（查看）",
+        "departmentsEdit": "部門（新增、修改、刪除）",
+        "documents": "合約與證照",
+        "checklists": "到離職清單（範本、產生、管理）",
+        "checklistTask": "到離職清單待辦（更新自己被指派的項目）",
+        "training": "教育訓練（課程、紀錄、達成率）"
+      },
+      "leave": {
+        "typesView": "假別（查看）",
+        "typesEdit": "假別設定（新增、分類、上限）",
+        "appsView": "請假與加班申請（查看）",
+        "review": "請假與加班審核",
+        "balancesView": "特休與補休餘額（查看）",
+        "balancesEdit": "餘額調整",
+        "balancesRecalc": "重新計算全公司餘額",
+        "grantsView": "特休發放紀錄（查看）",
+        "grantsEdit": "特休發放（新增、刪除）",
+        "settle": "特休與補休結算、折現",
+        "reconcile": "餘額核對",
+        "compView": "補休發放（查看）",
+        "compEdit": "補休發放（刪除）",
+        "import": "請假與加班匯入",
+        "holidaysView": "行事曆與假日（查看）",
+        "holidaysEdit": "行事曆與假日（新增、同步、匯入、刪除）"
+      },
+      "attendance": {
+        "scheduleView": "班表（查看）",
+        "scheduleEdit": "排班、填班、發布",
+        "shiftTypesView": "班別（查看）",
+        "shiftTypesEdit": "班別設定（新增、修改、刪除）",
+        "recordsView": "考勤紀錄（查看）",
+        "recordsEdit": "考勤紀錄（手動新增、修改、刪除）",
+        "summary": "出勤彙總與異常檢視",
+        "import": "考勤匯入（Excel、門禁）",
+        "settings": "打卡規則、寬限、彈性工時、裝置",
+        "punchEvents": "打卡明細（查看）",
+        "voidPunch": "作廢打卡、補登",
+        "punchRequests": "補卡與外出審核",
+        "confirmReview": "考勤核對（人資核對員工的確認）",
+        "imports": "通用資料匯入",
+        "importBatches": "匯入紀錄與整批還原"
+      },
+      "payroll": {
+        "view": "人事成本試算（查看）",
+        "edit": "薪資調整、批次輸入、規則設定",
+        "lock": "鎖定、發布、列印薪資",
+        "review": "薪資送審與覆核",
+        "unlock": "解除薪資鎖定",
+        "reviewSettingsView": "覆核人員與簽核欄位（查看）",
+        "reviewSettingsEdit": "覆核人員與簽核欄位（設定）",
+        "rates": "勞健保費率與投保級距",
+        "payslipMail": "薪資單 PDF 寄送",
+        "payslipMailSettings": "薪資單 PDF 寄送設定",
+        "bonus": "績效獎金（建立、評比、送審）",
+        "bonusApprove": "績效獎金核准",
+        "benefits": "年資與節日福利"
+      },
+      "reports": {
+        "dashboard": "儀表板與報表分析"
+      },
+      "system": {
+        "accounts": "帳號與權限",
+        "audit": "操作紀錄（含匯出）",
+        "onlineUsers": "今日使用者",
+        "settings": "系統設定（通知、備份、外觀）",
+        "approvalFlows": "簽核流程與簽核設定",
+        "status": "系統狀態",
+        "assetView": "庫存借用資料（查看）",
+        "assetSettings": "資產來源設定"
+      }
+    }
   }
 }
