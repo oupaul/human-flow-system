@@ -115,7 +115,8 @@
       "date": "日期",
       "day": {
         "none": "沒有備份",
-        "failed": "失敗"
+        "failed": "失敗",
+        "ok": "有備份"
       },
       "filesTitle": "主機上實際存在的備份檔",
       "filesUnavailable": "後端讀不到備份目錄，請重新部署（./deploy.sh）後再看。",
@@ -128,7 +129,18 @@
       "downloaded": "已下載 {{name}}",
       "downloadFailed": "下載失敗",
       "sizeBreakdown": "{{total}}（資料庫 {{db}} + 附件 {{uploads}}）",
-      "fromFile": "有備份檔（沒有執行紀錄）"
+      "fromFile": "有備份檔（沒有執行紀錄）",
+      "strip": {
+        "local": "本機備份",
+        "upload": "NAS 上傳",
+        "hint": "點上面的色塊看那一天的細節："
+      },
+      "filesTitleCount": "主機上實際存在的備份檔（共 {{count}} 份）",
+      "fileTime": "備份時間",
+      "fileDb": "資料庫",
+      "fileUploads": "附件",
+      "showAll": "顯示全部 {{count}} 份",
+      "showRecent": "只看最近 {{count}} 份"
     },
     "alert": {
       "title": "備份有問題",
@@ -171,5 +183,14 @@
     "testFail": "連線失敗",
     "noneNote": "不使用時，離職清單的「歸還公司資產」維持人工確認。",
     "guide": "庫存系統那邊要先：產生金鑰、限制來源 IP（填本系統所在主機）、借測時填「借用人 Email」。格式說明見 docs/integrations/asset-provider.md。"
+  },
+  "tabs": {
+    "notify": "通知與寄信",
+    "approval": "簽核",
+    "backup": "備份",
+    "integrations": "整合",
+    "branding": "外觀",
+    "error": "有異常",
+    "warn": "需要注意"
   }
 }

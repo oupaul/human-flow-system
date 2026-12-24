@@ -248,3 +248,9 @@
 - 主動通知：只通知 `alert=true` 且為「異常」的項目（備份已有每日警示、通知通道本身壞了寄不出，所以都不在內）；變成異常通知一次、持續異常每 24 小時一次、恢復一次，同一輪合併成一封；通知通道沒設定時不記狀態。
 - 前端：`/system-status`（選單「系統」群組，admin 專用路由）、`SystemStatusBanner`（admin 儀表板頂端，異常紅／注意黃，正常不顯示）、`systemStatus` 命名空間三語；管理員手冊新章 04b-system-status、截圖 `admin/system-status`。
 - 測試 124 項通過（新增 2 項）。注意：剛啟動 20 分鐘內「還沒輪到」的工作不算有問題；背景工作函式若在內部自己吞掉錯誤，會被記為成功。
+
+## 2026-12-24 系統設定改分頁、備份檔與備份紀錄版面縮短（尚未 commit，Claude Code）
+- 系統設定 `src/pages/Settings.tsx` 改為 5 個分頁：通知與寄信（預設，含通知設定＋薪資單 PDF 寄送）、簽核（簽核設定＋簽核流程）、備份、整合（資產來源）、外觀；網址帶 `?tab=`（notify／approval／backup／integrations／branding），預設 notify；標籤上依「系統狀態」摘要顯示紅點（異常）或黃點（注意）：`backup.*`→備份、`notify.*`→通知、`integration.assetSource`→整合。系統狀態頁的「前往處理」與 `BackupAlert` 連結已改成對應分頁。只改前端，後端沒動。
+- 備份 `BackupHistory.tsx`：近 30 天由 30 列表格改成「一天一格」色塊（本機一排、啟用 NAS 時上傳一排細的，綠＝有備份、紅＝失敗、灰＝沒有、虛線＝今天還沒到時間），點格子在下方看那天的時間、大小、失敗原因；主機備份檔由「一個檔案一列」改成「一次備份一列」（資料庫與附件並排各有大小與下載鈕），預設只列最近 7 份，可展開全部，完整檔名放在滑鼠提示。三語翻譯已加（`settings.tabs`、`settings.backup.history.strip` 等）。
+- 手冊：管理員手冊 03-settings（分頁表與圓點說明）、04-backup（色塊與檔案列表）更新，截圖 `admin/settings`、`settings-approval`、`settings-backup`、`asset-source` 重拍（`shots.mjs`），PDF 已重產。
+- 注意：通知設定表單仍在 `Settings.tsx` 內（未抽成元件），要再拆可另做。

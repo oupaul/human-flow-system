@@ -90,7 +90,9 @@ export const SHOTS = [
   { role: 'admin', name: 'audit-logs', path: '/audit-logs', fullPage: true },
   { role: 'admin', name: 'online-users', path: '/online-users', fullPage: true },
   { role: 'admin', name: 'system-status', path: '/system-status', fullPage: true, wait: 2500 },
-  { role: 'admin', name: 'settings', path: '/settings', fullPage: true, wait: 1500 },
+  { role: 'admin', name: 'settings', path: '/settings', fullPage: true, wait: 1800 },
+  { role: 'admin', name: 'settings-approval', path: '/settings?tab=approval', fullPage: true, wait: 1500 },
+  { role: 'admin', name: 'settings-backup', path: '/settings?tab=backup', fullPage: true, wait: 2000 },
   { role: 'hr', name: 'documents', path: '/documents', fullPage: true },
   { role: 'hr', name: 'document-add', path: '/documents', width: 900, height: 900, run: async (page) => {
       await clickText(page, '新增文件'); await sleep(800);
@@ -101,10 +103,7 @@ export const SHOTS = [
       await page.evaluate(() => { [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '修改')?.click(); });
       await sleep(1000);
     } },
-  { role: 'admin', name: 'asset-source', path: '/settings', width: 1360, height: 860, wait: 1500, run: async (page) => {
-      await page.evaluate(() => { const el = [...document.querySelectorAll('h3, [class*="CardTitle"], div')].find((e) => e.textContent.trim() === '資產來源（設備借用）'); el?.scrollIntoView({ block: 'start' }); });
-      await sleep(500);
-    } },
+  { role: 'admin', name: 'asset-source', path: '/settings?tab=integrations', width: 1360, height: 700, wait: 1500 },
   { role: 'hr', name: 'training', path: '/training', fullPage: true, wait: 1500 },
   { role: 'hr', name: 'training-records', path: '/training?tab=records', fullPage: true, wait: 1500 },
   { role: 'hr', name: 'training-courses', path: '/training?tab=courses', fullPage: true, wait: 1200 },

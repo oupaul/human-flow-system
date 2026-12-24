@@ -13,8 +13,8 @@ import { StatusItem, StatusLevel, SystemStatus as Status } from "@/types/systemS
 const GROUPS = ["core", "backup", "notify", "jobs", "integrations", "storage"] as const;
 // 有問題時可以直接去處理的頁面
 const FIX_LINK: Record<string, string> = {
-  "backup.worker": "/settings", "backup.last": "/settings", "backup.upload": "/settings", "backup.disk": "/settings",
-  "notify.channel": "/settings", "integration.assetSource": "/settings",
+  "backup.worker": "/settings?tab=backup", "backup.last": "/settings?tab=backup", "backup.upload": "/settings?tab=backup", "backup.disk": "/settings?tab=backup",
+  "notify.channel": "/settings?tab=notify", "integration.assetSource": "/settings?tab=integrations",
 };
 const ICON: Record<StatusLevel, JSX.Element> = {
   ok: <CheckCircle2 className="h-5 w-5 text-green-600" />, warn: <AlertTriangle className="h-5 w-5 text-amber-500" />,

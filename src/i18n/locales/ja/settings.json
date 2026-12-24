@@ -115,7 +115,8 @@
       "date": "日付",
       "day": {
         "none": "バックアップなし",
-        "failed": "失敗"
+        "failed": "失敗",
+        "ok": "バックアップあり"
       },
       "filesTitle": "ホスト上のバックアップファイル",
       "filesUnavailable": "バックエンドがバックアップフォルダを読めません。再デプロイ（./deploy.sh）してから確認してください。",
@@ -128,7 +129,18 @@
       "downloaded": "{{name}} をダウンロードしました",
       "downloadFailed": "ダウンロードに失敗しました",
       "sizeBreakdown": "{{total}}（データベース {{db}} + 添付 {{uploads}}）",
-      "fromFile": "バックアップファイルあり（実行記録なし）"
+      "fromFile": "バックアップファイルあり（実行記録なし）",
+      "strip": {
+        "local": "ローカル",
+        "upload": "NAS アップロード",
+        "hint": "上のブロックをクリックするとその日の詳細："
+      },
+      "filesTitleCount": "ホスト上のバックアップファイル（全 {{count}} 件）",
+      "fileTime": "バックアップ日時",
+      "fileDb": "データベース",
+      "fileUploads": "添付ファイル",
+      "showAll": "すべて表示（{{count}} 件）",
+      "showRecent": "最新 {{count}} 件のみ"
     },
     "alert": {
       "title": "バックアップに問題があります",
@@ -171,5 +183,14 @@
     "testFail": "接続に失敗しました",
     "noneNote": "使用しない場合、退社チェックリストの「会社資産の返却」は手動確認のままです。",
     "guide": "在庫システム側で、キーの発行、送信元 IP の制限（このシステムのホスト）、貸出時の借用者メール入力が必要です。形式：docs/integrations/asset-provider.md"
+  },
+  "tabs": {
+    "notify": "通知・メール",
+    "approval": "承認",
+    "backup": "バックアップ",
+    "integrations": "連携",
+    "branding": "外観",
+    "error": "異常あり",
+    "warn": "要注意"
   }
 }

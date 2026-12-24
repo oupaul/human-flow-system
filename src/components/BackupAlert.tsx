@@ -22,7 +22,7 @@ const BackupAlert = () => {
       <AlertTriangle className="h-4 w-4 shrink-0" />
       <span className="font-medium">{t("backup.alert.title")}</span>
       <span>{summary.problems.map((p) => t(`backup.history.problem.${p}`, { hours: 36 })).join("；")}</span>
-      <Link to="/settings" className="ml-auto font-medium underline">{t("backup.alert.go")}</Link>
+      <Link to="/settings?tab=backup" className="ml-auto font-medium underline">{t("backup.alert.go")}</Link>
     </div>
   );
 };
