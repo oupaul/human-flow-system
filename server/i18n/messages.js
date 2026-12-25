@@ -1342,4 +1342,8 @@ export const MESSAGES = [
   ['儲存選項失敗', 'Failed to save the option', '選択肢の保存に失敗しました'],
   ['核定績效獎金失敗', 'Failed to approve the performance bonus', '業績賞与の承認に失敗しました'],
   ['取消核定失敗', 'Failed to reopen the bonus sheet', '承認の取り消しに失敗しました'],
+  ['請輸入正確的時間（例如 10:00）', 'Enter a valid time (for example 10:00)', '正しい時刻を入力してください（例：10:00）'],
+  ['需請假設定已儲存', 'Leave-required setting saved', '休暇必須の設定を保存しました'],
+  ['讀取需請假設定失敗', 'Failed to load the leave-required setting', '休暇必須の設定の読み込みに失敗しました'],
+  ['儲存需請假設定失敗', 'Failed to save the leave-required setting', '休暇必須の設定の保存に失敗しました'],
 ];

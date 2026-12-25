@@ -2,7 +2,7 @@
 // 核對時可選「接受並免計」（該日遲到、早退不計入薪資與統計）、「接受但仍計」或「退回」。
 // 確認的單位（期間）由設定決定：日曆月（預設），或計薪區間（例如 11/26～12/25，截止日取自「計薪規則」）；要等該期間結束後才能確認。
 // 「月份」代號 YYYY-MM 在日曆月基準就是那個月，在計薪區間基準就是「薪資月份」。已鎖定的薪資月份不能再改說明或核對結果。
-import { loadGrace, evaluateDay, exemptColumn, attachLeave } from './graceRules.js';
+import { loadGrace, evaluateDay, exemptColumn, attachLeave, dayHoursMinutes } from './graceRules.js';
 import { sendPersonal, sendNotification } from './notifications.js';
 import { getOption, appliesTo } from './explanationOptions.js';
 
@@ -16,6 +16,13 @@ const todayStr = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/
 const isMonth = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(m ?? ''));
 const checkMonth = (m) => { if (!isMonth(m)) throw new ConfirmError(400, '月份格式必須是 YYYY-MM'); };
 // 月份可以清掉：只填起日與迄日時（月份空白或 auto），期間以起日所屬的期間為準；月份與起迄日都沒有就沒有東西可以看
+// 期間內的總工時與平均每日工時（只算上下班兩筆打卡都有的日子，單位分鐘）
+const hoursSummary = (days) => {
+  const worked = days.map((d) => d.totalMinutes).filter((m) => typeof m === 'number');
+  const total = worked.reduce((sum, m) => sum + m, 0);
+  return { totalMinutes: total, avgMinutes: worked.length > 0 ? Math.round(total / worked.length) : null };
+};
+
 async function resolveMonth(pool, month, override) {
   if (month === undefined || month === null || month === '' || month === 'auto') {
     if (!override) throw new ConfirmError(400, '請選擇月份，或填寫起日與迄日');
@@ -189,13 +196,14 @@ async function loadMonth(pool, month, employeeIds = null, override = null) {
     const kinds = [];
     if (r.status === 'missing' && !r.leave?.full) kinds.push('missing'); // 整天請假就不用打卡
     if (g.lateMinutes > 0) kinds.push('late');
+    if (g.needLeave && grace.mustLeave.mode === 'abnormal') kinds.push('needLeave');
     if (g.earlyMinutes > 0) kinds.push('early');
     const x = explainedBy.get(`${r.employeeId}|${day(r.date)}`);
     const c = correctionBy.get(`${r.employeeId}|${day(r.date)}`);
     byEmployee.get(r.employeeId).push({
       date: day(r.date), status: r.status, shiftStart: r.shiftStart, shiftEnd: r.shiftEnd, clockIn: r.clockIn, clockOut: r.clockOut,
       clockInLocation: r.clockInLocation ?? null, clockOutLocation: r.clockOutLocation ?? null,
-      lateMinutes: g.lateMinutes, earlyMinutes: g.earlyMinutes, flex: !!g.flex, workedMinutes: g.workedMinutes ?? null, kinds,
+      lateMinutes: g.lateMinutes, earlyMinutes: g.earlyMinutes, flex: !!g.flex, workedMinutes: g.workedMinutes ?? null, totalMinutes: dayHoursMinutes(r), needLeave: !!g.needLeave, kinds,
       leave: r.leave ?? null, mismatch: leaveMismatch(r),
       correction: c ? { id: c.id, clockIn: c.clockIn, clockOut: c.clockOut, reason: c.reason, status: c.status, reviewNote: c.reviewNote, reviewedAt: c.reviewedAt } : null,
       explanation: x ? { category: x.category, reason: x.reason, status: x.status, decision: x.decision, reviewNote: x.reviewNote, submittedAt: x.submittedAt, reviewedBy: x.reviewedBy, reviewedAt: x.reviewedAt } : null,
@@ -206,7 +214,7 @@ async function loadMonth(pool, month, employeeIds = null, override = null) {
     const abnormal = days.filter((d) => d.kinds.length > 0);
     const has = (d, s) => d.explanation?.status === s;
     return {
-      ...meta.get(id), days, abnormalDays: abnormal.length,
+      ...meta.get(id), days, abnormalDays: abnormal.length, ...hoursSummary(days),
       unexplained: abnormal.filter((d) => !d.explanation || has(d, 'returned')).length,
       pendingReview: abnormal.filter((d) => has(d, 'pending')).length,
       pendingCorrections: days.filter((d) => d.correction?.status === 'pending').length,

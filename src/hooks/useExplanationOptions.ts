@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { attendanceConfirmApi } from "@/services/attendanceConfirmApi";
 import { AbnormalKind, ExplanationOption } from "@/types/attendanceConfirm";
 
-const APPLIES: Record<AbnormalKind, "appliesLate" | "appliesEarly" | "appliesMissing"> = { late: "appliesLate", early: "appliesEarly", missing: "appliesMissing" };
+const APPLIES: Record<AbnormalKind, "appliesLate" | "appliesEarly" | "appliesMissing"> = { late: "appliesLate", early: "appliesEarly", missing: "appliesMissing", needLeave: "appliesLate" };
 
 // 異常說明的選項：員工用它做下拉選單，人資用它顯示歷史說明的名稱（停用的選項仍找得到名稱）
 export function useExplanationOptions() {

@@ -24,6 +24,8 @@ export interface AttendanceRecord {
   clockOutLocation?: string | null;
   leave?: { full: boolean; minutes: number; windows?: { start: string; end: string; minutes: number }[]; offsetMinutes?: number } | null; // 當天已核准的請假
   exempt?: boolean | number; // 員工說明經人資核對為「接受並免計」：該日遲到、早退不計入
+  totalMinutes?: number | null; // 在班時間（下班減上班，扣午休重疊部分）；缺卡為 null
+  needLeave?: boolean;          // 到班晚於設定時間且沒有請假涵蓋（見「考勤設定」的需請假）
   lateMinutes?: number; // 已扣掉寬限
   earlyMinutes?: number;
   flexTime?: boolean;        // 這位員工適用彈性工時

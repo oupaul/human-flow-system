@@ -15,6 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch } from "@/lib/apiClient";
 import { useLeaveAmount } from "@/lib/leaveAmount";
 import { leaveWindowText } from "@/lib/leaveWindowText";
+import { fmtDuration } from "@/lib/workTime";
 import { attendanceApi } from "@/services/attendanceApi";
 import { AttendanceRecord, AttendanceStatus } from "@/types/attendance";
 
@@ -24,7 +25,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 const currentMonth = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" }).slice(0, 7);
 const weekdayOf = (date: string) => ["日", "一", "二", "三", "四", "五", "六"][new Date(`${date}T00:00:00Z`).getUTCDay()];
 const fmtWork = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
-const abnormal = (r: AttendanceRecord) => !!r.isLate || !!r.isEarlyLeave || r.status === "missing";
+const abnormal = (r: AttendanceRecord) => !!r.isLate || !!r.isEarlyLeave || !!r.needLeave || r.status === "missing";
 
 interface Form { hourly?: boolean; workHours?: string; id: number | null; employeeId: string; date: string; status: AttendanceStatus; shiftStart: string; shiftEnd: string; clockIn: string; clockOut: string; note: string; reason: string }
 const emptyForm: Form = { id: null, employeeId: "", date: "", status: "normal", shiftStart: "09:00", shiftEnd: "18:00", clockIn: "", clockOut: "", note: "", reason: "" };
@@ -106,9 +107,9 @@ const AttendanceRecords = () => {
   };
 
   const exportCsv = () => {
-    const columns = ["date", "employeeId", "name", "department", "shiftStart", "shiftEnd", "clockIn", "clockOut", "place", "status", "lateMinutes", "earlyMinutes", "result", "note", "edited", "editReason"];
+    const columns = ["date", "employeeId", "name", "department", "shiftStart", "shiftEnd", "clockIn", "clockOut", "workedTime", "needLeave", "place", "status", "lateMinutes", "earlyMinutes", "result", "note", "edited", "editReason"];
     const header = columns.map((c) => t(`reports:attendanceRecords.export.${c}`));
-    const lines = shown.map((r) => [String(r.date).slice(0, 10), r.employeeId, r.employeeName, r.department, hhmm(r.shiftStart), hhmm(r.shiftEnd), hhmm(r.clockIn), hhmm(r.clockOut), [r.clockInLocation, r.clockOutLocation && r.clockOutLocation !== r.clockInLocation ? r.clockOutLocation : ""].filter(Boolean).join(" → "), statusLabel(r.status), r.isLate ? r.lateMinutes ?? 0 : 0, r.isEarlyLeave ? r.earlyMinutes ?? 0 : 0, resultText(r), r.note ?? "", r.manualEdited ? t("common:common.yes") : "", r.editReason ?? ""]
+    const lines = shown.map((r) => [String(r.date).slice(0, 10), r.employeeId, r.employeeName, r.department, hhmm(r.shiftStart), hhmm(r.shiftEnd), hhmm(r.clockIn), hhmm(r.clockOut), fmtDuration(r.totalMinutes), r.needLeave ? t("common:common.yes") : "", [r.clockInLocation, r.clockOutLocation && r.clockOutLocation !== r.clockInLocation ? r.clockOutLocation : ""].filter(Boolean).join(" → "), statusLabel(r.status), r.isLate ? r.lateMinutes ?? 0 : 0, r.isEarlyLeave ? r.earlyMinutes ?? 0 : 0, resultText(r), r.note ?? "", r.manualEdited ? t("common:common.yes") : "", r.editReason ?? ""]
       .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
     const url = URL.createObjectURL(new Blob(["﻿" + [header.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = `attendance-records-${dateFrom || dateTo ? `${dateFrom || month}_${dateTo || ""}` : month}.csv`; a.click(); URL.revokeObjectURL(url);
@@ -155,12 +156,12 @@ const AttendanceRecords = () => {
         <Table>
           <TableHeader><TableRow>
             <TableHead>{t("common:table.date")}</TableHead><TableHead>{t("common:table.name")}</TableHead><TableHead>{t("common:table.department")}</TableHead>
-            <TableHead>{t("reports:attendanceRecords.shift")}</TableHead><TableHead>{t("reports:attendanceRecords.clockIn")}</TableHead><TableHead>{t("reports:attendanceRecords.clockOut")}</TableHead>
+            <TableHead>{t("reports:attendanceRecords.shift")}</TableHead><TableHead>{t("reports:attendanceRecords.clockIn")}</TableHead><TableHead>{t("reports:attendanceRecords.clockOut")}</TableHead><TableHead>{t("reports:attendanceRecords.workedTime")}</TableHead>
             <TableHead>{t("reports:attendanceRecords.place")}</TableHead><TableHead>{t("reports:attendanceRecords.workHours")}</TableHead><TableHead>{t("common:table.status")}</TableHead><TableHead>{t("common:table.note")}</TableHead>{canEdit && <TableHead className="text-right">{t("common:table.actions")}</TableHead>}
           </TableRow></TableHeader>
           <TableBody>
-            {loading ? <TableRow><TableCell colSpan={11} className="py-8 text-center">{t("common:common.loading")}</TableCell></TableRow>
-              : shown.length === 0 ? <TableRow><TableCell colSpan={11} className="py-8 text-center text-muted-foreground">{t("reports:attendanceRecords.empty")}</TableCell></TableRow>
+            {loading ? <TableRow><TableCell colSpan={12} className="py-8 text-center">{t("common:common.loading")}</TableCell></TableRow>
+              : shown.length === 0 ? <TableRow><TableCell colSpan={12} className="py-8 text-center text-muted-foreground">{t("reports:attendanceRecords.empty")}</TableCell></TableRow>
               : shown.map((r) => (
                 <TableRow key={r.id} className={abnormal(r) ? "bg-amber-50/50" : ""}>
                   <TableCell className="whitespace-nowrap">{String(r.date).slice(5, 10)}（{weekdayOf(String(r.date).slice(0, 10))}）</TableCell>
@@ -169,6 +170,7 @@ const AttendanceRecords = () => {
                   <TableCell className="whitespace-nowrap text-xs">{r.flexTime && !!r.shiftStart ? <Badge variant="outline" className="border-violet-300 text-violet-700" title={t("reports:attendanceRecords.flexHint", { earliest: "", latest: "", required: r.requiredMinutes ?? "", worked: r.workedMinutes ?? "" })}>{t("reports:attendanceRecords.flexTag")}</Badge> : hhmm(r.shiftStart) && `${hhmm(r.shiftStart)}-${hhmm(r.shiftEnd)}`}</TableCell>
                   <TableCell className={`tabular-nums ${r.isLate ? "font-medium text-red-600" : ""}`}>{hhmm(r.clockIn) || "—"}</TableCell>
                   <TableCell className={`tabular-nums ${r.isEarlyLeave ? "font-medium text-red-600" : ""}`}>{hhmm(r.clockOut) || "—"}</TableCell>
+                  <TableCell className="tabular-nums">{fmtDuration(r.totalMinutes)}</TableCell>
                   <TableCell className="max-w-[12rem] truncate text-xs text-muted-foreground" title={`${r.clockInLocation ?? ""} / ${r.clockOutLocation ?? ""}`}>
                     {r.clockInLocation || "—"}{r.clockOutLocation && r.clockOutLocation !== r.clockInLocation ? ` → ${r.clockOutLocation}` : ""}
                   </TableCell>
@@ -182,7 +184,8 @@ const AttendanceRecords = () => {
                     )}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
-                    {!r.isLate && !r.isEarlyLeave && <Badge variant={r.status === "missing" ? "destructive" : r.status === "normal" ? "secondary" : "outline"}>{statusLabel(r.status)}</Badge>}
+                    {!r.isLate && !r.isEarlyLeave && !r.needLeave && <Badge variant={r.status === "missing" ? "destructive" : r.status === "normal" ? "secondary" : "outline"}>{statusLabel(r.status)}</Badge>}
+                    {!!r.needLeave && <Badge variant="outline" className="border-orange-400 text-orange-700" title={t("reports:attendanceRecords.needLeaveHint")}>{t("reports:attendanceRecords.needLeave")}</Badge>}
                     {!!r.isLate && <Badge variant="destructive" title={graceNote(r.lateRule, r.lateGrace)}>{t("reports:attendanceRecords.lateMin", { minutes: r.lateMinutes ?? 0 })}</Badge>}
                     {!!r.isEarlyLeave && <Badge variant="destructive" className={r.isLate ? "ml-1" : ""} title={r.flexShort ? t("reports:attendanceRecords.flexHint", { earliest: "", latest: "", required: r.requiredMinutes ?? 0, worked: r.workedMinutes ?? 0 }) : graceNote(r.earlyRule, r.earlyGrace)}>{t(r.flexShort ? "reports:attendanceRecords.shortMin" : "reports:attendanceRecords.earlyMin", { minutes: r.earlyMinutes ?? 0 })}</Badge>}
                     {!!r.leave && <Badge variant="outline" className="ml-1 border-sky-300 text-sky-700">{r.leave.full ? t("reports:attendanceConfirm.leaveFull") : leaveWindowText(r.leave) ? t("reports:attendanceConfirm.leaveWindow", { times: leaveWindowText(r.leave), amount: fmtLeave(r.leave.minutes / 480) }) : t("reports:attendanceConfirm.leavePart", { amount: fmtLeave(r.leave.minutes / 480) })}</Badge>}

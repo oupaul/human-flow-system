@@ -50,6 +50,7 @@ const CATALOG = {
   'POST /comp-time-grants/:id/settle': ['leave', '補休結算'],
   'POST /comp-time-grants': ['leave', '手動核給補休'],
   'PUT /attendance/grace-settings': ['attendance', '修改外出打卡寬限設定'],
+  'PUT /attendance/must-leave-settings': ['attendance', '修改「幾點後到班需請假」設定'],
   'POST /payroll/snapshots/:month/publish': ['payroll', '發布薪資單'],
   'POST /payroll/snapshots/:month/unpublish': ['payroll', '撤回薪資單'],
   'POST /my-payslips/unlock': ['payroll', '驗證身分以查看薪資單'],

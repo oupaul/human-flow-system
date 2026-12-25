@@ -78,7 +78,7 @@ import {
   listSnapshots, getSnapshot, setSnapshotLock, deleteDraftSnapshot, snapshotToXlsx, listPayrollEmployees, suggestInsured } from './payroll.js';
 import { AccountMapError, parseAccountPairs, parsePastedPairs, previewMapping, applyMapping, suggestForUnmatched, listMissing, setSingle } from './attendanceAccounts.js';
 import { dayWorkMinutes, OVERTIME_REMIND_MINUTES } from './workHours.js';
-import { GraceRuleError, exemptColumn, attachLeave, getOffsiteSettings, saveOffsiteSettings, loadGrace, evaluateDay, listRules as listGraceRules, createRule as createGraceRule, updateRule as updateGraceRule, deleteRule as deleteGraceRule } from './graceRules.js';
+import { GraceRuleError, exemptColumn, attachLeave, getOffsiteSettings, saveOffsiteSettings, getMustLeaveSettings, saveMustLeaveSettings, dayHoursMinutes, loadGrace, evaluateDay, listRules as listGraceRules, createRule as createGraceRule, updateRule as updateGraceRule, deleteRule as deleteGraceRule } from './graceRules.js';
 import { RecordEditError, createRecord as createAttendanceRecord, updateRecord as updateAttendanceRecord, restoreRecord as restoreAttendanceRecord, deleteRecord as deleteAttendanceRecord } from './attendanceRecords.js';
 import { ReconcileError, reconcileRows, applyReconcile, approvedAnnualSum } from './leaveReconcile.js';
 import { formatLeaveAmount } from './leaveFormat.js';
@@ -2974,6 +2974,12 @@ api.get('/attendance/grace-settings', requireRole('admin', 'hr'), async (req, re
 api.put('/attendance/grace-settings', requireRole('admin', 'hr'), async (req, res) => {
   try { await saveOffsiteSettings(pool, req.body); res.json({ message: '外出打卡設定已儲存' }); } catch (error) { graceRuleError(res, error, '儲存外出打卡設定失敗'); }
 });
+api.get('/attendance/must-leave-settings', requireRole('admin', 'hr'), async (req, res) => {
+  try { res.json(await getMustLeaveSettings(pool)); } catch (error) { graceRuleError(res, error, '讀取需請假設定失敗'); }
+});
+api.put('/attendance/must-leave-settings', requireRole('admin', 'hr'), async (req, res) => {
+  try { await saveMustLeaveSettings(pool, req.body); res.json({ message: '需請假設定已儲存' }); } catch (error) { graceRuleError(res, error, '儲存需請假設定失敗'); }
+});
 api.post('/attendance/grace-rules', requireRole('admin', 'hr'), async (req, res) => {
   try { res.status(201).json({ id: await createGraceRule(pool, req.body), message: '寬限規則已新增' }); } catch (error) { graceRuleError(res, error, '新增寬限規則失敗'); }
 });
@@ -3048,7 +3054,7 @@ api.get('/attendance/records', requireRole(...STAFF_ROLES), async (req, res) => 
       const rule = rules.get(r.employeeId);
       const work = rule ? dayWorkMinutes(r, rule) : null;
       const g = evaluateDay(r, grace);
-      return { ...r, flexTime: !!r.flexTime, flexShort: !!g.flex, workedMinutes: g.workedMinutes ?? null, requiredMinutes: g.requiredMinutes ?? null, isLate: g.lateMinutes > 0, isEarlyLeave: g.earlyMinutes > 0, lateMinutes: g.lateMinutes, earlyMinutes: g.earlyMinutes, lateRule: g.lateRule?.keyword ?? null, earlyRule: g.earlyRule?.keyword ?? null, lateGrace: g.lateGrace, earlyGrace: g.earlyGrace, canRestore: !!r.manualEdited && !!originalSnapshot, workMinutes: work ? work.minutes : null, workOver: work ? work.minutes > OVERTIME_REMIND_MINUTES : false };
+      return { ...r, flexTime: !!r.flexTime, flexShort: !!g.flex, workedMinutes: g.workedMinutes ?? null, totalMinutes: dayHoursMinutes(r), needLeave: !!g.needLeave, requiredMinutes: g.requiredMinutes ?? null, isLate: g.lateMinutes > 0, isEarlyLeave: g.earlyMinutes > 0, lateMinutes: g.lateMinutes, earlyMinutes: g.earlyMinutes, lateRule: g.lateRule?.keyword ?? null, earlyRule: g.earlyRule?.keyword ?? null, lateGrace: g.lateGrace, earlyGrace: g.earlyGrace, canRestore: !!r.manualEdited && !!originalSnapshot, workMinutes: work ? work.minutes : null, workOver: work ? work.minutes > OVERTIME_REMIND_MINUTES : false };
     }));
   } catch (error) {
     console.error('Error fetching attendance records:', error);

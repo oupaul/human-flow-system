@@ -419,7 +419,16 @@
     "offsiteHint": "Customer-site names are not stable, so only the office is recognized: a location that contains none of the keywords below is an off-site punch and gets the off-site handling. Empty = disabled; punches with no location count as the office. The keyword exception rules further down take priority.",
     "officeKeywords": "Office location keywords",
     "officePlaceholder": "Separate several with “、”",
-    "offsiteHandling": "Off-site handling"
+    "offsiteHandling": "Off-site handling",
+    "mustLeaveTitle": "Leave required after a set time",
+    "mustLeaveHint": "Days where the clock-in is later than the set time are flagged “Leave needed”. The flag goes away once approved leave covers the gap between the expected start and the actual arrival. Off by default.",
+    "mustLeaveEnabled": "Enabled",
+    "mustLeaveAfter": "Later than",
+    "mustLeaveMode": "Handling",
+    "mustLeaveAbnormal": "Treat as an exception (needs explanation, no double late deduction)",
+    "mustLeaveMark": "Flag only (late rules unchanged)",
+    "mustLeaveAbnormalHint": "Arriving after {{time}}: the day joins the exceptions to explain in Attendance review and My attendance, and is no longer counted as late (to avoid deducting twice once leave is filed). It stops reminding after leave is filed or HR accepts it as exempt.",
+    "mustLeaveMarkHint": "Arriving after {{time}}: only flagged “Leave needed” in records and review; late rules and deductions are unchanged and it does not join the exceptions to explain."
   },
   "benefitsDue": {
     "title": "{{count}} benefits are due to be paid with the {{month}} payroll (not marked paid yet)",

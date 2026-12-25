@@ -247,7 +247,9 @@
       "result": "出勤結果",
       "note": "備註",
       "edited": "已手動修改",
-      "editReason": "修改原因"
+      "editReason": "修改原因",
+      "workedTime": "在班時間（扣午休）",
+      "needLeave": "需請假"
     },
     "joiner": "、",
     "exempt": "已免計",
@@ -258,7 +260,10 @@
     "clearDates": "清除日期",
     "shortMin": "工時不足 {{minutes}} 分",
     "flexTag": "彈性",
-    "flexHint": "彈性工時：每天應上班 {{required}} 分鐘；這天實際工時 {{worked}} 分鐘"
+    "flexHint": "彈性工時：每天應上班 {{required}} 分鐘；這天實際工時 {{worked}} 分鐘",
+    "workedTime": "在班時間",
+    "needLeave": "需請假",
+    "needLeaveHint": "到班時間晚於設定的時間，需要補請假；已核准的請假涵蓋缺口後就會消失"
   },
   "attendanceConfirm": {
     "myTitle": "我的考勤",
@@ -437,7 +442,9 @@
     "reasonRequired": "請填寫說明（必填）",
     "reasonRequiredMsg": "選了「{{name}}」，必須填寫說明",
     "pickOptionMsg": "請先選擇原因類別",
-    "unexplainedMsg": "還有 {{count}} 天沒有說明：{{dates}}"
+    "unexplainedMsg": "還有 {{count}} 天沒有說明：{{dates}}",
+    "totalHours": "總工時",
+    "avgHours": "平均每日"
   },
   "doorImport": {
     "title": "其他來源：門禁（刷卡設備）考勤紀錄",

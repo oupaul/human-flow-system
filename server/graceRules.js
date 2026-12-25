@@ -17,7 +17,33 @@ const toMinutes = (t) => { const [h, m] = String(t).split(':').map(Number); retu
 export async function loadGrace(pool) {
   const [rules] = await pool.execute('SELECT * FROM late_grace_rules WHERE active = TRUE ORDER BY priority, id');
   const settings = await getSettings(pool);
-  return { defaultGrace: Number(settings.lateGraceMinutes) || 0, offsite: await getOffsiteSettings(pool), rules: rules.map((r) => ({ id: r.id, keyword: r.keyword, graceMinutes: Number(r.graceMinutes), exempt: !!r.exempt })), flex: await getFlexSettings(pool) };
+  return { defaultGrace: Number(settings.lateGraceMinutes) || 0, offsite: await getOffsiteSettings(pool), mustLeave: await getMustLeaveSettings(pool), rules: rules.map((r) => ({ id: r.id, keyword: r.keyword, graceMinutes: Number(r.graceMinutes), exempt: !!r.exempt })), flex: await getFlexSettings(pool) };
+}
+
+// 「幾點後到班需補請假」：enabled 預設關；mode 'mark' 只標示、'abnormal' 當成異常（該日不再計遲到，列入待說明）
+export async function getMustLeaveSettings(pool) {
+  const [[row]] = await pool.query('SELECT mustLeaveEnabled, mustLeaveAfter, mustLeaveMode FROM late_grace_settings WHERE id = 1');
+  return { enabled: !!row?.mustLeaveEnabled, after: row?.mustLeaveAfter || '10:00', mode: row?.mustLeaveMode === 'mark' ? 'mark' : 'abnormal' };
+}
+
+export async function saveMustLeaveSettings(pool, body) {
+  const enabled = body.enabled === true || body.enabled === 1 || body.enabled === 'true';
+  const after = String(body.after ?? '').trim();
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(after)) throw new GraceRuleError(400, '請輸入正確的時間（例如 10:00）');
+  const mode = body.mode === 'mark' ? 'mark' : 'abnormal';
+  await pool.execute(
+    `INSERT INTO late_grace_settings (id, mustLeaveEnabled, mustLeaveAfter, mustLeaveMode) VALUES (1, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE mustLeaveEnabled = VALUES(mustLeaveEnabled), mustLeaveAfter = VALUES(mustLeaveAfter), mustLeaveMode = VALUES(mustLeaveMode)`,
+    [enabled, after, mode]);
+}
+
+// 當天實際在班的分鐘數：下班減上班，扣掉與午休 12:00–13:00 重疊的部分（和請假、遲到的算法一致）；缺卡或下班早於上班回傳 null
+export function dayHoursMinutes(record) {
+  if (record.status !== 'normal' || !record.clockIn || !record.clockOut) return null;
+  const start = toMinutes(record.clockIn);
+  const end = toMinutes(record.clockOut);
+  if (end <= start) return null;
+  return end - start - Math.max(0, Math.min(end, LUNCH_END) - Math.max(start, LUNCH_START));
 }
 
 export const OFFSITE_RULE = '__offsite__'; // 給畫面辨識「因為不是辦公室地點」
@@ -166,6 +192,15 @@ export function evaluateDay(record, ctx) {
   }
   if (record.exempt) { result.lateMinutes = 0; result.earlyMinutes = 0; result.exempted = true; }
   else if (record.flexHourly) { result.lateMinutes = 0; result.earlyMinutes = 0; }
+  // 到班晚於設定時間，且已核准的請假沒有涵蓋「該到班到實際到班」的缺口 → 需補請假（人資接受並免計、時薪彈性人員不判定）
+  const ml = ctx.mustLeave;
+  if (ml?.enabled && record.clockIn && !record.exempt && !record.flexHourly && toMinutes(record.clockIn) > toMinutes(ml.after)) {
+    const from = flexible ? toMinutes(ctx.flex.latest) : record.shiftStart ? toMinutes(record.shiftStart) : toMinutes(ml.after);
+    if (!record.leave?.full && uncoveredMinutes(from, toMinutes(record.clockIn), record.leave?.windows) > 0) {
+      result.needLeave = true;
+      if (ml.mode === 'abnormal') { result.lateMinutes = 0; result.lateRaw = 0; }   // 當成需補請假處理，不再重複計遲到
+    }
+  }
   return result;
 }
 

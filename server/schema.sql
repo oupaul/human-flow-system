@@ -1430,3 +1430,8 @@ INSERT IGNORE INTO attendance_explanation_options (code, labelZh, labelEn, label
 -- 更正打卡申請可以啟用或停用（預設啟用）；停用時員工看到的提示語可自訂（空白用預設）
 ALTER TABLE attendance_confirm_settings ADD COLUMN IF NOT EXISTS correctionEnabled BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE attendance_confirm_settings ADD COLUMN IF NOT EXISTS correctionDisabledNote VARCHAR(200) NULL;
+
+-- 「幾點後到班需補請假」（見 migrations/085_must_leave.sql）
+ALTER TABLE late_grace_settings ADD COLUMN IF NOT EXISTS mustLeaveEnabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE late_grace_settings ADD COLUMN IF NOT EXISTS mustLeaveAfter VARCHAR(5) NOT NULL DEFAULT '10:00';
+ALTER TABLE late_grace_settings ADD COLUMN IF NOT EXISTS mustLeaveMode VARCHAR(10) NOT NULL DEFAULT 'abnormal';

@@ -4519,3 +4519,60 @@ test('更正打卡申請可以停用：停用後擋下新申請（後端），�
     await pool.query('UPDATE attendance_confirm_settings SET correctionEnabled = TRUE, correctionDisabledNote = NULL WHERE id = 1');
   }
 });
+
+test('幾點後到班需請假：開關、兩種模式、補請假後消失，以及每日工時', async () => {
+  const eid = who.a.eid;
+  const rec = (date, inTime, outTime) => pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status) VALUES (?, ?, '09:00', '18:00', ?, ?, 'normal')", [eid, date, inTime, outTime]);
+  await rec('2093-05-04', '10:30', '19:00');   // 晚於 10:00
+  await rec('2093-05-05', '09:20', '18:00');   // 一般遲到
+  await rec('2093-05-06', '13:32', '18:40');   // 下午才到
+  const records = async () => (await expectStatus(as('hr', 'GET', '/attendance/records?year=2093&month=5'), 200)).filter((r) => r.employeeId === eid);
+  const at = async (day) => (await records()).find((r) => String(r.date).slice(0, 10) === `2093-05-0${day}`);
+  const kindsOf = async (day) => (await expectStatus(as('a', 'GET', '/my-attendance/2093-05'), 200)).days.find((x) => x.date === `2093-05-0${day}`)?.kinds;
+  const put = (body) => as('hr', 'PUT', '/attendance/must-leave-settings', body);
+  try {
+    // 權限與驗證；預設關閉
+    await expectStatus(as('mgr', 'GET', '/attendance/must-leave-settings'), 403);
+    assert.deepEqual(await expectStatus(as('hr', 'GET', '/attendance/must-leave-settings'), 200), { enabled: false, after: '10:00', mode: 'abnormal' });
+    await expectStatus(put({ enabled: true, after: '25:00', mode: 'mark' }), 400);
+    await expectStatus(put({ enabled: true, after: '9:5', mode: 'mark' }), 400);
+
+    // 每日工時：下班減上班，扣掉與午休 12:00–13:00 重疊的部分；沒碰到午休就不扣
+    assert.deepEqual([(await at(4)).totalMinutes, (await at(5)).totalMinutes, (await at(6)).totalMinutes], [450, 520 - 60, 308]);
+    // 關閉時完全不影響：沒有需請假標示，遲到照算
+    assert.equal((await at(4)).needLeave, false);
+    assert.equal((await at(4)).lateMinutes, 90 - 0);
+
+    // 模式「只標示」：標示需請假，遲到照算、不列入異常
+    await expectStatus(put({ enabled: true, after: '10:00', mode: 'mark' }), 200);
+    assert.deepEqual([(await at(4)).needLeave, (await at(5)).needLeave, (await at(6)).needLeave], [true, false, true]);
+    assert.equal((await at(4)).lateMinutes, 90);
+    assert.ok(!(await kindsOf(4)).includes('needLeave'));
+
+    // 模式「當成異常」：該日不再計遲到，列入待說明；一般遲到不受影響
+    await expectStatus(put({ enabled: true, after: '10:00', mode: 'abnormal' }), 200);
+    assert.equal((await at(4)).lateMinutes, 0);
+    assert.equal((await at(5)).lateMinutes, 20);
+    assert.ok((await kindsOf(4)).includes('needLeave'));
+    assert.ok(!(await kindsOf(5)).includes('needLeave'));
+    // 可以用「遲到」適用的選項說明；人資接受並免計後不再標示
+    await expectStatus(as('a', 'PUT', '/my-attendance/explanations', { date: '2093-05-04', category: 'traffic', reason: '塞車' }), 200);
+
+    // 補了涵蓋缺口（09:00 到 10:30）的請假就消失；只補一半仍然需請假
+    const [[type]] = await pool.query('SELECT id FROM leave_types LIMIT 1');
+    const [leave] = await pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, startTime, endTime, days, reason, status) VALUES (?, ?, '2093-05-04', '2093-05-04', '09:00', '10:00', 0.125, 't', 'approved')", [eid, type.id]);
+    assert.equal((await at(4)).needLeave, true, '只請到 10:00，10:00 到 10:30 仍有缺口');
+    await pool.query("UPDATE leave_applications SET endTime = '10:30' WHERE id = ?", [leave.insertId]);
+    assert.equal((await at(4)).needLeave, false);
+    assert.equal((await at(4)).lateMinutes, 0);
+    await pool.query('DELETE FROM leave_applications WHERE id = ?', [leave.insertId]);
+
+    // 時間改成 11:00：10:30 到班不算；13:32 仍算
+    await expectStatus(put({ enabled: true, after: '11:00', mode: 'abnormal' }), 200);
+    assert.deepEqual([(await at(4)).needLeave, (await at(6)).needLeave], [false, true]);
+  } finally {
+    await pool.query('DELETE FROM late_grace_settings');
+    await pool.query("DELETE FROM attendance_explanations WHERE employeeId = ? AND date LIKE '2093-05%'", [eid]);
+    await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2093-05%'", [eid]);
+  }
+});

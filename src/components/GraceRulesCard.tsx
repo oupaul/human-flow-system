@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiFetch } from "@/lib/apiClient";
@@ -21,6 +22,15 @@ const GraceRulesCard = () => {
   const { t } = useTranslation(["payroll", "common"]);
   const [rules, setRules] = useState<Rule[]>([]);
   const [form, setForm] = useState<Form | null>(null);
+  const [mustLeave, setMustLeave] = useState({ enabled: false, after: "10:00", mode: "abnormal" as "mark" | "abnormal" });
+  const loadMustLeave = useCallback(async () => {
+    try { setMustLeave(await apiFetch("/attendance/must-leave-settings")); } catch (error) { toast.error(t("common:common.loadFailed"), { description: errorText(error) }); }
+  }, [t]);
+  useEffect(() => { loadMustLeave(); }, [loadMustLeave]);
+  const saveMustLeave = async () => {
+    try { await apiFetch("/attendance/must-leave-settings", { method: "PUT", body: JSON.stringify(mustLeave) }); toast.success(t("common:common.saveSuccess")); loadMustLeave(); }
+    catch (error) { toast.error(t("common:common.saveFailed"), { description: errorText(error) }); }
+  };
   const [offsite, setOffsite] = useState({ officeKeywords: "", mode: "exempt" as "grace" | "exempt", graceMinutes: "0" });
   const loadOffsite = useCallback(async () => {
     try {
@@ -84,6 +94,21 @@ const GraceRulesCard = () => {
             {offsite.mode === "grace" && <div className="space-y-1"><Label>{t("payroll:grace.minutes")}</Label><Input className="w-24" type="number" min={0} max={600} value={offsite.graceMinutes} onChange={(e) => setOffsite({ ...offsite, graceMinutes: e.target.value })} /></div>}
             <Button onClick={saveOffsite}>{t("common:actions.save")}</Button>
           </div>
+        </div>
+        <div className="space-y-2 rounded-md border bg-muted/30 p-3">
+          <p className="text-sm font-medium">{t("payroll:grace.mustLeaveTitle")}</p>
+          <p className="text-xs text-muted-foreground">{t("payroll:grace.mustLeaveHint")}</p>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex items-center gap-2 pb-2 text-sm"><Switch checked={mustLeave.enabled} onCheckedChange={(v) => setMustLeave({ ...mustLeave, enabled: v })} />{t("payroll:grace.mustLeaveEnabled")}</label>
+            <div className="space-y-1"><Label>{t("payroll:grace.mustLeaveAfter")}</Label><Input className="w-28" type="time" value={mustLeave.after} disabled={!mustLeave.enabled} onChange={(e) => setMustLeave({ ...mustLeave, after: e.target.value })} /></div>
+            <div className="space-y-1"><Label>{t("payroll:grace.mustLeaveMode")}</Label>
+              <Select value={mustLeave.mode} disabled={!mustLeave.enabled} onValueChange={(v) => setMustLeave({ ...mustLeave, mode: v as "mark" | "abnormal" })}>
+                <SelectTrigger className="w-72"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="abnormal">{t("payroll:grace.mustLeaveAbnormal")}</SelectItem><SelectItem value="mark">{t("payroll:grace.mustLeaveMark")}</SelectItem></SelectContent>
+              </Select></div>
+            <Button onClick={saveMustLeave}>{t("common:actions.save")}</Button>
+          </div>
+          {mustLeave.enabled && <p className="text-xs text-muted-foreground">{t(mustLeave.mode === "abnormal" ? "payroll:grace.mustLeaveAbnormalHint" : "payroll:grace.mustLeaveMarkHint", { time: mustLeave.after })}</p>}
         </div>
         {form && (
           <form onSubmit={save} className="flex flex-wrap items-end gap-3 rounded-md border p-3">

@@ -18,7 +18,8 @@ export async function getOption(pool, code) {
   return row ? shape(row) : null;
 }
 // 這個選項適用於這一天的哪些異常（kinds：['late','early','missing']）：只要有一種對得上就適用
-export const appliesTo = (option, kinds) => kinds.length === 0 || kinds.some((k) => option[KIND_COLUMN[k]]);
+// 「需請假」（到班太晚）和遲到共用「適用遲到」的選項設定
+export const appliesTo = (option, kinds) => kinds.length === 0 || kinds.some((k) => option[KIND_COLUMN[k] ?? KIND_COLUMN.late]);
 
 const label = (v, required = false) => {
   const s = String(v ?? '').trim();

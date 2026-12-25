@@ -419,7 +419,16 @@
     "offsiteHint": "客戶現場的地點名稱不固定，所以改成只認辦公室：考勤地點不含下列任一關鍵字，就視為外出打卡，套用外出處理。留空＝不啟用；地點空白的打卡視為辦公室。下方的關鍵字例外規則優先。",
     "officeKeywords": "辦公室地點關鍵字",
     "officePlaceholder": "多個用「、」分隔",
-    "offsiteHandling": "外出打卡處理"
+    "offsiteHandling": "外出打卡處理",
+    "mustLeaveTitle": "幾點後到班需補請假",
+    "mustLeaveHint": "上班打卡晚於指定時間的日子，標示「需請假」。已核准的請假涵蓋「該到班到實際到班」的時段後就會消失。預設關閉。",
+    "mustLeaveEnabled": "啟用",
+    "mustLeaveAfter": "幾點後",
+    "mustLeaveMode": "處理方式",
+    "mustLeaveAbnormal": "當成異常（列入待說明、不重複計遲到）",
+    "mustLeaveMark": "只標示（遲到照原規則計算）",
+    "mustLeaveAbnormalHint": "晚於 {{time}} 到班的日子：列入考勤核對與「我的考勤」的待說明異常，該日不再計遲到（避免與補請假重複扣款）；員工補請假、或人資接受並免計後就不再提醒。",
+    "mustLeaveMarkHint": "晚於 {{time}} 到班的日子：只在考勤紀錄與核對頁標示「需請假」，遲到與扣款照原規則，不列入待說明。"
   },
   "benefitsDue": {
     "title": "{{month}} 還有 {{count}} 項福利要一併發放（尚未標記已發放）",

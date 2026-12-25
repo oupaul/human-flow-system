@@ -247,7 +247,9 @@
       "result": "Attendance result",
       "note": "Note",
       "edited": "Manually edited",
-      "editReason": "Edit reason"
+      "editReason": "Edit reason",
+      "workedTime": "Time on site (lunch excluded)",
+      "needLeave": "Leave needed"
     },
     "joiner": ", ",
     "exempt": "Waived",
@@ -258,7 +260,10 @@
     "clearDates": "Clear dates",
     "shortMin": "Short {{minutes}} min",
     "flexTag": "Flex",
-    "flexHint": "Flexible hours: {{required}} minutes required per day; worked {{worked}} minutes this day"
+    "flexHint": "Flexible hours: {{required}} minutes required per day; worked {{worked}} minutes this day",
+    "workedTime": "Time on site",
+    "needLeave": "Leave needed",
+    "needLeaveHint": "Arrived later than the configured time, so leave needs to be filed; it disappears once approved leave covers the gap"
   },
   "attendanceConfirm": {
     "myTitle": "My attendance",
@@ -437,7 +442,9 @@
     "reasonRequired": "Reason required",
     "reasonRequiredMsg": "“{{name}}” requires a written reason",
     "pickOptionMsg": "Choose a reason category first",
-    "unexplainedMsg": "{{count}} day(s) still have no explanation: {{dates}}"
+    "unexplainedMsg": "{{count}} day(s) still have no explanation: {{dates}}",
+    "totalHours": "Total hours",
+    "avgHours": "Daily average"
   },
   "doorImport": {
     "title": "Other source: door (card reader) attendance records",

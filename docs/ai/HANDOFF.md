@@ -298,3 +298,9 @@
 ## 2026-12-25 異常說明必填的醒目提醒（尚未 commit，Claude Code）
 - 使用者回饋：必填只有「儲存反灰」不直覺。四層：(1) 下拉選項後面標紅色星號；(2) 必填時原因欄旁有紅色「必填」標籤、琥珀色邊框、提示字「請填寫說明（必填）」，選填則是「備註（選填）」；(3) 儲存與批次套用改成不反灰，按下去才檢查，漏填→欄位紅框＋下方文字「選了『○○』，必須填寫說明」＋toast＋自動跳到該欄（文字＋星號＋顏色，不只靠顏色）；(4)「確認本期考勤」不反灰，還有異常沒說明（或被退回）時捲到第一筆並把沒說明的日子標紅（`AttendanceDayTable` 新增 `missingDates`），訊息列出日期。
 - 新元件 `components/attendance/ReasonField.tsx`；`MyAttendance.tsx` 的 `problemOf`／`showProblem`／`clearProblem`。後端原本就檢查，沒改。三語翻譯、員工手冊已補；`npm run dark:palette` 已重新產生。已用真實瀏覽器驗證（初始琥珀框＋必填標籤、按儲存變紅＋文字＋焦點、確認按鈕標紅 3 天）。
+
+## 2026-12-26 幾點後到班需請假開關＋每日工時欄（尚未 commit，Claude Code）
+- 需求：上班打卡晚於某時間要標示「需請假」，做成開關（兩種處理方式）；考勤要有整天在班時間欄位。使用者決定：兩種方式皆做成設定、套用全公司、工時顯示到分鐘、午休維持 12:00–13:00。
+- 後端：migration 085（`late_grace_settings` 加 `mustLeaveEnabled`／`mustLeaveAfter`／`mustLeaveMode`，預設關、10:00、abnormal）。`graceRules.js`：`getMustLeaveSettings`／`saveMustLeaveSettings`（`GET/PUT /attendance/must-leave-settings`，admin／hr）、`dayHoursMinutes`（下班−上班−午休重疊）、`evaluateDay` 回傳 `needLeave`（晚於設定時間且請假時段沒涵蓋缺口；彈性工時人員的缺口從最晚上班時間起算；人資接受免計與時薪彈性不判定）；mode `abnormal` 時該日 lateMinutes=0 並在考勤核對的 kinds 加 `needLeave`（說明選項沿用「適用遲到」），mode `mark` 只標示。考勤紀錄與核對的逐日資料多 `totalMinutes`、`needLeave`；核對人員多 `totalMinutes`、`avgMinutes`。
+- 前端：設定在 `GraceRulesCard.tsx`（人事成本→計薪規則）；`lib/workTime.ts`（`fmtDuration`）；考勤紀錄、`AttendanceDayTable`（核對／我的考勤共用）加「在班時間」欄與「需請假」標籤；核對人員清單加總工時、平均每日；CSV 多兩欄；三語翻譯、人資手冊（05-attendance）已補。測試 132 項（新增 1 項）。
+- 未做：月結檢查沒有獨立的「需請假未補」項目（異常模式下已透過未說明異常擋確認）；人資判定沒有「接受但仍照遲到計」。

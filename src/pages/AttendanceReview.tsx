@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import ExplanationOptionsDialog from "@/components/attendance/ExplanationOptionsDialog";
+import { fmtDuration } from "@/lib/workTime";
 import PeriodQuickButtons from "@/components/attendance/PeriodQuickButtons";
 import { useExplanationOptions } from "@/hooks/useExplanationOptions";
 import { attendanceConfirmApi } from "@/services/attendanceConfirmApi";
@@ -194,16 +195,18 @@ const AttendanceReview = () => {
               <TableHeader><TableRow>
                 <TableHead className="w-8"><Checkbox aria-label={t("reports:attendanceConfirm.selectAll")} checked={(list?.rows.length ?? 0) > 0 && pickedPeople.size === list?.rows.length} onCheckedChange={(v) => setPickedPeople(v === true ? new Set((list?.rows ?? []).map((p) => p.employeeId)) : new Set())} /></TableHead>
                 <TableHead>{t("reports:attendanceConfirm.employee")}</TableHead><TableHead>{t("reports:attendanceConfirm.department")}</TableHead>
-                <TableHead className="text-right">{t("reports:attendanceConfirm.abnormalDays")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.todoReview")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.correction.pendingColumn")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.mismatchColumn")}</TableHead>
+                <TableHead className="text-right">{t("reports:attendanceConfirm.totalHours")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.avgHours")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.abnormalDays")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.todoReview")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.correction.pendingColumn")}</TableHead><TableHead className="text-right">{t("reports:attendanceConfirm.mismatchColumn")}</TableHead>
                 <TableHead>{t("reports:attendanceConfirm.status")}</TableHead><TableHead className="text-right">{t("common:table.actions")}</TableHead>
               </TableRow></TableHeader>
               <TableBody>
-                {shownRows.length === 0 && <TableRow><TableCell colSpan={9} className="h-20 text-center text-muted-foreground">{t(!list && !month && !custom ? "reports:attendanceConfirm.needMonthOrRange" : "reports:attendanceConfirm.noRecords")}</TableCell></TableRow>}
+                {shownRows.length === 0 && <TableRow><TableCell colSpan={11} className="h-20 text-center text-muted-foreground">{t(!list && !month && !custom ? "reports:attendanceConfirm.needMonthOrRange" : "reports:attendanceConfirm.noRecords")}</TableCell></TableRow>}
                 {shownRows.map((p) => (
                   <TableRow key={p.employeeId}>
                     <TableCell className="w-8"><Checkbox checked={pickedPeople.has(p.employeeId)} onCheckedChange={() => setPickedPeople((s) => { const n = new Set(s); if (n.has(p.employeeId)) n.delete(p.employeeId); else n.add(p.employeeId); return n; })} /></TableCell>
                     <TableCell className="font-medium">{p.employeeName}<span className="ml-1 text-xs text-muted-foreground">{p.employeeId}</span></TableCell>
                     <TableCell>{p.department}</TableCell>
+                    <TableCell className="text-right tabular-nums">{fmtDuration(p.totalMinutes)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{fmtDuration(p.avgMinutes)}</TableCell>
                     <TableCell className="text-right tabular-nums">{p.abnormalDays}</TableCell>
                     <TableCell className={`text-right tabular-nums ${p.pendingReview > 0 ? "font-medium text-amber-700" : ""}`}>{p.pendingReview}</TableCell>
                     <TableCell className={`text-right tabular-nums ${p.pendingCorrections > 0 ? "font-medium text-amber-700" : ""}`}>{p.pendingCorrections}</TableCell>

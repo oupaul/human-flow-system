@@ -9,7 +9,7 @@ export interface ExplanationOption {
 }
 // 說明紀錄上的類別：員工選的五種，加上人資直接判定時的 hr
 export type StoredCategory = string; // 選項代號，或 hr（人資直接判定，系統內部用）
-export type AbnormalKind = "late" | "early" | "missing";
+export type AbnormalKind = "late" | "early" | "missing" | "needLeave";
 
 export interface Explanation {
   category: StoredCategory;
@@ -45,6 +45,8 @@ export interface ConfirmDay {
   earlyMinutes: number;
   flex?: boolean;
   workedMinutes?: number | null;
+  totalMinutes?: number | null;   // 在班時間（扣午休重疊部分）
+  needLeave?: boolean;            // 到班太晚、需補請假
   kinds: AbnormalKind[];
   leave: { full: boolean; minutes: number; windows?: { start: string; end: string; minutes: number }[]; offsetMinutes?: number } | null; // 當天已核准的請假（整天、時段或時數）
   mismatch: "fullDayPunched" | "wholeShiftPresent" | "presentDuringLeave" | null; // 請假與打卡不一致
@@ -57,6 +59,8 @@ export interface ConfirmPerson {
   employeeName: string;
   department: string | null;
   abnormalDays: number;
+  totalMinutes?: number;          // 期間內總在班時間（分鐘）
+  avgMinutes?: number | null;     // 平均每日在班時間
   unexplained: number;
   pendingReview: number;
   pendingCorrections: number;
