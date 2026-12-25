@@ -4395,3 +4395,19 @@ test('考勤確認基準：設定的驗證、期間與自訂查看區間的 API'
     await pool.query("DELETE FROM attendance_confirmations WHERE month >= '2091-01'");
   }
 });
+
+test('考勤確認：月份可以清掉，只填起迄日時以起日所屬的期間為準；都沒有就提示', async () => {
+  // 月份清掉也沒有起迄日：沒有東西可以看
+  await expectStatus(as('hr', 'GET', '/attendance-confirmations?month='), 400);
+  await expectStatus(as('hr', 'GET', '/attendance-confirmations'), 400);
+  await expectStatus(as('a', 'GET', '/my-attendance/auto'), 400);
+  // 只填起迄日（月份空白或 auto）：期間以起日所屬為準，仍是自訂查看區間
+  const list = await expectStatus(as('hr', 'GET', '/attendance-confirmations?month=&from=2025-03-10&to=2025-03-20'), 200);
+  assert.deepEqual([list.month, list.custom, list.from, list.to, list.periodFrom, list.periodTo], ['2025-03', true, '2025-03-10', '2025-03-20', '2025-03-01', '2025-03-31']);
+  const mine = await expectStatus(as('a', 'GET', '/my-attendance/auto?from=2025-03-10&to=2025-03-20'), 200);
+  assert.deepEqual([mine.month, mine.custom], ['2025-03', true]);
+  const person = await expectStatus(as('hr', 'GET', `/attendance-confirmations/${who.a.eid}?month=auto&from=2025-03-10&to=2025-03-20`), 200);
+  assert.equal(person.month, '2025-03');
+  // 格式錯的月份仍然擋下
+  await expectStatus(as('hr', 'GET', '/attendance-confirmations?month=2025-3'), 400);
+});

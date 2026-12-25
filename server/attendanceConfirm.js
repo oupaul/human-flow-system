@@ -14,6 +14,15 @@ const day = (v) => String(v).slice(0, 10);
 const todayStr = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
 const isMonth = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(m ?? ''));
 const checkMonth = (m) => { if (!isMonth(m)) throw new ConfirmError(400, '月份格式必須是 YYYY-MM'); };
+// 月份可以清掉：只填起日與迄日時（月份空白或 auto），期間以起日所屬的期間為準；月份與起迄日都沒有就沒有東西可以看
+async function resolveMonth(pool, month, override) {
+  if (month === undefined || month === null || month === '' || month === 'auto') {
+    if (!override) throw new ConfirmError(400, '請選擇月份，或填寫起日與迄日');
+    return keyOfDate(pool, override.from);
+  }
+  checkMonth(month);
+  return month;
+}
 
 export function monthRange(month) {
   const [y, m] = month.split('-').map(Number);
@@ -223,7 +232,7 @@ export function parseOverride(from, to) {
 }
 
 // ---- 員工（自己的資料）----
-export const myMonth = (pool, user, month, override = null) => { checkMonth(month); return personDetail(pool, requireEmployee(user), month, override); };
+export const myMonth = async (pool, user, month, override = null) => personDetail(pool, requireEmployee(user), await resolveMonth(pool, month, override), override);
 const requireEmployee = (user) => {
   if (!user.employeeId) throw new ConfirmError(403, '這個帳號沒有對應的員工資料');
   return user.employeeId;
@@ -271,8 +280,8 @@ export async function unconfirmMonth(pool, user, month) {
 }
 
 // ---- 人資／管理員 ----
-export async function listMonth(pool, month, override = null) {
-  checkMonth(month);
+export async function listMonth(pool, monthInput, override = null) {
+  const month = await resolveMonth(pool, monthInput, override);
   const { people } = await loadMonth(pool, month, null, override);
   const range = override ?? await confirmRange(pool, month);
   const deadline = await deadlineOf(pool, month);
@@ -282,7 +291,7 @@ export async function listMonth(pool, month, override = null) {
     rows: people.map(({ days, ...p }) => ({ ...p, overdue: todayStr() > deadline && p.status !== 'verified' })).sort((a, b) => String(a.department ?? '').localeCompare(String(b.department ?? '')) || a.employeeId.localeCompare(b.employeeId)),
   };
 }
-export const employeeMonth = (pool, employeeId, month, override = null) => { checkMonth(month); return personDetail(pool, employeeId, month, override); };
+export const employeeMonth = async (pool, employeeId, month, override = null) => personDetail(pool, employeeId, await resolveMonth(pool, month, override), override);
 
 const emailOf = async (pool, employeeId) => (await pool.query('SELECT email FROM employees WHERE employeeId = ?', [employeeId]))[0][0]?.email;
 

@@ -47,8 +47,8 @@ const MyAttendance = () => {
   const back = user?.role === "employee" ? "/my" : "/my-portal";
 
   const load = useCallback(async () => {
-    if (!month) return;
-    try { setDetail(await attendanceConfirmApi.mine(month, custom ? rangeFrom : undefined, custom ? rangeTo : undefined)); setDrafts({}); setPicked(new Set()); }
+    if (!month && !custom) { setDetail(null); return; }   // 月份清掉、也沒填起迄日：沒有東西可以看
+    try { setDetail(await attendanceConfirmApi.mine(month || "auto", custom ? rangeFrom : undefined, custom ? rangeTo : undefined)); setDrafts({}); setPicked(new Set()); }
     catch (error) { setDetail(null); toast.error(t("common:common.loadFailed"), { description: errorText(error) }); }
   }, [month, custom, rangeFrom, rangeTo, t]);
   useEffect(() => { load(); }, [load]);
@@ -79,7 +79,7 @@ const MyAttendance = () => {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap items-end gap-4">
-            <div className="space-y-1"><Label>{t(ctx?.basis === "payPeriod" ? "reports:attendanceConfirm.payMonth" : "reports:attendanceRecords.month")}</Label><Input type="month" className="w-44" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
+            <div className="space-y-1"><Label>{t(ctx?.basis === "payPeriod" ? "reports:attendanceConfirm.payMonth" : "reports:attendanceRecords.month")}</Label><Input type="month" className="w-44" value={month} onChange={(e) => setMonth(e.target.value)} /></div>
             <div className="space-y-1"><Label>{t("reports:attendanceConfirm.rangeFrom")}</Label><Input type="date" className="w-40" value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} /></div>
             <div className="space-y-1"><Label>{t("reports:attendanceConfirm.rangeTo")}</Label><Input type="date" className="w-40" value={rangeTo} onChange={(e) => setRangeTo(e.target.value)} /></div>
             {(rangeFrom || rangeTo) && <Button variant="outline" onClick={() => { setRangeFrom(""); setRangeTo(""); }}>{t("reports:attendanceConfirm.rangeReset")}</Button>}
@@ -89,6 +89,7 @@ const MyAttendance = () => {
             <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />{t("reports:attendanceConfirm.showAll")}</label>
           </div>
           {detail && custom && <p className="rounded-md border bg-muted/40 p-2 text-sm text-muted-foreground">{t("reports:attendanceConfirm.customNotice", { from: detail.from, to: detail.to, pFrom: detail.periodFrom, pTo: detail.periodTo })}</p>}
+          {!detail && !month && !custom && <p className="py-6 text-center text-sm text-muted-foreground">{t("reports:attendanceConfirm.needMonthOrRange")}</p>}
           {detail && detail.days.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t("reports:attendanceConfirm.noRecords")}</p>}
           {detail && detail.days.length > 0 && (
             <>

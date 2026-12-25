@@ -403,7 +403,8 @@
       "save": "Save basis",
       "saved": "Confirmation basis saved",
       "hint": "Calendar month: the 1st to the end of the month. Pay period: the same as payroll (the cutoff day comes from Payroll → Payroll rules, e.g. 11/26–12/25); it can be confirmed as soon as the period ends, so the data is complete at month-end close. A pay period start must be a future month; earlier months stay calendar months; it cannot change once that month has confirmations."
-    }
+    },
+    "needMonthOrRange": "Select a month, or fill in both the start and end dates"
   },
   "doorImport": {
     "title": "Other source: door (card reader) attendance records",

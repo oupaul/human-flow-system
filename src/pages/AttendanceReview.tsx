@@ -59,14 +59,14 @@ const AttendanceReview = () => {
   const [pickedPeople, setPickedPeople] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
-    if (!month) return;
-    try { const l = await attendanceConfirmApi.list(month, custom ? rangeFrom : undefined, custom ? rangeTo : undefined); setList(l); setDeadlineDays(String(l.deadlineDays)); setBasisForm({ basis: l.basis, from: l.payPeriodFrom ?? "" }); setPickedPeople(new Set()); }
+    if (!month && !custom) { setList(null); return; }   // 月份清掉、也沒填起迄日：沒有東西可以看
+    try { const l = await attendanceConfirmApi.list(month || "auto", custom ? rangeFrom : undefined, custom ? rangeTo : undefined); setList(l); setDeadlineDays(String(l.deadlineDays)); setBasisForm({ basis: l.basis, from: l.payPeriodFrom ?? "" }); setPickedPeople(new Set()); }
     catch (error) { setList(null); toast.error(t("common:common.loadFailed"), { description: errorText(error) }); }
   }, [month, custom, rangeFrom, rangeTo, t]);
   useEffect(() => { load(); }, [load]);
 
   const loadDetail = useCallback(async (p: ConfirmPerson) => {
-    try { setDetail(await attendanceConfirmApi.employee(p.employeeId, month, custom ? rangeFrom : undefined, custom ? rangeTo : undefined)); setNotes({}); setPickedDays(new Set()); }
+    try { setDetail(await attendanceConfirmApi.employee(p.employeeId, month || "auto", custom ? rangeFrom : undefined, custom ? rangeTo : undefined)); setNotes({}); setPickedDays(new Set()); }
     catch (error) { toast.error(t("common:common.loadFailed"), { description: errorText(error) }); }
   }, [month, custom, rangeFrom, rangeTo, t]);
   const open = (p: ConfirmPerson, keepFocus = false) => { setTarget(p); setDetail(null); setReopenNote(""); if (!keepFocus) setFocusDate(null); loadDetail(p); };
@@ -133,7 +133,7 @@ const AttendanceReview = () => {
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-end gap-4">
-            <div className="space-y-1"><Label>{t(list?.basis === "payPeriod" ? "reports:attendanceConfirm.payMonth" : "reports:attendanceRecords.month")}</Label><Input type="month" className="w-44" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
+            <div className="space-y-1"><Label>{t(list?.basis === "payPeriod" ? "reports:attendanceConfirm.payMonth" : "reports:attendanceRecords.month")}</Label><Input type="month" className="w-44" value={month} onChange={(e) => setMonth(e.target.value)} /></div>
             <div className="space-y-1"><Label>{t("reports:attendanceConfirm.rangeFrom")}</Label><Input type="date" className="w-40" value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} /></div>
             <div className="space-y-1"><Label>{t("reports:attendanceConfirm.rangeTo")}</Label><Input type="date" className="w-40" value={rangeTo} onChange={(e) => setRangeTo(e.target.value)} /></div>
             {(rangeFrom || rangeTo) && <Button variant="outline" onClick={() => { setRangeFrom(""); setRangeTo(""); }}>{t("reports:attendanceConfirm.rangeReset")}</Button>}
@@ -183,7 +183,7 @@ const AttendanceReview = () => {
                 <TableHead>{t("reports:attendanceConfirm.status")}</TableHead><TableHead className="text-right">{t("common:table.actions")}</TableHead>
               </TableRow></TableHeader>
               <TableBody>
-                {shownRows.length === 0 && <TableRow><TableCell colSpan={9} className="h-20 text-center text-muted-foreground">{t("reports:attendanceConfirm.noRecords")}</TableCell></TableRow>}
+                {shownRows.length === 0 && <TableRow><TableCell colSpan={9} className="h-20 text-center text-muted-foreground">{t(!list && !month && !custom ? "reports:attendanceConfirm.needMonthOrRange" : "reports:attendanceConfirm.noRecords")}</TableCell></TableRow>}
                 {shownRows.map((p) => (
                   <TableRow key={p.employeeId}>
                     <TableCell className="w-8"><Checkbox checked={pickedPeople.has(p.employeeId)} onCheckedChange={() => setPickedPeople((s) => { const n = new Set(s); if (n.has(p.employeeId)) n.delete(p.employeeId); else n.add(p.employeeId); return n; })} /></TableCell>
@@ -206,7 +206,7 @@ const AttendanceReview = () => {
       <Dialog open={!!target} onOpenChange={(o) => !o && setTarget(null)}>
         <DialogContent className="max-h-[92vh] w-[96vw] max-w-7xl">
           <DialogHeader>
-            <DialogTitle>{target?.employeeName}（{target?.employeeId}）{month}</DialogTitle>
+            <DialogTitle>{target?.employeeName}（{target?.employeeId}）{detail?.custom ? `${detail.from} ～ ${detail.to}` : month}</DialogTitle>
             <DialogDescription>{t("reports:attendanceConfirm.dialogHint")}</DialogDescription>
             {focusDate && <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">{t("reports:attendanceConfirm.fromPayrollHint")}</p>}
           </DialogHeader>

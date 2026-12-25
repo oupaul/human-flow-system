@@ -1328,6 +1328,7 @@ export const MESSAGES = [
   ['請同時填寫起日與迄日', 'Fill in both the start and end dates', '開始日と終了日の両方を入力してください'],
   ['區間最多 93 天', 'The range can be at most 93 days', '期間は最大 93 日です'],
   ['讀取考勤確認設定失敗', 'Failed to read the attendance confirmation settings', '勤怠確認の設定の取得に失敗しました'],
+  ['請選擇月份，或填寫起日與迄日', 'Select a month, or fill in both the start and end dates', '月を選択するか、開始日と終了日を入力してください'],
   ['核定績效獎金失敗', 'Failed to approve the performance bonus', '業績賞与の承認に失敗しました'],
   ['取消核定失敗', 'Failed to reopen the bonus sheet', '承認の取り消しに失敗しました'],
 ];
