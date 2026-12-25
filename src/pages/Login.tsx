@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const SSO_ERROR_KEYS = new Set([
   "no_account",
@@ -113,7 +114,8 @@ const Login = () => {
 
   return (
     <div className="relative flex min-h-screen items-center justify-center bg-gray-100 px-4">
-      <div className="absolute right-4 top-4">
+      <div className="absolute right-4 top-4 flex items-center gap-1">
+        <ThemeToggle />
         <LanguageSwitcher className="border-input bg-background" />
       </div>
       <Card className="w-full max-w-sm">

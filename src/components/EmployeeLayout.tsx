@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import ChangePasswordDialog from "@/components/ChangePasswordDialog";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const EmployeeLayout = () => {
   const { t } = useTranslation(["myPortal", "common"]);
@@ -23,6 +24,7 @@ const EmployeeLayout = () => {
       <header className="flex h-16 items-center justify-between bg-hrms-primary px-6 text-white shadow-sm">
         <h1 className="text-lg font-bold">{t("myPortal:title")}</h1>
         <div className="flex items-center gap-4">
+          <ThemeToggle className="text-white hover:bg-hrms-dark hover:text-white" />
           <LanguageSwitcher className="text-white [&_svg]:text-white" />
           <span className="text-sm">{user?.employeeName || user?.username}</span>
           <Button variant="ghost" size="sm" className="text-white hover:bg-hrms-dark hover:text-white" asChild>

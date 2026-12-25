@@ -699,7 +699,7 @@ const LeaveManagement = () => {
             <Button key={g.key} type="button" variant={g.key === activeGroup.key ? "default" : "outline"} onClick={() => handleTabChange(g.tabs[0])}>
               {t(`leaveManagement:groups.${g.key}`)}
               {g.key === "review" && pendingLeaveCount + pendingOvertimeCount > 0 && (
-                <span className="ml-1.5 rounded-full bg-hrms-warning px-1.5 py-0.5 text-xs font-semibold text-white">{pendingLeaveCount + pendingOvertimeCount}</span>
+                <span className="ml-1.5 rounded-full bg-hrms-warning px-1.5 py-0.5 text-xs font-semibold text-[#0f172a]">{pendingLeaveCount + pendingOvertimeCount}</span>
               )}
             </Button>
           ))}
@@ -709,7 +709,7 @@ const LeaveManagement = () => {
             <TabsTrigger value="applications">
               {t("leaveManagement:tabs.applications")}
               {pendingLeaveCount > 0 && (
-              <span className="ml-1.5 rounded-full bg-hrms-warning px-1.5 py-0.5 text-xs font-semibold text-white">
+              <span className="ml-1.5 rounded-full bg-hrms-warning px-1.5 py-0.5 text-xs font-semibold text-[#0f172a]">
                 {pendingLeaveCount}
               </span>
             )}
@@ -719,7 +719,7 @@ const LeaveManagement = () => {
             <TabsTrigger value="overtime">
               {t("leaveManagement:tabs.overtime")}
               {pendingOvertimeCount > 0 && (
-              <span className="ml-1.5 rounded-full bg-hrms-warning px-1.5 py-0.5 text-xs font-semibold text-white">
+              <span className="ml-1.5 rounded-full bg-hrms-warning px-1.5 py-0.5 text-xs font-semibold text-[#0f172a]">
                 {pendingOvertimeCount}
               </span>
             )}

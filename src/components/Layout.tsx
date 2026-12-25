@@ -26,6 +26,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import ChangePasswordDialog from "@/components/ChangePasswordDialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import ThemeToggle from "@/components/ThemeToggle";
 import BackupAlert from "@/components/BackupAlert";
 
 const NAV_COLLAPSED_KEY = "hrms.navCollapsed";
@@ -184,6 +185,7 @@ const Layout = () => {
           </Button>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <LanguageSwitcher />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

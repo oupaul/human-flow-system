@@ -13,7 +13,7 @@ import { PermissionCatalog, PermissionLevel, PermissionRole } from "@/types/perm
 
 const ALL = "all";
 const LEVEL_STYLE: Record<PermissionLevel, string> = {
-  all: "bg-green-100 text-green-800", dept: "bg-amber-100 text-amber-800", self: "bg-sky-100 text-sky-800", none: "text-slate-300",
+  all: "bg-green-100 text-green-800", dept: "bg-amber-100 text-amber-800", self: "bg-sky-100 text-sky-800", none: "text-slate-500",
 };
 const LEVEL_MARK: Record<PermissionLevel, string> = { all: "●", dept: "◐", self: "○", none: "—" };
 const LEVELS: PermissionLevel[] = ["all", "dept", "self", "none"];

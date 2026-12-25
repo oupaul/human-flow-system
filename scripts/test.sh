@@ -4,6 +4,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+# 深色模式的狀態色對照要和程式碼用到的 class 同步（新增了顏色卻忘了重新產生，這裡就會擋下來）
+node scripts/dark/generate-dark-palette.mjs --check
+
 compose() { docker compose -p hrms-test --env-file server/tests/test.env "$@"; }
 cleanup() { compose down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf .tmp-test-backups; }
 trap cleanup EXIT INT TERM

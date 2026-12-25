@@ -1,4 +1,6 @@
 
+import { ThemeProvider } from "next-themes";
+import PrintLightMode from "@/components/PrintLightMode";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -44,11 +46,13 @@ import { STAFF_ROLES } from "./services/authApi";
 const queryClient = new QueryClient();
 
 const App = () => (
+  <ThemeProvider attribute="class" defaultTheme="light" enableSystem storageKey="hrms-theme" disableTransitionOnChange>
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
       <Sonner />
       <BrowserRouter>
+        <PrintLightMode />
         <AuthProvider>
           <Routes>
             <Route path="/login" element={<Login />} />
@@ -106,6 +110,7 @@ const App = () => (
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
+  </ThemeProvider>
 );
 
 export default App;

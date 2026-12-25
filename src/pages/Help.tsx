@@ -97,7 +97,7 @@ const Help = () => {
 
         <Card className="print:border-0 print:shadow-none">
           <CardContent className="p-6">
-            <article className="prose prose-slate max-w-none prose-img:rounded-md prose-img:border prose-table:text-sm prose-blockquote:font-normal prose-blockquote:not-italic [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none">
+            <article className="prose prose-slate dark:prose-invert max-w-none prose-img:rounded-md prose-img:border prose-table:text-sm prose-blockquote:font-normal prose-blockquote:not-italic [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none">
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 components={{

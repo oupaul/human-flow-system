@@ -266,3 +266,12 @@
 ## 2026-12-25 右下角通知不會自動消失（尚未 commit，Claude Code）
 - 原因：sonner 在滑鼠停在通知上時會暫停倒數；儲存按鈕常在右下角，通知剛好出現在滑鼠底下，就一直不消失、還擋住按鈕。（headless 實測：滑鼠在通知上輕微移動，8 秒後通知還在；滑鼠移開才消失。）
 - 修正：`src/components/ui/sonner.tsx` 預設 `duration={3500}`；`src/index.css` 讓 `[data-sonner-toaster]` 與 `[data-sonner-toast]` 為 `pointer-events: none !important`（滑鼠碰不到通知→不會暫停，也不會擋住底下的按鈕）。已確認系統內沒有任何通知帶按鈕，所以不影響操作；代價是通知文字不能用滑鼠選取複製。各處自訂較長的錯誤通知時間（8～15 秒）維持不變。
+
+## 2026-12-25 深色模式（尚未 commit，Claude Code）
+- 使用者同意的做法：預設淺色、選擇存在瀏覽器（localStorage `hrms-theme`）、三層處理、含自動對比度檢查。
+- 基礎：`App.tsx` 用 next-themes 的 `ThemeProvider`（class 模式，`defaultTheme="light"`、`enableSystem`、`storageKey="hrms-theme"`）；`components/ThemeToggle.tsx`（淺色／深色／跟隨系統）放在 `Layout` 標題列（語言選單旁）、`EmployeeLayout`、登入頁；`components/PrintLightMode.tsx`：列印時（beforeprint／afterprint）暫時拿掉 `dark`，`/print/*` 頁面用 MutationObserver 一律維持淺色。
+- 色彩：`index.css` 的 `.dark` 變數重新調過（頁面最深、卡片較亮、primary 改品牌藍）；`:root, .light-surface` 共用淺色變數，`.light-surface`（目前只有 `PayslipView`）永遠白底黑字、不套用狀態色對照；圖表（recharts）座標軸、格線、提示框用全域 CSS 跟主題。
+- **狀態色對照是產生的檔案**：`scripts/dark/generate-dark-palette.mjs` 掃描 `src` 裡用到的 Tailwind 調色盤 class（`bg-red-50`、`text-amber-800`、`border-green-300`、`hover:bg-…`，含 `/透明度`）與 `bg-white`／`text-black`，產生 `src/styles/dark-palette.css`（`.dark .bg-red-50 {…}`，排除 `.light-surface` 與 `.bg-hrms-primary` 底下）。**新增調色盤顏色的 class 後要執行 `npm run dark:palette` 並一起 commit**；`scripts/test.sh` 開頭用 `--check` 檢查，沒同步會讓 `npm test` 失敗。實心小色點（`bg-X-300` 以上）維持原色；深色底上要維持深色字的地方請用 `text-[#0f172a]` 這類任意值（`text-slate-900` 等會被對照表轉亮）。
+- 驗證：`scripts/dark/audit.mjs`（`DARK_OUT=目錄 node scripts/dark/audit.mjs [頁面關鍵字]`，需要示範環境）逐頁以深色開啟，算每段文字與實際背景的對比度（一般字 4.5、大字 3）並找出亮色大面積背景，另存截圖；現在 33 頁全部 0 個問題。Help 頁加了 `dark:prose-invert`。附帶修正：待審核數字徽章（`bg-hrms-warning`）白字對比只有 2.1，改深色字。
+- 手冊：四本手冊各加「深色模式」一節，PDF 已重產。已實測：預設淺色（即使作業系統是深色）、選深色後重新整理仍是深色、跟隨系統會隨作業系統切換、列印期間與列印頁維持淺色。
+- 限制：設定存瀏覽器、不跨裝置；手冊與說明頁的截圖仍是淺色；淺色模式有幾處舊的低對比（用 `THEME=light node scripts/dark/audit.mjs` 可列出，例如教育訓練頁），這次沒處理。

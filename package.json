@@ -20,7 +20,8 @@
     "docker:seed-admin": "docker compose run --rm backend node seed-admin.js",
     "docker:migrate-leave-periods": "docker compose run --rm backend node migrate-leave-periods.js",
     "docker:fix-leave-periods": "docker compose run --rm backend node fix-leave-periods.js",
-    "test": "sh scripts/test.sh"
+    "test": "sh scripts/test.sh",
+    "dark:palette": "node scripts/dark/generate-dark-palette.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",

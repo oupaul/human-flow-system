@@ -36,7 +36,7 @@ const PayslipView = ({ slip }: { slip: Payslip }) => {
   );
 
   return (
-    <div className="space-y-4 rounded-md border bg-white p-6 text-black">
+    <div className="light-surface space-y-4 rounded-md border bg-white p-6 text-black">
       <div className="text-center">
         <h2 className="text-lg font-bold">{t("payslip.title", { month: slip.month })}</h2>
         <p className="text-sm">{slip.employeeName}（{slip.employeeId}）{slip.department ? ` · ${slip.department}` : ""}{slip.payDate ? ` · ${t("payslip.payDate", { date: slip.payDate })}` : ""}</p>
