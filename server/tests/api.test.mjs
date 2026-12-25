@@ -4411,3 +4411,24 @@ test('考勤確認：月份可以清掉，只填起迄日時以起日所屬的�
   // 格式錯的月份仍然擋下
   await expectStatus(as('hr', 'GET', '/attendance-confirmations?month=2025-3'), 400);
 });
+
+test('快速選取薪資區間：本期與上一期依計薪規則的截止日算出（不寫死 25）', async () => {
+  const { currentPeriodsFor } = await import('../attendanceConfirm.js');
+  const at = (today, cutoff) => { const p = currentPeriodsFor(today, cutoff); return [p.current.key, p.current.from, p.current.to, p.previous.key, p.previous.from, p.previous.to]; };
+  // 截止日當天，本期還沒結束；隔天本期就變成剛開始的下一期，剛結束的變成「上一期」
+  assert.deepEqual(at('2026-12-25', 25), ['2026-12', '2026-11-26', '2026-12-25', '2026-11', '2026-10-26', '2026-11-25']);
+  assert.deepEqual(at('2026-12-26', 25), ['2027-01', '2026-12-26', '2027-01-25', '2026-12', '2026-11-26', '2026-12-25']);
+  assert.deepEqual(at('2026-12-01', 25), ['2026-12', '2026-11-26', '2026-12-25', '2026-11', '2026-10-26', '2026-11-25']);
+  // 跨年
+  assert.deepEqual(at('2027-01-10', 25), ['2027-01', '2026-12-26', '2027-01-25', '2026-12', '2026-11-26', '2026-12-25']);
+  // 截止日不是 25：取自計薪規則
+  assert.deepEqual(at('2026-03-05', 20), ['2026-03', '2026-02-21', '2026-03-20', '2026-02', '2026-01-21', '2026-02-20']);
+  assert.deepEqual(at('2026-03-21', 20), ['2026-04', '2026-03-21', '2026-04-20', '2026-03', '2026-02-21', '2026-03-20']);
+  // 閏年的二月
+  assert.deepEqual(at('2028-03-10', 25), ['2028-03', '2028-02-26', '2028-03-25', '2028-02', '2028-01-26', '2028-02-25']);
+  // API：任何登入者都拿得到；日期和計薪規則的截止日一致
+  const ctx = await expectStatus(as('a', 'GET', '/attendance-confirm/context'), 200);
+  const [[row]] = await pool.query('SELECT cutoffDay FROM payroll_settings WHERE id = 1');
+  assert.ok(ctx.periods.current.to.endsWith(`-${String(row?.cutoffDay ?? 25).padStart(2, '0')}`) || ctx.periods.current.to.slice(8) === String(row?.cutoffDay ?? 25));
+  assert.equal(ctx.periods.previous.to < ctx.periods.current.from, true, '上一期在本期之前，沒有重疊');
+});

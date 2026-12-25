@@ -284,3 +284,7 @@
 - 前端：`MyAttendance.tsx`、`AttendanceReview.tsx` 新增起日／迄日／回到本期、期間範圍文字、確認基準設定（`AttendanceReview` 的「確認基準」區塊）；預設月份改取 context 的 `defaultMonth`（最近一個已結束的期間）。三語翻譯已加；伺服器訊息「這個月…」改成「這個期間…」並更新 messages.js。
 - 預設仍是日曆月（現有行為不變）。使用者要啟用時，到考勤核對把「確認基準」改「計薪區間」並指定未來的開始月份（例如現在要從 2027-01 開始）；本期（12 月薪資 11/26～12/25）仍是日曆月基準，無法套用，這一期可用自訂起迄日 11/26～12/25 查看全部異常。
 - 測試 127 項通過（新增 2 項：期間純函式、設定與 API）；手冊（人資 07-review、10-monthly-close，員工 07-attendance）已更新。
+
+## 2026-12-25 考勤核對／我的考勤：「本期」「上一期」快速按鈕（尚未 commit，Claude Code）
+- `currentPeriodsFor(today, cutoffDay)`（`server/attendanceConfirm.js`，純函式）：本期＝包含今天的那一期（今天的日 ≤ 截止日 → 本月薪資月份，否則下個月），上一期＝再往前一期；截止日取自 `payroll_settings.cutoffDay`（不寫死 25）；與確認基準無關。`GET /attendance-confirm/context` 多回傳 `periods: { current, previous }`（`{ key, from, to }`）。
+- 前端 `components/attendance/PeriodQuickButtons.tsx`（兩頁共用，放在起日迄日旁；按鈕標籤直接寫日期）：確認基準是計薪區間且該期 key 大於 `payPeriodFrom`（不是比較短的第一期）時直接選到薪資月份並清掉起迄日，否則填入自訂起迄日。測試 129 項通過（新增邊界案例：截止日當天／隔天、跨年、截止日 20、閏年）；手冊（人資 07-review、員工 07-attendance）已補。

@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import PeriodQuickButtons from "@/components/attendance/PeriodQuickButtons";
 import { attendanceConfirmApi } from "@/services/attendanceConfirmApi";
 import { ConfirmBasis, ConfirmContext, ConfirmList, ConfirmMonthDetail, ConfirmPerson } from "@/types/attendanceConfirm";
 
@@ -136,6 +137,7 @@ const AttendanceReview = () => {
             <div className="space-y-1"><Label>{t(list?.basis === "payPeriod" ? "reports:attendanceConfirm.payMonth" : "reports:attendanceRecords.month")}</Label><Input type="month" className="w-44" value={month} onChange={(e) => setMonth(e.target.value)} /></div>
             <div className="space-y-1"><Label>{t("reports:attendanceConfirm.rangeFrom")}</Label><Input type="date" className="w-40" value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} /></div>
             <div className="space-y-1"><Label>{t("reports:attendanceConfirm.rangeTo")}</Label><Input type="date" className="w-40" value={rangeTo} onChange={(e) => setRangeTo(e.target.value)} /></div>
+            <PeriodQuickButtons ctx={ctx} onPickMonth={(m) => { setMonth(m); setRangeFrom(""); setRangeTo(""); }} onPickRange={(f, t2) => { setRangeFrom(f); setRangeTo(t2); }} />
             {(rangeFrom || rangeTo) && <Button variant="outline" onClick={() => { setRangeFrom(""); setRangeTo(""); }}>{t("reports:attendanceConfirm.rangeReset")}</Button>}
             {list && !custom && <span className="pb-2 text-sm text-muted-foreground">{t(list.basis === "payPeriod" ? "reports:attendanceConfirm.periodLabel" : "reports:attendanceConfirm.rangeText", { from: list.from, to: list.to })}</span>}
             {list && !custom && <span className="pb-2 text-sm text-muted-foreground">{t("reports:attendanceConfirm.deadline", { date: list.deadline })}</span>}

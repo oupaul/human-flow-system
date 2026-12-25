@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
+import PeriodQuickButtons from "@/components/attendance/PeriodQuickButtons";
 import { attendanceConfirmApi } from "@/services/attendanceConfirmApi";
 import { ConfirmContext, ConfirmDay, ConfirmMonthDetail, ExplanationCategory } from "@/types/attendanceConfirm";
 
@@ -82,6 +83,7 @@ const MyAttendance = () => {
             <div className="space-y-1"><Label>{t(ctx?.basis === "payPeriod" ? "reports:attendanceConfirm.payMonth" : "reports:attendanceRecords.month")}</Label><Input type="month" className="w-44" value={month} onChange={(e) => setMonth(e.target.value)} /></div>
             <div className="space-y-1"><Label>{t("reports:attendanceConfirm.rangeFrom")}</Label><Input type="date" className="w-40" value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} /></div>
             <div className="space-y-1"><Label>{t("reports:attendanceConfirm.rangeTo")}</Label><Input type="date" className="w-40" value={rangeTo} onChange={(e) => setRangeTo(e.target.value)} /></div>
+            <PeriodQuickButtons ctx={ctx} onPickMonth={(m) => { setMonth(m); setRangeFrom(""); setRangeTo(""); }} onPickRange={(f, t2) => { setRangeFrom(f); setRangeTo(t2); }} />
             {(rangeFrom || rangeTo) && <Button variant="outline" onClick={() => { setRangeFrom(""); setRangeTo(""); }}>{t("reports:attendanceConfirm.rangeReset")}</Button>}
             {!custom && statusBadge}
             {detail && !custom && <span className="text-sm text-muted-foreground">{t(ctx?.basis === "payPeriod" ? "reports:attendanceConfirm.periodLabel" : "reports:attendanceConfirm.rangeText", { from: detail.from, to: detail.to })}</span>}

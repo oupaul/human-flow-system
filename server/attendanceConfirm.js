@@ -96,6 +96,14 @@ export async function latestEndedKey(pool) {
   return latestEndedKeyFor(todayStr(), s, s.basis === 'payPeriod' ? await getCutoffDay(pool) : 25);
 }
 
+// 快速選取用：包含今天的那一期（本期）與再前一期（上一期），不管確認基準是什麼，都是依計薪規則的截止日算出的薪資區間
+export function currentPeriodsFor(today, cutoffDay = 25) {
+  const m = today.slice(0, 7);
+  const key = Number(today.slice(8, 10)) <= cutoffDay ? m : nextMonthOf(m);
+  const prevKey = prevMonthOf(key);
+  return { current: { key, ...payPeriodOf(key, cutoffDay) }, previous: { key: prevKey, ...payPeriodOf(prevKey, cutoffDay) } };
+}
+
 export async function saveConfirmSettings(pool, body) {
   const deadlineDays = Number(body.deadlineDays);
   if (!Number.isInteger(deadlineDays) || deadlineDays < 0 || deadlineDays > 30) throw new ConfirmError(400, '確認期限必須是 0 到 30 天的整數');
@@ -477,7 +485,7 @@ export function registerAttendanceConfirmRoutes(api, { pool, requireRole }) {
   const rangeOf = (req) => parseOverride(req.query.from, req.query.to);
   // 畫面用的背景資訊（任何登入者都能讀）：確認基準、預設要看的期間（最近一個已結束的）
   api.get('/attendance-confirm/context', async (req, res) => {
-    try { const s = await getConfirmSettings(pool); const defaultMonth = await latestEndedKey(pool); const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date ?? '')) ? String(req.query.date) : null; res.json({ ...s, defaultMonth, defaultRange: await confirmRange(pool, defaultMonth, s), dateKey: date ? await keyOfDate(pool, date) : null }); }
+    try { const s = await getConfirmSettings(pool); const defaultMonth = await latestEndedKey(pool); const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date ?? '')) ? String(req.query.date) : null; res.json({ ...s, defaultMonth, defaultRange: await confirmRange(pool, defaultMonth, s), dateKey: date ? await keyOfDate(pool, date) : null, periods: currentPeriodsFor(todayStr(), await getCutoffDay(pool)) }); }
     catch (e) { fail(res, e, '讀取考勤確認設定失敗'); }
   });
   api.get('/my-attendance/:month', async (req, res) => { try { res.json(await myMonth(pool, req.user, req.params.month, rangeOf(req))); } catch (e) { fail(res, e, '讀取我的考勤失敗'); } });

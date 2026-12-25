@@ -91,4 +91,5 @@ export interface ConfirmList {
   payPeriodFrom: string | null;
   rows: ConfirmPerson[];
 }
-export interface ConfirmContext { deadlineDays: number; basis: ConfirmBasis; payPeriodFrom: string | null; defaultMonth: string; defaultRange: { from: string; to: string; kind: string }; dateKey?: string | null }
+export interface ConfirmContext { deadlineDays: number; basis: ConfirmBasis; payPeriodFrom: string | null; defaultMonth: string; defaultRange: { from: string; to: string; kind: string }; dateKey?: string | null; periods: { current: QuickPeriod; previous: QuickPeriod } }
+export interface QuickPeriod { key: string; from: string; to: string }
