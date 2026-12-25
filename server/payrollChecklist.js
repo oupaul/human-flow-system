@@ -2,7 +2,7 @@
 // 每一項回傳 { key, level: 'error'|'warn'|'info'|'ok', count, details: string[], link }；說明文字由前端依 key 翻譯。
 import { payPeriodFor, getSettings } from './payrollVariable.js';
 import { loadRatesForMonth } from './payroll.js';
-import { listMonth } from './attendanceConfirm.js';
+import { listMonth, keysOverlapping, confirmRange } from './attendanceConfirm.js';
 import { getOfficialPending } from './officialUpdates.js';
 import { backupSummary } from './backupHealth.js';
 import { GROUPS as RATE_GROUPS } from './rateSync.js';
@@ -83,8 +83,9 @@ export async function payrollChecklist(pool, month) {
   let pendingCorrections = 0;
   let mismatchDays = 0;
   const confirmDetails = [];
-  for (const m of [prevMonthOf(month), month]) {
-    if (monthRange(m).end >= today) continue; // 還沒結束的月份不能確認
+  // 計薪區間涵蓋的確認期間（日曆月基準＝區間跨到的兩個日曆月；計薪區間基準＝這一期本身，區間一結束就能檢查）
+  for (const m of await keysOverlapping(pool, period.start, period.end)) {
+    if ((await confirmRange(pool, m)).to >= today) continue; // 還沒結束的期間不能確認
     const list = await listMonth(pool, m);
     for (const r of list.rows) {
       if (r.status === 'open' && r.abnormalDays > 0) unconfirmed.push(`${r.employeeName}（${m.slice(5)} 月，${r.abnormalDays} 天異常）`);

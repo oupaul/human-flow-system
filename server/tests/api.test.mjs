@@ -4304,3 +4304,94 @@ test('權限目錄：每個功能實際擋與放行的角色，和「帳號與�
   assert.equal(JSON.stringify(catalog).includes('probe'), false);
   assert.ok(catalog.groups.length >= 6 && catalog.groups.every((g) => g.items.length > 0));
 });
+
+test('考勤確認基準：計薪區間的期間、日期歸屬、涵蓋的期間（含切換當月的銜接）', async () => {
+  const { rangeFor, keyOfDateFor, keysOverlappingFor, latestEndedKeyFor } = await import('../attendanceConfirm.js');
+  const cal = { basis: 'calendar', payPeriodFrom: null };
+  const per = { basis: 'payPeriod', payPeriodFrom: '2025-02' };
+  // 日曆月：維持原本的做法
+  assert.deepEqual(rangeFor('2025-03', cal), { from: '2025-03-01', to: '2025-03-31', kind: 'calendar' });
+  // 計薪區間（截止日 25）：薪資月份 2025-03 ＝ 02/26 ～ 03/25；切換的第一期（2025-02）從上一個日曆月的隔天開始，不和日曆月已確認的日子重複
+  assert.deepEqual(rangeFor('2025-03', per, 25), { from: '2025-02-26', to: '2025-03-25', kind: 'payPeriod' });
+  assert.deepEqual(rangeFor('2025-02', per, 25), { from: '2025-02-01', to: '2025-02-25', kind: 'payPeriod' });
+  assert.deepEqual(rangeFor('2025-01', per, 25), { from: '2025-01-01', to: '2025-01-31', kind: 'calendar' });   // 切換之前仍是日曆月
+  assert.deepEqual(rangeFor('2025-01', per, 25).kind, 'calendar');
+  assert.deepEqual(rangeFor('2025-04', per, 20), { from: '2025-03-21', to: '2025-04-20', kind: 'payPeriod' });   // 截止日取自計薪規則，不是寫死 25
+  // 跨年
+  assert.deepEqual(rangeFor('2026-01', { basis: 'payPeriod', payPeriodFrom: '2025-02' }, 25), { from: '2025-12-26', to: '2026-01-25', kind: 'payPeriod' });
+  // 每一天都剛好屬於一個期間（不漏、不重複）
+  for (let d = Date.parse('2025-01-01T00:00:00Z'); d <= Date.parse('2025-06-30T00:00:00Z'); d += 86400000) {
+    const date = new Date(d).toISOString().slice(0, 10);
+    const key = keyOfDateFor(date, per, 25);
+    const r = rangeFor(key, per, 25);
+    assert.ok(date >= r.from && date <= r.to, `${date} 不在 ${key}（${r.from}～${r.to}）`);
+    const owners = ['2025-01', '2025-02', '2025-03', '2025-04', '2025-05', '2025-06', '2025-07'].filter((k) => { const x = rangeFor(k, per, 25); return date >= x.from && date <= x.to; });
+    assert.equal(owners.length, 1, `${date} 屬於 ${owners.join('、')}`);
+  }
+  assert.equal(keyOfDateFor('2025-03-25', per, 25), '2025-03');
+  assert.equal(keyOfDateFor('2025-03-26', per, 25), '2025-04');
+  assert.equal(keyOfDateFor('2025-01-30', per, 25), '2025-01');   // 切換之前
+  assert.equal(keyOfDateFor('2025-02-26', per, 25), '2025-03');
+  // 薪資區間涵蓋哪些確認期間：計薪區間基準只有這一期；日曆月基準是跨到的兩個月；切換當月要同時含日曆月與第一期
+  assert.deepEqual(keysOverlappingFor('2025-02-26', '2025-03-25', per, 25), ['2025-03']);
+  assert.deepEqual(keysOverlappingFor('2025-02-26', '2025-03-25', cal, 25), ['2025-02', '2025-03']);
+  assert.deepEqual(keysOverlappingFor('2025-01-26', '2025-02-25', per, 25), ['2025-01', '2025-02']);
+  // 預設要看的期間＝最近一個已經結束的：12/26 起 12 月薪資（11/26～12/25）就結束了；12/25 當天還沒
+  const dec = { basis: 'payPeriod', payPeriodFrom: '2025-02' };
+  assert.equal(latestEndedKeyFor('2026-12-26', dec, 25), '2026-12');
+  assert.equal(latestEndedKeyFor('2026-12-25', dec, 25), '2026-11');
+  assert.equal(latestEndedKeyFor('2026-12-25', cal, 25), '2026-11');
+  assert.equal(latestEndedKeyFor('2026-12-31', cal, 25), '2026-11');
+  assert.equal(latestEndedKeyFor('2027-01-01', cal, 25), '2026-12');
+});
+
+test('考勤確認基準：設定的驗證、期間與自訂查看區間的 API', async () => {
+  const save = (body) => as('hr', 'PUT', '/attendance-confirm-settings', { deadlineDays: 3, ...body });
+  try {
+    const ctx = await expectStatus(as('a', 'GET', '/attendance-confirm/context'), 200);   // 員工也能讀（畫面要用它決定預設期間）
+    assert.equal(ctx.basis, 'calendar'); assert.ok(/^\d{4}-\d{2}$/.test(ctx.defaultMonth));
+    // 切換基準的驗證：要指定開始月份、必須是未來的月份
+    await expectStatus(save({ basis: 'weekly' }), 400);
+    await expectStatus(save({ basis: 'payPeriod' }), 400);
+    await expectStatus(save({ basis: 'payPeriod', payPeriodFrom: '2020-01' }), 400);
+    await expectStatus(save({ basis: 'payPeriod', payPeriodFrom: new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7) }), 400);
+    await expectStatus(save({ basis: 'payPeriod', payPeriodFrom: '2091-01' }), 200);
+    let settings = await expectStatus(as('hr', 'GET', '/attendance-confirm-settings'), 200);
+    assert.deepEqual([settings.basis, settings.payPeriodFrom], ['payPeriod', '2091-01']);
+    await expectStatus(save({ basis: 'calendar' }), 200);
+    settings = await expectStatus(as('hr', 'GET', '/attendance-confirm-settings'), 200);
+    assert.deepEqual([settings.basis, settings.payPeriodFrom], ['calendar', null]);
+    await expectStatus(as('mgr', 'PUT', '/attendance-confirm-settings', { deadlineDays: 3, basis: 'payPeriod', payPeriodFrom: '2091-01' }), 403);
+
+    // 期間（直接寫資料庫模擬「已經切換」，過去的月份才能驗證確認的限制）
+    await pool.query("UPDATE attendance_confirm_settings SET basis = 'payPeriod', payPeriodFrom = '2025-02' WHERE id = 1");
+    const list = await expectStatus(as('hr', 'GET', '/attendance-confirmations?month=2025-03'), 200);
+    assert.deepEqual([list.from, list.to, list.kind, list.basis], ['2025-02-26', '2025-03-25', 'payPeriod', 'payPeriod']);
+    assert.equal(list.deadline, '2025-03-28', '截止日＝期間結束後再加確認期限天數');
+    const first = await expectStatus(as('hr', 'GET', '/attendance-confirmations?month=2025-02'), 200);
+    assert.deepEqual([first.from, first.to], ['2025-02-01', '2025-02-25']);
+    const before = await expectStatus(as('hr', 'GET', '/attendance-confirmations?month=2025-01'), 200);
+    assert.deepEqual([before.from, before.to, before.kind], ['2025-01-01', '2025-01-31', 'calendar']);
+    // 還沒結束的期間不能確認；已結束但沒有紀錄也不能
+    await expectStatus(as('a', 'POST', '/my-attendance/2091-03/confirm', {}), 409);
+    await expectStatus(as('a', 'POST', '/my-attendance/2025-03/confirm', {}), 400);
+    // 已經有確認紀錄的月份，不能再改基準
+    await pool.query("INSERT INTO attendance_confirmations (employeeId, month, status) VALUES (?, '2091-05', 'confirmed')", [who.a.eid]);
+    await expectStatus(save({ basis: 'payPeriod', payPeriodFrom: '2091-02' }), 409);
+    await pool.query("DELETE FROM attendance_confirmations WHERE month = '2091-05'");
+
+    // 自訂查看區間（只供查看與逐日處理）：起迄日要一起填、起日不晚於迄日、最多 93 天
+    await expectStatus(as('hr', 'GET', '/attendance-confirmations?month=2025-03&from=2025-03-01'), 400);
+    await expectStatus(as('hr', 'GET', '/attendance-confirmations?month=2025-03&from=2025-03-10&to=2025-03-01'), 400);
+    await expectStatus(as('hr', 'GET', '/attendance-confirmations?month=2025-03&from=2025-01-01&to=2025-06-30'), 400);
+    const custom = await expectStatus(as('hr', 'GET', '/attendance-confirmations?month=2025-03&from=2025-03-10&to=2025-03-20'), 200);
+    assert.deepEqual([custom.custom, custom.from, custom.to], [true, '2025-03-10', '2025-03-20']);
+    const mine = await expectStatus(as('a', 'GET', '/my-attendance/2025-03?from=2025-03-10&to=2025-03-20'), 200);
+    assert.deepEqual([mine.custom, mine.from, mine.to], [true, '2025-03-10', '2025-03-20']);
+    const mineDefault = await expectStatus(as('a', 'GET', '/my-attendance/2025-03'), 200);
+    assert.deepEqual([mineDefault.custom, mineDefault.from, mineDefault.to], [false, '2025-02-26', '2025-03-25']);
+  } finally {
+    await pool.query("UPDATE attendance_confirm_settings SET basis = 'calendar', payPeriodFrom = NULL WHERE id = 1");
+    await pool.query("DELETE FROM attendance_confirmations WHERE month >= '2091-01'");
+  }
+});

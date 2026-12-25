@@ -68,12 +68,27 @@ export interface ConfirmPerson {
 export interface ConfirmMonthDetail extends ConfirmPerson {
   month: string;
   deadline: string;
+  from: string;       // 這次顯示的日期範圍（自訂查看區間時就是自訂的起訖日）
+  to: string;
+  custom: boolean;    // 是否為自訂查看區間
+  periodFrom: string; // 這個期間代號（月份）實際涵蓋的日期；確認與核對完成以它為單位
+  periodTo: string;
   days: ConfirmDay[];
 }
 
+export type ConfirmBasis = "calendar" | "payPeriod";
 export interface ConfirmList {
   month: string;
   deadline: string;
   deadlineDays: number;
+  from: string;
+  to: string;
+  custom: boolean;
+  kind: "calendar" | "payPeriod" | "custom";
+  periodFrom: string;
+  periodTo: string;
+  basis: ConfirmBasis;
+  payPeriodFrom: string | null;
   rows: ConfirmPerson[];
 }
+export interface ConfirmContext { deadlineDays: number; basis: ConfirmBasis; payPeriodFrom: string | null; defaultMonth: string; defaultRange: { from: string; to: string; kind: string }; dateKey?: string | null }

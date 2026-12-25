@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
 import { attendanceConfirmApi } from "@/services/attendanceConfirmApi";
-import { ConfirmDay, ConfirmMonthDetail, ExplanationCategory } from "@/types/attendanceConfirm";
+import { ConfirmContext, ConfirmDay, ConfirmMonthDetail, ExplanationCategory } from "@/types/attendanceConfirm";
 
 const CATEGORIES: ExplanationCategory[] = ["forgot", "outing", "traffic", "system", "other"];
 const errorText = (error: unknown) => (error instanceof Error ? error.message : undefined);
@@ -27,7 +27,16 @@ const previousMonth = () => {
 const MyAttendance = () => {
   const { t } = useTranslation(["reports", "common"]);
   const { user } = useAuth();
-  const [month, setMonth] = useState(previousMonth());
+  // 要看哪個期間：預設是「最近一個已結束的期間」（日曆月基準＝上個月；計薪區間基準＝剛結束的那一期薪資）
+  const [ctx, setCtx] = useState<ConfirmContext | null>(null);
+  const [month, setMonth] = useState("");
+  // 自訂查看區間（選填，起迄日一起填才有效）：不受期間限制，避免漏看；確認仍以期間為單位
+  const [rangeFrom, setRangeFrom] = useState("");
+  const [rangeTo, setRangeTo] = useState("");
+  const custom = !!rangeFrom && !!rangeTo;
+  useEffect(() => {
+    attendanceConfirmApi.context().then((c) => { setCtx(c); setMonth((m) => m || c.defaultMonth); }).catch(() => setMonth((m) => m || previousMonth()));
+  }, []);
   const [detail, setDetail] = useState<ConfirmMonthDetail | null>(null);
   const [drafts, setDrafts] = useState<Record<string, { category: ExplanationCategory; reason: string }>>({});
   const [showAll, setShowAll] = useState(false);
@@ -38,12 +47,13 @@ const MyAttendance = () => {
   const back = user?.role === "employee" ? "/my" : "/my-portal";
 
   const load = useCallback(async () => {
-    try { setDetail(await attendanceConfirmApi.mine(month)); setDrafts({}); setPicked(new Set()); }
+    if (!month) return;
+    try { setDetail(await attendanceConfirmApi.mine(month, custom ? rangeFrom : undefined, custom ? rangeTo : undefined)); setDrafts({}); setPicked(new Set()); }
     catch (error) { setDetail(null); toast.error(t("common:common.loadFailed"), { description: errorText(error) }); }
-  }, [month, t]);
+  }, [month, custom, rangeFrom, rangeTo, t]);
   useEffect(() => { load(); }, [load]);
 
-  const editable = detail?.status === "open";
+  const editable = custom ? true : detail?.status === "open";   // 自訂區間裡每一天各屬於哪個期間由後端判斷
   const days = useMemo(() => (detail?.days ?? []).filter((d) => showAll || d.kinds.length > 0 || !!d.mismatch), [detail, showAll]);
   const draftOf = (d: ConfirmDay) => drafts[d.date] ?? (d.explanation && d.explanation.category !== "hr" ? { category: d.explanation.category, reason: d.explanation.reason } : { category: "forgot" as ExplanationCategory, reason: "" });
 
@@ -69,11 +79,16 @@ const MyAttendance = () => {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap items-end gap-4">
-            <div className="space-y-1"><Label>{t("reports:attendanceRecords.month")}</Label><Input type="month" className="w-44" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
-            {statusBadge}
-            {detail && <span className="text-sm text-muted-foreground">{t("reports:attendanceConfirm.deadline", { date: detail.deadline })}</span>}
+            <div className="space-y-1"><Label>{t(ctx?.basis === "payPeriod" ? "reports:attendanceConfirm.payMonth" : "reports:attendanceRecords.month")}</Label><Input type="month" className="w-44" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
+            <div className="space-y-1"><Label>{t("reports:attendanceConfirm.rangeFrom")}</Label><Input type="date" className="w-40" value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} /></div>
+            <div className="space-y-1"><Label>{t("reports:attendanceConfirm.rangeTo")}</Label><Input type="date" className="w-40" value={rangeTo} onChange={(e) => setRangeTo(e.target.value)} /></div>
+            {(rangeFrom || rangeTo) && <Button variant="outline" onClick={() => { setRangeFrom(""); setRangeTo(""); }}>{t("reports:attendanceConfirm.rangeReset")}</Button>}
+            {!custom && statusBadge}
+            {detail && !custom && <span className="text-sm text-muted-foreground">{t(ctx?.basis === "payPeriod" ? "reports:attendanceConfirm.periodLabel" : "reports:attendanceConfirm.rangeText", { from: detail.from, to: detail.to })}</span>}
+            {detail && !custom && <span className="text-sm text-muted-foreground">{t("reports:attendanceConfirm.deadline", { date: detail.deadline })}</span>}
             <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />{t("reports:attendanceConfirm.showAll")}</label>
           </div>
+          {detail && custom && <p className="rounded-md border bg-muted/40 p-2 text-sm text-muted-foreground">{t("reports:attendanceConfirm.customNotice", { from: detail.from, to: detail.to, pFrom: detail.periodFrom, pTo: detail.periodTo })}</p>}
           {detail && detail.days.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t("reports:attendanceConfirm.noRecords")}</p>}
           {detail && detail.days.length > 0 && (
             <>
@@ -140,10 +155,10 @@ const MyAttendance = () => {
                 />
               )}
               <div className="flex flex-wrap gap-2 pt-2">
-                {detail.status === "open" && <Button disabled={busy || detail.unexplained > 0} onClick={() => act(() => attendanceConfirmApi.confirm(month), t("reports:attendanceConfirm.confirmed"))}>{t("reports:attendanceConfirm.confirmButton")}</Button>}
-                {detail.status === "confirmed" && <Button variant="outline" disabled={busy} onClick={() => act(() => attendanceConfirmApi.unconfirm(month), t("reports:attendanceConfirm.unconfirmed"))}>{t("reports:attendanceConfirm.unconfirmButton")}</Button>}
-                {detail.status === "open" && detail.unexplained > 0 && <span className="self-center text-xs text-muted-foreground">{t("reports:attendanceConfirm.needExplain")}</span>}
-                {detail.status === "open" && month >= new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" }).slice(0, 7) && <span className="self-center text-xs text-muted-foreground">{t("reports:attendanceConfirm.monthNotEnded")}</span>}
+                {!custom && detail.status === "open" && <Button disabled={busy || detail.unexplained > 0} onClick={() => act(() => attendanceConfirmApi.confirm(month), t("reports:attendanceConfirm.confirmed"))}>{t("reports:attendanceConfirm.confirmButton")}</Button>}
+                {!custom && detail.status === "confirmed" && <Button variant="outline" disabled={busy} onClick={() => act(() => attendanceConfirmApi.unconfirm(month), t("reports:attendanceConfirm.unconfirmed"))}>{t("reports:attendanceConfirm.unconfirmButton")}</Button>}
+                {!custom && detail.status === "open" && detail.unexplained > 0 && <span className="self-center text-xs text-muted-foreground">{t("reports:attendanceConfirm.needExplain")}</span>}
+                {!custom && detail.status === "open" && detail.periodTo >= new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" }) && <span className="self-center text-xs text-muted-foreground">{t("reports:attendanceConfirm.monthNotEnded", { to: detail.periodTo })}</span>}
               </div>
             </>
           )}

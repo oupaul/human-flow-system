@@ -275,3 +275,12 @@
 - 驗證：`scripts/dark/audit.mjs`（`DARK_OUT=目錄 node scripts/dark/audit.mjs [頁面關鍵字]`，需要示範環境）逐頁以深色開啟，算每段文字與實際背景的對比度（一般字 4.5、大字 3）並找出亮色大面積背景，另存截圖；現在 33 頁全部 0 個問題。Help 頁加了 `dark:prose-invert`。附帶修正：待審核數字徽章（`bg-hrms-warning`）白字對比只有 2.1，改深色字。
 - 手冊：四本手冊各加「深色模式」一節，PDF 已重產。已實測：預設淺色（即使作業系統是深色）、選深色後重新整理仍是深色、跟隨系統會隨作業系統切換、列印期間與列印頁維持淺色。
 - 限制：設定存瀏覽器、不跨裝置；手冊與說明頁的截圖仍是淺色；淺色模式有幾處舊的低對比（用 `THEME=light node scripts/dark/audit.mjs` 可列出，例如教育訓練頁），這次沒處理。
+
+## 2026-12-25 考勤確認：計薪區間基準＋自訂起迄日（尚未 commit，Claude Code）
+- 問題：我的考勤、考勤核對只有日曆月；薪資的請假加班取計薪區間（例 11/26～12/25）。月結檢查看的是區間涵蓋的兩個日曆月且「還沒結束的月份跳過」，所以 12/26 結算 12 月薪資時 12/1～12/25 完全沒被檢查（漏洞），11 月整月卻被多檢查。使用者要求：考勤核對／我的考勤要有起迄日篩選（比照考勤紀錄），並且兩層都做：自訂區間＋確認基準可選計薪區間。
+- 設計：migration 083（`attendance_confirm_settings.basis` calendar／payPeriod、`payPeriodFrom`）。「月份」代號 YYYY-MM 在日曆月基準是那個月、在計薪區間基準是「薪資月份」；`server/attendanceConfirm.js` 新增純函式 `rangeFor`（期間→日期範圍，截止日取自 `payroll_settings.cutoffDay`，**不寫死 25**）、`keyOfDateFor`（某一天屬於哪個期間）、`keysOverlappingFor`（某段日期涵蓋哪些期間）、`latestEndedKeyFor`（預設要看的期間）及對應 async 版本。第一期（`payPeriodFrom` 那個月）的起日是「上一個日曆月的隔天」，每一天剛好屬於一個期間（測試逐日驗證）。切換規則：`payPeriodFrom` 必須是未來月份；開始月份之後已有確認紀錄就不能改基準。
+- 套用範圍：確認／取消確認／核對／退回／重新開放／強制核對的期間判斷與「要等期間結束才能確認」、截止日（期間結束＋確認期限天數）、提醒排程與提醒信（`checkConfirmReminders` 用 `latestEndedKey`）、更正打卡申請（`attendanceCorrections.js` 用 `keyOfDate`）、月結檢查（`payrollChecklist.js` 用 `keysOverlapping`，計薪區間基準下區間一結束就檢查得到）。新增 `GET /attendance-confirm/context`（任何登入者；`?date=` 順便回 `dateKey`，人事成本的日期連結用它找到正確期間）。
+- 自訂查看區間：`GET /my-attendance/:month`、`/attendance-confirmations`、`/attendance-confirmations/:id` 接受 `from`、`to`（要一起給、起日≤迄日、最多 93 天，`parseOverride`）；回傳 `custom`、`periodFrom/periodTo`。只供查看與逐日說明／核對；確認、核對完成、強制、提醒、重新開放在自訂區間下停用（前端按鈕停用，期間仍以選的月份為單位）。
+- 前端：`MyAttendance.tsx`、`AttendanceReview.tsx` 新增起日／迄日／回到本期、期間範圍文字、確認基準設定（`AttendanceReview` 的「確認基準」區塊）；預設月份改取 context 的 `defaultMonth`（最近一個已結束的期間）。三語翻譯已加；伺服器訊息「這個月…」改成「這個期間…」並更新 messages.js。
+- 預設仍是日曆月（現有行為不變）。使用者要啟用時，到考勤核對把「確認基準」改「計薪區間」並指定未來的開始月份（例如現在要從 2027-01 開始）；本期（12 月薪資 11/26～12/25）仍是日曆月基準，無法套用，這一期可用自訂起迄日 11/26～12/25 查看全部異常。
+- 測試 127 項通過（新增 2 項：期間純函式、設定與 API）；手冊（人資 07-review、10-monthly-close，員工 07-attendance）已更新。

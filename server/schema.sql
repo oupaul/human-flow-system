@@ -1398,3 +1398,7 @@ CREATE TABLE IF NOT EXISTS system_alert_state (
   lastNotifiedAt DATETIME NULL,
   detail VARCHAR(255) NULL
 );
+
+-- 考勤確認基準（083）
+ALTER TABLE attendance_confirm_settings ADD COLUMN IF NOT EXISTS basis VARCHAR(12) NOT NULL DEFAULT 'calendar';
+ALTER TABLE attendance_confirm_settings ADD COLUMN IF NOT EXISTS payPeriodFrom CHAR(7) NULL;

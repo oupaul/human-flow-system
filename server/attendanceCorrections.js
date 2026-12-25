@@ -1,6 +1,6 @@
 // 員工更正打卡申請：員工在每月考勤確認時，對異常日提出正確的上下班時間；人資核可後套用到考勤紀錄。
 // 套用走原本的手動修改（保留匯入的原始值、可還原、記錄修改者與原因），已鎖定的薪資月份不能改。
-import { personDetail, assertNotLocked, ConfirmError } from './attendanceConfirm.js';
+import { personDetail, assertNotLocked, ConfirmError, keyOfDate } from './attendanceConfirm.js';
 import { updateRecord, RecordEditError } from './attendanceRecords.js';
 import { sendPersonal, sendNotification } from './notifications.js';
 
@@ -23,8 +23,8 @@ export async function requestCorrection(pool, user, body) {
   if (!clockIn && !clockOut) throw new ConfirmError(400, '請至少填寫上班或下班時間');
   const reason = String(body.reason ?? '').trim();
   if (!reason) throw new ConfirmError(400, '請填寫更正原因');
-  const detail = await personDetail(pool, user.employeeId, date.slice(0, 7));
-  if (detail.status !== 'open') throw new ConfirmError(409, '這個月的考勤已經確認，要提出更正請先取消確認');
+  const detail = await personDetail(pool, user.employeeId, await keyOfDate(pool, date));
+  if (detail.status !== 'open') throw new ConfirmError(409, '這個期間的考勤已經確認，要提出更正請先取消確認');
   if (!detail.days.some((d) => d.date === date && d.kinds.length > 0)) throw new ConfirmError(400, '只有異常的日子（遲到、早退、缺卡）可以申請更正');
   await assertNotLocked(pool, date);
   await pool.execute("DELETE FROM attendance_corrections WHERE employeeId = ? AND date = ? AND status = 'pending'", [user.employeeId, date]); // 重送取代原本待處理的

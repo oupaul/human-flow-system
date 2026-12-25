@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { attendanceConfirmApi } from "@/services/attendanceConfirmApi";
-import { ConfirmList, ConfirmMonthDetail, ConfirmPerson } from "@/types/attendanceConfirm";
+import { ConfirmBasis, ConfirmContext, ConfirmList, ConfirmMonthDetail, ConfirmPerson } from "@/types/attendanceConfirm";
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : undefined);
 const previousMonth = () => {
@@ -32,7 +32,18 @@ const AttendanceReview = () => {
   const linkMonth = /^\d{4}-\d{2}$/.test(params.get("month") ?? "") ? params.get("month")! : null;
   const [linkTarget, setLinkTarget] = useState<{ employeeId: string; date: string | null } | null>(() => (params.get("employee") ? { employeeId: params.get("employee")!, date: /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? params.get("date") : null } : null));
   const [focusDate, setFocusDate] = useState<string | null>(linkTarget?.date ?? null);
-  const [month, setMonth] = useState(linkMonth ?? previousMonth());
+  // 預設看「最近一個已結束的期間」（日曆月基準＝上個月；計薪區間基準＝剛結束的那一期薪資）
+  const [ctx, setCtx] = useState<ConfirmContext | null>(null);
+  const [month, setMonth] = useState(linkMonth ?? "");
+  useEffect(() => {
+    // 從人事成本的日期連結跳來時，以那一天實際屬於的期間為準（計薪區間基準下，12/28 屬於下個月的薪資期間）
+    attendanceConfirmApi.context(linkTarget?.date ?? undefined).then((c) => { setCtx(c); setMonth((m) => (linkTarget?.date && c.dateKey) || m || c.defaultMonth); }).catch(() => setMonth((m) => m || previousMonth()));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 自訂查看區間（選填，起迄日一起填才有效）：把整個計薪區間或任意區間的異常一次看全；確認與核對完成仍以期間為單位
+  const [rangeFrom, setRangeFrom] = useState("");
+  const [rangeTo, setRangeTo] = useState("");
+  const custom = !!rangeFrom && !!rangeTo;
+  const [basisForm, setBasisForm] = useState<{ basis: ConfirmBasis; from: string }>({ basis: "calendar", from: "" });
   const [list, setList] = useState<ConfirmList | null>(null);
   const [deadlineDays, setDeadlineDays] = useState("3");
   const [target, setTarget] = useState<ConfirmPerson | null>(null);
@@ -48,15 +59,16 @@ const AttendanceReview = () => {
   const [pickedPeople, setPickedPeople] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
-    try { const l = await attendanceConfirmApi.list(month); setList(l); setDeadlineDays(String(l.deadlineDays)); setPickedPeople(new Set()); }
+    if (!month) return;
+    try { const l = await attendanceConfirmApi.list(month, custom ? rangeFrom : undefined, custom ? rangeTo : undefined); setList(l); setDeadlineDays(String(l.deadlineDays)); setBasisForm({ basis: l.basis, from: l.payPeriodFrom ?? "" }); setPickedPeople(new Set()); }
     catch (error) { setList(null); toast.error(t("common:common.loadFailed"), { description: errorText(error) }); }
-  }, [month, t]);
+  }, [month, custom, rangeFrom, rangeTo, t]);
   useEffect(() => { load(); }, [load]);
 
   const loadDetail = useCallback(async (p: ConfirmPerson) => {
-    try { setDetail(await attendanceConfirmApi.employee(p.employeeId, month)); setNotes({}); setPickedDays(new Set()); }
+    try { setDetail(await attendanceConfirmApi.employee(p.employeeId, month, custom ? rangeFrom : undefined, custom ? rangeTo : undefined)); setNotes({}); setPickedDays(new Set()); }
     catch (error) { toast.error(t("common:common.loadFailed"), { description: errorText(error) }); }
-  }, [month, t]);
+  }, [month, custom, rangeFrom, rangeTo, t]);
   const open = (p: ConfirmPerson, keepFocus = false) => { setTarget(p); setDetail(null); setReopenNote(""); if (!keepFocus) setFocusDate(null); loadDetail(p); };
   // 名單載入後，自動開啟連結指定的員工（只做一次）
   useEffect(() => {
@@ -121,14 +133,29 @@ const AttendanceReview = () => {
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-end gap-4">
-            <div className="space-y-1"><Label>{t("reports:attendanceRecords.month")}</Label><Input type="month" className="w-44" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
-            {list && <span className="pb-2 text-sm text-muted-foreground">{t("reports:attendanceConfirm.deadline", { date: list.deadline })}</span>}
+            <div className="space-y-1"><Label>{t(list?.basis === "payPeriod" ? "reports:attendanceConfirm.payMonth" : "reports:attendanceRecords.month")}</Label><Input type="month" className="w-44" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
+            <div className="space-y-1"><Label>{t("reports:attendanceConfirm.rangeFrom")}</Label><Input type="date" className="w-40" value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} /></div>
+            <div className="space-y-1"><Label>{t("reports:attendanceConfirm.rangeTo")}</Label><Input type="date" className="w-40" value={rangeTo} onChange={(e) => setRangeTo(e.target.value)} /></div>
+            {(rangeFrom || rangeTo) && <Button variant="outline" onClick={() => { setRangeFrom(""); setRangeTo(""); }}>{t("reports:attendanceConfirm.rangeReset")}</Button>}
+            {list && !custom && <span className="pb-2 text-sm text-muted-foreground">{t(list.basis === "payPeriod" ? "reports:attendanceConfirm.periodLabel" : "reports:attendanceConfirm.rangeText", { from: list.from, to: list.to })}</span>}
+            {list && !custom && <span className="pb-2 text-sm text-muted-foreground">{t("reports:attendanceConfirm.deadline", { date: list.deadline })}</span>}
             <div className="space-y-1"><Label>{t("reports:attendanceConfirm.deadlineDays")}</Label>
               <div className="flex gap-2"><Input type="number" min={0} max={30} className="w-20" value={deadlineDays} onChange={(e) => setDeadlineDays(e.target.value)} />
                 <Button variant="outline" disabled={busy} onClick={() => act(() => attendanceConfirmApi.saveSettings(Number(deadlineDays)), t("common:common.saveSuccess"))}>{t("common:actions.save")}</Button></div></div>
-            <Button disabled={busy || pickedPeople.size === 0} onClick={() => runVerifyBatch(false)}>{t("reports:attendanceConfirm.bulk.verifyMany", { count: pickedPeople.size })}</Button>
-            {(list?.rows ?? []).some((r) => r.overdue) && <Button variant="secondary" disabled={busy || pickedPeople.size === 0} title={t("reports:attendanceConfirm.forceHint")} onClick={() => runVerifyBatch(true)}>{t("reports:attendanceConfirm.bulk.forceMany", { count: pickedPeople.size })}</Button>}
-            <Button variant="outline" disabled={busy || count("open") === 0} onClick={() => act(async () => { const r = await attendanceConfirmApi.remind(month); toast.info(t("reports:attendanceConfirm.reminded", { pending: r.pending, sent: r.sent })); }, t("reports:attendanceConfirm.remindDone"))}>{t("reports:attendanceConfirm.remind")}</Button>
+            <Button disabled={busy || custom || pickedPeople.size === 0} onClick={() => runVerifyBatch(false)}>{t("reports:attendanceConfirm.bulk.verifyMany", { count: pickedPeople.size })}</Button>
+            {(list?.rows ?? []).some((r) => r.overdue) && <Button variant="secondary" disabled={busy || custom || pickedPeople.size === 0} title={t("reports:attendanceConfirm.forceHint")} onClick={() => runVerifyBatch(true)}>{t("reports:attendanceConfirm.bulk.forceMany", { count: pickedPeople.size })}</Button>}
+            <Button variant="outline" disabled={busy || custom || count("open") === 0} onClick={() => act(async () => { const r = await attendanceConfirmApi.remind(month); toast.info(t("reports:attendanceConfirm.reminded", { pending: r.pending, sent: r.sent })); }, t("reports:attendanceConfirm.remindDone"))}>{t("reports:attendanceConfirm.remind")}</Button>
+          </div>
+          {custom && list && <p className="rounded-md border bg-muted/40 p-2 text-sm text-muted-foreground">{t("reports:attendanceConfirm.customNotice", { from: list.from, to: list.to, pFrom: list.periodFrom, pTo: list.periodTo })}</p>}
+          <div className="flex flex-wrap items-end gap-2 rounded-md border bg-muted/20 p-2">
+            <div className="space-y-1"><Label>{t("reports:attendanceConfirm.basis.title")}</Label>
+              <Select value={basisForm.basis} onValueChange={(v) => setBasisForm({ ...basisForm, basis: v as ConfirmBasis })}>
+                <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="calendar">{t("reports:attendanceConfirm.basis.calendar")}</SelectItem><SelectItem value="payPeriod">{t("reports:attendanceConfirm.basis.payPeriod")}</SelectItem></SelectContent>
+              </Select></div>
+            {basisForm.basis === "payPeriod" && <div className="space-y-1"><Label>{t("reports:attendanceConfirm.basis.from")}</Label><Input type="month" className="w-44" value={basisForm.from} onChange={(e) => setBasisForm({ ...basisForm, from: e.target.value })} /></div>}
+            <Button variant="outline" disabled={busy || (basisForm.basis === "payPeriod" && !basisForm.from) || (basisForm.basis === (list?.basis ?? "calendar") && (basisForm.basis === "calendar" || basisForm.from === (list?.payPeriodFrom ?? "")))} onClick={() => act(() => attendanceConfirmApi.saveSettings(Number(deadlineDays), basisForm.basis, basisForm.basis === "payPeriod" ? basisForm.from : null), t("reports:attendanceConfirm.basis.saved"))}>{t("reports:attendanceConfirm.basis.save")}</Button>
+            <p className="w-full text-xs text-muted-foreground">{t("reports:attendanceConfirm.basis.hint")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-2">
             <Input className="w-48" value={listQuery} placeholder={t("reports:attendanceConfirm.searchPlaceholder")} onChange={(e) => setListQuery(e.target.value)} />
@@ -257,12 +284,12 @@ const AttendanceReview = () => {
               <DialogFooter className="flex-wrap gap-2 sm:justify-between">
                 <div className="flex items-center gap-2">
                   <Input className="w-56" placeholder={t("reports:attendanceConfirm.reopenReason")} value={reopenNote} onChange={(e) => setReopenNote(e.target.value)} />
-                  <Button variant="outline" disabled={busy || detail.status === "open" || !reopenNote.trim()} onClick={() => act(() => attendanceConfirmApi.reopen(detail.employeeId, month, reopenNote), t("reports:attendanceConfirm.reopened"))}>{t("reports:attendanceConfirm.reopen")}</Button>
+                  <Button variant="outline" disabled={busy || detail.custom || detail.status === "open" || !reopenNote.trim()} onClick={() => act(() => attendanceConfirmApi.reopen(detail.employeeId, month, reopenNote), t("reports:attendanceConfirm.reopened"))}>{t("reports:attendanceConfirm.reopen")}</Button>
                 </div>
-                {detail.status === "open" && detail.overdue ? (
+                {!detail.custom && detail.status === "open" && detail.overdue ? (
                   <Button variant="secondary" disabled={busy || !allReviewed} title={allReviewed ? "" : t("reports:attendanceConfirm.forceNeedJudge")} onClick={() => act(() => attendanceConfirmApi.forceVerify(detail.employeeId, month, reopenNote), t("reports:attendanceConfirm.forced"))}>{t("reports:attendanceConfirm.forceVerify")}</Button>
                 ) : null}
-                <Button disabled={busy || detail.status !== "confirmed" || !allReviewed} onClick={() => act(() => attendanceConfirmApi.verify(detail.employeeId, month), t("reports:attendanceConfirm.verified"))}>{t("reports:attendanceConfirm.verify")}</Button>
+                <Button disabled={busy || detail.custom || detail.status !== "confirmed" || !allReviewed} onClick={() => act(() => attendanceConfirmApi.verify(detail.employeeId, month), t("reports:attendanceConfirm.verified"))}>{t("reports:attendanceConfirm.verify")}</Button>
               </DialogFooter>
             </div>
           )}

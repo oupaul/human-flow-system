@@ -1,6 +1,7 @@
 // 每月考勤確認：員工在系統上逐筆說明異常（遲到、早退、缺卡）並確認整個月，再由人資核對。
 // 核對時可選「接受並免計」（該日遲到、早退不計入薪資與統計）、「接受但仍計」或「退回」。
-// 以日曆月為單位（與考勤紀錄頁、外部匯出一致）；要等該月結束後才能確認。已鎖定的薪資月份不能再改說明或核對結果。
+// 確認的單位（期間）由設定決定：日曆月（預設），或計薪區間（例如 11/26～12/25，截止日取自「計薪規則」）；要等該期間結束後才能確認。
+// 「月份」代號 YYYY-MM 在日曆月基準就是那個月，在計薪區間基準就是「薪資月份」。已鎖定的薪資月份不能再改說明或核對結果。
 import { loadGrace, evaluateDay, exemptColumn, attachLeave } from './graceRules.js';
 import { sendPersonal, sendNotification } from './notifications.js';
 
@@ -21,16 +22,92 @@ export function monthRange(month) {
 }
 const addDays = (dateStr, n) => new Date(Date.parse(`${dateStr}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
+const prevMonthOf = (month) => { const [y, m] = month.split('-').map(Number); return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7); };
+const nextMonthOf = (month) => { const [y, m] = month.split('-').map(Number); return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7); };
+
 export async function getConfirmSettings(pool) {
-  const [[row]] = await pool.query('SELECT deadlineDays FROM attendance_confirm_settings WHERE id = 1');
-  return { deadlineDays: Number(row?.deadlineDays ?? 3) };
+  const [[row]] = await pool.query('SELECT deadlineDays, basis, payPeriodFrom FROM attendance_confirm_settings WHERE id = 1');
+  return { deadlineDays: Number(row?.deadlineDays ?? 3), basis: row?.basis === 'payPeriod' ? 'payPeriod' : 'calendar', payPeriodFrom: row?.payPeriodFrom ?? null };
 }
+const getCutoffDay = async (pool) => {
+  const [[row]] = await pool.query('SELECT cutoffDay FROM payroll_settings WHERE id = 1');
+  return Number(row?.cutoffDay ?? 25);
+};
+
+// 計薪區間：薪資月份 M 的區間是「上月 (cutoff+1) 日 ～ 本月 cutoff 日」（與薪資計算一致）
+function payPeriodOf(month, cutoffDay) {
+  const [y, m] = month.split('-').map(Number);
+  const end = new Date(Date.UTC(y, m - 1, cutoffDay));
+  const start = new Date(Date.UTC(y, m - 2, cutoffDay) + 86400000);
+  return { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) };
+}
+// 期間代號 → 實際日期範圍（純函式，測試用）。第一期（payPeriodFrom 那個月）的起日是上一個日曆月的隔天，避免和日曆月已確認的日子重複
+export function rangeFor(month, settings, cutoffDay = 25) {
+  const cal = monthRange(month);
+  if (settings.basis !== 'payPeriod' || !settings.payPeriodFrom || month < settings.payPeriodFrom) return { ...cal, kind: 'calendar' };
+  const p = payPeriodOf(month, cutoffDay);
+  const from = month === settings.payPeriodFrom ? addDays(monthRange(prevMonthOf(month)).to, 1) : p.from;
+  return { from, to: p.to, kind: 'payPeriod' };
+}
+export async function confirmRange(pool, month, settings = null) {
+  const s = settings ?? await getConfirmSettings(pool);
+  return rangeFor(month, s, s.basis === 'payPeriod' ? await getCutoffDay(pool) : 25);
+}
+// 某一天屬於哪個期間代號（確認、說明、核對都以期間為單位）
+export function keyOfDateFor(date, settings, cutoffDay = 25) {
+  const m = String(date).slice(0, 7);
+  for (const k of [m, nextMonthOf(m), prevMonthOf(m)]) { const r = rangeFor(k, settings, cutoffDay); if (date >= r.from && date <= r.to) return k; }
+  return m;
+}
+export async function keyOfDate(pool, date) {
+  const s = await getConfirmSettings(pool);
+  return keyOfDateFor(date, s, s.basis === 'payPeriod' ? await getCutoffDay(pool) : 25);
+}
+// 和某段日期有交集的所有期間代號（月結檢查用：薪資區間涵蓋哪些確認期間）
+export function keysOverlappingFor(from, to, settings, cutoffDay = 25) {
+  const keys = [];
+  for (let k = prevMonthOf(from.slice(0, 7)); k <= nextMonthOf(to.slice(0, 7)); k = nextMonthOf(k)) {
+    const r = rangeFor(k, settings, cutoffDay);
+    if (r.from <= to && r.to >= from) keys.push(k);
+  }
+  return keys;
+}
+export async function keysOverlapping(pool, from, to) {
+  const s = await getConfirmSettings(pool);
+  return keysOverlappingFor(from, to, s, s.basis === 'payPeriod' ? await getCutoffDay(pool) : 25);
+}
+// 已經結束（今天之前）的最近一個期間：畫面預設選它，提醒排程也以它為準
+export function latestEndedKeyFor(today, settings, cutoffDay = 25) {
+  const m = today.slice(0, 7);
+  for (const k of [nextMonthOf(m), m, prevMonthOf(m), prevMonthOf(prevMonthOf(m))]) if (rangeFor(k, settings, cutoffDay).to < today) return k;
+  return prevMonthOf(prevMonthOf(m));
+}
+export async function latestEndedKey(pool) {
+  const s = await getConfirmSettings(pool);
+  return latestEndedKeyFor(todayStr(), s, s.basis === 'payPeriod' ? await getCutoffDay(pool) : 25);
+}
+
 export async function saveConfirmSettings(pool, body) {
   const deadlineDays = Number(body.deadlineDays);
   if (!Number.isInteger(deadlineDays) || deadlineDays < 0 || deadlineDays > 30) throw new ConfirmError(400, '確認期限必須是 0 到 30 天的整數');
-  await pool.execute('INSERT INTO attendance_confirm_settings (id, deadlineDays) VALUES (1, ?) ON DUPLICATE KEY UPDATE deadlineDays = VALUES(deadlineDays)', [deadlineDays]);
+  const current = await getConfirmSettings(pool);
+  const basis = body.basis === undefined ? current.basis : body.basis;
+  if (!['calendar', 'payPeriod'].includes(basis)) throw new ConfirmError(400, '確認基準必須是日曆月或計薪區間');
+  let payPeriodFrom = body.payPeriodFrom === undefined ? current.payPeriodFrom : (body.payPeriodFrom || null);
+  if (basis === 'payPeriod') {
+    if (!isMonth(payPeriodFrom)) throw new ConfirmError(400, '請指定從哪個薪資月份開始使用計薪區間（YYYY-MM）');
+  } else payPeriodFrom = null;
+  const changed = basis !== current.basis || payPeriodFrom !== current.payPeriodFrom;
+  if (changed) {
+    // 只能從「之後的月份」開始，已經有確認紀錄的月份不能被重新解讀成別的區間
+    if (basis === 'payPeriod' && payPeriodFrom <= todayStr().slice(0, 7)) throw new ConfirmError(400, '開始月份必須是未來的月份（已經開始或結束的月份不能改變確認基準）');
+    const earliest = [current.basis === 'payPeriod' ? current.payPeriodFrom : null, basis === 'payPeriod' ? payPeriodFrom : null].filter(Boolean).sort()[0] ?? '9999-12';
+    const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM attendance_confirmations WHERE month >= ?', [earliest]);
+    if (Number(n) > 0) throw new ConfirmError(409, `${earliest} 之後已經有 ${n} 筆確認紀錄，不能變更確認基準`);
+  }
+  await pool.execute('INSERT INTO attendance_confirm_settings (id, deadlineDays, basis, payPeriodFrom) VALUES (1, ?, ?, ?) ON DUPLICATE KEY UPDATE deadlineDays = VALUES(deadlineDays), basis = VALUES(basis), payPeriodFrom = VALUES(payPeriodFrom)', [deadlineDays, basis, payPeriodFrom]);
 }
-const deadlineOf = async (pool, month) => addDays(monthRange(month).to, (await getConfirmSettings(pool)).deadlineDays);
+const deadlineOf = async (pool, month) => addDays((await confirmRange(pool, month)).to, (await getConfirmSettings(pool)).deadlineDays);
 
 // 這一天落在已鎖定（或待覆核）的薪資月份，說明與核對結果都不能再動
 export async function assertNotLocked(pool, date) {
@@ -63,8 +140,8 @@ function leaveMismatch(r) {
 }
 
 // 一次載入某月（指定員工或全部有紀錄的在職員工）的逐日資料、異常判定、說明與確認狀態
-async function loadMonth(pool, month, employeeIds = null) {
-  const { from, to } = monthRange(month);
+async function loadMonth(pool, month, employeeIds = null, override = null) {
+  const { from, to } = override ?? await confirmRange(pool, month);
   const params = [from, to];
   let filter = '';
   if (employeeIds) { filter = ' AND a.employeeId IN (?)'; params.push(employeeIds); }
@@ -120,19 +197,33 @@ async function loadMonth(pool, month, employeeIds = null) {
   return { people, confirmations };
 }
 
-export const personDetail = async (pool, employeeId, month) => {
-  const { people } = await loadMonth(pool, month, [employeeId]);
+export const personDetail = async (pool, employeeId, month, override = null) => {
+  const { people } = await loadMonth(pool, month, [employeeId], override);
   const person = people[0];
+  const range = override ?? await confirmRange(pool, month);
   const deadline = await deadlineOf(pool, month);
+  const period = override ? await confirmRange(pool, month) : range;
+  const base = { month, deadline, from: range.from, to: range.to, custom: !!override, periodFrom: period.from, periodTo: period.to };
   if (!person) {
     const [[emp]] = await pool.query('SELECT employeeId, name AS employeeName, department FROM employees WHERE employeeId = ?', [employeeId]);
-    return { month, deadline, ...(emp ?? { employeeId }), days: [], abnormalDays: 0, unexplained: 0, pendingReview: 0, pendingCorrections: 0, mismatchDays: 0, accepted: 0, status: 'open', confirmedAt: null, verifiedBy: null, verifiedAt: null, forced: false, forceNote: null, overdue: false };
+    return { ...base, ...(emp ?? { employeeId }), days: [], abnormalDays: 0, unexplained: 0, pendingReview: 0, pendingCorrections: 0, mismatchDays: 0, accepted: 0, status: 'open', confirmedAt: null, verifiedBy: null, verifiedAt: null, forced: false, forceNote: null, overdue: false };
   }
-  return { month, deadline, ...person, overdue: todayStr() > deadline && person.status !== 'verified' };
+  return { ...base, ...person, overdue: todayStr() > deadline && person.status !== 'verified' };
 };
 
+// 自訂查看區間（只供查看與逐日說明／核對；確認與核對完成仍以期間為單位）：起迄日都要填，最多 93 天
+export function parseOverride(from, to) {
+  const f = String(from ?? '').trim(); const t = String(to ?? '').trim();
+  if (!f && !t) return null;
+  if (!f || !t) throw new ConfirmError(400, '請同時填寫起日與迄日');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || !/^\d{4}-\d{2}-\d{2}$/.test(t)) throw new ConfirmError(400, '日期格式必須是 YYYY-MM-DD');
+  if (f > t) throw new ConfirmError(400, '起日不能晚於迄日');
+  if ((Date.parse(t) - Date.parse(f)) / 86400000 > 92) throw new ConfirmError(400, '區間最多 93 天');
+  return { from: f, to: t, kind: 'custom' };
+}
+
 // ---- 員工（自己的資料）----
-export const myMonth = (pool, user, month) => { checkMonth(month); return personDetail(pool, requireEmployee(user), month); };
+export const myMonth = (pool, user, month, override = null) => { checkMonth(month); return personDetail(pool, requireEmployee(user), month, override); };
 const requireEmployee = (user) => {
   if (!user.employeeId) throw new ConfirmError(403, '這個帳號沒有對應的員工資料');
   return user.employeeId;
@@ -146,8 +237,8 @@ export async function saveExplanation(pool, user, body) {
   if (!CATEGORIES.includes(category)) throw new ConfirmError(400, '請選擇原因類別');
   const reason = String(body.reason ?? '').trim();
   if (!reason) throw new ConfirmError(400, '請填寫說明');
-  const detail = await personDetail(pool, employeeId, date.slice(0, 7));
-  if (detail.status !== 'open') throw new ConfirmError(409, '這個月的考勤已經確認，要修改請先取消確認');
+  const detail = await personDetail(pool, employeeId, await keyOfDate(pool, date));
+  if (detail.status !== 'open') throw new ConfirmError(409, '這個期間的考勤已經確認，要修改請先取消確認');
   if (!detail.days.some((d) => d.date === date && d.kinds.length > 0)) throw new ConfirmError(400, '這一天沒有需要說明的異常');
   await assertNotLocked(pool, date);
   await pool.execute(
@@ -160,10 +251,11 @@ export async function saveExplanation(pool, user, body) {
 export async function confirmMonth(pool, user, month) {
   checkMonth(month);
   const employeeId = requireEmployee(user);
-  if (month >= todayStr().slice(0, 7)) throw new ConfirmError(409, '要等這個月結束後才能確認考勤');
+  const range = await confirmRange(pool, month);
+  if (range.to >= todayStr()) throw new ConfirmError(409, `要等這個期間（${range.from} ～ ${range.to}）結束後才能確認考勤`);
   const detail = await personDetail(pool, employeeId, month);
-  if (detail.status !== 'open') throw new ConfirmError(409, '這個月的考勤已經確認過了');
-  if (detail.days.length === 0) throw new ConfirmError(400, '這個月沒有考勤紀錄');
+  if (detail.status !== 'open') throw new ConfirmError(409, '這個期間的考勤已經確認過了');
+  if (detail.days.length === 0) throw new ConfirmError(400, '這個期間沒有考勤紀錄');
   const missing = detail.days.filter((d) => d.kinds.length > 0 && (!d.explanation || d.explanation.status === 'returned')).map((d) => d.date);
   if (missing.length > 0) throw new ConfirmError(400, `還有異常沒有說明（或被退回需要重填）：${missing.join('、')}`);
   await pool.execute("INSERT INTO attendance_confirmations (employeeId, month, status) VALUES (?, ?, 'confirmed')", [employeeId, month]);
@@ -173,22 +265,24 @@ export async function unconfirmMonth(pool, user, month) {
   checkMonth(month);
   const employeeId = requireEmployee(user);
   const [[row]] = await pool.query('SELECT status FROM attendance_confirmations WHERE employeeId = ? AND month = ?', [employeeId, month]);
-  if (!row) throw new ConfirmError(409, '這個月還沒有確認');
+  if (!row) throw new ConfirmError(409, '這個期間還沒有確認');
   if (row.status === 'verified') throw new ConfirmError(409, '人資已經核對完成，不能取消確認');
   await pool.execute('DELETE FROM attendance_confirmations WHERE employeeId = ? AND month = ?', [employeeId, month]);
 }
 
 // ---- 人資／管理員 ----
-export async function listMonth(pool, month) {
+export async function listMonth(pool, month, override = null) {
   checkMonth(month);
-  const { people } = await loadMonth(pool, month);
+  const { people } = await loadMonth(pool, month, null, override);
+  const range = override ?? await confirmRange(pool, month);
   const deadline = await deadlineOf(pool, month);
+  const settings = await getConfirmSettings(pool);
   return {
-    month, deadline, ...(await getConfirmSettings(pool)),
+    month, deadline, from: range.from, to: range.to, custom: !!override, kind: range.kind, ...(override ? { periodFrom: (await confirmRange(pool, month)).from, periodTo: (await confirmRange(pool, month)).to } : { periodFrom: range.from, periodTo: range.to }), ...settings,
     rows: people.map(({ days, ...p }) => ({ ...p, overdue: todayStr() > deadline && p.status !== 'verified' })).sort((a, b) => String(a.department ?? '').localeCompare(String(b.department ?? '')) || a.employeeId.localeCompare(b.employeeId)),
   };
 }
-export const employeeMonth = (pool, employeeId, month) => { checkMonth(month); return personDetail(pool, employeeId, month); };
+export const employeeMonth = (pool, employeeId, month, override = null) => { checkMonth(month); return personDetail(pool, employeeId, month, override); };
 
 const emailOf = async (pool, employeeId) => (await pool.query('SELECT email FROM employees WHERE employeeId = ?', [employeeId]))[0][0]?.email;
 
@@ -203,7 +297,7 @@ export async function reviewExplanation(pool, actor, employeeId, date, body, { n
   if (!x) {
     // 員工沒寫說明：人資可以直接判定免計或仍計（留下「人資直接判定」的紀錄）；沒有說明就沒有東西可以退回
     if (decision === 'returned') throw new ConfirmError(404, '這一天員工還沒寫說明，沒有東西可以退回；可以直接判定免計或仍計');
-    const detail = await personDetail(pool, employeeId, date.slice(0, 7));
+    const detail = await personDetail(pool, employeeId, await keyOfDate(pool, date));
     if (!detail.days.some((d) => d.date === date && d.kinds.length > 0)) throw new ConfirmError(400, '這一天沒有需要說明的異常');
     await pool.execute(
       "INSERT INTO attendance_explanations (employeeId, date, category, reason, status, decision, reviewNote, reviewedBy, reviewedAt) VALUES (?, ?, 'hr', '人資直接判定', 'accepted', ?, ?, ?, NOW())",
@@ -212,7 +306,7 @@ export async function reviewExplanation(pool, actor, employeeId, date, body, { n
   }
   if (decision === 'returned') {
     await pool.execute("UPDATE attendance_explanations SET status = 'returned', decision = NULL, reviewNote = ?, reviewedBy = ?, reviewedAt = NOW() WHERE id = ?", [note, actor.username, x.id]);
-    await pool.execute('DELETE FROM attendance_confirmations WHERE employeeId = ? AND month = ?', [employeeId, date.slice(0, 7)]); // 退回就要重填、重新確認
+    await pool.execute('DELETE FROM attendance_confirmations WHERE employeeId = ? AND month = ?', [employeeId, await keyOfDate(pool, date)]); // 退回就要重填、重新確認
     if (notify) await sendPersonal(pool, [await emailOf(pool, employeeId)], `考勤說明被退回：${date}`, `${date} 的考勤說明被退回，原因：${note}。請到系統「我的考勤」修改後重新確認。`);
   } else {
     await pool.execute("UPDATE attendance_explanations SET status = 'accepted', decision = ?, reviewNote = ?, reviewedBy = ?, reviewedAt = NOW() WHERE id = ?", [decision, note || null, actor.username, x.id]);
@@ -235,8 +329,8 @@ export async function saveExplanationsBatch(pool, user, body) {
   const cache = new Map();
   for (const date of dates) {
     try {
-      const month = date.slice(0, 7);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ConfirmError(400, '日期格式必須是 YYYY-MM-DD');
+      const month = await keyOfDate(pool, date);
       if (!cache.has(month)) cache.set(month, await personDetail(pool, requireEmployee(user), month));
       const day0 = cache.get(month).days.find((d) => d.date === date);
       if (day0?.explanation?.status === 'accepted') throw new ConfirmError(409, '人資已經接受這一天的說明，不會被覆蓋');
@@ -297,9 +391,9 @@ export async function verifyMonthsBatch(pool, actor, month, employeeIds, { force
 export async function forceVerifyMonth(pool, actor, employeeId, month, note) {
   checkMonth(month);
   const detail = await personDetail(pool, employeeId, month);
-  if (detail.status === 'verified') throw new ConfirmError(409, '這個月已經核對完成');
+  if (detail.status === 'verified') throw new ConfirmError(409, '這個期間已經核對完成');
   if (!(todayStr() > detail.deadline)) throw new ConfirmError(409, `還沒超過確認期限（${detail.deadline}），請等員工確認，或期限後再由人資完成`);
-  if (detail.days.length === 0) throw new ConfirmError(400, '這個月沒有考勤紀錄');
+  if (detail.days.length === 0) throw new ConfirmError(400, '這個期間沒有考勤紀錄');
   if (detail.pendingCorrections > 0) throw new ConfirmError(400, '還有打卡更正申請沒處理，請先核可或駁回');
   const todo = detail.days.filter((d) => d.kinds.length > 0 && d.explanation?.status !== 'accepted').map((d) => d.date);
   if (todo.length > 0) throw new ConfirmError(400, `還有異常沒有判定：${todo.join('、')}`);
@@ -313,8 +407,8 @@ export async function forceVerifyMonth(pool, actor, employeeId, month, note) {
 export async function verifyMonth(pool, actor, employeeId, month) {
   checkMonth(month);
   const detail = await personDetail(pool, employeeId, month);
-  if (detail.status === 'open') throw new ConfirmError(409, '員工還沒確認這個月的考勤');
-  if (detail.status === 'verified') throw new ConfirmError(409, '這個月已經核對完成');
+  if (detail.status === 'open') throw new ConfirmError(409, '員工還沒確認這個期間的考勤');
+  if (detail.status === 'verified') throw new ConfirmError(409, '這個期間已經核對完成');
   const todo = detail.days.filter((d) => d.kinds.length > 0 && d.explanation?.status !== 'accepted').map((d) => d.date);
   if (detail.pendingCorrections > 0) throw new ConfirmError(400, '還有打卡更正申請沒處理，請先核可或駁回');
   if (todo.length > 0) throw new ConfirmError(400, `還有異常沒有核對：${todo.join('、')}`);
@@ -326,7 +420,7 @@ export async function reopenMonth(pool, actor, employeeId, month, note) {
   const reason = String(note ?? '').trim().slice(0, 255);
   if (!reason) throw new ConfirmError(400, '重新開放請填寫原因');
   const [result] = await pool.execute('DELETE FROM attendance_confirmations WHERE employeeId = ? AND month = ?', [employeeId, month]);
-  if (result.affectedRows === 0) throw new ConfirmError(409, '這個月還沒有確認，不需要重新開放');
+  if (result.affectedRows === 0) throw new ConfirmError(409, '這個期間還沒有確認，不需要重新開放');
   await sendPersonal(pool, [await emailOf(pool, employeeId)], `考勤確認被重新開放：${month}`, `${month} 的考勤確認被重新開放，原因：${reason}。請到系統「我的考勤」確認後重新送出。`);
 }
 
@@ -337,7 +431,9 @@ export async function remindUnconfirmed(pool, month) {
   const todo = people.filter((p) => p.status === 'open');
   const emails = (await Promise.all(todo.map((p) => emailOf(pool, p.employeeId)))).filter(Boolean);
   const deadline = await deadlineOf(pool, month);
-  const sent = await sendPersonal(pool, emails, `請確認 ${month} 的考勤`, `請在 ${deadline} 前到系統「我的考勤」說明 ${month} 的遲到、早退、缺卡並確認考勤。`);
+  const range = await confirmRange(pool, month);
+  const label = range.kind === 'payPeriod' ? `${month} 薪資（${range.from} ～ ${range.to}）` : month;
+  const sent = await sendPersonal(pool, emails, `請確認 ${label} 的考勤`, `請在 ${deadline} 前到系統「我的考勤」說明 ${label} 的遲到、早退、缺卡並確認考勤。`);
   return { pending: todo.length, sent };
 }
 
@@ -345,8 +441,8 @@ export async function remindUnconfirmed(pool, month) {
 export async function checkConfirmReminders(pool) {
   try {
     const today = todayStr();
-    const prev = addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7);
-    const { to } = monthRange(prev);
+    const prev = await latestEndedKey(pool);   // 最近一個已結束的期間（日曆月基準就是上個月）
+    const { to } = await confirmRange(pool, prev);
     const deadline = await deadlineOf(pool, prev);
     const [[state]] = await pool.query('SELECT lastRemindedOn FROM attendance_confirm_settings WHERE id = 1');
     if (state?.lastRemindedOn && day(state.lastRemindedOn) === today) return;
@@ -369,7 +465,13 @@ export function registerAttendanceConfirmRoutes(api, { pool, requireRole }) {
     console.error(fallback, error);
     return res.status(500).json({ error: fallback, detail: error.message });
   };
-  api.get('/my-attendance/:month', async (req, res) => { try { res.json(await myMonth(pool, req.user, req.params.month)); } catch (e) { fail(res, e, '讀取我的考勤失敗'); } });
+  const rangeOf = (req) => parseOverride(req.query.from, req.query.to);
+  // 畫面用的背景資訊（任何登入者都能讀）：確認基準、預設要看的期間（最近一個已結束的）
+  api.get('/attendance-confirm/context', async (req, res) => {
+    try { const s = await getConfirmSettings(pool); const defaultMonth = await latestEndedKey(pool); const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date ?? '')) ? String(req.query.date) : null; res.json({ ...s, defaultMonth, defaultRange: await confirmRange(pool, defaultMonth, s), dateKey: date ? await keyOfDate(pool, date) : null }); }
+    catch (e) { fail(res, e, '讀取考勤確認設定失敗'); }
+  });
+  api.get('/my-attendance/:month', async (req, res) => { try { res.json(await myMonth(pool, req.user, req.params.month, rangeOf(req))); } catch (e) { fail(res, e, '讀取我的考勤失敗'); } });
   api.put('/my-attendance/explanations', async (req, res) => { try { await saveExplanation(pool, req.user, req.body); res.json({ message: '說明已儲存' }); } catch (e) { fail(res, e, '儲存說明失敗'); } });
   api.post('/my-attendance/:month/confirm', async (req, res) => { try { await confirmMonth(pool, req.user, req.params.month); res.json({ message: '已確認本月考勤' }); } catch (e) { fail(res, e, '確認考勤失敗'); } });
   api.delete('/my-attendance/:month/confirm', async (req, res) => { try { await unconfirmMonth(pool, req.user, req.params.month); res.json({ message: '已取消確認' }); } catch (e) { fail(res, e, '取消確認失敗'); } });
@@ -379,9 +481,9 @@ export function registerAttendanceConfirmRoutes(api, { pool, requireRole }) {
   api.post('/attendance-confirmations/:employeeId/review-batch', hr, async (req, res) => { try { res.json({ message: '已記錄核對結果', ...(await reviewExplanationsBatch(pool, req.user, req.params.employeeId, req.body)) }); } catch (e) { fail(res, e, '批次核對失敗'); } });
   api.get('/attendance-confirm-settings', hr, async (req, res) => { try { res.json(await getConfirmSettings(pool)); } catch (e) { fail(res, e, '讀取設定失敗'); } });
   api.put('/attendance-confirm-settings', hr, async (req, res) => { try { await saveConfirmSettings(pool, req.body); res.json({ message: '考勤確認設定已儲存' }); } catch (e) { fail(res, e, '儲存設定失敗'); } });
-  api.get('/attendance-confirmations', hr, async (req, res) => { try { res.json(await listMonth(pool, String(req.query.month ?? ''))); } catch (e) { fail(res, e, '讀取考勤確認清單失敗'); } });
+  api.get('/attendance-confirmations', hr, async (req, res) => { try { res.json(await listMonth(pool, String(req.query.month ?? ''), rangeOf(req))); } catch (e) { fail(res, e, '讀取考勤確認清單失敗'); } });
   api.post('/attendance-confirmations/remind', hr, async (req, res) => { try { res.json({ message: '已寄出提醒', ...(await remindUnconfirmed(pool, String(req.body.month ?? ''))) }); } catch (e) { fail(res, e, '寄送提醒失敗'); } });
-  api.get('/attendance-confirmations/:employeeId', hr, async (req, res) => { try { res.json(await employeeMonth(pool, req.params.employeeId, String(req.query.month ?? ''))); } catch (e) { fail(res, e, '讀取員工考勤失敗'); } });
+  api.get('/attendance-confirmations/:employeeId', hr, async (req, res) => { try { res.json(await employeeMonth(pool, req.params.employeeId, String(req.query.month ?? ''), rangeOf(req))); } catch (e) { fail(res, e, '讀取員工考勤失敗'); } });
   api.put('/attendance-confirmations/:employeeId/explanations/:date', hr, async (req, res) => { try { await reviewExplanation(pool, req.user, req.params.employeeId, req.params.date, req.body); res.json({ message: '已記錄核對結果' }); } catch (e) { fail(res, e, '核對失敗'); } });
   api.post('/attendance-confirmations/:employeeId/:month/verify', hr, async (req, res) => { try { await verifyMonth(pool, req.user, req.params.employeeId, req.params.month); res.json({ message: '核對完成' }); } catch (e) { fail(res, e, '核對完成失敗'); } });
   api.post('/attendance-confirmations/:employeeId/:month/force-verify', hr, async (req, res) => { try { await forceVerifyMonth(pool, req.user, req.params.employeeId, req.params.month, req.body.note); res.json({ message: '已由人資完成核對' }); } catch (e) { fail(res, e, '人資完成核對失敗'); } });
