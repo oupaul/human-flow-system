@@ -4432,3 +4432,90 @@ test('快速選取薪資區間：本期與上一期依計薪規則的截止日�
   assert.ok(ctx.periods.current.to.endsWith(`-${String(row?.cutoffDay ?? 25).padStart(2, '0')}`) || ctx.periods.current.to.slice(8) === String(row?.cutoffDay ?? 25));
   assert.equal(ctx.periods.previous.to < ctx.periods.current.from, true, '上一期在本期之前，沒有重疊');
 });
+
+test('異常說明選項可自訂：必須填寫說明、適用的異常、停用、順序與至少保留的選項', async () => {
+  const eid = who.a.eid;
+  const rec = (date, inTime, outTime, status = 'normal') => pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status) VALUES (?, ?, '09:00', '18:00', ?, ?, ?)", [eid, date, inTime, outTime, status]);
+  await rec('2093-03-04', '09:20', '18:00');              // 遲到
+  await rec('2093-03-05', '09:00', '17:00');              // 早退
+  await rec('2093-03-06', null, null, 'missing');         // 缺卡
+  const explain = (date, body = {}) => as('a', 'PUT', '/my-attendance/explanations', { date, category: 'traffic', reason: '塞車', ...body });
+  const opts = () => expectStatus(as('a', 'GET', '/attendance-explanation-options'), 200);   // 員工也讀得到（做下拉選單、顯示歷史名稱）
+  const byCode = (list, code) => list.find((o) => o.code === code);
+  try {
+    let list = await opts();
+    assert.deepEqual(list.filter((o) => o.isBuiltin).map((o) => o.code), ['forgot', 'outing', 'traffic', 'system', 'other']);
+    assert.ok(list.every((o) => o.requireReason && o.active), '預設行為和以前一樣：全部啟用、全部必填');
+    // 權限：只有人資與管理員能改
+    await expectStatus(as('a', 'POST', '/attendance-explanation-options', { labelZh: '偷改' }), 403);
+    await expectStatus(as('mgr', 'PUT', `/attendance-explanation-options/${byCode(list, 'traffic').id}`, { requireReason: false }), 403);
+
+    // 預設必填：沒寫說明被擋；改成選填後可以只選選項、不寫說明
+    await expectStatus(explain('2093-03-04', { reason: '' }), 400);
+    await expectStatus(as('hr', 'PUT', `/attendance-explanation-options/${byCode(list, 'traffic').id}`, { requireReason: false }), 200);
+    await expectStatus(explain('2093-03-04', { reason: '' }), 200);
+    let day = (await expectStatus(as('a', 'GET', '/my-attendance/2093-03'), 200)).days.find((x) => x.date === '2093-03-04');
+    assert.deepEqual([day.explanation.category, day.explanation.reason, day.explanation.status], ['traffic', '', 'pending']);
+    // 其他選項仍然必填
+    await expectStatus(explain('2093-03-04', { category: 'other', reason: ' ' }), 400);
+
+    // 新增自訂選項：名稱必填、不能重複；只適用於缺卡
+    await expectStatus(as('hr', 'POST', '/attendance-explanation-options', { labelZh: ' ' }), 400);
+    await expectStatus(as('hr', 'POST', '/attendance-explanation-options', { labelZh: '其他' }), 409);
+    const created = await expectStatus(as('hr', 'POST', '/attendance-explanation-options', { labelZh: '請喪假中', labelEn: 'Bereavement', requireReason: false, appliesLate: false, appliesEarly: false, appliesMissing: true }), 201);
+    const custom = byCode(created.options, `c${created.id}`);
+    assert.deepEqual([custom.labelZh, custom.labelEn, custom.requireReason, custom.isBuiltin, custom.active], ['請喪假中', 'Bereavement', false, false, true]);
+    await expectStatus(explain('2093-03-06', { category: custom.code, reason: '' }), 200);          // 缺卡：適用、選填
+    await expectStatus(explain('2093-03-04', { category: custom.code, reason: '' }), 400);          // 遲到：不適用
+    // 停用的選項員工不能選，歷史說明仍找得到它的名稱
+    await expectStatus(as('hr', 'PUT', `/attendance-explanation-options/${custom.id}`, { active: false }), 200);
+    await expectStatus(explain('2093-03-06', { category: custom.code, reason: '' }), 400);
+    day = (await expectStatus(as('a', 'GET', '/my-attendance/2093-03'), 200)).days.find((x) => x.date === '2093-03-06');
+    assert.equal(day.explanation.category, custom.code);
+    assert.equal(byCode(await opts(), custom.code).labelZh, '請喪假中');
+    await expectStatus(as('hr', 'PUT', `/attendance-explanation-options/${custom.id}`, { labelZh: '' }), 400);
+
+    // 排序：要提供完整清單；改完順序生效
+    list = await opts();
+    await expectStatus(as('hr', 'PUT', '/attendance-explanation-options/order', { ids: list.map((o) => o.id).slice(1) }), 400);
+    const reversed = list.map((o) => o.id).reverse();
+    assert.deepEqual((await expectStatus(as('hr', 'PUT', '/attendance-explanation-options/order', { ids: reversed }), 200)).map((o) => o.id), reversed);
+
+    // 遲到、早退、缺卡每一種至少要有一個啟用的選項：把能選的都停用，最後一個會被擋下並還原
+    list = await opts();
+    const lateOnes = list.filter((o) => o.active && o.appliesLate);
+    for (const o of lateOnes.slice(0, -1)) await expectStatus(as('hr', 'PUT', `/attendance-explanation-options/${o.id}`, { active: false }), 200);
+    const last = lateOnes.at(-1);
+    await expectStatus(as('hr', 'PUT', `/attendance-explanation-options/${last.id}`, { active: false }), 409);
+    assert.equal(byCode(await opts(), last.code).active, true, '被擋下的變更要還原');
+  } finally {
+    await pool.query("DELETE FROM attendance_explanations WHERE employeeId = ? AND date LIKE '2093-03-%'", [eid]);
+    await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2093-03-%'", [eid]);
+    await pool.query('DELETE FROM attendance_explanation_options WHERE isBuiltin = FALSE');
+    await pool.query("UPDATE attendance_explanation_options SET requireReason = TRUE, active = TRUE, appliesLate = TRUE, appliesEarly = TRUE, appliesMissing = TRUE, sortOrder = FIELD(code, 'forgot', 'outing', 'traffic', 'system', 'other') * 10");
+  }
+});
+
+test('更正打卡申請可以停用：停用後擋下新申請（後端），已送出的待處理申請仍可取消與處理', async () => {
+  const eid = who.a.eid;
+  await pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status) VALUES (?, '2093-04-02', '09:00', '18:00', NULL, NULL, 'missing')", [eid]);
+  const save = (body) => as('hr', 'PUT', '/attendance-confirm-settings', { deadlineDays: 3, ...body });
+  const request = () => as('a', 'POST', '/my-attendance/corrections', { date: '2093-04-02', clockIn: '09:00', clockOut: '18:00', reason: '打卡機沒讀到' });
+  try {
+    assert.equal((await expectStatus(as('a', 'GET', '/attendance-confirm/context'), 200)).correctionEnabled, true, '預設啟用');
+    const first = await expectStatus(request(), 201);                                       // 啟用時可以申請
+    await expectStatus(save({ correctionEnabled: false, correctionDisabledNote: '請直接找人資補登' }), 200);
+    const ctx = await expectStatus(as('a', 'GET', '/attendance-confirm/context'), 200);
+    assert.deepEqual([ctx.correctionEnabled, ctx.correctionDisabledNote], [false, '請直接找人資補登']);
+    await expectStatus(request(), 403);                                                      // 停用：新申請被擋下
+    await expectStatus(as('a', 'DELETE', `/my-attendance/corrections/${first.id}`), 200);    // 已送出的待處理申請仍可取消
+    await expectStatus(as('mgr', 'PUT', '/attendance-confirm-settings', { deadlineDays: 3, correctionEnabled: true }), 403);
+    await expectStatus(save({ correctionEnabled: true }), 200);
+    assert.equal((await expectStatus(as('a', 'GET', '/attendance-confirm/context'), 200)).correctionEnabled, true);
+    await expectStatus(request(), 201);
+  } finally {
+    await pool.query("DELETE FROM attendance_corrections WHERE employeeId = ? AND date = '2093-04-02'", [eid]);
+    await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date = '2093-04-02'", [eid]);
+    await pool.query('UPDATE attendance_confirm_settings SET correctionEnabled = TRUE, correctionDisabledNote = NULL WHERE id = 1');
+  }
+});

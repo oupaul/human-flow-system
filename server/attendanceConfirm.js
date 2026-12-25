@@ -4,6 +4,7 @@
 // 「月份」代號 YYYY-MM 在日曆月基準就是那個月，在計薪區間基準就是「薪資月份」。已鎖定的薪資月份不能再改說明或核對結果。
 import { loadGrace, evaluateDay, exemptColumn, attachLeave } from './graceRules.js';
 import { sendPersonal, sendNotification } from './notifications.js';
+import { getOption, appliesTo } from './explanationOptions.js';
 
 export class ConfirmError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -35,8 +36,11 @@ const prevMonthOf = (month) => { const [y, m] = month.split('-').map(Number); re
 const nextMonthOf = (month) => { const [y, m] = month.split('-').map(Number); return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7); };
 
 export async function getConfirmSettings(pool) {
-  const [[row]] = await pool.query('SELECT deadlineDays, basis, payPeriodFrom FROM attendance_confirm_settings WHERE id = 1');
-  return { deadlineDays: Number(row?.deadlineDays ?? 3), basis: row?.basis === 'payPeriod' ? 'payPeriod' : 'calendar', payPeriodFrom: row?.payPeriodFrom ?? null };
+  const [[row]] = await pool.query('SELECT deadlineDays, basis, payPeriodFrom, correctionEnabled, correctionDisabledNote FROM attendance_confirm_settings WHERE id = 1');
+  return {
+    deadlineDays: Number(row?.deadlineDays ?? 3), basis: row?.basis === 'payPeriod' ? 'payPeriod' : 'calendar', payPeriodFrom: row?.payPeriodFrom ?? null,
+    correctionEnabled: row ? !!row.correctionEnabled : true, correctionDisabledNote: row?.correctionDisabledNote ?? '',
+  };
 }
 const getCutoffDay = async (pool) => {
   const [[row]] = await pool.query('SELECT cutoffDay FROM payroll_settings WHERE id = 1');
@@ -122,7 +126,9 @@ export async function saveConfirmSettings(pool, body) {
     const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM attendance_confirmations WHERE month >= ?', [earliest]);
     if (Number(n) > 0) throw new ConfirmError(409, `${earliest} 之後已經有 ${n} 筆確認紀錄，不能變更確認基準`);
   }
-  await pool.execute('INSERT INTO attendance_confirm_settings (id, deadlineDays, basis, payPeriodFrom) VALUES (1, ?, ?, ?) ON DUPLICATE KEY UPDATE deadlineDays = VALUES(deadlineDays), basis = VALUES(basis), payPeriodFrom = VALUES(payPeriodFrom)', [deadlineDays, basis, payPeriodFrom]);
+  const correctionEnabled = body.correctionEnabled === undefined ? current.correctionEnabled : !!body.correctionEnabled;
+  const note = body.correctionDisabledNote === undefined ? current.correctionDisabledNote : String(body.correctionDisabledNote ?? '').trim().slice(0, 200);
+  await pool.execute('INSERT INTO attendance_confirm_settings (id, deadlineDays, basis, payPeriodFrom, correctionEnabled, correctionDisabledNote) VALUES (1, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE deadlineDays = VALUES(deadlineDays), basis = VALUES(basis), payPeriodFrom = VALUES(payPeriodFrom), correctionEnabled = VALUES(correctionEnabled), correctionDisabledNote = VALUES(correctionDisabledNote)', [deadlineDays, basis, payPeriodFrom, correctionEnabled, note || null]);
 }
 const deadlineOf = async (pool, month) => addDays((await confirmRange(pool, month)).to, (await getConfirmSettings(pool)).deadlineDays);
 
@@ -250,19 +256,22 @@ export async function saveExplanation(pool, user, body) {
   const employeeId = requireEmployee(user);
   const date = String(body.date ?? '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ConfirmError(400, '日期格式必須是 YYYY-MM-DD');
-  const category = String(body.category ?? '');
-  if (!CATEGORIES.includes(category)) throw new ConfirmError(400, '請選擇原因類別');
+  // 選項由人資在「考勤核對」自訂：必須是啟用中的；該選項要求填寫說明時一定要填；沒要求時說明是選填備註
+  const option = await getOption(pool, body.category);
+  if (!option || !option.active) throw new ConfirmError(400, '請選擇原因類別');
   const reason = String(body.reason ?? '').trim();
-  if (!reason) throw new ConfirmError(400, '請填寫說明');
+  if (option.requireReason && !reason) throw new ConfirmError(400, '請填寫說明');
   const detail = await personDetail(pool, employeeId, await keyOfDate(pool, date));
   if (detail.status !== 'open') throw new ConfirmError(409, '這個期間的考勤已經確認，要修改請先取消確認');
-  if (!detail.days.some((d) => d.date === date && d.kinds.length > 0)) throw new ConfirmError(400, '這一天沒有需要說明的異常');
+  const day0 = detail.days.find((d) => d.date === date);
+  if (!day0 || day0.kinds.length === 0) throw new ConfirmError(400, '這一天沒有需要說明的異常');
+  if (!appliesTo(option, day0.kinds)) throw new ConfirmError(400, '這個選項不適用於這一天的異常');
   await assertNotLocked(pool, date);
   await pool.execute(
     `INSERT INTO attendance_explanations (employeeId, date, category, reason, status) VALUES (?, ?, ?, ?, 'pending')
      ON DUPLICATE KEY UPDATE category = VALUES(category), reason = VALUES(reason), status = 'pending', decision = NULL, reviewNote = NULL,
        submittedAt = NOW(), reviewedBy = NULL, reviewedAt = NULL`,
-    [employeeId, date, category, reason.slice(0, 255)]);
+    [employeeId, date, option.code, reason.slice(0, 255)]);
 }
 
 export async function confirmMonth(pool, user, month) {
@@ -485,7 +494,7 @@ export function registerAttendanceConfirmRoutes(api, { pool, requireRole }) {
   const rangeOf = (req) => parseOverride(req.query.from, req.query.to);
   // 畫面用的背景資訊（任何登入者都能讀）：確認基準、預設要看的期間（最近一個已結束的）
   api.get('/attendance-confirm/context', async (req, res) => {
-    try { const s = await getConfirmSettings(pool); const defaultMonth = await latestEndedKey(pool); const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date ?? '')) ? String(req.query.date) : null; res.json({ ...s, defaultMonth, defaultRange: await confirmRange(pool, defaultMonth, s), dateKey: date ? await keyOfDate(pool, date) : null, periods: currentPeriodsFor(todayStr(), await getCutoffDay(pool)) }); }
+    try { const s = await getConfirmSettings(pool); const defaultMonth = await latestEndedKey(pool); const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date ?? '')) ? String(req.query.date) : null; res.json({ ...s, defaultMonth, defaultRange: await confirmRange(pool, defaultMonth, s), dateKey: date ? await keyOfDate(pool, date) : null, periods: currentPeriodsFor(todayStr(), await getCutoffDay(pool)), correctionEnabled: s.correctionEnabled, correctionDisabledNote: s.correctionDisabledNote }); }
     catch (e) { fail(res, e, '讀取考勤確認設定失敗'); }
   });
   api.get('/my-attendance/:month', async (req, res) => { try { res.json(await myMonth(pool, req.user, req.params.month, rangeOf(req))); } catch (e) { fail(res, e, '讀取我的考勤失敗'); } });

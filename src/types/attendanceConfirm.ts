@@ -1,8 +1,14 @@
 export type ConfirmStatus = "open" | "confirmed" | "verified";
 export type ExplanationStatus = "pending" | "accepted" | "returned";
-export type ExplanationCategory = "forgot" | "outing" | "traffic" | "system" | "other";
+// 選項代號（內建 forgot、outing、traffic、system、other，自訂的是 c<編號>）；選項由人資在「考勤核對」自訂
+export type ExplanationCategory = string;
+export interface ExplanationOption {
+  id: number; code: string; labelZh: string; labelEn: string; labelJa: string;
+  requireReason: boolean; appliesLate: boolean; appliesEarly: boolean; appliesMissing: boolean;
+  active: boolean; sortOrder: number; isBuiltin: boolean;
+}
 // 說明紀錄上的類別：員工選的五種，加上人資直接判定時的 hr
-export type StoredCategory = ExplanationCategory | "hr";
+export type StoredCategory = string; // 選項代號，或 hr（人資直接判定，系統內部用）
 export type AbnormalKind = "late" | "early" | "missing";
 
 export interface Explanation {
@@ -78,6 +84,8 @@ export interface ConfirmMonthDetail extends ConfirmPerson {
 
 export type ConfirmBasis = "calendar" | "payPeriod";
 export interface ConfirmList {
+  correctionEnabled?: boolean;
+  correctionDisabledNote?: string;
   month: string;
   deadline: string;
   deadlineDays: number;
@@ -91,5 +99,5 @@ export interface ConfirmList {
   payPeriodFrom: string | null;
   rows: ConfirmPerson[];
 }
-export interface ConfirmContext { deadlineDays: number; basis: ConfirmBasis; payPeriodFrom: string | null; defaultMonth: string; defaultRange: { from: string; to: string; kind: string }; dateKey?: string | null; periods: { current: QuickPeriod; previous: QuickPeriod } }
+export interface ConfirmContext { deadlineDays: number; basis: ConfirmBasis; payPeriodFrom: string | null; defaultMonth: string; defaultRange: { from: string; to: string; kind: string }; dateKey?: string | null; periods: { current: QuickPeriod; previous: QuickPeriod }; correctionEnabled: boolean; correctionDisabledNote: string }
 export interface QuickPeriod { key: string; from: string; to: string }

@@ -345,7 +345,10 @@
       "pendingColumn": "待處理更正",
       "approve": "核可並套用",
       "reject": "駁回",
-      "approvedDone": "已核可，考勤紀錄已更新"
+      "approvedDone": "已核可，考勤紀錄已更新",
+      "allow": "允許員工申請更正打卡",
+      "allowHint": "停用後員工不能再送出新的更正申請（已送出的待處理申請仍可處理；人資仍可在「考勤紀錄」直接修改打卡）。停用時員工看到的提示語可以自訂，空白就用預設文字。",
+      "disabledDefault": "目前未開放更正打卡申請，如需更正請洽人資"
     },
     "selectAll": "全選",
     "bulk": {
@@ -406,7 +409,30 @@
     },
     "needMonthOrRange": "請選擇月份，或填寫起日與迄日",
     "quickCurrent": "本期 {{range}}",
-    "quickPrevious": "上一期 {{range}}"
+    "quickPrevious": "上一期 {{range}}",
+    "reasonOptional": "備註（選填）",
+    "options": {
+      "open": "異常說明選項",
+      "title": "異常說明選項",
+      "hint": "員工在「我的考勤」說明異常時的下拉選項。可以指定哪些選項必須填寫說明、適用哪些異常（遲到、早退、缺卡）。選項只能停用、不能刪除，歷史說明仍會顯示它的名稱；遲到、早退、缺卡每一種都至少要有一個啟用的選項。名稱英文與日文沒填就顯示中文。",
+      "order": "順序",
+      "nameZh": "名稱（中文，必填）",
+      "nameEn": "名稱（英文，選填）",
+      "nameJa": "名稱（日文，選填）",
+      "requireReason": "必須填寫說明",
+      "applies": "適用的異常",
+      "active": "啟用",
+      "add": "新增選項",
+      "inactive": "已停用",
+      "up": "往上",
+      "down": "往下",
+      "kind": {
+        "late": "遲到",
+        "early": "早退",
+        "missing": "缺卡"
+      }
+    },
+    "mismatchNoticeNoCorrection": "有 {{count}} 天的請假與打卡不一致，請確認是請假填錯、還是當天其實有上班；必要時請人資調整請假或打卡紀錄。"
   },
   "doorImport": {
     "title": "其他來源：門禁（刷卡設備）考勤紀錄",

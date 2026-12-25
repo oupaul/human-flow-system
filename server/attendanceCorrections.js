@@ -1,6 +1,6 @@
 // 員工更正打卡申請：員工在每月考勤確認時，對異常日提出正確的上下班時間；人資核可後套用到考勤紀錄。
 // 套用走原本的手動修改（保留匯入的原始值、可還原、記錄修改者與原因），已鎖定的薪資月份不能改。
-import { personDetail, assertNotLocked, ConfirmError, keyOfDate } from './attendanceConfirm.js';
+import { personDetail, assertNotLocked, ConfirmError, keyOfDate, getConfirmSettings } from './attendanceConfirm.js';
 import { updateRecord, RecordEditError } from './attendanceRecords.js';
 import { sendPersonal, sendNotification } from './notifications.js';
 
@@ -16,6 +16,8 @@ const emailOf = async (pool, employeeId) => (await pool.query('SELECT email FROM
 
 export async function requestCorrection(pool, user, body) {
   if (!user.employeeId) throw new ConfirmError(403, '這個帳號沒有對應的員工資料');
+  // 人資可以關閉員工的更正打卡申請（已經送出的待處理申請仍可處理；人資仍可在「考勤紀錄」直接修改）
+  if (!(await getConfirmSettings(pool)).correctionEnabled) throw new ConfirmError(403, '目前未開放更正打卡申請，如需更正請洽人資');
   const date = String(body.date ?? '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ConfirmError(400, '日期格式必須是 YYYY-MM-DD');
   const clockIn = timeOrNull(body.clockIn);

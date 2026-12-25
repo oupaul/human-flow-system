@@ -14,9 +14,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/contexts/AuthContext";
 import PeriodQuickButtons from "@/components/attendance/PeriodQuickButtons";
 import { attendanceConfirmApi } from "@/services/attendanceConfirmApi";
-import { ConfirmContext, ConfirmDay, ConfirmMonthDetail, ExplanationCategory } from "@/types/attendanceConfirm";
+import { useExplanationOptions } from "@/hooks/useExplanationOptions";
+import { ConfirmContext, ConfirmDay, ConfirmMonthDetail, ExplanationCategory, ExplanationOption } from "@/types/attendanceConfirm";
 
-const CATEGORIES: ExplanationCategory[] = ["forgot", "outing", "traffic", "system", "other"];
 const errorText = (error: unknown) => (error instanceof Error ? error.message : undefined);
 const previousMonth = () => {
   const d = new Date(new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" }).slice(0, 7) + "-01T00:00:00");
@@ -43,7 +43,10 @@ const MyAttendance = () => {
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [bulk, setBulk] = useState<{ category: ExplanationCategory; reason: string }>({ category: "forgot", reason: "" });
+  const { options, byCode, labelOf, labelOfOption, choicesFor } = useExplanationOptions();
+  const [bulk, setBulk] = useState<{ category: ExplanationCategory; reason: string }>({ category: "", reason: "" });
+  // 選項載入後，批次套用預設選第一個啟用的選項
+  useEffect(() => { if (options.length > 0) setBulk((b) => (b.category ? b : { ...b, category: choicesFor([])[0]?.code ?? "" })); }, [options, choicesFor]);
   const [fix, setFix] = useState<{ date: string; clockIn: string; clockOut: string; reason: string } | null>(null);
   const back = user?.role === "employee" ? "/my" : "/my-portal";
 
@@ -56,7 +59,10 @@ const MyAttendance = () => {
 
   const editable = custom ? true : detail?.status === "open";   // 自訂區間裡每一天各屬於哪個期間由後端判斷
   const days = useMemo(() => (detail?.days ?? []).filter((d) => showAll || d.kinds.length > 0 || !!d.mismatch), [detail, showAll]);
-  const draftOf = (d: ConfirmDay) => drafts[d.date] ?? (d.explanation && d.explanation.category !== "hr" ? { category: d.explanation.category, reason: d.explanation.reason } : { category: "forgot" as ExplanationCategory, reason: "" });
+  const draftOf = (d: ConfirmDay) => drafts[d.date] ?? (d.explanation && d.explanation.category !== "hr" ? { category: d.explanation.category, reason: d.explanation.reason } : { category: choicesFor(d.kinds)[0]?.code ?? "", reason: "" });
+  // 該選項要求填寫說明時，說明不能空白；沒要求時說明是選填備註
+  const reasonOk = (category: string, reason: string) => { const o = byCode.get(category); return !!o && (!o.requireReason || !!reason.trim()); };
+  const choiceList = (d: ConfirmDay, current: string): ExplanationOption[] => { const list = choicesFor(d.kinds); const cur = byCode.get(current); return cur && !list.some((o) => o.code === current) ? [...list, cur] : list; };
 
   const act = async (action: () => Promise<unknown>, success: string) => {
     try { setBusy(true); await action(); toast.success(success); await load(); }
@@ -96,17 +102,18 @@ const MyAttendance = () => {
           {detail && detail.days.length > 0 && (
             <>
               <p className="text-sm">{t("reports:attendanceConfirm.summary", { abnormal: detail.abnormalDays, todo: detail.unexplained })}</p>
-              {detail.mismatchDays > 0 && <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-800">{t("reports:attendanceConfirm.mismatchNotice", { count: detail.mismatchDays })}</p>}
+              {ctx?.correctionEnabled === false && <p className="text-xs text-muted-foreground">{ctx.correctionDisabledNote || t("reports:attendanceConfirm.correction.disabledDefault")}</p>}
+              {detail.mismatchDays > 0 && <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-800">{t(ctx?.correctionEnabled === false ? "reports:attendanceConfirm.mismatchNoticeNoCorrection" : "reports:attendanceConfirm.mismatchNotice", { count: detail.mismatchDays })}</p>}
               {days.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">{t("reports:attendanceConfirm.noAbnormal")}</p>}
               {days.length > 0 && editable && (
                 <div className="flex flex-wrap items-end gap-2 rounded-md border bg-muted/30 p-3">
                   <span className="pb-2 text-sm font-medium">{t("reports:attendanceConfirm.bulk.title", { count: picked.size })}</span>
                   <Select value={bulk.category} onValueChange={(v) => setBulk({ ...bulk, category: v as ExplanationCategory })}>
                     <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
-                    <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c} value={c}>{t(`reports:attendanceConfirm.category.${c}`)}</SelectItem>)}</SelectContent>
+                    <SelectContent>{choicesFor([]).map((o) => <SelectItem key={o.code} value={o.code}>{labelOfOption(o)}</SelectItem>)}</SelectContent>
                   </Select>
-                  <Input className="w-64" value={bulk.reason} placeholder={t("reports:attendanceConfirm.reasonPlaceholder")} onChange={(e) => setBulk({ ...bulk, reason: e.target.value })} />
-                  <Button disabled={busy || picked.size === 0 || !bulk.reason.trim()} onClick={async () => {
+                  <Input className="w-64" value={bulk.reason} placeholder={t(byCode.get(bulk.category)?.requireReason === false ? "reports:attendanceConfirm.reasonOptional" : "reports:attendanceConfirm.reasonPlaceholder")} onChange={(e) => setBulk({ ...bulk, reason: e.target.value })} />
+                  <Button disabled={busy || picked.size === 0 || !reasonOk(bulk.category, bulk.reason)} onClick={async () => {
                     try {
                       setBusy(true);
                       const r = await attendanceConfirmApi.saveExplanationsBatch({ dates: [...picked], ...bulk });
@@ -140,16 +147,16 @@ const MyAttendance = () => {
                         {c.status === "pending" && editable && <Button size="sm" variant="ghost" className="h-6 px-2" disabled={busy} onClick={() => act(() => attendanceConfirmApi.cancelCorrection(c.id), t("reports:attendanceConfirm.correction.cancelled"))}>{t("reports:attendanceConfirm.correction.cancel")}</Button>}
                       </div>
                     );
-                    if (!editable) return <div className="space-y-1"><span className="text-sm">{d.explanation?.category === "hr" ? t("reports:attendanceConfirm.category.hr") : `${t(`reports:attendanceConfirm.category.${d.explanation?.category ?? "other"}`)}：${d.explanation?.reason ?? ""}`}{d.explanation?.reviewNote ? `（${d.explanation.reviewNote}）` : ""}</span>{correction}</div>;
+                    if (!editable) return <div className="space-y-1"><span className="text-sm">{d.explanation ? `${labelOf(d.explanation.category)}${d.explanation.reason ? `：${d.explanation.reason}` : ""}` : ""}{d.explanation?.reviewNote ? `（${d.explanation.reviewNote}）` : ""}</span>{correction}</div>;
                     return (
                       <div className="flex min-w-[22rem] flex-wrap items-center gap-2">
                         <Select value={draft.category} onValueChange={(v) => setDrafts({ ...drafts, [d.date]: { ...draft, category: v as ExplanationCategory } })}>
                           <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
-                          <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c} value={c}>{t(`reports:attendanceConfirm.category.${c}`)}</SelectItem>)}</SelectContent>
+                          <SelectContent>{choiceList(d, draft.category).map((o) => <SelectItem key={o.code} value={o.code}>{labelOfOption(o)}{o.active ? "" : ` (${t("reports:attendanceConfirm.options.inactive")})`}</SelectItem>)}</SelectContent>
                         </Select>
-                        <Input className="w-56" value={draft.reason} placeholder={t("reports:attendanceConfirm.reasonPlaceholder")} onChange={(e) => setDrafts({ ...drafts, [d.date]: { ...draft, reason: e.target.value } })} />
-                        <Button size="sm" variant="outline" disabled={busy || !draft.reason.trim()} onClick={() => act(() => attendanceConfirmApi.saveExplanation({ date: d.date, ...draft }), t("common:common.saveSuccess"))}>{t("common:actions.save")}</Button>
-                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setFix({ date: d.date, clockIn: d.clockIn ? String(d.clockIn).slice(0, 5) : "", clockOut: d.clockOut ? String(d.clockOut).slice(0, 5) : "", reason: "" })}>{t("reports:attendanceConfirm.correction.button")}</Button>
+                        <Input className="w-56" value={draft.reason} placeholder={t(byCode.get(draft.category)?.requireReason === false ? "reports:attendanceConfirm.reasonOptional" : "reports:attendanceConfirm.reasonPlaceholder")} onChange={(e) => setDrafts({ ...drafts, [d.date]: { ...draft, reason: e.target.value } })} />
+                        <Button size="sm" variant="outline" disabled={busy || !reasonOk(draft.category, draft.reason)} onClick={() => act(() => attendanceConfirmApi.saveExplanation({ date: d.date, ...draft }), t("common:common.saveSuccess"))}>{t("common:actions.save")}</Button>
+                        {ctx?.correctionEnabled !== false && <Button size="sm" variant="ghost" disabled={busy} onClick={() => setFix({ date: d.date, clockIn: d.clockIn ? String(d.clockIn).slice(0, 5) : "", clockOut: d.clockOut ? String(d.clockOut).slice(0, 5) : "", reason: "" })}>{t("reports:attendanceConfirm.correction.button")}</Button>}
                         {d.explanation?.status === "returned" && <span className="w-full text-xs text-red-600">{t("reports:attendanceConfirm.returnedNote", { note: d.explanation.reviewNote ?? "" })}</span>}
                         {correction}
                       </div>

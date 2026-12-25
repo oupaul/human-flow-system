@@ -288,3 +288,9 @@
 ## 2026-12-25 考勤核對／我的考勤：「本期」「上一期」快速按鈕（尚未 commit，Claude Code）
 - `currentPeriodsFor(today, cutoffDay)`（`server/attendanceConfirm.js`，純函式）：本期＝包含今天的那一期（今天的日 ≤ 截止日 → 本月薪資月份，否則下個月），上一期＝再往前一期；截止日取自 `payroll_settings.cutoffDay`（不寫死 25）；與確認基準無關。`GET /attendance-confirm/context` 多回傳 `periods: { current, previous }`（`{ key, from, to }`）。
 - 前端 `components/attendance/PeriodQuickButtons.tsx`（兩頁共用，放在起日迄日旁；按鈕標籤直接寫日期）：確認基準是計薪區間且該期 key 大於 `payPeriodFrom`（不是比較短的第一期）時直接選到薪資月份並清掉起迄日，否則填入自訂起迄日。測試 129 項通過（新增邊界案例：截止日當天／隔天、跨年、截止日 20、閏年）；手冊（人資 07-review、員工 07-attendance）已補。
+
+## 2026-12-25 異常說明選項可自訂、更正打卡可停用（尚未 commit，Claude Code）
+- 需求與預設（使用者同意）：我的考勤的異常說明下拉選項可自訂，可指定哪些選項必須填寫說明；更正打卡申請可啟用／停用。預設行為不變（五個內建選項全部必填、更正打卡啟用）。選項有中文必填＋英日選填名稱、適用異常（遲到／早退／缺卡）、啟用、順序；只能停用不能刪除；更正打卡停用時仍可處理已送出的待處理申請；「補卡與外出申請」（出勤打卡頁）不動。
+- 後端：migration 084（`attendance_explanation_options`：code 唯一、labelZh/En/Ja、requireReason、appliesLate/Early/Missing、active、sortOrder、isBuiltin，種入 forgot／outing／traffic／system／other；`attendance_confirm_settings.correctionEnabled`、`correctionDisabledNote`）。`server/explanationOptions.js`（`GET/POST /attendance-explanation-options`、`PUT .../order`、`PUT .../:id`；GET 任何登入者可讀，其餘 admin／hr；至少保留每種異常各一個啟用選項，違反就還原並回 409；自訂選項的 code 是 `c<id>`）。`saveExplanation` 改用選項驗證：必須是啟用的、該選項要求說明就必填、不要求時說明可空（存空字串）、選項要適用於該日的異常種類。`requestCorrection` 在停用時回 403（後端擋下）；`GET /attendance-confirm/context` 多回 `correctionEnabled`、`correctionDisabledNote`。操作紀錄標籤與 messages.js 已補。
+- 前端：`hooks/useExplanationOptions.ts`（選項＋依語言取名稱、`choicesFor(kinds)`）；`MyAttendance`（下拉用選項、依選項決定說明必填或選填、停用選項在歷史說明仍顯示、更正按鈕與提示依開關）；`AttendanceReview`（說明名稱用 `labelOf`；設定區新增「允許員工申請更正打卡」開關＋自訂提示語＋「異常說明選項」按鈕）；`components/attendance/ExplanationOptionsDialog.tsx`（管理視窗：排序、名稱三語、必填、適用異常、啟用、新增；開關即時儲存，被後端擋下會復原畫面）。三語翻譯與手冊（人資 07-review、員工 07-attendance）已補。
+- 測試 131 項（新增 2 項：選項的必填／適用／停用／順序／最少保留、更正打卡開關）。

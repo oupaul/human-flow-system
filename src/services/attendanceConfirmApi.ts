@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/apiClient";
-import { ConfirmBasis, ConfirmContext, ConfirmList, ConfirmMonthDetail, ExplanationCategory } from "@/types/attendanceConfirm";
+import { ConfirmBasis, ConfirmContext, ConfirmList, ConfirmMonthDetail, ExplanationCategory, ExplanationOption } from "@/types/attendanceConfirm";
 
 // 自訂查看區間（選填）：起迄日一起帶才有效
 const rangeQuery = (from?: string, to?: string) => (from && to ? `from=${from}&to=${to}` : "");
@@ -45,6 +45,12 @@ export const attendanceConfirmApi = {
   remind(month: string): Promise<{ message: string; pending: number; sent: number }> {
     return apiFetch("/attendance-confirmations/remind", { method: "POST", body: JSON.stringify({ month }) });
   },
-  settings(): Promise<{ deadlineDays: number; basis: ConfirmBasis; payPeriodFrom: string | null }> { return apiFetch("/attendance-confirm-settings"); },
+  settings(): Promise<{ deadlineDays: number; basis: ConfirmBasis; payPeriodFrom: string | null; correctionEnabled: boolean; correctionDisabledNote: string }> { return apiFetch("/attendance-confirm-settings"); },
   saveSettings(deadlineDays: number, basis?: ConfirmBasis, payPeriodFrom?: string | null): Promise<{ message: string }> { return apiFetch("/attendance-confirm-settings", { method: "PUT", body: JSON.stringify({ deadlineDays, ...(basis ? { basis, payPeriodFrom } : {}) }) }); },
+  saveCorrectionSettings(deadlineDays: number, correctionEnabled: boolean, correctionDisabledNote: string): Promise<{ message: string }> { return apiFetch("/attendance-confirm-settings", { method: "PUT", body: JSON.stringify({ deadlineDays, correctionEnabled, correctionDisabledNote }) }); },
+  // 異常說明選項（任何登入者都能讀；人資、管理員才能改）
+  options(): Promise<ExplanationOption[]> { return apiFetch("/attendance-explanation-options"); },
+  createOption(data: Partial<ExplanationOption>): Promise<{ id: number; options: ExplanationOption[] }> { return apiFetch("/attendance-explanation-options", { method: "POST", body: JSON.stringify(data) }); },
+  updateOption(id: number, data: Partial<ExplanationOption>): Promise<ExplanationOption[]> { return apiFetch(`/attendance-explanation-options/${id}`, { method: "PUT", body: JSON.stringify(data) }); },
+  reorderOptions(ids: number[]): Promise<ExplanationOption[]> { return apiFetch("/attendance-explanation-options/order", { method: "PUT", body: JSON.stringify({ ids }) }); },
 };

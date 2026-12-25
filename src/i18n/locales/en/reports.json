@@ -345,7 +345,10 @@
       "pendingColumn": "Pending corrections",
       "approve": "Approve and apply",
       "reject": "Reject",
-      "approvedDone": "Approved; the attendance record has been updated"
+      "approvedDone": "Approved; the attendance record has been updated",
+      "allow": "Let employees request punch corrections",
+      "allowHint": "When off, employees cannot submit new correction requests (requests already submitted can still be handled, and HR can still edit punches directly in Attendance records). The message employees see can be customized; leave it blank for the default.",
+      "disabledDefault": "Punch correction requests are currently turned off; contact HR if you need a correction"
     },
     "selectAll": "Select all",
     "bulk": {
@@ -406,7 +409,30 @@
     },
     "needMonthOrRange": "Select a month, or fill in both the start and end dates",
     "quickCurrent": "This period {{range}}",
-    "quickPrevious": "Previous {{range}}"
+    "quickPrevious": "Previous {{range}}",
+    "reasonOptional": "Note (optional)",
+    "options": {
+      "open": "Explanation options",
+      "title": "Explanation options",
+      "hint": "The dropdown choices employees see when explaining an exception in My attendance. Choose which options require a written reason and which exceptions (late, early leave, missing punch) they apply to. Options can only be turned off, never deleted, so history keeps their names; late, early leave and missing punch each need at least one active option. A blank English or Japanese name falls back to the Chinese one.",
+      "order": "Order",
+      "nameZh": "Name (Chinese, required)",
+      "nameEn": "Name (English, optional)",
+      "nameJa": "Name (Japanese, optional)",
+      "requireReason": "Reason required",
+      "applies": "Applies to",
+      "active": "Active",
+      "add": "Add option",
+      "inactive": "inactive",
+      "up": "Move up",
+      "down": "Move down",
+      "kind": {
+        "late": "Late",
+        "early": "Early leave",
+        "missing": "Missing punch"
+      }
+    },
+    "mismatchNoticeNoCorrection": "{{count}} day(s) have leave that does not match the punches. Check whether the leave was entered wrongly or you actually worked; ask HR to adjust the leave or the punch record if needed."
   },
   "doorImport": {
     "title": "Other source: door (card reader) attendance records",

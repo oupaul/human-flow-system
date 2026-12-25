@@ -11,10 +11,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import ExplanationOptionsDialog from "@/components/attendance/ExplanationOptionsDialog";
 import PeriodQuickButtons from "@/components/attendance/PeriodQuickButtons";
+import { useExplanationOptions } from "@/hooks/useExplanationOptions";
 import { attendanceConfirmApi } from "@/services/attendanceConfirmApi";
 import { ConfirmBasis, ConfirmContext, ConfirmList, ConfirmMonthDetail, ConfirmPerson } from "@/types/attendanceConfirm";
 
@@ -44,6 +47,9 @@ const AttendanceReview = () => {
   const [rangeFrom, setRangeFrom] = useState("");
   const [rangeTo, setRangeTo] = useState("");
   const custom = !!rangeFrom && !!rangeTo;
+  const { options, reload: reloadOptions, labelOf } = useExplanationOptions();
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [corr, setCorr] = useState<{ enabled: boolean; note: string }>({ enabled: true, note: "" });
   const [basisForm, setBasisForm] = useState<{ basis: ConfirmBasis; from: string }>({ basis: "calendar", from: "" });
   const [list, setList] = useState<ConfirmList | null>(null);
   const [deadlineDays, setDeadlineDays] = useState("3");
@@ -61,7 +67,7 @@ const AttendanceReview = () => {
 
   const load = useCallback(async () => {
     if (!month && !custom) { setList(null); return; }   // 月份清掉、也沒填起迄日：沒有東西可以看
-    try { const l = await attendanceConfirmApi.list(month || "auto", custom ? rangeFrom : undefined, custom ? rangeTo : undefined); setList(l); setDeadlineDays(String(l.deadlineDays)); setBasisForm({ basis: l.basis, from: l.payPeriodFrom ?? "" }); setPickedPeople(new Set()); }
+    try { const l = await attendanceConfirmApi.list(month || "auto", custom ? rangeFrom : undefined, custom ? rangeTo : undefined); setList(l); setDeadlineDays(String(l.deadlineDays)); setBasisForm({ basis: l.basis, from: l.payPeriodFrom ?? "" }); setCorr({ enabled: l.correctionEnabled ?? true, note: l.correctionDisabledNote ?? "" }); setPickedPeople(new Set()); }
     catch (error) { setList(null); toast.error(t("common:common.loadFailed"), { description: errorText(error) }); }
   }, [month, custom, rangeFrom, rangeTo, t]);
   useEffect(() => { load(); }, [load]);
@@ -158,6 +164,13 @@ const AttendanceReview = () => {
             {basisForm.basis === "payPeriod" && <div className="space-y-1"><Label>{t("reports:attendanceConfirm.basis.from")}</Label><Input type="month" className="w-44" value={basisForm.from} onChange={(e) => setBasisForm({ ...basisForm, from: e.target.value })} /></div>}
             <Button variant="outline" disabled={busy || (basisForm.basis === "payPeriod" && !basisForm.from) || (basisForm.basis === (list?.basis ?? "calendar") && (basisForm.basis === "calendar" || basisForm.from === (list?.payPeriodFrom ?? "")))} onClick={() => act(() => attendanceConfirmApi.saveSettings(Number(deadlineDays), basisForm.basis, basisForm.basis === "payPeriod" ? basisForm.from : null), t("reports:attendanceConfirm.basis.saved"))}>{t("reports:attendanceConfirm.basis.save")}</Button>
             <p className="w-full text-xs text-muted-foreground">{t("reports:attendanceConfirm.basis.hint")}</p>
+          </div>
+          <div className="flex flex-wrap items-end gap-3 rounded-md border bg-muted/20 p-2">
+            <label className="flex items-center gap-2 pb-2 text-sm"><Switch checked={corr.enabled} onCheckedChange={(v) => setCorr({ ...corr, enabled: v })} />{t("reports:attendanceConfirm.correction.allow")}</label>
+            {!corr.enabled && <Input className="w-96" maxLength={200} value={corr.note} placeholder={t("reports:attendanceConfirm.correction.disabledDefault")} onChange={(e) => setCorr({ ...corr, note: e.target.value })} />}
+            <Button variant="outline" disabled={busy || (corr.enabled === (list?.correctionEnabled ?? true) && (corr.enabled || corr.note === (list?.correctionDisabledNote ?? "")))} onClick={() => act(() => attendanceConfirmApi.saveCorrectionSettings(Number(deadlineDays), corr.enabled, corr.note), t("common:common.saveSuccess"))}>{t("common:actions.save")}</Button>
+            <Button variant="outline" onClick={() => setOptionsOpen(true)}>{t("reports:attendanceConfirm.options.open")}</Button>
+            <p className="w-full text-xs text-muted-foreground">{t("reports:attendanceConfirm.correction.allowHint")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-2">
             <Input className="w-48" value={listQuery} placeholder={t("reports:attendanceConfirm.searchPlaceholder")} onChange={(e) => setListQuery(e.target.value)} />
@@ -271,7 +284,7 @@ const AttendanceReview = () => {
                   return (
                     <div className="min-w-[20rem] space-y-1">
                       {correction}
-                      <p className="text-sm">{x.category === "hr" ? t("reports:attendanceConfirm.category.hr") : `${t(`reports:attendanceConfirm.category.${x.category}`)}：${x.reason}`}</p>
+                      <p className="text-sm">{x.category === "hr" ? t("reports:attendanceConfirm.category.hr") : `${labelOf(x.category)}${x.reason ? `：${x.reason}` : ""}`}</p>
                       {x.reviewNote && <p className="text-xs text-muted-foreground">{t("reports:attendanceConfirm.reviewNote", { note: x.reviewNote })}</p>}
                       <div className="flex flex-wrap items-center gap-2">
                         <Input className="h-8 w-40" placeholder={t("reports:attendanceConfirm.notePlaceholder")} value={notes[d.date] ?? ""} onChange={(e) => setNotes({ ...notes, [d.date]: e.target.value })} />
@@ -297,6 +310,8 @@ const AttendanceReview = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      <ExplanationOptionsDialog open={optionsOpen} onOpenChange={setOptionsOpen} options={options} onChanged={reloadOptions} />
 
       <AlertDialog open={confirmExempt} onOpenChange={setConfirmExempt}>
         <AlertDialogContent>
