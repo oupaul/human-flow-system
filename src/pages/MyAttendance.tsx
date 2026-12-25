@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/contexts/AuthContext";
 import PeriodQuickButtons from "@/components/attendance/PeriodQuickButtons";
 import { attendanceConfirmApi } from "@/services/attendanceConfirmApi";
+import ReasonField from "@/components/attendance/ReasonField";
 import { useExplanationOptions } from "@/hooks/useExplanationOptions";
 import { ConfirmContext, ConfirmDay, ConfirmMonthDetail, ExplanationCategory, ExplanationOption } from "@/types/attendanceConfirm";
 
@@ -52,7 +53,7 @@ const MyAttendance = () => {
 
   const load = useCallback(async () => {
     if (!month && !custom) { setDetail(null); return; }   // 月份清掉、也沒填起迄日：沒有東西可以看
-    try { setDetail(await attendanceConfirmApi.mine(month || "auto", custom ? rangeFrom : undefined, custom ? rangeTo : undefined)); setDrafts({}); setPicked(new Set()); }
+    try { setDetail(await attendanceConfirmApi.mine(month || "auto", custom ? rangeFrom : undefined, custom ? rangeTo : undefined)); setDrafts({}); setPicked(new Set()); setErrors({}); setMissing(new Set()); }
     catch (error) { setDetail(null); toast.error(t("common:common.loadFailed"), { description: errorText(error) }); }
   }, [month, custom, rangeFrom, rangeTo, t]);
   useEffect(() => { load(); }, [load]);
@@ -61,7 +62,17 @@ const MyAttendance = () => {
   const days = useMemo(() => (detail?.days ?? []).filter((d) => showAll || d.kinds.length > 0 || !!d.mismatch), [detail, showAll]);
   const draftOf = (d: ConfirmDay) => drafts[d.date] ?? (d.explanation && d.explanation.category !== "hr" ? { category: d.explanation.category, reason: d.explanation.reason } : { category: choicesFor(d.kinds)[0]?.code ?? "", reason: "" });
   // 該選項要求填寫說明時，說明不能空白；沒要求時說明是選填備註
-  const reasonOk = (category: string, reason: string) => { const o = byCode.get(category); return !!o && (!o.requireReason || !!reason.trim()); };
+  // 必填的檢查：按下儲存才檢查，漏填就在欄位下方說明原因、欄位變紅並跳到該欄
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [missing, setMissing] = useState<Set<string>>(new Set());
+  const problemOf = (category: string, reason: string) => {
+    const o = byCode.get(category);
+    if (!o) return t("reports:attendanceConfirm.pickOptionMsg");
+    return o.requireReason && !reason.trim() ? t("reports:attendanceConfirm.reasonRequiredMsg", { name: labelOfOption(o) }) : null;
+  };
+  const showProblem = (key: string, message: string) => { setErrors((e) => ({ ...e, [key]: message })); toast.error(message); window.setTimeout(() => document.getElementById(`reason-${key}`)?.focus(), 50); };
+  const clearProblem = (key: string) => setErrors((e) => { if (!e[key]) return e; const n = { ...e }; delete n[key]; return n; });
+  const optionText = (o: ExplanationOption, suffix = "") => <span>{labelOfOption(o)}{o.requireReason && <span className="ml-1 font-bold text-red-600">*</span>}{suffix}</span>;
   const choiceList = (d: ConfirmDay, current: string): ExplanationOption[] => { const list = choicesFor(d.kinds); const cur = byCode.get(current); return cur && !list.some((o) => o.code === current) ? [...list, cur] : list; };
 
   const act = async (action: () => Promise<unknown>, success: string) => {
@@ -108,12 +119,14 @@ const MyAttendance = () => {
               {days.length > 0 && editable && (
                 <div className="flex flex-wrap items-end gap-2 rounded-md border bg-muted/30 p-3">
                   <span className="pb-2 text-sm font-medium">{t("reports:attendanceConfirm.bulk.title", { count: picked.size })}</span>
-                  <Select value={bulk.category} onValueChange={(v) => setBulk({ ...bulk, category: v as ExplanationCategory })}>
+                  <Select value={bulk.category} onValueChange={(v) => { setBulk({ ...bulk, category: v as ExplanationCategory }); clearProblem("bulk"); }}>
                     <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
-                    <SelectContent>{choicesFor([]).map((o) => <SelectItem key={o.code} value={o.code}>{labelOfOption(o)}</SelectItem>)}</SelectContent>
+                    <SelectContent>{choicesFor([]).map((o) => <SelectItem key={o.code} value={o.code}>{optionText(o)}</SelectItem>)}</SelectContent>
                   </Select>
-                  <Input className="w-64" value={bulk.reason} placeholder={t(byCode.get(bulk.category)?.requireReason === false ? "reports:attendanceConfirm.reasonOptional" : "reports:attendanceConfirm.reasonPlaceholder")} onChange={(e) => setBulk({ ...bulk, reason: e.target.value })} />
-                  <Button disabled={busy || picked.size === 0 || !reasonOk(bulk.category, bulk.reason)} onClick={async () => {
+                  <ReasonField id="bulk" className="w-64" value={bulk.reason} required={byCode.get(bulk.category)?.requireReason !== false} error={errors.bulk} onChange={(v) => { setBulk({ ...bulk, reason: v }); clearProblem("bulk"); }} />
+                  <Button disabled={busy || picked.size === 0} onClick={async () => {
+                    const problem = problemOf(bulk.category, bulk.reason);
+                    if (problem) { showProblem("bulk", problem); return; }
                     try {
                       setBusy(true);
                       const r = await attendanceConfirmApi.saveExplanationsBatch({ dates: [...picked], ...bulk });
@@ -134,6 +147,7 @@ const MyAttendance = () => {
                     onToggleAll: (checked) => setPicked(checked ? new Set(days.filter((d) => d.kinds.length > 0 && d.explanation?.status !== "accepted").map((d) => d.date)) : new Set()),
                   } : undefined}
                   days={days}
+                  missingDates={missing}
                   actionHeader={t("reports:attendanceConfirm.explanation")}
                   renderAction={(d) => {
                     if (d.kinds.length === 0) return null;
@@ -150,12 +164,12 @@ const MyAttendance = () => {
                     if (!editable) return <div className="space-y-1"><span className="text-sm">{d.explanation ? `${labelOf(d.explanation.category)}${d.explanation.reason ? `：${d.explanation.reason}` : ""}` : ""}{d.explanation?.reviewNote ? `（${d.explanation.reviewNote}）` : ""}</span>{correction}</div>;
                     return (
                       <div className="flex min-w-[22rem] flex-wrap items-center gap-2">
-                        <Select value={draft.category} onValueChange={(v) => setDrafts({ ...drafts, [d.date]: { ...draft, category: v as ExplanationCategory } })}>
+                        <Select value={draft.category} onValueChange={(v) => { setDrafts({ ...drafts, [d.date]: { ...draft, category: v as ExplanationCategory } }); clearProblem(d.date); }}>
                           <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
-                          <SelectContent>{choiceList(d, draft.category).map((o) => <SelectItem key={o.code} value={o.code}>{labelOfOption(o)}{o.active ? "" : ` (${t("reports:attendanceConfirm.options.inactive")})`}</SelectItem>)}</SelectContent>
+                          <SelectContent>{choiceList(d, draft.category).map((o) => <SelectItem key={o.code} value={o.code}>{optionText(o, o.active ? "" : ` (${t("reports:attendanceConfirm.options.inactive")})`)}</SelectItem>)}</SelectContent>
                         </Select>
-                        <Input className="w-56" value={draft.reason} placeholder={t(byCode.get(draft.category)?.requireReason === false ? "reports:attendanceConfirm.reasonOptional" : "reports:attendanceConfirm.reasonPlaceholder")} onChange={(e) => setDrafts({ ...drafts, [d.date]: { ...draft, reason: e.target.value } })} />
-                        <Button size="sm" variant="outline" disabled={busy || !reasonOk(draft.category, draft.reason)} onClick={() => act(() => attendanceConfirmApi.saveExplanation({ date: d.date, ...draft }), t("common:common.saveSuccess"))}>{t("common:actions.save")}</Button>
+                        <ReasonField id={d.date} className="w-56" value={draft.reason} required={byCode.get(draft.category)?.requireReason !== false} error={errors[d.date]} onChange={(v) => { setDrafts({ ...drafts, [d.date]: { ...draft, reason: v } }); clearProblem(d.date); }} />
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => { const problem = problemOf(draft.category, draft.reason); if (problem) { showProblem(d.date, problem); return; } clearProblem(d.date); act(() => attendanceConfirmApi.saveExplanation({ date: d.date, ...draft }), t("common:common.saveSuccess")); }}>{t("common:actions.save")}</Button>
                         {ctx?.correctionEnabled !== false && <Button size="sm" variant="ghost" disabled={busy} onClick={() => setFix({ date: d.date, clockIn: d.clockIn ? String(d.clockIn).slice(0, 5) : "", clockOut: d.clockOut ? String(d.clockOut).slice(0, 5) : "", reason: "" })}>{t("reports:attendanceConfirm.correction.button")}</Button>}
                         {d.explanation?.status === "returned" && <span className="w-full text-xs text-red-600">{t("reports:attendanceConfirm.returnedNote", { note: d.explanation.reviewNote ?? "" })}</span>}
                         {correction}
@@ -165,7 +179,17 @@ const MyAttendance = () => {
                 />
               )}
               <div className="flex flex-wrap gap-2 pt-2">
-                {!custom && detail.status === "open" && <Button disabled={busy || detail.unexplained > 0} onClick={() => act(() => attendanceConfirmApi.confirm(month), t("reports:attendanceConfirm.confirmed"))}>{t("reports:attendanceConfirm.confirmButton")}</Button>}
+                {!custom && detail.status === "open" && <Button disabled={busy} onClick={() => {
+                  // 還有異常沒說明（或被退回）：不反灰，按下去就捲到第一筆沒說明的日子並標成紅色，訊息寫明是哪幾天
+                  const todo = detail.days.filter((d) => d.kinds.length > 0 && (!d.explanation || d.explanation.status === "returned")).map((d) => d.date);
+                  if (todo.length > 0) {
+                    setMissing(new Set(todo));
+                    toast.error(t("reports:attendanceConfirm.unexplainedMsg", { count: todo.length, dates: todo.map((x) => x.slice(5)).join("、") }), { duration: 8000 });
+                    window.setTimeout(() => document.getElementById(`day-${todo[0]}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
+                    return;
+                  }
+                  act(() => attendanceConfirmApi.confirm(month), t("reports:attendanceConfirm.confirmed"));
+                }}>{t("reports:attendanceConfirm.confirmButton")}</Button>}
                 {!custom && detail.status === "confirmed" && <Button variant="outline" disabled={busy} onClick={() => act(() => attendanceConfirmApi.unconfirm(month), t("reports:attendanceConfirm.unconfirmed"))}>{t("reports:attendanceConfirm.unconfirmButton")}</Button>}
                 {!custom && detail.status === "open" && detail.unexplained > 0 && <span className="self-center text-xs text-muted-foreground">{t("reports:attendanceConfirm.needExplain")}</span>}
                 {!custom && detail.status === "open" && detail.periodTo >= new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" }) && <span className="self-center text-xs text-muted-foreground">{t("reports:attendanceConfirm.monthNotEnded", { to: detail.periodTo })}</span>}

@@ -432,7 +432,12 @@
         "missing": "Missing punch"
       }
     },
-    "mismatchNoticeNoCorrection": "{{count}} day(s) have leave that does not match the punches. Check whether the leave was entered wrongly or you actually worked; ask HR to adjust the leave or the punch record if needed."
+    "mismatchNoticeNoCorrection": "{{count}} day(s) have leave that does not match the punches. Check whether the leave was entered wrongly or you actually worked; ask HR to adjust the leave or the punch record if needed.",
+    "required": "Required",
+    "reasonRequired": "Reason required",
+    "reasonRequiredMsg": "“{{name}}” requires a written reason",
+    "pickOptionMsg": "Choose a reason category first",
+    "unexplainedMsg": "{{count}} day(s) still have no explanation: {{dates}}"
   },
   "doorImport": {
     "title": "Other source: door (card reader) attendance records",

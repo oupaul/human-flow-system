@@ -432,7 +432,12 @@
         "missing": "打刻漏れ"
       }
     },
-    "mismatchNoticeNoCorrection": "休暇と打刻が一致しない日が {{count}} 日あります。休暇の入力ミスか、実際に出勤していたかを確認し、必要なら人事に休暇または打刻記録の調整を依頼してください。"
+    "mismatchNoticeNoCorrection": "休暇と打刻が一致しない日が {{count}} 日あります。休暇の入力ミスか、実際に出勤していたかを確認し、必要なら人事に休暇または打刻記録の調整を依頼してください。",
+    "required": "必須",
+    "reasonRequired": "説明を入力してください（必須）",
+    "reasonRequiredMsg": "「{{name}}」を選んだ場合は説明の入力が必須です",
+    "pickOptionMsg": "先に理由の種類を選んでください",
+    "unexplainedMsg": "説明のない日が {{count}} 日あります：{{dates}}"
   },
   "doorImport": {
     "title": "その他の取得元：入退室（カードリーダー）の勤怠記録",

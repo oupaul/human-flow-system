@@ -294,3 +294,7 @@
 - 後端：migration 084（`attendance_explanation_options`：code 唯一、labelZh/En/Ja、requireReason、appliesLate/Early/Missing、active、sortOrder、isBuiltin，種入 forgot／outing／traffic／system／other；`attendance_confirm_settings.correctionEnabled`、`correctionDisabledNote`）。`server/explanationOptions.js`（`GET/POST /attendance-explanation-options`、`PUT .../order`、`PUT .../:id`；GET 任何登入者可讀，其餘 admin／hr；至少保留每種異常各一個啟用選項，違反就還原並回 409；自訂選項的 code 是 `c<id>`）。`saveExplanation` 改用選項驗證：必須是啟用的、該選項要求說明就必填、不要求時說明可空（存空字串）、選項要適用於該日的異常種類。`requestCorrection` 在停用時回 403（後端擋下）；`GET /attendance-confirm/context` 多回 `correctionEnabled`、`correctionDisabledNote`。操作紀錄標籤與 messages.js 已補。
 - 前端：`hooks/useExplanationOptions.ts`（選項＋依語言取名稱、`choicesFor(kinds)`）；`MyAttendance`（下拉用選項、依選項決定說明必填或選填、停用選項在歷史說明仍顯示、更正按鈕與提示依開關）；`AttendanceReview`（說明名稱用 `labelOf`；設定區新增「允許員工申請更正打卡」開關＋自訂提示語＋「異常說明選項」按鈕）；`components/attendance/ExplanationOptionsDialog.tsx`（管理視窗：排序、名稱三語、必填、適用異常、啟用、新增；開關即時儲存，被後端擋下會復原畫面）。三語翻譯與手冊（人資 07-review、員工 07-attendance）已補。
 - 測試 131 項（新增 2 項：選項的必填／適用／停用／順序／最少保留、更正打卡開關）。
+
+## 2026-12-25 異常說明必填的醒目提醒（尚未 commit，Claude Code）
+- 使用者回饋：必填只有「儲存反灰」不直覺。四層：(1) 下拉選項後面標紅色星號；(2) 必填時原因欄旁有紅色「必填」標籤、琥珀色邊框、提示字「請填寫說明（必填）」，選填則是「備註（選填）」；(3) 儲存與批次套用改成不反灰，按下去才檢查，漏填→欄位紅框＋下方文字「選了『○○』，必須填寫說明」＋toast＋自動跳到該欄（文字＋星號＋顏色，不只靠顏色）；(4)「確認本期考勤」不反灰，還有異常沒說明（或被退回）時捲到第一筆並把沒說明的日子標紅（`AttendanceDayTable` 新增 `missingDates`），訊息列出日期。
+- 新元件 `components/attendance/ReasonField.tsx`；`MyAttendance.tsx` 的 `problemOf`／`showProblem`／`clearProblem`。後端原本就檢查，沒改。三語翻譯、員工手冊已補；`npm run dark:palette` 已重新產生。已用真實瀏覽器驗證（初始琥珀框＋必填標籤、按儲存變紅＋文字＋焦點、確認按鈕標紅 3 天）。

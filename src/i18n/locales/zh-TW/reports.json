@@ -432,7 +432,12 @@
         "missing": "缺卡"
       }
     },
-    "mismatchNoticeNoCorrection": "有 {{count}} 天的請假與打卡不一致，請確認是請假填錯、還是當天其實有上班；必要時請人資調整請假或打卡紀錄。"
+    "mismatchNoticeNoCorrection": "有 {{count}} 天的請假與打卡不一致，請確認是請假填錯、還是當天其實有上班；必要時請人資調整請假或打卡紀錄。",
+    "required": "必填",
+    "reasonRequired": "請填寫說明（必填）",
+    "reasonRequiredMsg": "選了「{{name}}」，必須填寫說明",
+    "pickOptionMsg": "請先選擇原因類別",
+    "unexplainedMsg": "還有 {{count}} 天沒有說明：{{dates}}"
   },
   "doorImport": {
     "title": "其他來源：門禁（刷卡設備）考勤紀錄",
