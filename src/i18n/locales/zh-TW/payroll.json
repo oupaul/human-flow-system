@@ -697,7 +697,10 @@
         "badDomain": "網域不符",
         "noPassword": "未設密碼",
         "inactive": "已離職"
-      }
+      },
+      "sendSelected": "寄送勾選的（{{count}}）",
+      "selectAll": "全選可寄送的人",
+      "confirmResendNote": "其中 {{count}} 位已經寄出過，會再寄一次。"
     },
     "pdfPassword": {
       "title": "PDF 薪資單密碼",

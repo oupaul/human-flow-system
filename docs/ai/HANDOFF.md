@@ -314,3 +314,6 @@
 - 前端：`components/attendance/FillNoPunchDialog.tsx`（預覽→確認）、考勤紀錄頁「補齊未打卡」按鈕（預設上一期）；三語、人資手冊 05-attendance 已補。測試 133 項（新增 1 項）。
 - 注意：自動排程對匯入來源每 6 小時補一次；若公司不想自動補，需要加開關（目前沒有）。
 - 2026-12-26 補充：自動補加開關（migration 086，`late_grace_settings.noPunchAutoFill`，預設關；`GET/PUT /attendance/fill-no-punch-settings`；排程 `autoFillNoPunchDays` 開關關閉時略過；開關在「補齊未打卡」視窗最上方）。
+
+## 2026-12-26 薪資單寄送可勾選多人補發（尚未 commit，Claude Code）
+- `PayslipMailDialog.tsx`：收件名單新增勾選欄（ready／failed／sent 可勾，全選只選可寄的人）與「寄送勾選的（N）」按鈕，送出走既有 `POST /payslip-mail/:month/send`（`employeeIds` + `resend: true`，後端本來就支援，沒改）；已寄出的人會重寄，確認視窗註明幾位。寄送中、設定未完成時不能勾。三語與人資手冊 10-monthly-close 已補。

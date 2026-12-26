@@ -697,7 +697,10 @@
         "badDomain": "ドメイン不許可",
         "noPassword": "パスワード未設定",
         "inactive": "退職済み"
-      }
+      },
+      "sendSelected": "選択分を送信（{{count}}）",
+      "selectAll": "送信可能な人をすべて選択",
+      "confirmResendNote": "そのうち {{count}} 人はすでに送信済みで、再送されます。"
     },
     "pdfPassword": {
       "title": "PDF 給与明細のパスワード",

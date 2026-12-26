@@ -697,7 +697,10 @@
         "badDomain": "Domain not allowed",
         "noPassword": "No password",
         "inactive": "Left the company"
-      }
+      },
+      "sendSelected": "Send selected ({{count}})",
+      "selectAll": "Select everyone who can be sent",
+      "confirmResendNote": "{{count}} of them were already sent and will be sent again."
     },
     "pdfPassword": {
       "title": "PDF payslip password",

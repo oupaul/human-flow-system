@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { AlertTriangle, Mail, RefreshCw, Send } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -28,7 +29,8 @@ const PayslipMailDialog = ({ month, open, onClose }: { month: string; open: bool
   const [data, setData] = useState<MailPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirm, setConfirm] = useState<{ ids?: string[]; resend?: boolean; count: number } | null>(null);
+  const [confirm, setConfirm] = useState<{ ids?: string[]; resend?: boolean; count: number; sent?: number } | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [testResult, setTestResult] = useState<{ sentTo: string; password: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -54,10 +56,15 @@ const PayslipMailDialog = ({ month, open, onClose }: { month: string; open: bool
   const send = (ids?: string[], resend = false) => act(async () => {
     const r = await payslipApi.mailSend(month, { employeeIds: ids, resend });
     toast.success(t("payroll:payslip.mail.started", { count: r.queued }));
+    setPicked(new Set());
   });
   const rowLabel = (r: MailRow) => r.state === "sent" ? `${t("payroll:payslip.mail.state.sent")} ${r.sentAt ?? ""}` : t(`payroll:payslip.mail.state.${r.state}`);
   const rows = [...(data?.rows ?? [])].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || a.employeeId.localeCompare(b.employeeId));
   const blocked = data && (!data.enabled || !data.smtpReady || !data.domainsConfigured);
+  // 可以勾選的人：沒寄過、失敗、已寄出（補發）；沒有 email、網域不符等要先補資料的人不能勾
+  const pickable = rows.filter((r) => ["ready", "failed", "sent"].includes(r.state));
+  const pickedRows = pickable.filter((r) => picked.has(r.employeeId));
+  const canPick = !blocked && !inProgress;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -88,6 +95,7 @@ const PayslipMailDialog = ({ month, open, onClose }: { month: string; open: bool
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" disabled={busy || !!blocked} onClick={() => act(async () => { setTestResult(await payslipApi.mailTest()); })}>{t("payroll:payslip.mail.test")}</Button>
               <Button disabled={busy || !!blocked || inProgress || sendable === 0} onClick={() => setConfirm({ count: sendable })}><Send className="mr-2 h-4 w-4" />{t("payroll:payslip.mail.sendReady", { count: sendable })}</Button>
+              <Button variant="secondary" disabled={busy || !canPick || pickedRows.length === 0} onClick={() => setConfirm({ ids: pickedRows.map((r) => r.employeeId), resend: true, count: pickedRows.length, sent: pickedRows.filter((r) => r.state === "sent").length })}><Send className="mr-2 h-4 w-4" />{t("payroll:payslip.mail.sendSelected", { count: pickedRows.length })}</Button>
               <Button variant="outline" disabled={busy || !!blocked || inProgress || (counts.failed ?? 0) === 0} onClick={() => send(rows.filter((r) => r.state === "failed").map((r) => r.employeeId), false)}>{t("payroll:payslip.mail.retryFailed", { count: counts.failed ?? 0 })}</Button>
               <Button variant="ghost" size="sm" onClick={load}><RefreshCw className="mr-1 h-4 w-4" />{t("payroll:payslip.mail.refresh")}</Button>
             </div>
@@ -101,6 +109,7 @@ const PayslipMailDialog = ({ month, open, onClose }: { month: string; open: bool
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-8"><Checkbox aria-label={t("payroll:payslip.mail.selectAll")} disabled={!canPick || pickable.length === 0} checked={pickable.length > 0 && pickedRows.length === pickable.length} onCheckedChange={(v) => setPicked(v === true ? new Set(pickable.map((r) => r.employeeId)) : new Set())} /></TableHead>
                     <TableHead>{t("payroll:payslip.employee")}</TableHead>
                     <TableHead>{t("payroll:payslip.mail.email")}</TableHead>
                     <TableHead>{t("payroll:payslip.mail.status")}</TableHead>
@@ -110,6 +119,7 @@ const PayslipMailDialog = ({ month, open, onClose }: { month: string; open: bool
                 <TableBody>
                   {rows.map((r) => (
                     <TableRow key={r.employeeId}>
+                      <TableCell className="w-8">{["ready", "failed", "sent"].includes(r.state) && <Checkbox disabled={!canPick} checked={picked.has(r.employeeId)} onCheckedChange={() => setPicked((s) => { const n = new Set(s); if (n.has(r.employeeId)) n.delete(r.employeeId); else n.add(r.employeeId); return n; })} />}</TableCell>
                       <TableCell className="font-medium">{r.name}<span className="ml-1 text-xs text-muted-foreground">{r.employeeId}</span></TableCell>
                       <TableCell className="text-xs">{r.email ?? ""}</TableCell>
                       <TableCell>
@@ -134,7 +144,7 @@ const PayslipMailDialog = ({ month, open, onClose }: { month: string; open: bool
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>{t("payroll:payslip.mail.confirmTitle", { count: confirm?.count ?? 0 })}</AlertDialogTitle>
-              <AlertDialogDescription>{t("payroll:payslip.mail.confirmBody")}</AlertDialogDescription>
+              <AlertDialogDescription>{t("payroll:payslip.mail.confirmBody")}{!!confirm?.sent && ` ${t("payroll:payslip.mail.confirmResendNote", { count: confirm.sent })}`}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>{t("common:actions.cancel")}</AlertDialogCancel>
