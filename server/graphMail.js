@@ -26,11 +26,25 @@ function explain(status, body) {
   return `Microsoft 365 寄信失敗（${status}${code ? ` ${code}` : ''}）${hint ? `：${hint}` : message ? `：${message}` : ''}`;
 }
 
+// 網路層的失敗（連不上、DNS、憑證被攔截、逾時）原本只會看到「fetch failed」，這裡把真正原因帶出來
+async function call(url, init) {
+  try { return await fetch(url, init); }
+  catch (error) {
+    const cause = error?.cause ?? error;
+    const code = cause?.code ?? error?.name ?? '';
+    const hint = /CERT|SSL|TLS/i.test(String(code)) ? '可能是公司網路的 SSL 檢查或 proxy 憑證不被信任（需要設定 NODE_EXTRA_CA_CERTS 或請網管放行）'
+      : /ENOTFOUND|EAI_AGAIN/.test(String(code)) ? '主機解析不到網域名稱（DNS）'
+      : /ECONNREFUSED|ETIMEDOUT|ECONNRESET|TimeoutError|AbortError|UND_ERR_CONNECT_TIMEOUT/.test(String(code)) ? '連不上或逾時，請確認主機可以連到 443（防火牆、proxy）'
+      : '';
+    throw new Error(`無法連線到 Microsoft 365（${new URL(url).hostname}：${code || 'fetch failed'}${cause?.message && cause !== error ? ` ${String(cause.message).slice(0, 120)}` : ''}）${hint ? `：${hint}` : ''}`);
+  }
+}
+
 async function getToken(s) {
   const key = crypto.createHash('sha256').update(`${s.graph_tenant_id}|${s.graph_client_id}|${s.graph_client_secret}`).digest('hex');
   const cached = tokens.get(key);
   if (cached && cached.expiresAt - TOKEN_MARGIN_MS > Date.now()) return cached.token;
-  const response = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(s.graph_tenant_id)}/oauth2/v2.0/token`, {
+  const response = await call(`https://login.microsoftonline.com/${encodeURIComponent(s.graph_tenant_id)}/oauth2/v2.0/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'client_credentials', client_id: s.graph_client_id, client_secret: s.graph_client_secret, scope: 'https://graph.microsoft.com/.default' }),
@@ -61,7 +75,7 @@ export async function sendViaGraph(settings, { to, subject, text, attachments = 
   });
   const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(settings.graph_sender)}/sendMail`;
   for (let attempt = 0; ; attempt += 1) {
-    const response = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${await getToken(settings)}`, 'Content-Type': 'application/json' }, body: payload, signal: AbortSignal.timeout(30000) });
+    const response = await call(url, { method: 'POST', headers: { Authorization: `Bearer ${await getToken(settings)}`, 'Content-Type': 'application/json' }, body: payload, signal: AbortSignal.timeout(30000) });
     if (response.status === 202) return;
     if ((response.status === 429 || response.status === 503) && attempt === 0) {   // 被限流：照 Retry-After 等一下再試一次
       const wait = Math.min(Number(response.headers.get('retry-after')) || 3, 10);
