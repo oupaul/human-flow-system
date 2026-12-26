@@ -828,6 +828,7 @@ export const MESSAGES = [
   ['尚未啟用以 email 寄送 PDF 薪資單（系統設定 → 薪資單 PDF 寄送）', 'Sending PDF payslips by email is not enabled (Settings → PDF payslip mailing)', 'メールによる PDF 給与明細の送付が有効になっていません（設定 → 給与明細 PDF 送付）'],
   ['請先在系統設定指定允許寄送的 email 網域', 'Specify the allowed email domains in Settings first', '先に設定で送付を許可するメールのドメインを指定してください'],
   ['尚未設定郵件伺服器（系統設定 → 通知 → SMTP）', 'The mail server is not configured (Settings → Notifications → SMTP)', 'メールサーバーが設定されていません（設定 → 通知 → SMTP）'],
+  ['尚未設定郵件寄送（系統設定 → 通知）', 'Mail sending is not configured (Settings → Notifications)', 'メール送信が設定されていません（設定 → 通知）'],
   ['這個月份正在寄送中，請稍後', 'This month is being sent right now; please wait', 'この月は現在送信中です。しばらくお待ちください'],
   ['沒有可以寄送的人（沒有 email、網域不符、沒設密碼或已寄出的都會略過）', 'Nobody can be sent to (people without an email, with a disallowed domain, without a password, or already sent are skipped)', '送信できる人がいません（メールなし・ドメイン不一致・パスワード未設定・送信済みの人はスキップされます）'],
   ['你的帳號沒有對應的員工 email，無法寄測試信', 'Your account has no employee email, so the test mail cannot be sent', 'アカウントに対応する従業員のメールがないため、テストメールを送れません'],
@@ -1352,4 +1353,9 @@ export const MESSAGES = [
   ['讀取自動補設定失敗', 'Failed to load the auto-fill setting', '自動補完設定の読み込みに失敗しました'],
   ['儲存自動補設定失敗', 'Failed to save the auto-fill setting', '自動補完設定の保存に失敗しました'],
   ['自動補設定已儲存', 'Auto-fill setting saved', '自動補完の設定を保存しました'],
+  ['請填寫正確的租用戶 ID 與用戶端 ID', 'Enter a valid tenant ID and client ID', '正しいテナント ID とクライアント ID を入力してください'],
+  ['請填寫用戶端密碼', 'Enter the client secret', 'クライアントシークレットを入力してください'],
+  ['請填寫正確的寄件信箱', 'Enter a valid sender mailbox', '正しい送信元メールボックスを入力してください'],
+  ['沒有收件人', 'There are no recipients', '宛先がありません'],
+  ['附件太大：用 Microsoft 365 寄信時附件合計不能超過 3 MB', 'Attachment too large: attachments sent through Microsoft 365 must total 3 MB or less', '添付ファイルが大きすぎます：Microsoft 365 で送信する場合、添付は合計3MB以内にしてください'],
 ];

@@ -6,6 +6,7 @@
 
 import nodemailer from 'nodemailer';
 import { recordSignal } from './jobTracker.js';
+import { graphConfigured, sendViaGraph } from './graphMail.js';
 
 // 通知寄送的結果會記一筆（給「系統狀態」顯示通道是不是正常）；記錄失敗不影響寄送
 const SIGNAL = 'notify:send';
@@ -90,6 +91,10 @@ async function sendEmail(settings, subject, message) {
     return false;
   }
 
+  if (settings.mail_provider === 'graph') {
+    await sendViaGraph(settings, { to: settings.notification_to_emails, subject, text: message });
+    return true;
+  }
   const from = settings.smtp_from || settings.smtp_user || settings.smtp_oauth_user;
   const transporter = buildTransporter(settings);
   await transporter.sendMail({ from, to: settings.notification_to_emails, subject, text: message });
@@ -140,13 +145,15 @@ export async function sendPersonal(pool, recipients, subject, message) {
   try {
     const settings = await getNotificationSettings(pool);
     const list = [...new Set(recipients.filter((r) => /^[^\s@,;]+@[^\s@,;]+$/.test(String(r || ''))))];
-    if (!settings.notify_individuals || !settings.smtp_host || list.length === 0) return 0;
-    const transporter = buildTransporter(settings);
+    if (!settings.notify_individuals || !mailConfigured(settings) || list.length === 0) return 0;
+    const graph = settings.mail_provider === 'graph';
+    const transporter = graph ? null : buildTransporter(settings);
     const from = settings.smtp_from || settings.smtp_user || settings.smtp_oauth_user;
     let lastError = null;
     for (const to of list) {
       try {
-        await transporter.sendMail({ from, to, subject, text: message });
+        if (graph) await sendViaGraph(settings, { to, subject, text: message });
+        else await transporter.sendMail({ from, to, subject, text: message });
         sent += 1;
       } catch (error) {
         lastError = error.message;
@@ -187,15 +194,21 @@ export async function sendTestNotification(pool) {
 }
 
 // 薪資單 PDF 這類「一定要讓人知道成功或失敗」的寄信：需要已設定 SMTP 主機；失敗會拋出例外（不像 sendPersonal 只記 log）
+// 郵件已設定：SMTP 要有主機；Microsoft 365（Graph）要有租用戶 ID、用戶端 ID、用戶端密碼與寄件信箱
+export const mailConfigured = (settings) => (settings.mail_provider === 'graph' ? graphConfigured(settings) : !!settings.smtp_host);
+
 export async function isSmtpConfigured(pool) {
-  const settings = await getNotificationSettings(pool);
-  return !!settings.smtp_host;
+  return mailConfigured(await getNotificationSettings(pool));
 }
 
 export async function sendMailDirect(pool, { to, subject, text, attachments }) {
   const settings = await getNotificationSettings(pool);
-  if (!settings.smtp_host) throw new Error('尚未設定 SMTP 郵件伺服器');
+  if (!mailConfigured(settings)) throw new Error('尚未設定 SMTP 郵件伺服器');
   const from = settings.smtp_from || settings.smtp_user || settings.smtp_oauth_user;
-  try { await buildTransporter(settings).sendMail({ from, to, subject, text, attachments }); await signal(pool, true); }
+  try {
+    if (settings.mail_provider === 'graph') await sendViaGraph(settings, { to, subject, text, attachments });
+    else await buildTransporter(settings).sendMail({ from, to, subject, text, attachments });
+    await signal(pool, true);
+  }
   catch (error) { await signal(pool, false, error.message); throw error; }
 }

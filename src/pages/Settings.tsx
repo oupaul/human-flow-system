@@ -36,6 +36,11 @@ import ApprovalFlowCard from "@/components/settings/ApprovalFlowCard";
 const emptyForm: NotificationSettingsFormData = {
   channel: "none",
   notifyIndividuals: false,
+  mailProvider: "smtp",
+  graphTenantId: "",
+  graphClientId: "",
+  graphClientSecret: "",
+  graphSender: "",
   smtpHost: "",
   smtpPort: "587",
   smtpSecure: false,
@@ -77,6 +82,7 @@ const Settings = () => {
   const [hasSmtpOauthClientSecret, setHasSmtpOauthClientSecret] = useState(false);
   const [hasSmtpOauthRefreshToken, setHasSmtpOauthRefreshToken] = useState(false);
   const [hasTeamsWebhookUrl, setHasTeamsWebhookUrl] = useState(false);
+  const [hasGraphClientSecret, setHasGraphClientSecret] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
@@ -92,6 +98,11 @@ const Settings = () => {
       setForm({
         channel: settings.channel,
         notifyIndividuals: settings.notifyIndividuals,
+        mailProvider: settings.mailProvider ?? "smtp",
+        graphTenantId: settings.graphTenantId || "",
+        graphClientId: settings.graphClientId || "",
+        graphClientSecret: "",
+        graphSender: settings.graphSender || "",
         smtpHost: settings.smtpHost || "",
         smtpPort: settings.smtpPort ? String(settings.smtpPort) : "587",
         smtpSecure: settings.smtpSecure,
@@ -111,6 +122,7 @@ const Settings = () => {
       setHasSmtpOauthClientSecret(settings.hasSmtpOauthClientSecret);
       setHasSmtpOauthRefreshToken(settings.hasSmtpOauthRefreshToken);
       setHasTeamsWebhookUrl(settings.hasTeamsWebhookUrl);
+      setHasGraphClientSecret(settings.hasGraphClientSecret);
     } catch (error) {
       console.error("Failed to load notification settings:", error);
       toast.error(t("settings:loadErrorTitle"), {
@@ -217,6 +229,43 @@ const Settings = () => {
                     onChange={(e) => setForm({ ...form, notificationToEmails: e.target.value })}
                   />
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="mailProvider">{t("settings:mail.provider")}</Label>
+                  <Select value={form.mailProvider} onValueChange={(value) => setForm({ ...form, mailProvider: value as "smtp" | "graph" })}>
+                    <SelectTrigger id="mailProvider" className="w-[320px]"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="smtp">{t("settings:mail.providerSmtp")}</SelectItem>
+                      <SelectItem value="graph">{t("settings:mail.providerGraph")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {form.mailProvider === "graph" ? (
+                  <div className="space-y-4">
+                    <p className="text-xs text-muted-foreground">{t("settings:mail.graphHelp")}</p>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="graphTenantId">{t("settings:mail.tenantId")}</Label>
+                        <Input id="graphTenantId" value={form.graphTenantId} onChange={(e) => setForm({ ...form, graphTenantId: e.target.value })} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="graphClientId">{t("settings:mail.clientId")}</Label>
+                        <Input id="graphClientId" value={form.graphClientId} onChange={(e) => setForm({ ...form, graphClientId: e.target.value })} />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="graphClientSecret">{t("settings:mail.clientSecret")}</Label>
+                        <Input id="graphClientSecret" type="password" autoComplete="new-password" placeholder={hasGraphClientSecret ? t("common:common.setKeepBlank") : t("common:common.unset")} value={form.graphClientSecret} onChange={(e) => setForm({ ...form, graphClientSecret: e.target.value })} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="graphSender">{t("settings:mail.sender")}</Label>
+                        <Input id="graphSender" placeholder="hr-noreply@example.com" value={form.graphSender} onChange={(e) => setForm({ ...form, graphSender: e.target.value })} />
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{t("settings:mail.graphLimits")}</p>
+                  </div>
+                ) : (
+                  <>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="smtpHost">{t("settings:smtp.host")}</Label>
@@ -312,6 +361,8 @@ const Settings = () => {
                       </p>
                     </div>
                   </div>
+                )}
+                  </>
                 )}
               </div>
             )}

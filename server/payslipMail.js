@@ -166,7 +166,7 @@ export async function startSend(pool, actor, month, { employeeIds, resend } = {}
   const s = await readSettings(pool);
   if (!s.enabled) throw new PayslipError(409, '尚未啟用以 email 寄送 PDF 薪資單（系統設定 → 薪資單 PDF 寄送）');
   if (s.domains.length === 0) throw new PayslipError(409, '請先在系統設定指定允許寄送的 email 網域');
-  if (!(await isSmtpConfigured(pool))) throw new PayslipError(409, '尚未設定郵件伺服器（系統設定 → 通知 → SMTP）');
+  if (!(await isSmtpConfigured(pool))) throw new PayslipError(409, '尚未設定郵件寄送（系統設定 → 通知）');
   if (running.has(month)) throw new PayslipError(409, '這個月份正在寄送中，請稍後');
   const snapshot = await loadPublished(pool, month);
   const { rows } = await buildRows(pool, month, snapshot);
@@ -190,7 +190,7 @@ export async function startSend(pool, actor, month, { employeeIds, resend } = {}
 export async function sendTest(pool, user) {
   const s = await readSettings(pool);
   if (s.domains.length === 0) throw new PayslipError(409, '請先在系統設定指定允許寄送的 email 網域');
-  if (!(await isSmtpConfigured(pool))) throw new PayslipError(409, '尚未設定郵件伺服器（系統設定 → 通知 → SMTP）');
+  if (!(await isSmtpConfigured(pool))) throw new PayslipError(409, '尚未設定郵件寄送（系統設定 → 通知）');
   const [[me]] = await pool.execute('SELECT e.email, e.name FROM users u JOIN employees e ON e.employeeId = u.employee_id WHERE u.id = ?', [user.sub]);
   if (!me || !validEmail(me.email)) throw new PayslipError(400, '你的帳號沒有對應的員工 email，無法寄測試信');
   if (!s.domains.includes(domainOf(me.email))) throw new PayslipError(400, `你的 email 網域 ${domainOf(me.email)} 不在允許清單內`);

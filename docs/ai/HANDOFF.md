@@ -317,3 +317,9 @@
 
 ## 2026-12-26 薪資單寄送可勾選多人補發（尚未 commit，Claude Code）
 - `PayslipMailDialog.tsx`：收件名單新增勾選欄（ready／failed／sent 可勾，全選只選可寄的人）與「寄送勾選的（N）」按鈕，送出走既有 `POST /payslip-mail/:month/send`（`employeeIds` + `resend: true`，後端本來就支援，沒改）；已寄出的人會重寄，確認視窗註明幾位。寄送中、設定未完成時不能勾。三語與人資手冊 10-monthly-close 已補。
+
+## 2026-12-26 郵件寄送新增 Microsoft 365（Graph）（尚未 commit，Claude Code）
+- 需求：用 M365 Graph 寄信。使用者的 Python 範例是 Graph 應用程式權限（租用戶 ID、用戶端 ID、用戶端密碼放 OS 鑰匙圈、`/users/{寄件信箱}/sendMail`）；本系統原有「SMTP + OAuth2」模式預設連 Google token 端點、沒有租用戶欄位、也無授權頁面，無法用於 M365。
+- 後端：migration 087（`notification_settings` 加 `mail_provider`（預設 smtp）、`graph_tenant_id`、`graph_client_id`、`graph_client_secret`、`graph_sender`）。`server/graphMail.js`（client credentials 取 token 並快取、`sendViaGraph` 呼叫 sendMail、附件合計 3 MB 上限、429／503 照 Retry-After 重試一次、401 清快取重試、錯誤轉中文說明；Node 內建 fetch，沒有新套件）。`notifications.js`：HR 通知、個人通知、`sendMailDirect`（薪資單、測試）依 provider 分流；`mailConfigured`／`isSmtpConfigured` 同時認 SMTP 與 Graph。`/settings/notifications` GET／PUT 多 graph 欄位（密碼不回傳、留空維持原值、驗證租用戶／用戶端 ID、密碼、寄件信箱）。
+- 前端：設定頁「郵件寄送方式」（SMTP／Microsoft 365）與 Graph 欄位；三語；管理員手冊 03-settings 補 Azure 設定步驟。測試 135 項（新增 1 項，fetch 以 stub 取代，沒有真的連 Microsoft）。
+- 未驗證：**沒有用真實 Azure 設定實際寄過信**，部署後請先用「傳送測試通知」與薪資單「寄測試信給我」驗證。Azure 憑證（租用戶／用戶端 ID、密碼、寄件信箱）只在設定頁輸入，不得寫入專案檔案。

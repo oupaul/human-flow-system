@@ -12,7 +12,7 @@
   "channel": {
     "label": "Notification Channel",
     "none": "Do not send",
-    "smtp": "Email (SMTP)",
+    "smtp": "Email (SMTP or Microsoft 365)",
     "teams": "Microsoft Teams"
   },
   "smtp": {
@@ -154,7 +154,7 @@
   "payslipMail": {
     "title": "PDF payslip mailing",
     "description": "Lets HR email encrypted PDF payslips to each employee. Employees set their own opening password.",
-    "noSmtp": "The mail server is not set up. Configure SMTP under Notifications first, otherwise nothing can be sent.",
+    "noSmtp": "Mail sending is not set up. Configure SMTP or Microsoft 365 under Notifications first, otherwise nothing can be sent.",
     "enable": "Enable emailing encrypted PDF payslips",
     "domains": "Allowed email domains",
     "domainsHint": "Separate multiple domains with commas, e.g. example.com, corp.example.com. Only mailboxes on these domains receive payslips; other employees are skipped to avoid personal or wrong addresses.",
@@ -192,5 +192,16 @@
     "branding": "Appearance",
     "error": "Failing",
     "warn": "Needs attention"
+  },
+  "mail": {
+    "provider": "Mail delivery",
+    "providerSmtp": "SMTP mail server",
+    "providerGraph": "Microsoft 365 (Graph)",
+    "graphHelp": "Sends mail as an Azure application, with no SMTP or ports. In Azure you need the Mail.Send application permission with admin consent; ask your Exchange admin to use an application access policy so it can only use the sender mailbox below.",
+    "tenantId": "Tenant ID (directory)",
+    "clientId": "Client ID (application)",
+    "clientSecret": "Client secret",
+    "sender": "Sender mailbox (a dedicated shared mailbox is recommended)",
+    "graphLimits": "Attachments are limited to about 3 MB in total (payslip PDFs are fine). The client secret expires and mail will fail after that, so note its expiry date in Azure. Use “Send test” here or the payslip test mail to verify."
   }
 }

@@ -1,6 +1,11 @@
 export interface NotificationSettings {
   channel: "none" | "smtp" | "teams";
   notifyIndividuals: boolean;
+  mailProvider: "smtp" | "graph";
+  graphTenantId: string | null;
+  graphClientId: string | null;
+  graphSender: string | null;
+  hasGraphClientSecret: boolean;
   smtpHost: string | null;
   smtpPort: number | null;
   smtpSecure: boolean;
@@ -20,6 +25,11 @@ export interface NotificationSettings {
 export interface NotificationSettingsFormData {
   channel: "none" | "smtp" | "teams";
   notifyIndividuals: boolean;
+  mailProvider: "smtp" | "graph";
+  graphTenantId: string;
+  graphClientId: string;
+  graphClientSecret: string;
+  graphSender: string;
   smtpHost: string;
   smtpPort: string;
   smtpSecure: boolean;

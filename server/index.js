@@ -10,6 +10,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import * as XLSX from 'xlsx';
+import { clearGraphTokens } from './graphMail.js';
 import { sendNotification, getNotificationSettings, sendTestNotification, ensureNotificationColumns } from './notifications.js';
 import { checkSeniorityBenefitReminders, parseTiers, installmentsOf } from './seniorityBenefits.js';
 import { registerDocumentRoutes, checkDocumentReminders } from './employeeDocuments.js';
@@ -1090,6 +1091,11 @@ api.get('/settings/notifications', requireRole('admin'), async (req, res) => {
     res.json({
       channel: settings.channel,
       notifyIndividuals: !!settings.notify_individuals,
+      mailProvider: settings.mail_provider === 'graph' ? 'graph' : 'smtp',
+      graphTenantId: settings.graph_tenant_id,
+      graphClientId: settings.graph_client_id,
+      graphSender: settings.graph_sender,
+      hasGraphClientSecret: !!settings.graph_client_secret,
       smtpHost: settings.smtp_host,
       smtpPort: settings.smtp_port,
       smtpSecure: settings.smtp_secure,
@@ -1116,7 +1122,14 @@ api.put('/settings/notifications', requireRole('admin'), async (req, res) => {
     const current = await getNotificationSettings(pool);
     const body = req.body;
     const keep = (newValue, oldValue) => (newValue ? newValue : oldValue);
-    if (body.notifyIndividuals && !body.smtpHost) {
+    const graph = body.mailProvider === 'graph';
+    const graphSecret = keep(body.graphClientSecret, current.graph_client_secret);
+    if (graph) {
+      if (!/^[\w.-]{3,100}$/.test(String(body.graphTenantId ?? '').trim()) || !/^[\w.-]{3,100}$/.test(String(body.graphClientId ?? '').trim())) return res.status(400).json({ error: '請填寫正確的租用戶 ID 與用戶端 ID' });
+      if (!graphSecret) return res.status(400).json({ error: '請填寫用戶端密碼' });
+      if (!/^[^\s@,;]+@[^\s@,;]+$/.test(String(body.graphSender ?? '').trim())) return res.status(400).json({ error: '請填寫正確的寄件信箱' });
+    }
+    if (body.notifyIndividuals && !graph && !body.smtpHost) {
       return res.status(400).json({ error: '寄送個人通知需要先填寫 SMTP 主機' });
     }
 
@@ -1125,7 +1138,8 @@ api.put('/settings/notifications', requireRole('admin'), async (req, res) => {
         channel = ?, smtp_host = ?, smtp_port = ?, smtp_secure = ?, smtp_allow_self_signed_cert = ?, smtp_from = ?,
         notification_to_emails = ?, smtp_auth_method = ?, smtp_user = ?, smtp_password = ?,
         smtp_oauth_user = ?, smtp_oauth_client_id = ?, smtp_oauth_client_secret = ?,
-        smtp_oauth_refresh_token = ?, teams_webhook_url = ?, notify_individuals = ?
+        smtp_oauth_refresh_token = ?, teams_webhook_url = ?, notify_individuals = ?,
+        mail_provider = ?, graph_tenant_id = ?, graph_client_id = ?, graph_client_secret = ?, graph_sender = ?
        WHERE id = 1`,
       [
         body.channel || 'none',
@@ -1144,8 +1158,14 @@ api.put('/settings/notifications', requireRole('admin'), async (req, res) => {
         keep(body.smtpOauthRefreshToken, current.smtp_oauth_refresh_token),
         keep(body.teamsWebhookUrl, current.teams_webhook_url),
         !!body.notifyIndividuals,
+        graph ? 'graph' : 'smtp',
+        body.graphTenantId ? String(body.graphTenantId).trim() : null,
+        body.graphClientId ? String(body.graphClientId).trim() : null,
+        graphSecret,
+        body.graphSender ? String(body.graphSender).trim() : null,
       ]
     );
+    clearGraphTokens();
 
     res.json({ message: '通知設定已儲存' });
   } catch (error) {

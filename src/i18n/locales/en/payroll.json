@@ -671,7 +671,7 @@
       "intro": "Each employee receives an email with an encrypted PDF. The email contains no amounts and no password; the opening password is the PDF password the employee set in My payslips. Only active employees with an email on an allowed domain and a PDF password are sent to.",
       "notEnabled": "This feature is not enabled yet: ask an administrator to turn it on in Settings → PDF payslip mailing.",
       "noDomains": "No allowed email domains are set: ask an administrator to fill them in under Settings → PDF payslip mailing.",
-      "noSmtp": "The mail server is not set up: fill in SMTP under Settings → Notifications.",
+      "noSmtp": "Mail sending is not set up: fill in SMTP or Microsoft 365 under Settings → Notifications.",
       "running": "Sending…",
       "test": "Send me a test mail",
       "sendReady": "Send to everyone who can receive ({{count}})",

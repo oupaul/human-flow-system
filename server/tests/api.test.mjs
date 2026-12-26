@@ -4640,3 +4640,55 @@ test('整天未打卡自動補的開關：預設關閉、只有人資與管理�
     await pool.query('UPDATE late_grace_settings SET noPunchAutoFill = FALSE');
   }
 });
+
+test('Microsoft 365（Graph）寄信：設定驗證與遮蔽、取得 token 並快取、寄信內容、錯誤說明', async () => {
+  const { sendMailDirect } = await import('../notifications.js');
+  const { clearGraphTokens } = await import('../graphMail.js');
+  const realFetch = globalThis.fetch;
+  const calls = [];
+  let sendStatus = 202; let tokenStatus = 200;
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).includes('login.microsoftonline.com') && !String(url).includes('graph.microsoft.com')) return realFetch(url, init);
+    calls.push({ url: String(url), init });
+    if (String(url).includes('login.microsoftonline.com')) return tokenStatus === 200 ? Response.json({ access_token: 'fake-token', expires_in: 3600 }) : Response.json({ error: 'invalid_client', error_description: 'secret expired' }, { status: tokenStatus });
+    return sendStatus === 202 ? new Response(null, { status: 202 }) : Response.json({ error: { code: 'ErrorAccessDenied', message: 'denied' } }, { status: sendStatus });
+  };
+  const body = { channel: 'smtp', mailProvider: 'graph', graphTenantId: 'tenant.example', graphClientId: 'client-id-1', graphClientSecret: 'secret-value', graphSender: 'hr-noreply@example.com', notificationToEmails: 'a@example.com', smtpAuthMethod: 'basic' };
+  try {
+    // 設定驗證
+    await expectStatus(as('hr', 'PUT', '/settings/notifications', body), 403);
+    await expectStatus(as('admin', 'PUT', '/settings/notifications', { ...body, graphTenantId: '' }), 400);
+    await expectStatus(as('admin', 'PUT', '/settings/notifications', { ...body, graphSender: 'not-an-email' }), 400);
+    await pool.query('UPDATE notification_settings SET graph_client_secret = NULL');
+    await expectStatus(as('admin', 'PUT', '/settings/notifications', { ...body, graphClientSecret: '' }), 400);
+    await expectStatus(as('admin', 'PUT', '/settings/notifications', body), 200);
+    // 密碼不回傳明文；留空代表維持原值
+    const shown = await expectStatus(as('admin', 'GET', '/settings/notifications'), 200);
+    assert.deepEqual([shown.mailProvider, shown.graphTenantId, shown.graphSender, shown.hasGraphClientSecret], ['graph', 'tenant.example', 'hr-noreply@example.com', true]);
+    assert.ok(!JSON.stringify(shown).includes('secret-value'));
+    await expectStatus(as('admin', 'PUT', '/settings/notifications', { ...body, graphClientSecret: '' }), 200);
+
+    // 寄信：先取 token（租用戶網址、client_credentials），再呼叫寄件信箱的 sendMail；第二封沿用 token
+    const pdf = Buffer.from('%PDF-fake');
+    await sendMailDirect(pool, { to: 'emp@example.com', subject: '薪資單', text: '內容', attachments: [{ filename: 'p.pdf', content: pdf, contentType: 'application/pdf' }] });
+    assert.ok(calls[0].url.includes('/tenant.example/oauth2/v2.0/token'));
+    assert.ok(String(calls[0].init.body).includes('grant_type=client_credentials'));
+    assert.equal(calls[1].url, 'https://graph.microsoft.com/v1.0/users/hr-noreply%40example.com/sendMail');
+    assert.equal(calls[1].init.headers.Authorization, 'Bearer fake-token');
+    const payload = JSON.parse(calls[1].init.body);
+    assert.deepEqual([payload.message.subject, payload.message.toRecipients[0].emailAddress.address, payload.message.attachments[0].name, payload.message.attachments[0].contentBytes], ['薪資單', 'emp@example.com', 'p.pdf', pdf.toString('base64')]);
+    await sendMailDirect(pool, { to: 'emp2@example.com', subject: 's', text: 't' });
+    assert.equal(calls.filter((c) => c.url.includes('login.microsoftonline.com')).length, 1, 'token 有快取');
+    // 附件太大
+    await assert.rejects(sendMailDirect(pool, { to: 'x@example.com', subject: 's', text: 't', attachments: [{ filename: 'big.bin', content: Buffer.alloc(3 * 1024 * 1024 + 1) }] }), /3 MB/);
+    // 錯誤說明
+    sendStatus = 403;
+    await assert.rejects(sendMailDirect(pool, { to: 'x@example.com', subject: 's', text: 't' }), /Mail\.Send/);
+    sendStatus = 202; tokenStatus = 401; clearGraphTokens();
+    await assert.rejects(sendMailDirect(pool, { to: 'x@example.com', subject: 's', text: 't' }), /用戶端密碼/);
+  } finally {
+    globalThis.fetch = realFetch;
+    await pool.query("UPDATE notification_settings SET mail_provider = 'smtp', graph_tenant_id = NULL, graph_client_id = NULL, graph_client_secret = NULL, graph_sender = NULL, channel = 'none'");
+    clearGraphTokens();
+  }
+});

@@ -12,7 +12,7 @@
   "channel": {
     "label": "通知通道",
     "none": "不發送",
-    "smtp": "Email（SMTP）",
+    "smtp": "Email（SMTP 或 Microsoft 365）",
     "teams": "Microsoft Teams"
   },
   "smtp": {
@@ -154,7 +154,7 @@
   "payslipMail": {
     "title": "薪資單 PDF 寄送",
     "description": "讓人資把加密的 PDF 薪資單用 email 寄給每位員工。員工自己設定開啟密碼。",
-    "noSmtp": "還沒設定郵件伺服器，請先到「通知」設定 SMTP，否則無法寄送。",
+    "noSmtp": "還沒設定郵件寄送，請先到「通知」設定 SMTP 或 Microsoft 365，否則無法寄送。",
     "enable": "啟用以 email 寄送加密 PDF 薪資單",
     "domains": "允許寄送的 email 網域",
     "domainsHint": "多個網域用逗號分隔，例如 example.com, corp.example.com。只有這些網域的信箱會收到薪資單；其他網域的員工會被略過，避免寄到個人或錯誤的信箱。",
@@ -192,5 +192,16 @@
     "branding": "外觀",
     "error": "有異常",
     "warn": "需要注意"
+  },
+  "mail": {
+    "provider": "郵件寄送方式",
+    "providerSmtp": "SMTP 郵件伺服器",
+    "providerGraph": "Microsoft 365（Graph）",
+    "graphHelp": "以 Azure 應用程式的身分寄信，不需要 SMTP 與埠。Azure 端需要：應用程式權限 Mail.Send 並經管理員同意；建議請 Exchange 管理員用「應用程式存取原則」限制只能使用下面的寄件信箱。",
+    "tenantId": "租用戶 ID（目錄）",
+    "clientId": "用戶端 ID（應用程式）",
+    "clientSecret": "用戶端密碼",
+    "sender": "寄件信箱（建議用專用共用信箱）",
+    "graphLimits": "附件合計上限約 3 MB（薪資單 PDF 沒問題）。用戶端密碼會到期，到期後寄信會失敗，請記下 Azure 上的到期日。按「傳送測試通知」或薪資單的「寄測試信」可以驗證。"
   }
 }

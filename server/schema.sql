@@ -1438,3 +1438,10 @@ ALTER TABLE late_grace_settings ADD COLUMN IF NOT EXISTS mustLeaveMode VARCHAR(1
 
 -- 整天沒打卡自動補的開關（見 migrations/086_no_punch_auto.sql）
 ALTER TABLE late_grace_settings ADD COLUMN IF NOT EXISTS noPunchAutoFill BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- 郵件寄送方式：Microsoft 365（Graph）（見 migrations/087_graph_mail.sql）
+ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS mail_provider VARCHAR(10) NOT NULL DEFAULT 'smtp';
+ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS graph_tenant_id VARCHAR(100) NULL;
+ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS graph_client_id VARCHAR(100) NULL;
+ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS graph_client_secret VARCHAR(255) NULL;
+ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS graph_sender VARCHAR(255) NULL;
