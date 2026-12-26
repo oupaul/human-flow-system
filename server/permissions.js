@@ -72,6 +72,7 @@ export const PERMISSIONS = [
     { key: 'recordsEdit', levels: L(A, A, N, N), probe: { method: 'DELETE', path: '/attendance/records/0' } },
     { key: 'summary', levels: L(A, A, D, N), probe: { method: 'GET', path: '/attendance/exceptions' } },
     { key: 'import', levels: L(A, A, N, N), notes: ['gm'], probe: { method: 'POST', path: '/attendance/import', body: {} } },
+    { key: 'fillNoPunch', levels: L(A, A, N, N), notes: [], probe: { method: 'POST', path: '/attendance/fill-no-punch', body: {} } },
     { key: 'settings', levels: L(A, A, N, N), probe: { method: 'GET', path: '/attendance/settings' } },
     { key: 'punchEvents', levels: L(A, A, D, N), probe: { method: 'GET', path: '/attendance/punch/events' } },
     { key: 'voidPunch', levels: L(A, A, N, N), probe: { method: 'POST', path: '/attendance/punch/events/0/void', body: {} } },

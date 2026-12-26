@@ -16,6 +16,7 @@ import { apiFetch } from "@/lib/apiClient";
 import { useLeaveAmount } from "@/lib/leaveAmount";
 import { leaveWindowText } from "@/lib/leaveWindowText";
 import { fmtDuration } from "@/lib/workTime";
+import FillNoPunchDialog from "@/components/attendance/FillNoPunchDialog";
 import PeriodQuickButtons from "@/components/attendance/PeriodQuickButtons";
 import { attendanceApi } from "@/services/attendanceApi";
 import { attendanceConfirmApi } from "@/services/attendanceConfirmApi";
@@ -42,6 +43,7 @@ const AttendanceRecords = () => {
   const canEdit = user?.role === "admin" || user?.role === "hr";
   const [month, setMonth] = useState(currentMonth());
   // 日期範圍（選填，可跨月，最多 92 天）：只填起日就是從那天起到當月底，只填迄日就是從當月初到那天；兩個都沒填就看整個月
+  const [fillOpen, setFillOpen] = useState(false);
   const [ctx, setCtx] = useState<ConfirmContext | null>(null);
   useEffect(() => { attendanceConfirmApi.context().then(setCtx).catch(() => setCtx(null)); }, []);   // 快速按鈕的日期取自計薪規則
   const [dateFrom, setDateFrom] = useState("");
@@ -128,6 +130,7 @@ const AttendanceRecords = () => {
         <h1 className="text-2xl font-bold tracking-tight">{t("reports:attendanceRecords.title")}</h1>
         <div className="flex gap-2">
           <Button variant="outline" onClick={exportCsv} disabled={shown.length === 0}><Download className="mr-2 h-4 w-4" />{t("common:actions.export")}</Button>
+          {canEdit && <Button variant="outline" onClick={() => setFillOpen(true)}>{t("reports:fillNoPunch.button")}</Button>}
           {canEdit && <Button className="bg-hrms-accent" onClick={() => setForm({ ...emptyForm, date: `${month}-01` })}><Plus className="mr-2 h-4 w-4" />{t("reports:attendanceRecords.add")}</Button>}
         </div>
       </div>
@@ -251,6 +254,7 @@ const AttendanceRecords = () => {
           )}
         </DialogContent>
       </Dialog>
+      <FillNoPunchDialog open={fillOpen} onOpenChange={setFillOpen} defaultFrom={ctx?.periods?.previous.from ?? `${month}-01`} defaultTo={ctx?.periods?.previous.to ?? `${month}-28`} onDone={load} />
     </div>
   );
 };

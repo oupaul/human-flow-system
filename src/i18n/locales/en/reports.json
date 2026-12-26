@@ -664,5 +664,16 @@
     "resultPartial": "Partly reverted, with conflicts",
     "resultText": "{{reverted}} reverted; {{conflicts}} were not reverted because they were changed after the import.",
     "conflictHint": "These items were modified after the import, so the system will not overwrite them. After you deal with them (for example set them back to the imported value) you can press Revert again; only the rest is processed."
+  },
+  "fillNoPunch": {
+    "button": "Fill no-punch days",
+    "title": "Fill workdays with no punch",
+    "hint": "When an employee on imported attendance (Excel, door access) does not come in at all, the import file has no row for that day, so there is no attendance record. This adds a “missing punch” record for such workdays so the employee can explain them in My attendance. Not filled: hourly staff, approved leave or outings, holidays and days off, locked payroll, confirmed attendance periods, days that already have a record; imported sources are only filled up to their data cutoff. The system also fills the last 35 days automatically every 6 hours.",
+    "preview": "Preview",
+    "result": "{{count}} missing-punch record(s) for {{people}} employee(s) will be added",
+    "cutoff": "Data cutoff: Excel import {{import}}, door access {{door}} (later days are not judged)",
+    "skipped": "Also skipped: {{locked}} day(s) in locked payroll, {{confirmed}} day(s) in confirmed attendance",
+    "confirm": "Fill {{count}} record(s)",
+    "done": "Filled {{count}} missing-punch record(s)"
   }
 }

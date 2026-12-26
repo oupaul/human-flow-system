@@ -207,6 +207,7 @@
         "recordsEdit": "考勤紀錄（手動新增、修改、刪除）",
         "summary": "出勤彙總與異常檢視",
         "import": "考勤匯入（Excel、門禁）",
+        "fillNoPunch": "補齊整天未打卡的上班日",
         "settings": "打卡規則、寬限、彈性工時、裝置",
         "punchEvents": "打卡明細（查看）",
         "voidPunch": "作廢打卡、補登",

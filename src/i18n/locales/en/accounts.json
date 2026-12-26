@@ -207,6 +207,7 @@
         "recordsEdit": "Attendance records (add, edit, delete manually)",
         "summary": "Attendance summary & exceptions",
         "import": "Attendance import (Excel, door access)",
+        "fillNoPunch": "Fill days with no punch",
         "settings": "Punch rules, grace, flexible hours, devices",
         "punchEvents": "Punch details (view)",
         "voidPunch": "Void or add punches",

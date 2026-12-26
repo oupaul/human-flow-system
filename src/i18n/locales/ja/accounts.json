@@ -207,6 +207,7 @@
         "recordsEdit": "勤怠記録（手動の追加・編集・削除）",
         "summary": "出勤集計・異常の確認",
         "import": "勤怠取込（Excel・入退室）",
+        "fillNoPunch": "未打刻日の補完",
         "settings": "打刻ルール・猶予・フレックス・端末",
         "punchEvents": "打刻明細（閲覧）",
         "voidPunch": "打刻の取消・追加",

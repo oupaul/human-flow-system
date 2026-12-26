@@ -4576,3 +4576,51 @@ test('幾點後到班需請假：開關、兩種模式、補請假後消失，�
     await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2093-05%'", [eid]);
   }
 });
+
+test('補齊整天未打卡的上班日：只補該上班的日子、補到資料截止日、預覽不寫入、重複執行不會重複', async () => {
+  const eid = who.a.eid;
+  const [[orig]] = await pool.query('SELECT attendanceSource, attendanceSourceSince, joinDate FROM employees WHERE employeeId = ?', [eid]);
+  await pool.query("UPDATE employees SET attendanceSource = 'import', attendanceSourceSince = NULL, joinDate = '2090-01-01' WHERE employeeId = ?", [eid]);
+  await pool.query('DELETE FROM employee_compensation WHERE employeeId = ? AND payType = ?', [eid, 'hourly']);
+  const punch = (date) => pool.query("INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status) VALUES (?, ?, '09:00', '18:00', '09:00', '18:00', 'normal')", [eid, date]);
+  const rows = async () => (await pool.query("SELECT DATE_FORMAT(date, '%Y-%m-%d') d, status, note FROM attendance_records WHERE employeeId = ? AND date LIKE '2093-06%' ORDER BY date", [eid]))[0];
+  const [[type]] = await pool.query('SELECT id FROM leave_types LIMIT 1');
+  try {
+    await punch('2093-06-10'); await punch('2093-06-25');                       // 資料到 6/25 為止
+    await pool.query("INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, days, reason, status) VALUES (?, ?, '2093-06-16', '2093-06-16', 1, 't', 'approved')", [eid, type.id]);
+    await pool.query("INSERT INTO holidays (date, name, isHoliday) VALUES ('2093-06-17', '測試假日', TRUE) ON DUPLICATE KEY UPDATE isHoliday = TRUE");
+    const fill = (body) => as('hr', 'POST', '/attendance/fill-no-punch', body);
+    await expectStatus(as('mgr', 'POST', '/attendance/fill-no-punch', { from: '2093-06-01', to: '2093-06-30' }), 403);
+    await expectStatus(fill({ from: '2093-06-30', to: '2093-06-01' }), 400);
+    await expectStatus(fill({ from: '2090-01-01', to: '2093-01-01' }), 400);
+
+    // 預覽：不寫入
+    const preview = await expectStatus(fill({ from: '2093-06-01', to: '2093-06-30', dryRun: true }), 200);
+    const mine = preview.employees.find((e) => e.employeeId === eid);
+    assert.ok(mine && mine.dates.length > 0);
+    assert.equal((await rows()).length, 2, '預覽不會寫入');
+
+    const out = await expectStatus(fill({ from: '2093-06-01', to: '2093-06-30' }), 200);
+    const dates = out.employees.find((e) => e.employeeId === eid).dates;
+    assert.deepEqual(dates, mine.dates);
+    const weekday = (d) => new Date(`${d}T00:00:00Z`).getUTCDay();
+    assert.ok(dates.every((d) => weekday(d) >= 1 && weekday(d) <= 5), '週末不補');
+    assert.ok(!dates.includes('2093-06-16') && !dates.includes('2093-06-17'), '請假與放假日不補');
+    assert.ok(dates.every((d) => d < '2093-06-25'), '資料截止日（6/25）之後不補');
+    assert.ok(dates.includes('2093-06-01') || weekday('2093-06-01') > 5);
+    const saved = (await rows()).filter((r) => r.status === 'missing');
+    assert.equal(saved.length, dates.length);
+    assert.ok(saved.every((r) => r.note === '未打卡（系統補）'));
+    // 已經有紀錄的不動；重複執行不會重複補
+    assert.equal((await expectStatus(fill({ from: '2093-06-01', to: '2093-06-30' }), 200)).employees.find((e) => e.employeeId === eid), undefined);
+    // 補出來的缺卡會出現在考勤紀錄，並成為員工要說明的異常
+    const listed = (await expectStatus(as('hr', 'GET', '/attendance/records?year=2093&month=6'), 200)).filter((r) => r.employeeId === eid && r.status === 'missing');
+    assert.equal(listed.length, dates.length);
+    assert.ok((await expectStatus(as('a', 'GET', '/my-attendance/2093-06'), 200)).days.some((d) => d.kinds.includes('missing')));
+  } finally {
+    await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2093-06%'", [eid]);
+    await pool.query("DELETE FROM leave_applications WHERE employeeId = ? AND startDate = '2093-06-16'", [eid]);
+    await pool.query("DELETE FROM holidays WHERE date = '2093-06-17'");
+    await pool.query('UPDATE employees SET attendanceSource = ?, attendanceSourceSince = ?, joinDate = ? WHERE employeeId = ?', [orig.attendanceSource, orig.attendanceSourceSince, orig.joinDate, eid]);
+  }
+});
