@@ -4624,3 +4624,19 @@ test('補齊整天未打卡的上班日：只補該上班的日子、補到資�
     await pool.query('UPDATE employees SET attendanceSource = ?, attendanceSourceSince = ?, joinDate = ? WHERE employeeId = ?', [orig.attendanceSource, orig.attendanceSourceSince, orig.joinDate, eid]);
   }
 });
+
+test('整天未打卡自動補的開關：預設關閉、只有人資與管理員能改', async () => {
+  try {
+    await expectStatus(as('mgr', 'GET', '/attendance/fill-no-punch-settings'), 403);
+    assert.deepEqual(await expectStatus(as('hr', 'GET', '/attendance/fill-no-punch-settings'), 200), { autoFill: false });
+    await expectStatus(as('mgr', 'PUT', '/attendance/fill-no-punch-settings', { autoFill: true }), 403);
+    await expectStatus(as('hr', 'PUT', '/attendance/fill-no-punch-settings', { autoFill: true }), 200);
+    assert.deepEqual(await expectStatus(as('hr', 'GET', '/attendance/fill-no-punch-settings'), 200), { autoFill: true });
+    const { autoFillNoPunchDays } = await import('../noPunchFill.js');
+    assert.ok((await autoFillNoPunchDays(pool, { from: '2093-01-01', to: '2093-01-02' })).created !== undefined, '開啟時會執行');
+    await expectStatus(as('hr', 'PUT', '/attendance/fill-no-punch-settings', { autoFill: false }), 200);
+    assert.deepEqual(await autoFillNoPunchDays(pool, { from: '2093-01-01', to: '2093-01-02' }), { skipped: 'off' }, '關閉時排程不做事');
+  } finally {
+    await pool.query('UPDATE late_grace_settings SET noPunchAutoFill = FALSE');
+  }
+});

@@ -88,7 +88,27 @@ export async function fillNoPunchDays(pool, { from, to, dryRun = false, sources 
   return result;
 }
 
+export async function getAutoFill(pool) {
+  const [[row]] = await pool.query('SELECT noPunchAutoFill FROM late_grace_settings WHERE id = 1');
+  return !!row?.noPunchAutoFill;
+}
+
+// 自動排程：開關打開才補，回傳執行結果給工作追蹤
+export async function autoFillNoPunchDays(pool, { from, to }) {
+  if (!(await getAutoFill(pool))) return { skipped: 'off' };
+  return fillNoPunchDays(pool, { from, to, sources: ['import', 'door'] });
+}
+
 export function registerNoPunchFillRoutes(api, { pool, requireRole }) {
+  api.get('/attendance/fill-no-punch-settings', requireRole('admin', 'hr'), async (req, res) => {
+    try { res.json({ autoFill: await getAutoFill(pool) }); } catch (error) { res.status(500).json({ error: '讀取自動補設定失敗', detail: error.message }); }
+  });
+  api.put('/attendance/fill-no-punch-settings', requireRole('admin', 'hr'), async (req, res) => {
+    try {
+      await pool.execute('INSERT INTO late_grace_settings (id, noPunchAutoFill) VALUES (1, ?) ON DUPLICATE KEY UPDATE noPunchAutoFill = VALUES(noPunchAutoFill)', [req.body?.autoFill === true]);
+      res.json({ message: '自動補設定已儲存' });
+    } catch (error) { res.status(500).json({ error: '儲存自動補設定失敗', detail: error.message }); }
+  });
   api.post('/attendance/fill-no-punch', requireRole('admin', 'hr'), async (req, res) => {
     try {
       const out = await fillNoPunchDays(pool, { from: req.body?.from, to: req.body?.to, dryRun: req.body?.dryRun === true });

@@ -1435,3 +1435,6 @@ ALTER TABLE attendance_confirm_settings ADD COLUMN IF NOT EXISTS correctionDisab
 ALTER TABLE late_grace_settings ADD COLUMN IF NOT EXISTS mustLeaveEnabled BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE late_grace_settings ADD COLUMN IF NOT EXISTS mustLeaveAfter VARCHAR(5) NOT NULL DEFAULT '10:00';
 ALTER TABLE late_grace_settings ADD COLUMN IF NOT EXISTS mustLeaveMode VARCHAR(10) NOT NULL DEFAULT 'abnormal';
+
+-- 整天沒打卡自動補的開關（見 migrations/086_no_punch_auto.sql）
+ALTER TABLE late_grace_settings ADD COLUMN IF NOT EXISTS noPunchAutoFill BOOLEAN NOT NULL DEFAULT FALSE;

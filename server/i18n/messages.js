@@ -1349,4 +1349,7 @@ export const MESSAGES = [
   ['請選擇正確的日期區間', 'Choose a valid date range', '正しい日付範囲を選択してください'],
   ['一次最多補 366 天', 'You can fill at most 366 days at a time', '一度に補完できるのは最大366日です'],
   ['補齊未打卡失敗', 'Failed to fill the no-punch days', '未打刻日の補完に失敗しました'],
+  ['讀取自動補設定失敗', 'Failed to load the auto-fill setting', '自動補完設定の読み込みに失敗しました'],
+  ['儲存自動補設定失敗', 'Failed to save the auto-fill setting', '自動補完設定の保存に失敗しました'],
+  ['自動補設定已儲存', 'Auto-fill setting saved', '自動補完の設定を保存しました'],
 ];

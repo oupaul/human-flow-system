@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { apiFetch } from "@/lib/apiClient";
 
 interface Preview {
@@ -21,6 +22,13 @@ const FillNoPunchDialog = ({ open, onOpenChange, defaultFrom, defaultTo, onDone 
   const [to, setTo] = useState(defaultTo);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
+  const [auto, setAuto] = useState(false);
+  useEffect(() => { if (open) apiFetch<{ autoFill: boolean }>("/attendance/fill-no-punch-settings").then((s) => setAuto(s.autoFill)).catch(() => undefined); }, [open]);
+  const saveAuto = async (value: boolean) => {
+    setAuto(value);
+    try { await apiFetch("/attendance/fill-no-punch-settings", { method: "PUT", body: JSON.stringify({ autoFill: value }) }); toast.success(t("common:common.saveSuccess")); }
+    catch (error) { setAuto(!value); toast.error(t("common:common.saveFailed"), { description: error instanceof Error ? error.message : undefined }); }
+  };
   useEffect(() => { if (open) { setFrom(defaultFrom); setTo(defaultTo); setPreview(null); } }, [open, defaultFrom, defaultTo]);
 
   const run = async (dryRun: boolean) => {
@@ -40,6 +48,7 @@ const FillNoPunchDialog = ({ open, onOpenChange, defaultFrom, defaultTo, onDone 
           <DialogTitle>{t("reports:fillNoPunch.title")}</DialogTitle>
           <DialogDescription>{t("reports:fillNoPunch.hint")}</DialogDescription>
         </DialogHeader>
+        <label className="flex items-center gap-2 rounded-md border bg-muted/30 p-2 text-sm"><Switch checked={auto} onCheckedChange={saveAuto} />{t("reports:fillNoPunch.auto")}</label>
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1"><Label>{t("reports:attendanceRecords.dateFrom")}</Label><Input type="date" className="w-40" value={from} onChange={(e) => { setFrom(e.target.value); setPreview(null); }} /></div>
           <div className="space-y-1"><Label>{t("reports:attendanceRecords.dateTo")}</Label><Input type="date" className="w-40" value={to} onChange={(e) => { setTo(e.target.value); setPreview(null); }} /></div>

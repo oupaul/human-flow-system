@@ -46,7 +46,7 @@ import {
   createOutingRequest, listOutingRequests, reviewOutingRequest,
 } from './punchRequests.js';
 import { detectPunchExceptions, listPunchExceptions } from './punchExceptions.js';
-import { fillNoPunchDays, registerNoPunchFillRoutes } from './noPunchFill.js';
+import { autoFillNoPunchDays, registerNoPunchFillRoutes } from './noPunchFill.js';
 import { getCompliance } from './compliance.js';
 import { getPunchStats } from './punchStats.js';
 import { getAccountState, registerAccountRoutes } from './accounts.js';
@@ -4756,10 +4756,10 @@ app.listen(PORT, () => {
   punch();
   setInterval(punch, 6 * 60 * 60 * 1000);
 
-  // 匯入（Excel、門禁）來源的員工整天沒來的上班日：匯入檔裡沒有那一天，這裡補一筆缺卡（最近 35 天，只補到資料截止日）
+  // 匯入（Excel、門禁）來源的員工整天沒來的上班日：匯入檔裡沒有那一天，這裡補一筆缺卡（最近 35 天，只補到資料截止日）；需人資在「補齊未打卡」打開自動補
   const fill = job('noPunchFill', '補齊整天未打卡', 6 * 60, () => {
     const day = (offset) => new Date(Date.now() + 8 * 3600000 + offset * 86400000).toISOString().slice(0, 10);
-    return fillNoPunchDays(pool, { from: day(-35), to: day(-1), sources: ['import', 'door'] });
+    return autoFillNoPunchDays(pool, { from: day(-35), to: day(-1) });
   });
   fill();
   setInterval(fill, 6 * 60 * 60 * 1000);

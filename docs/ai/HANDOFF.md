@@ -313,3 +313,4 @@
 - `server/noPunchFill.js`（`fillNoPunchDays`、`POST /attendance/fill-no-punch`，admin／hr，`dryRun` 預覽、一次最多 366 天）：判斷「該上班」同缺卡偵測；不補時薪人員、請假／公出、放假／排休、排班制沒排班、不在職、薪資鎖定、考勤已確認（status≠open）、已有紀錄；匯入來源只補到該來源「最後一天有打卡資料」的日期（資料截止日），系統打卡補到昨天（10 點前到前天）。補出的紀錄 status=missing、note「未打卡（系統補）」、source=system，之後匯入會覆蓋。`index.js` 排程 `noPunchFill` 每 6 小時補最近 35 天（只 import／door）。權限目錄新增 `attendance.fillNoPunch`。
 - 前端：`components/attendance/FillNoPunchDialog.tsx`（預覽→確認）、考勤紀錄頁「補齊未打卡」按鈕（預設上一期）；三語、人資手冊 05-attendance 已補。測試 133 項（新增 1 項）。
 - 注意：自動排程對匯入來源每 6 小時補一次；若公司不想自動補，需要加開關（目前沒有）。
+- 2026-12-26 補充：自動補加開關（migration 086，`late_grace_settings.noPunchAutoFill`，預設關；`GET/PUT /attendance/fill-no-punch-settings`；排程 `autoFillNoPunchDays` 開關關閉時略過；開關在「補齊未打卡」視窗最上方）。
