@@ -304,3 +304,6 @@
 - 後端：migration 085（`late_grace_settings` 加 `mustLeaveEnabled`／`mustLeaveAfter`／`mustLeaveMode`，預設關、10:00、abnormal）。`graceRules.js`：`getMustLeaveSettings`／`saveMustLeaveSettings`（`GET/PUT /attendance/must-leave-settings`，admin／hr）、`dayHoursMinutes`（下班−上班−午休重疊）、`evaluateDay` 回傳 `needLeave`（晚於設定時間且請假時段沒涵蓋缺口；彈性工時人員的缺口從最晚上班時間起算；人資接受免計與時薪彈性不判定）；mode `abnormal` 時該日 lateMinutes=0 並在考勤核對的 kinds 加 `needLeave`（說明選項沿用「適用遲到」），mode `mark` 只標示。考勤紀錄與核對的逐日資料多 `totalMinutes`、`needLeave`；核對人員多 `totalMinutes`、`avgMinutes`。
 - 前端：設定在 `GraceRulesCard.tsx`（人事成本→計薪規則）；`lib/workTime.ts`（`fmtDuration`）；考勤紀錄、`AttendanceDayTable`（核對／我的考勤共用）加「在班時間」欄與「需請假」標籤；核對人員清單加總工時、平均每日；CSV 多兩欄；三語翻譯、人資手冊（05-attendance）已補。測試 132 項（新增 1 項）。
 - 未做：月結檢查沒有獨立的「需請假未補」項目（異常模式下已透過未說明異常擋確認）；人資判定沒有「接受但仍照遲到計」。
+
+## 2026-12-26 考勤紀錄加「本期」「上一期」快速按鈕（尚未 commit，Claude Code）
+- `AttendanceRecords.tsx` 載入 `attendanceConfirmApi.context()`，用 `PeriodQuickButtons`（新增 `rangeOnly`：一律填起迄日，不選薪資月份，因為考勤紀錄的月份是日曆月）。人資手冊 05-attendance 已補一句。已用瀏覽器驗證（上一期 11/26～12/25 共 261 筆）。

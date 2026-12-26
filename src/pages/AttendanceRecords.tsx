@@ -16,7 +16,10 @@ import { apiFetch } from "@/lib/apiClient";
 import { useLeaveAmount } from "@/lib/leaveAmount";
 import { leaveWindowText } from "@/lib/leaveWindowText";
 import { fmtDuration } from "@/lib/workTime";
+import PeriodQuickButtons from "@/components/attendance/PeriodQuickButtons";
 import { attendanceApi } from "@/services/attendanceApi";
+import { attendanceConfirmApi } from "@/services/attendanceConfirmApi";
+import { ConfirmContext } from "@/types/attendanceConfirm";
 import { AttendanceRecord, AttendanceStatus } from "@/types/attendance";
 
 const ALL = "all";
@@ -39,6 +42,8 @@ const AttendanceRecords = () => {
   const canEdit = user?.role === "admin" || user?.role === "hr";
   const [month, setMonth] = useState(currentMonth());
   // 日期範圍（選填，可跨月，最多 92 天）：只填起日就是從那天起到當月底，只填迄日就是從當月初到那天；兩個都沒填就看整個月
+  const [ctx, setCtx] = useState<ConfirmContext | null>(null);
+  useEffect(() => { attendanceConfirmApi.context().then(setCtx).catch(() => setCtx(null)); }, []);   // 快速按鈕的日期取自計薪規則
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [rows, setRows] = useState<AttendanceRecord[]>([]);
@@ -136,6 +141,7 @@ const AttendanceRecords = () => {
           {field(t("reports:attendanceRecords.month"), <Input type="month" className="w-44" value={month} onChange={(e) => { setMonth(e.target.value); setDateFrom(""); setDateTo(""); }} />)}
           {field(t("reports:attendanceRecords.dateFrom"), <Input type="date" className="w-40" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); if (e.target.value) setMonth(e.target.value.slice(0, 7)); }} />)}
           {field(t("reports:attendanceRecords.dateTo"), <Input type="date" className="w-40" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />)}
+          <PeriodQuickButtons ctx={ctx} rangeOnly onPickRange={(f, to) => { setMonth(f.slice(0, 7)); setDateFrom(f); setDateTo(to); }} />
           <div className="flex gap-2 pb-0.5">
             <Button type="button" variant="outline" size="sm" onClick={() => { const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" }); setMonth(today.slice(0, 7)); setDateFrom(today); setDateTo(today); }}>{t("reports:attendanceRecords.today")}</Button>
             {(dateFrom || dateTo) && <Button type="button" variant="ghost" size="sm" onClick={() => { setDateFrom(""); setDateTo(""); }}>{t("reports:attendanceRecords.clearDates")}</Button>}
