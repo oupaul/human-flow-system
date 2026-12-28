@@ -1,14 +1,14 @@
 # HANDOFF（目前狀態，每次覆寫成最新）
 
 ## 更新時間 / 使用工具
-2026-12-28 / Claude Code。最新功能 commit：`a22d34a`（main，已 push，工作區乾淨）。測試 139 項全過。
+2026-12-28 / Claude Code。最新功能 commit：`3393888`（main，已 push，工作區乾淨）。測試 141 項全過。
 更早的逐項施工紀錄已從本檔移除，可用 `git log -p -- docs/ai/HANDOFF.md` 查；決策與原因見 `DECISIONS.md`。
 
 ## 目前目標
 系統功能已齊備，進入「部署後設定與實機驗證」階段：本檔「待實機驗證」是主要待辦，其餘由使用者視需要提出新需求。
 
 ## 已完成（依模組，細節看對應程式與 DECISIONS）
-- **人員／簽核**：員工、部門、帳號與權限（含登入簡稱、Microsoft／Google 單一登入）、可自訂多層簽核、直屬主管、不能審自己、操作紀錄（保存 2 年）、今日使用者、系統狀態頁（`server/systemStatus.js`）。
+- **人員／簽核**：員工、部門、帳號與權限（含登入簡稱、Microsoft／Google 單一登入、**登入方式「僅單一登入」**：設定在「系統設定→整合」，預設關；開啟且有 SSO 可用時一般帳號不能密碼登入、改密碼、被重設，管理員保留密碼登入備援；`server/loginMode.js`）、可自訂多層簽核、直屬主管、不能審自己、操作紀錄（保存 2 年）、今日使用者、系統狀態頁（`server/systemStatus.js`）。
 - **請假／加班／餘額**：假別管理、特休與補休、餘額調整與核對、請假時段（半天、小時）、列表篩選分頁、通用匯入（請假、加班、已用結餘、教育訓練）與整批還原。
 - **排班**：班別、拖曳編輯、值班、發布、主管限同部門；彈性工時（指定人員）；**一般員工可看同部門已發布的班表**（唯讀，`GET /schedule/team`、`pages/TeamSchedule.tsx`，員工路由 `/my/schedule`，只帶姓名、編號、部門；員工仍不能看全公司班表；權限對照表在「考勤與班表」群組的「班表（查看）」下一列，項目 `attendance.teamSchedule`，員工欄為「同部門」，「班表（查看）」的員工欄維持「無」並附說明）。
 - **考勤**：打卡（系統打卡、門禁匯入、外部 Excel）、考勤紀錄（日期區間、本期／上一期、在班時間欄）、每月考勤確認（確認基準可選日曆月或計薪區間、自訂起迄日、我的考勤＋考勤核對、更正打卡可停用、異常說明選項可自訂並可指定必填、必填醒目提醒）、寬限規則與外出打卡、**幾點後到班需補請假**（開關＋兩種處理方式，設定在計薪規則的寬限區塊）、**補齊整天沒打卡的上班日**（`server/noPunchFill.js`；人工預覽補齊＋可選的每 6 小時自動補，預設關）。
@@ -24,7 +24,8 @@
 3. **整天沒打卡補齊**：部署後先用預覽看結果再決定是否開自動補；匯入來源只補到資料截止日。
 4. **權限微調**：收回後用該角色帳號跑一遍日常操作；「檢視」類被收回會連帶影響依賴它的下拉選單。列表上的鎖定／送審／刪除與獎金核定按鈕因示範資料沒有對應狀態，只確認程式有接上。
 5. **員工部門班表**：部署後用員工帳號確認看得到同部門已發布的班表；空白通常是該部門本月班表還沒「發布」。員工版頁面較窄，月底幾天要橫向捲動；範圍（同部門、已發布、唯讀）是預設決定，使用者可要求放寬或收緊。
-6. 其他舊項：特休「導入前已休」基準、固定津貼、到職折算等與會計確認過的規則已上線；備份 NAS 還原演練、通知通道設定仍是使用者側待辦。
+6. **僅單一登入**：預設關。開啟前確認：伺服器上 Microsoft／Google SSO 已啟用且有人實際登入成功過、全員都有可用的 M365／Google 帳號（工讀生等沒有帳號的人會無法登入）、至少一位管理員記得自己的密碼；開啟後驗證登入頁只剩 SSO 按鈕、「管理員登入」可用密碼進入。只用假的 Microsoft 識別碼在示範環境驗證過，沒有走過真實 SSO 全流程。
+7. 其他舊項：特休「導入前已休」基準、固定津貼、到職折算等與會計確認過的規則已上線；備份 NAS 還原演練、通知通道設定仍是使用者側待辦。
 
 ## 已知限制／可做的下一步（使用者提了才做）
 - 權限微調只能「整項收回」：教育訓練、合約與證照、到離職清單、考勤核對、績效獎金（核定除外）不分檢視與編輯；若要細分需先拆權限目錄與路由對照。「計薪規則」分頁收回編輯後整個隱藏（面板沒有唯讀模式）。
@@ -41,14 +42,7 @@
 - **深色模式**：新用調色盤色彩 class 要跑 `npm run dark:palette`，`npm test` 會檢查是否最新；稽核腳本 `scripts/dark/audit.mjs`。
 - **測試**：`npm test` 另起獨立資料庫與後端（compose 專案 `hrms-test`），跑完刪除；網路呼叫外部服務（Graph、筋斗雲）的測試用 stub 取代 `fetch`，且要在測試行程內直接呼叫函式（HTTP 路徑會走到伺服器行程，stub 無效）；測試用的資料月份避開已鎖定的薪資月份（例如 2093 年）。
 - **示範環境與文件**：`docker compose -p hrms-demo --env-file scripts/demo/demo.env up -d --build`（網址 18080）；截圖 `node scripts/demo/screenshots.mjs <關鍵字>`；PDF `node scripts/manual/build-pdf.mjs <employee|manager|hr|admin>`；語音檔不放專案（放 `~/Desktop/voice-samples`）。
-- **正式環境**：只能唯讀檢查（SELECT）；本機若與正式主機不同網段無法連線，不繞過 SSH 主機金鑰驗證，不索取使用者密碼。部署：`git pull && ./deploy.sh`（會自動套用遷移，目前到 `089_permission_overrides.sql`），部署後請強制重新整理。
+- **正式環境**：只能唯讀檢查（SELECT）；本機若與正式主機不同網段無法連線，不繞過 SSH 主機金鑰驗證，不索取使用者密碼。部署：`git pull && ./deploy.sh`（會自動套用遷移，目前到 `090_login_settings.sql`），部署後請強制重新整理。
 - **考勤與薪資規則重點**：打卡、遲到早退判定在 `server/graceRules.js` 的 `evaluateDay`（扣午休、請假時段抵銷、免計、彈性工時、需請假）；匯入寫入共用 `attendanceImportCore.js`（保留手動修改、免打卡與門禁來源不收、已改系統打卡者只收啟用日之前）；考勤確認期間的邏輯在 `server/attendanceConfirm.js`（`rangeFor`／`keyOfDateFor` 等純函式）。薪資規則與會計確認結果見 `docs/plans/payroll.md` 與 DECISIONS。
 - **郵件**：`mail_provider`＝smtp／graph；Graph 附件合計上限約 3 MB；用戶端密碼會到期；SMTP 的 OAuth2 模式只適用 Google，不能用於 Microsoft 365。
-
-## 2026-12-28 登入方式「僅單一登入」（尚未 commit，Claude Code）
-- 需求：用 M365 SSO 的人「重設密碼」沒意義且造成困擾。使用者決定：照建議做、管理員保留密碼登入。
-- 後端：migration 090（`login_settings.ssoOnly`，預設關）；`server/loginMode.js`（`isSsoOnly`：設定開啟**且**至少一個單一登入可用才生效，避免鎖死全公司；`passwordAllowed(ssoOnly, role)`：管理員永遠可以；`GET /api/auth/mode` 公開；`GET／PUT /settings/login` admin；沒有單一登入可用時開啟回 409）。`index.js`：密碼登入在驗證密碼**之後**才擋一般帳號（403 `SSO_ONLY`，才不洩漏帳號是否存在）、`PUT /auth/change-password`、`POST /employees/:id/reset-password`、`POST /accounts/:id/reset-password`（對管理員帳號仍可）、新增員工 `temporaryPassword` 回 null。
-- 前端：`hooks/useLoginMode.ts`、`Login.tsx`（僅 SSO 隱藏密碼表單，「管理員登入」連結展開）、`Layout`／`EmployeeLayout` 隱藏修改密碼（管理員除外）、`EmployeeTable`／`Accounts` 隱藏重設密碼、`settings/LoginModeCard.tsx`（「整合」分頁最上方）；三語、管理員手冊 03-settings 已補。測試 140 項（新增 1 項）。
-- 驗證：示範環境用假的 Microsoft 識別碼啟用單一登入後，確認登入頁、員工頁首、員工管理按鈕、員工密碼登入 403、管理員密碼登入 200。**未用真實 Microsoft 登入驗證過整條流程。**
-- 注意：沒有 M365 帳號的人（工讀生等）在僅單一登入下無法登入；開啟前先確認全員都能用 SSO，且至少一位管理員知道自己的密碼。
-- 2026-12-28 補充（尚未 commit）：薪資資料外洩檢查。用示範資料以主管、員工帳號掃過所有可呼叫的 GET 路由與薪資相關路由，確認沒有金額欄位外洩；發現主管的員工清單帶有 `excludeFromPayroll`（會透露誰不列入薪資計算，例如老闆），已加進 `SALARY_FIELDS`（`server/index.js`，非 admin／hr 的 JSON 回應一律移除 `monthlySalary`、`cashOutAmount`、`excludeFromPayroll`）。新增測試「主管與員工看不到任何人的薪資資料」。新增含金額的欄位或路由時：路由用 `SALARY_ROLES`／`requireRole('admin','hr')`，回應欄位名稱若會出現在主管、員工能打開的路由，要加進 `SALARY_FIELDS`。
+- **薪資資料保護**：薪資路由只給 `SALARY_ROLES`（admin、hr）；非 admin／hr 的 JSON 回應統一移除 `SALARY_FIELDS`（`monthlySalary`、`cashOutAmount`、`excludeFromPayroll`，在 `server/index.js`）。新增含金額或會透露誰不算薪資的欄位、路由時要照辦；自動測試「主管與員工看不到任何人的薪資資料」會守住。已知：主管看得到同部門時薪制人員的打卡工時（不是金額）。
