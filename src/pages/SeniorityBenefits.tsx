@@ -1,3 +1,5 @@
+import RevokedNotice from "@/components/RevokedNotice";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -33,7 +35,7 @@ const STATUS_VARIANT: Record<SeniorityBenefitRecordStatus, "default" | "secondar
 
 const errorDescription = (error: unknown) => (error instanceof Error ? error.message : undefined);
 
-const SeniorityBenefits = () => {
+const SeniorityBenefitsPage = () => {
   const { t } = useTranslation(["seniorityBenefits", "common"]);
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
@@ -300,5 +302,8 @@ const SeniorityBenefits = () => {
     </div>
   );
 };
+
+// 管理員收回「福利提醒」時只顯示說明（選單已隱藏，這是直接開網址的情況）
+const SeniorityBenefits = () => (usePermissions().can("payroll.benefits") ? <SeniorityBenefitsPage /> : <RevokedNotice />);
 
 export default SeniorityBenefits;
