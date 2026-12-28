@@ -22,7 +22,7 @@ interface EmployeeDetailSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   employee: EmployeeFormData | null;
-  onEdit: (employee: EmployeeFormData) => void;
+  onEdit?: (employee: EmployeeFormData) => void; // 沒有給（編輯被管理員收回）就不顯示「編輯」
 }
 
 const EmployeeDetailSheet = ({
@@ -163,12 +163,14 @@ const EmployeeDetailSheet = ({
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t("common:actions.close")}
             </Button>
+            {onEdit && (
             <Button onClick={() => {
               onOpenChange(false);
               onEdit(employee);
             }}>
               {t("common:actions.edit")}
             </Button>
+            )}
           </div>
         </div>
       </SheetContent>

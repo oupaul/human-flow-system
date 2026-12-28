@@ -185,12 +185,12 @@ const Employees = () => {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold tracking-tight">{t("common:nav.employees")}</h1>
         <div className="flex gap-2">
-          {!user?.restrictedManager && (
+          {!user?.restrictedManager && can("people.attendanceAccounts") && (
             <Button variant="outline" onClick={() => setIsMapAccountsOpen(true)}>
               {t("employees:page.mapAccounts")}
             </Button>
           )}
-          {!user?.restrictedManager && (
+          {!user?.restrictedManager && can("people.employeesImport") && (
             <Button variant="outline" onClick={() => setIsImportEmployeesOpen(true)}>
               <Upload className="mr-2 h-4 w-4" /> {t("employees:page.bulkImport")}
             </Button>
@@ -276,7 +276,7 @@ const Employees = () => {
         open={isViewEmployeeOpen}
         onOpenChange={setIsViewEmployeeOpen}
         employee={selectedEmployee}
-        onEdit={handleEditEmployee}
+        onEdit={can("people.employeesEdit") ? handleEditEmployee : undefined}
       />
 
       {/* 編輯員工資料 */}

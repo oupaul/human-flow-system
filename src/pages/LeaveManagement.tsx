@@ -1,4 +1,5 @@
 
+import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import LeaveBalanceBoard from "@/components/LeaveBalanceBoard";
 import LeaveReconcileDialog from "@/components/LeaveReconcileDialog";
@@ -87,6 +88,7 @@ const LeaveManagement = () => {
   const fmtLeave = useLeaveAmount();
   const calendarLocale = { "zh-TW": zhTW, en: enUS, ja: jaLocale }[i18n.resolvedLanguage || "zh-TW"] || zhTW;
   const { user } = useAuth();
+  const { can } = usePermissions();
   const approverName = user?.employeeName || user?.username || t("leaveManagement:defaultApproverName");
 
   const {
@@ -1058,12 +1060,12 @@ const LeaveManagement = () => {
                 <Button variant="outline" size="sm" onClick={() => setAdjustLogOpen(true)}>
                   <History className="mr-2 h-4 w-4" /> {t("leaveManagement:adjustLog.button")}
                 </Button>
-                {!user?.restrictedManager && (
+                {!user?.restrictedManager && can("leave.reconcile") && (
                 <Button variant="outline" size="sm" onClick={() => setReconcileOpen(true)}>
                   <History className="mr-2 h-4 w-4" /> {t("leaveManagement:reconcile.button")}
                 </Button>
                 )}
-                {!user?.restrictedManager && (
+                {!user?.restrictedManager && can("leave.balancesRecalc") && (
                 <Button variant="outline" size="sm" onClick={recalculateAnnualLeave}>
                   <RefreshCcw className="mr-2 h-4 w-4" /> {t("leaveManagement:balance.recalculate")}
                 </Button>
@@ -1089,7 +1091,7 @@ const LeaveManagement = () => {
                     <Button variant="ghost" size="sm" onClick={() => setViewingCompLedgerFor(balance)}>
                       {t("leaveManagement:balance.compLedgerButton")}
                     </Button>
-                    {balance.employeeId !== user?.employeeId && (
+                    {can("leave.balancesEdit") && balance.employeeId !== user?.employeeId && (
                       <Button variant="ghost" size="sm" onClick={() => openAdjustDialog(balance)}>
                         {t("leaveManagement:balance.adjustButton")}
                       </Button>
@@ -1207,7 +1209,7 @@ const LeaveManagement = () => {
                         <TableRow key={grant.id}>
                           <TableCell>
                             {grant.overtimeDate ?? <span title={grant.note ?? ""}>{t("leaveManagement:balance.compLedgerDialog.manual")}{grant.note ? `：${grant.note}` : ""}</span>}
-                            {grant.overtimeApplicationId === null && canViewSalary(user?.role) && Number(grant.usedHours) === 0 && !grant.settledAt && (
+                            {grant.overtimeApplicationId === null && can("leave.compEdit") && canViewSalary(user?.role) && Number(grant.usedHours) === 0 && !grant.settledAt && (
                               <Button variant="ghost" size="sm" className="ml-1 h-6 px-1 text-red-600" onClick={async () => {
                                 try { await compTimeApi.deleteGrant(grant.id); toast.success(t("common:common.saveSuccess")); await loadAllData(); }
                                 catch (error) { toast.error(t("common:common.saveFailed"), { description: error instanceof Error ? error.message : undefined }); }
@@ -1477,7 +1479,7 @@ const LeaveManagement = () => {
 
         <TabsContent value="grants">
           <div className="grid gap-6 md:grid-cols-3">
-            <Card className="md:col-span-1">
+            <Card className={can("leave.grantsEdit") ? "md:col-span-1" : "hidden"}>
               <CardHeader>
                 <CardTitle>{t("leaveManagement:grants.formTitle")}</CardTitle>
                 <CardDescription>
@@ -1602,7 +1604,7 @@ const LeaveManagement = () => {
                             <TableCell>{grant.note || "-"}</TableCell>
                             <TableCell className="text-right">
                               {grant.usedDays === 0 && (
-                                <Button variant="ghost" size="icon" onClick={() => deleteLeaveGrant(grant.id)}>
+                                <Button variant="ghost" size="icon" className={can("leave.grantsEdit") ? "" : "hidden"} onClick={() => deleteLeaveGrant(grant.id)}>
                                   <Trash2 className="h-4 w-4 text-red-500" />
                                 </Button>
                               )}
