@@ -169,7 +169,8 @@
       "flow": "The actual approver follows the approval flow (department manager, final approver, designated people)",
       "reviewers": "Must be designated as a payroll reviewer, and cannot review what they submitted themselves",
       "taskOwner": "Only items assigned to themselves",
-      "flowPerson": "Any role designated as an approver in a flow sees the requests waiting for them here"
+      "flowPerson": "Any role designated as an approver in a flow sees the requests waiting for them here",
+      "seeTeamSchedule": "Regular employees cannot see this company-wide schedule; see the next row, “Department schedule”"
     },
     "items": {
       "my": {
@@ -182,8 +183,7 @@
         "tasks": "My tasks (onboarding/offboarding)",
         "trainings": "My training",
         "pending": "Requests waiting for my approval",
-        "password": "Change my own password",
-        "teamSchedule": "Department schedule (read-only, published only)"
+        "password": "Change my own password"
       },
       "people": {
         "employeesView": "Employees (view)",
@@ -233,7 +233,8 @@
         "punchRequests": "Punch correction & outing approval",
         "confirmReview": "Attendance review (HR verifies employee confirmations)",
         "imports": "General data import",
-        "importBatches": "Import history & batch revert"
+        "importBatches": "Import history & batch revert",
+        "teamSchedule": "Department schedule (read-only: same department, published only)"
       },
       "payroll": {
         "view": "Payroll estimates (view)",

@@ -169,7 +169,8 @@
       "flow": "實際審核者依「簽核流程」決定（部門主管、最終簽核者、指定人員）",
       "reviewers": "需被指定為「薪資覆核人員」，且不能審核自己送審的",
       "taskOwner": "只能更新指派給自己的項目",
-      "flowPerson": "任何角色只要被簽核流程指定為簽核者，就會在這裡看到待簽核的申請"
+      "flowPerson": "任何角色只要被簽核流程指定為簽核者，就會在這裡看到待簽核的申請",
+      "seeTeamSchedule": "一般員工看不到這一列的全公司班表，請見下一列「部門班表」"
     },
     "items": {
       "my": {
@@ -182,8 +183,7 @@
         "tasks": "我的待辦（到離職清單）",
         "trainings": "我的教育訓練",
         "pending": "待我簽核的申請",
-        "password": "修改自己的密碼",
-        "teamSchedule": "部門班表（唯讀，只看已發布）"
+        "password": "修改自己的密碼"
       },
       "people": {
         "employeesView": "員工資料（查看）",
@@ -233,7 +233,8 @@
         "punchRequests": "補卡與外出審核",
         "confirmReview": "考勤核對（人資核對員工的確認）",
         "imports": "通用資料匯入",
-        "importBatches": "匯入紀錄與整批還原"
+        "importBatches": "匯入紀錄與整批還原",
+        "teamSchedule": "部門班表（唯讀：只看同部門、已發布的班表）"
       },
       "payroll": {
         "view": "人事成本試算（查看）",

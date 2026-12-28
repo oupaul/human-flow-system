@@ -15,7 +15,7 @@ import { itemForRoute, itemsWithRoutes } from './permissionRoutes.js';
 
 export const ROLES = ['admin', 'hr', 'manager', 'employee'];
 export const LEVELS = ['all', 'dept', 'self', 'none'];
-export const NOTES = ['needsEmployee', 'gm', 'flow', 'reviewers', 'taskOwner', 'flowPerson'];
+export const NOTES = ['needsEmployee', 'gm', 'flow', 'reviewers', 'taskOwner', 'flowPerson', 'seeTeamSchedule'];
 
 const L = (admin, hr, manager, employee) => ({ admin, hr, manager, employee });
 const A = 'all'; const D = 'dept'; const S = 'self'; const N = 'none';
@@ -27,7 +27,6 @@ export const PERMISSIONS = [
     { key: 'apply', levels: L(S, S, S, S), notes: ['flow'] },
     { key: 'corrections', levels: L(S, S, S, S), notes: ['needsEmployee'], probe: { method: 'GET', path: '/punch-requests/correction' } },
     { key: 'schedule', levels: L(S, S, S, S), notes: ['needsEmployee'], probe: { method: 'GET', path: '/schedule/mine?month={month}' } },
-    { key: 'teamSchedule', levels: L(D, D, D, D), notes: ['needsEmployee'], probe: { method: 'GET', path: '/schedule/team?month={month}' } },
     { key: 'payslips', levels: L(S, S, S, S), notes: ['needsEmployee'], probe: { method: 'GET', path: '/my-payslips' } },
     { key: 'tasks', levels: L(S, S, S, S), probe: { method: 'GET', path: '/my-tasks' } },
     { key: 'trainings', levels: L(S, S, S, S), probe: { method: 'GET', path: '/my-trainings' } },
@@ -67,7 +66,8 @@ export const PERMISSIONS = [
     { key: 'holidaysEdit', levels: L(A, A, N, N), notes: ['gm'], probe: { method: 'DELETE', path: '/holidays/0' } },
   ] },
   { group: 'attendance', items: [
-    { key: 'scheduleView', levels: L(A, A, D, N), probe: { method: 'GET', path: '/schedule?month={month}' } },
+    { key: 'scheduleView', levels: L(A, A, D, N), notes: ['seeTeamSchedule'], probe: { method: 'GET', path: '/schedule?month={month}' } },
+    { key: 'teamSchedule', levels: L(D, D, D, D), notes: ['needsEmployee'], probe: { method: 'GET', path: '/schedule/team?month={month}' } },
     { key: 'scheduleEdit', levels: L(A, A, D, N), probe: { method: 'PUT', path: '/schedule/cells', body: {}, scopeSensitive: true } },
     { key: 'shiftTypesView', levels: L(A, A, A, N), probe: { method: 'GET', path: '/schedule/shift-types' } },
     { key: 'shiftTypesEdit', levels: L(A, A, N, N), probe: { method: 'DELETE', path: '/schedule/shift-types/0' } },
