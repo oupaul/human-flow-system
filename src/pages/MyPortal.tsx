@@ -46,6 +46,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import PunchCard from "@/components/PunchCard";
 import PunchExtras from "@/components/PunchExtras";
 import AttendanceConfirmCard from "@/components/AttendanceConfirmCard";
+import TeamScheduleLinkCard from "@/components/TeamScheduleLinkCard";
 import PayslipLinkCard from "@/components/PayslipLinkCard";
 import MyTasksCard from "@/components/checklists/MyTasksCard";
 import MyTrainingCard from "@/components/training/MyTrainingCard";
@@ -373,6 +374,8 @@ const MyPortal = () => {
       <MyTrainingCard />
 
       <AttendanceConfirmCard />
+
+      <TeamScheduleLinkCard />
 
       <PayslipLinkCard />
 

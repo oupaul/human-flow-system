@@ -33,7 +33,8 @@
     "documents": "合約與證照",
     "checklists": "到離職清單",
     "training": "教育訓練",
-    "bonus": "績效獎金"
+    "bonus": "績效獎金",
+    "teamSchedule": "部門班表"
   },
   "actions": {
     "save": "儲存",

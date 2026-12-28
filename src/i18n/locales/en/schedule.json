@@ -246,5 +246,15 @@
     "shiftShort": "W",
     "working": "Working",
     "off": "Off"
+  },
+  "team": {
+    "title": "Department schedule",
+    "description": "Published schedules of colleagues in your department (read-only). Drafts are not shown.",
+    "thisMonth": "This month",
+    "empty": "No schedule to show for this month",
+    "me": "me",
+    "cardTitle": "Department schedule",
+    "cardBody": "See the published schedule of colleagues in your department.",
+    "cardGo": "View schedule"
   }
 }

@@ -32,7 +32,7 @@ import {
   voidPunchEvent, addCorrection, listDevices, setDeviceStatus, todayOverview, setAttendanceSource, normalizeIp,
 } from './punch.js';
 import {
-  ScheduleError, listShiftTypes, createShiftType, updateShiftType, deleteShiftType, getMonthSchedule, getMyPublishedSchedule,
+  ScheduleError, listShiftTypes, createShiftType, updateShiftType, deleteShiftType, getMonthSchedule, getMyPublishedSchedule, getTeamSchedule,
   setCells, fillSchedule, expandPatternCells, publishSchedule, clearUnpublished, ensureScheduleSchema, parseWorkTime,
 } from './schedule.js';
 import { expandCoverageCells } from './scheduleCoverage.js';
@@ -2795,6 +2795,12 @@ api.get('/schedule', requireRole(...STAFF_ROLES), async (req, res) => {
 });
 api.post('/schedule/preview', requireRole(...STAFF_ROLES), ownScheduleOnly(pool), async (req, res) => {
   try { res.json({ results: await previewScenarios(pool, req.body.scenarios) }); } catch (error) { handleScheduleError(res, error, '預覽班表警示失敗'); }
+});
+api.get('/schedule/team', async (req, res) => {
+  try {
+    if (!req.user.employeeId) return res.json({ employees: [], rows: [], shiftTypes: [] });
+    res.json(await getTeamSchedule(pool, req.user.employeeId, req.query.month));
+  } catch (error) { handleScheduleError(res, error, '取得部門班表失敗'); }
 });
 api.get('/schedule/mine', async (req, res) => {
   try {

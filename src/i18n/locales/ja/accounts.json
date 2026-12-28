@@ -182,7 +182,8 @@
         "tasks": "自分のタスク（入退社チェックリスト）",
         "trainings": "自分の研修",
         "pending": "自分の承認待ち",
-        "password": "自分のパスワード変更"
+        "password": "自分のパスワード変更",
+        "teamSchedule": "部署のシフト表（閲覧のみ・公開済みのみ）"
       },
       "people": {
         "employeesView": "従業員情報（閲覧）",

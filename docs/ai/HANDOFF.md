@@ -43,3 +43,9 @@
 - **正式環境**：只能唯讀檢查（SELECT）；本機若與正式主機不同網段無法連線，不繞過 SSH 主機金鑰驗證，不索取使用者密碼。部署：`git pull && ./deploy.sh`（會自動套用遷移，目前到 `089_permission_overrides.sql`），部署後請強制重新整理。
 - **考勤與薪資規則重點**：打卡、遲到早退判定在 `server/graceRules.js` 的 `evaluateDay`（扣午休、請假時段抵銷、免計、彈性工時、需請假）；匯入寫入共用 `attendanceImportCore.js`（保留手動修改、免打卡與門禁來源不收、已改系統打卡者只收啟用日之前）；考勤確認期間的邏輯在 `server/attendanceConfirm.js`（`rangeFor`／`keyOfDateFor` 等純函式）。薪資規則與會計確認結果見 `docs/plans/payroll.md` 與 DECISIONS。
 - **郵件**：`mail_provider`＝smtp／graph；Graph 附件合計上限約 3 MB；用戶端密碼會到期；SMTP 的 OAuth2 模式只適用 Google，不能用於 Microsoft 365。
+
+## 2026-12-28 一般員工可查看部門班表（尚未 commit，Claude Code）
+- 需求：一般員工需要可以查看班表。決定（預設值，使用者可再調整）：只看**同部門**、**已發布**、**唯讀**；員工只帶姓名、編號、部門（不帶排班制、出勤來源、工時制度）；沒有部門的人只看自己。
+- 後端：`getTeamSchedule`（`server/schedule.js`）、`GET /schedule/team?month=`（任何登入者；沒有員工資料回空）。權限目錄新增 `my.teamSchedule`（四種角色皆為「同部門」，probe `/schedule/team`）。員工仍不能看 `/schedule`（全公司）或改班表。
+- 前端：`pages/TeamSchedule.tsx`（員工版路由 `/my/schedule`，月份切換、圖例、自己的列標色、顏色沿用 `scheduleStyles.ts`）、員工頁首「部門班表」按鈕、我的入口 `TeamScheduleLinkCard`（只對 employee 顯示）；三語、員工手冊 03-portal 已補。管理端人員已有「班表管理」，沒有另開路由。測試 139 項（新增 1 項）。
+- 限制：員工版頁面寬度較窄，月底幾天要橫向捲動。

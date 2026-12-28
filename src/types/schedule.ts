@@ -48,6 +48,13 @@ export interface ScheduleIssue {
   params: { hours?: number; gapHours?: number; days?: number; limit?: number; count?: number; required?: number };
 }
 
+// 員工看的部門班表（唯讀）：只有同部門、已發布的格子，員工只帶姓名、編號、部門
+export interface TeamSchedule {
+  employees: { employeeId: string; name: string; department: string }[];
+  rows: ScheduleCell[];
+  shiftTypes: ShiftType[];
+}
+
 export interface MonthSchedule {
   employees: ScheduleEmployee[];
   rows: ScheduleCell[];

@@ -1,5 +1,5 @@
 import { apiFetch, apiFetchBlob } from "@/lib/apiClient";
-import { CellInput, ExcelPreview, MonthSchedule, OffType, PatternParams, PreviewResult, PreviewScenario, ScheduleCell, ShiftType, CoverageParams, DutyParams } from "@/types/schedule";
+import { TeamSchedule, CellInput, ExcelPreview, MonthSchedule, OffType, PatternParams, PreviewResult, PreviewScenario, ScheduleCell, ShiftType, CoverageParams, DutyParams } from "@/types/schedule";
 
 type ShiftTypeBody = Pick<ShiftType, "name" | "shortName" | "startTime" | "endTime" | "breakMinutes" | "active">;
 
@@ -8,6 +8,9 @@ export const scheduleApi = {
     const q = new URLSearchParams({ month });
     if (department) q.set("department", department);
     return apiFetch(`/schedule?${q.toString()}`);
+  },
+  getTeam(month: string): Promise<TeamSchedule> {
+    return apiFetch(`/schedule/team?month=${month}`);
   },
   getMine(from: string, to: string): Promise<ScheduleCell[]> {
     return apiFetch(`/schedule/mine?from=${from}&to=${to}`);

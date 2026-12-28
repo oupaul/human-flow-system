@@ -4883,3 +4883,29 @@ test('權限微調：管理員可收回主管與人資的功能（只能收回�
     await pool.query('DELETE FROM permission_overrides');
   }
 });
+
+test('員工可以查看自己部門已發布的班表（唯讀，不含其他部門與草稿）', async () => {
+  const month = '2093-08';
+  const [shift] = await pool.query("INSERT INTO shift_types (name, shortName, startTime, endTime, breakMinutes) VALUES ('部門班測試','Q','09:00','18:00',60)");
+  const cell = (k, date, published) => pool.query("INSERT INTO work_schedules (employeeId, date, kind, shiftTypeId, published) VALUES (?, ?, 'shift', ?, ?)", [who[k].eid, date, shift.insertId, published]);
+  try {
+    const [[mine]] = await pool.query('SELECT department FROM employees WHERE employeeId = ?', [who.a.eid]);
+    const [others] = await pool.query('SELECT employeeId FROM employees WHERE department <> ? AND active = TRUE', [mine.department]);
+    const otherKey = ['b', 'mgr', 'mgrB', 'boss', 'hr'].find((k) => who[k] && others.some((o) => o.employeeId === who[k].eid));
+    await cell('a', '2093-08-03', true);
+    await cell('a', '2093-08-04', false);                                  // 草稿：員工看不到
+    if (otherKey) await cell(otherKey, '2093-08-03', true);               // 別的部門
+    const data = await expectStatus(as('a', 'GET', `/schedule/team?month=${month}`), 200);
+    assert.ok(data.employees.length >= 1 && data.employees.every((e) => e.department === mine.department), '只有同部門');
+    assert.deepEqual(Object.keys(data.employees[0]).sort(), ['department', 'employeeId', 'name'], '不帶內部欄位');
+    assert.deepEqual(data.rows.map((r) => `${r.employeeId}|${r.date}`), [`${who.a.eid}|2093-08-03`], '只有已發布、同部門的格子');
+    assert.ok(data.rows.every((r) => r.published));
+    // 員工仍然不能看全公司的班表或改班表
+    await expectStatus(as('a', 'GET', `/schedule?month=${month}`), 403);
+    await expectStatus(as('a', 'PUT', '/schedule/cells', { cells: [] }), 403);
+    await expectStatus(as('a', 'GET', '/schedule/team?month=bad'), 400);
+  } finally {
+    await pool.query('DELETE FROM work_schedules WHERE date LIKE ?', ['2093-08%']);
+    await pool.query('DELETE FROM shift_types WHERE id = ?', [shift.insertId]);
+  }
+});

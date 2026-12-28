@@ -33,7 +33,8 @@
     "documents": "契約・資格",
     "checklists": "入退社チェックリスト",
     "training": "研修",
-    "bonus": "業績賞与"
+    "bonus": "業績賞与",
+    "teamSchedule": "部署シフト"
   },
   "actions": {
     "save": "保存",

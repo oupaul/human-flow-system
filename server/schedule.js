@@ -108,6 +108,17 @@ export async function getMonthSchedule(pool, month, department) {
   return { employees, rows: rows.map(toRow), shiftTypes: await listShiftTypes(pool) };
 }
 
+// 員工看自己部門的班表（唯讀）：只有已發布的格子，只含同部門在職員工的姓名與編號（不帶出排班制、出勤來源、工時制度等內部欄位）；
+// 沒有部門的人只看得到自己
+export async function getTeamSchedule(pool, employeeId, month) {
+  const [[me]] = await pool.execute('SELECT employeeId, department FROM employees WHERE employeeId = ?', [employeeId]);
+  if (!me) return { employees: [], rows: [], shiftTypes: [] };
+  const data = await getMonthSchedule(pool, month, me.department || undefined);
+  const employees = data.employees.filter((e) => me.department || e.employeeId === me.employeeId).map(({ employeeId: id, name, department }) => ({ employeeId: id, name, department }));
+  const ids = new Set(employees.map((e) => e.employeeId));
+  return { employees, rows: data.rows.filter((r) => r.published && ids.has(r.employeeId)), shiftTypes: data.shiftTypes };
+}
+
 // 員工自己看（只有已發布的）
 export async function getMyPublishedSchedule(pool, employeeId, from, to) {
   if (!DATE_RE.test(String(from)) || !DATE_RE.test(String(to))) throw new ScheduleError(400, '日期格式不正確');

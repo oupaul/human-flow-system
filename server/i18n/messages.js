@@ -1389,4 +1389,5 @@ export const MESSAGES = [
   ['讀取權限對照表失敗', 'Failed to load the permission matrix', '権限対照表の読み込みに失敗しました'],
   ['讀取我的權限失敗', 'Failed to load my permissions', '自分の権限の読み込みに失敗しました'],
   ['儲存權限調整失敗', 'Failed to save the permission change', '権限の変更の保存に失敗しました'],
+  ['取得部門班表失敗', 'Failed to load the department schedule', '部署のシフト表の読み込みに失敗しました'],
 ];

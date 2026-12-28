@@ -246,5 +246,15 @@
     "shiftShort": "班",
     "working": "上班人數",
     "off": "排休人數"
+  },
+  "team": {
+    "title": "部門班表",
+    "description": "同部門同事已發布的班表（唯讀）。草稿不會顯示。",
+    "thisMonth": "本月",
+    "empty": "這個月沒有可顯示的班表",
+    "me": "我",
+    "cardTitle": "部門班表",
+    "cardBody": "查看同部門同事已發布的班表。",
+    "cardGo": "查看班表"
   }
 }

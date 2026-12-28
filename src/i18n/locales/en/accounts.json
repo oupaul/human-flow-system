@@ -182,7 +182,8 @@
         "tasks": "My tasks (onboarding/offboarding)",
         "trainings": "My training",
         "pending": "Requests waiting for my approval",
-        "password": "Change my own password"
+        "password": "Change my own password",
+        "teamSchedule": "Department schedule (read-only, published only)"
       },
       "people": {
         "employeesView": "Employees (view)",

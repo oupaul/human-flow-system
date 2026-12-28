@@ -1,4 +1,5 @@
 
+import TeamSchedule from "@/pages/TeamSchedule";
 import { ThemeProvider } from "next-themes";
 import PrintLightMode from "@/components/PrintLightMode";
 import { Toaster } from "@/components/ui/toaster";
@@ -63,6 +64,7 @@ const App = () => (
                   <Route index element={<MyPortal />} />
                   <Route path="attendance" element={<MyAttendance />} />
                   <Route path="payslips" element={<MyPayslips />} />
+                  <Route path="schedule" element={<TeamSchedule />} />
                   <Route path="help" element={<Help />} />
                 </Route>
               </Route>

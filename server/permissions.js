@@ -27,6 +27,7 @@ export const PERMISSIONS = [
     { key: 'apply', levels: L(S, S, S, S), notes: ['flow'] },
     { key: 'corrections', levels: L(S, S, S, S), notes: ['needsEmployee'], probe: { method: 'GET', path: '/punch-requests/correction' } },
     { key: 'schedule', levels: L(S, S, S, S), notes: ['needsEmployee'], probe: { method: 'GET', path: '/schedule/mine?month={month}' } },
+    { key: 'teamSchedule', levels: L(D, D, D, D), notes: ['needsEmployee'], probe: { method: 'GET', path: '/schedule/team?month={month}' } },
     { key: 'payslips', levels: L(S, S, S, S), notes: ['needsEmployee'], probe: { method: 'GET', path: '/my-payslips' } },
     { key: 'tasks', levels: L(S, S, S, S), probe: { method: 'GET', path: '/my-tasks' } },
     { key: 'trainings', levels: L(S, S, S, S), probe: { method: 'GET', path: '/my-trainings' } },

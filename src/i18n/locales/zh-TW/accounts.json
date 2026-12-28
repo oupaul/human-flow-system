@@ -182,7 +182,8 @@
         "tasks": "我的待辦（到離職清單）",
         "trainings": "我的教育訓練",
         "pending": "待我簽核的申請",
-        "password": "修改自己的密碼"
+        "password": "修改自己的密碼",
+        "teamSchedule": "部門班表（唯讀，只看已發布）"
       },
       "people": {
         "employeesView": "員工資料（查看）",

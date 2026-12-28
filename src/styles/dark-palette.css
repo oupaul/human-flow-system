@@ -89,6 +89,7 @@
 .dark .text-red-700:not(.light-surface):not(.light-surface *):not(.bg-hrms-primary *) { color: #fca5a5; }
 .dark .text-red-800:not(.light-surface):not(.light-surface *):not(.bg-hrms-primary *) { color: #fecaca; }
 .dark .text-red-900:not(.light-surface):not(.light-surface *):not(.bg-hrms-primary *) { color: #fee2e2; }
+.dark .text-rose-600:not(.light-surface):not(.light-surface *):not(.bg-hrms-primary *) { color: #fb7185; }
 .dark .text-rose-700:not(.light-surface):not(.light-surface *):not(.bg-hrms-primary *) { color: #fda4af; }
 .dark .text-rose-800:not(.light-surface):not(.light-surface *):not(.bg-hrms-primary *) { color: #fecdd3; }
 .dark .text-sky-600:not(.light-surface):not(.light-surface *):not(.bg-hrms-primary *) { color: #38bdf8; }

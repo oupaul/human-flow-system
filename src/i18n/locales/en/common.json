@@ -33,7 +33,8 @@
     "documents": "Contracts & certificates",
     "checklists": "Onboarding & offboarding",
     "training": "Training",
-    "bonus": "Performance bonus"
+    "bonus": "Performance bonus",
+    "teamSchedule": "Dept schedule"
   },
   "actions": {
     "save": "Save",
