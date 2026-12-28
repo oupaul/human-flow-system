@@ -216,5 +216,13 @@
     "testOk": "The cloud service connection works",
     "testReply": "The cloud service replied as follows (check whether it is an account or key problem)",
     "testFail": "Cannot connect to the cloud service"
+  },
+  "loginMode": {
+    "title": "Sign-in method",
+    "description": "Choose how people sign in. The default allows both passwords and single sign-on; if everyone signs in with a Microsoft or Google account you can switch to single sign-on only.",
+    "ssoOnly": "Single sign-on only (turn off password sign-in for regular accounts)",
+    "noSso": "Single sign-on (Microsoft or Google) is not enabled. Set it up on the server first; otherwise turning off passwords would lock everyone out.",
+    "providers": "Single sign-on currently enabled: {{list}}",
+    "effect": "When on: regular accounts cannot sign in with a password, change it, or have it reset; the sign-in page shows only the single sign-on buttons; new employees no longer get a temporary password. Administrator accounts can still use a password (“Administrator sign-in” on the sign-in page) as a fallback if single sign-on breaks. Turning it off restores everything immediately."
   }
 }

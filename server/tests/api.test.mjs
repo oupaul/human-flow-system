@@ -4909,3 +4909,67 @@ test('員工可以查看自己部門已發布的班表（唯讀，不含其他�
     await pool.query('DELETE FROM shift_types WHERE id = ?', [shift.insertId]);
   }
 });
+
+test('登入方式「僅單一登入」：一般帳號不能用密碼登入、改密碼、被重設，管理員保留，沒有單一登入時不能開啟', async () => {
+  const put = (body) => as('admin', 'PUT', '/settings/login', body);
+  const login = (k) => call(null, 'POST', '/auth/login', { username: who[k].email, password: PASSWORD });
+  try {
+    // 預設關閉：完全不變
+    assert.equal((await expectStatus(call(null, 'GET', '/auth/mode'), 200)).ssoOnly, false);
+    await expectStatus(as('hr', 'GET', '/settings/login'), 403);
+    await expectStatus(as('hr', 'PUT', '/settings/login', { ssoOnly: true }), 403);
+    const state = await expectStatus(as('admin', 'GET', '/settings/login'), 200);
+    assert.equal(state.ssoOnly, false);
+    if (!state.ssoAvailable) { await expectStatus(put({ ssoOnly: true }), 409); return; }   // 沒有單一登入可用就不能開
+
+    await expectStatus(put({ ssoOnly: true }), 200);
+    assert.equal((await expectStatus(call(null, 'GET', '/auth/mode'), 200)).ssoOnly, true);
+    // 一般帳號：密碼登入被擋（密碼對才會看到原因；密碼錯仍是一般失敗，不洩漏帳號是否存在）
+    const blocked = await login('mgr');
+    assert.deepEqual([blocked.s, blocked.d.code], [403, 'SSO_ONLY']);
+    const wrong = await call(null, 'POST', '/auth/login', { username: who.mgr.email, password: 'wrong-password' });
+    assert.equal(wrong.s, 401);
+    // 管理員保留密碼登入；已登入的一般帳號不能改密碼
+    await expectStatus(login('admin'), 200);
+    assert.equal((await as('mgr', 'PUT', '/auth/change-password', { currentPassword: PASSWORD, newPassword: 'Another-pass-5678' })).d.code, 'SSO_ONLY');
+    // 重設密碼：一般員工不需要；管理員的帳號仍可
+    const [[emp]] = await pool.query('SELECT id FROM employees WHERE employeeId = ?', [who.a.eid]);
+    assert.equal((await as('hr', 'POST', `/employees/${emp.id}/reset-password`)).d.code, 'SSO_ONLY');
+    const [[acct]] = await pool.query('SELECT id FROM users WHERE employee_id = ?', [who.a.eid]);
+    assert.equal((await as('admin', 'POST', `/accounts/${acct.id}/reset-password`)).d.code, 'SSO_ONLY');
+    const [[adm]] = await pool.query('SELECT id FROM users WHERE employee_id = ?', [who.admin2.eid]);
+    await expectStatus(as('admin', 'POST', `/accounts/${adm.id}/reset-password`), 200);
+    // 新增員工不顯示臨時密碼
+    const created = await expectStatus(as('hr', 'POST', '/employees', { name: '單一登入新人', employeeId: 'T66', department: 'TA', position: 'x', email: 't66@test.invalid', joinDate: '2027-01-01' }), 200);
+    assert.equal(created.temporaryPassword, null);
+
+    // 關閉後恢復
+    await expectStatus(put({ ssoOnly: false }), 200);
+    await expectStatus(login('mgr'), 200);
+  } finally {
+    await pool.query('DELETE FROM login_settings');
+  }
+});
+
+test('主管與員工看不到任何人的薪資資料：欄位被移除、薪資相關路由被擋、看不到別人的薪資單', async () => {
+  const salaryKeys = /monthlySalary|cashOutAmount|excludeFromPayroll/;
+  // 人資看得到，主管與員工的員工清單不含這些欄位
+  const hrList = await expectStatus(as('hr', 'GET', '/employees'), 200);
+  assert.ok(hrList.some((e) => 'monthlySalary' in e || 'excludeFromPayroll' in e), '人資要看得到（否則這個測試沒意義）');
+  const mgrList = await expectStatus(as('mgr', 'GET', '/employees'), 200);
+  assert.ok(mgrList.length > 0 && !salaryKeys.test(JSON.stringify(mgrList)), '主管看不到月薪與不列入薪資的旗標');
+  await expectStatus(as('a', 'GET', '/employees'), 403);
+  // 薪資、獎金、薪資單寄送、福利金額：主管與員工一律擋下
+  const peer = hrList.find((e) => e.employeeId === who.b.eid);
+  for (const role of ['mgr', 'a']) {
+    for (const path of [`/employees/${peer.employeeId}/compensation`, '/payroll/snapshots', '/payroll/records', '/payroll/adjustments?month=2026-11', '/bonus-sheets', '/payslip-mail/2026-11', '/seniority-benefits/rules', '/holiday-benefits/rules', '/benefits/due']) {
+      await expectStatus(as(role, 'GET', path), 403, `${role} ${path}`);
+    }
+    // 薪資單只能看自己的；沒有任何用員編取得別人薪資單的路徑
+    const mine = await expectStatus(as(role, 'GET', '/my-payslips'), 200);
+    assert.ok(Array.isArray(mine.payslips));
+    await expectStatus(as(role, 'GET', `/my-payslips/2026-11?employeeId=${peer.employeeId}`), 404);
+  }
+  // 主管不能寫入薪資
+  assert.equal((await as('mgr', 'PUT', `/employees/${peer.id}`, { ...peer, monthlySalary: 99999 })).s, 403);
+});

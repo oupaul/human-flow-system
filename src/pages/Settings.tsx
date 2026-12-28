@@ -31,6 +31,7 @@ import ApprovalCard from "@/components/settings/ApprovalCard";
 import BackupCard from "@/components/settings/BackupCard";
 import PayslipMailCard from "@/components/settings/PayslipMailCard";
 import AssetSourceCard from "@/components/settings/AssetSourceCard";
+import LoginModeCard from "@/components/settings/LoginModeCard";
 import SjdcCloudCard from "@/components/settings/SjdcCloudCard";
 import ApprovalFlowCard from "@/components/settings/ApprovalFlowCard";
 
@@ -406,6 +407,7 @@ const Settings = () => {
           <BackupCard />
         </TabsContent>
         <TabsContent value="integrations" className="space-y-6">
+          <LoginModeCard />
           <AssetSourceCard />
           <SjdcCloudCard />
         </TabsContent>

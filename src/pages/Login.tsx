@@ -1,3 +1,4 @@
+import { useLoginMode } from "@/hooks/useLoginMode";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -47,6 +48,9 @@ const Login = () => {
   const googleButton = useRef<HTMLDivElement>(null);
   const googleNonce = useRef(randomNonce());
   const { i18n } = useTranslation();
+  const { ssoOnly } = useLoginMode();
+  const [adminForm, setAdminForm] = useState(false);   // 僅單一登入時，管理員要用密碼登入就點「管理員登入」
+  const showPasswordForm = !(ssoOnly && (ssoEnabled || google.enabled)) || adminForm;
 
   useEffect(() => {
     authApi.getMicrosoftSsoStatus().then(setSso);
@@ -121,9 +125,10 @@ const Login = () => {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>{t("auth:login.title")}</CardTitle>
-          <CardDescription>{t("auth:login.description")}</CardDescription>
+          <CardDescription>{t(showPasswordForm ? "auth:login.description" : "auth:login.ssoOnlyDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
+          {showPasswordForm && (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="username">{t("auth:login.usernameLabel")}</Label>
@@ -157,8 +162,10 @@ const Login = () => {
               {isSubmitting ? t("auth:login.loggingIn") : t("auth:login.loginButton")}
             </Button>
           </form>
+          )}
           {(ssoEnabled || google.enabled) && (
             <>
+              {showPasswordForm && (
               <div className="relative my-4">
                 <div className="absolute inset-0 flex items-center">
                   <span className="w-full border-t" />
@@ -167,6 +174,7 @@ const Login = () => {
                   <span className="bg-white px-2 text-muted-foreground">{t("auth:login.sso.divider")}</span>
                 </div>
               </div>
+              )}
               <div className="space-y-2">
                 {ssoEnabled && (
                   <Button type="button" variant="outline" className="w-full" onClick={handleMicrosoftLogin}>
@@ -175,6 +183,12 @@ const Login = () => {
                 )}
                 {google.enabled && <div ref={googleButton} className="flex min-h-[44px] w-full justify-center" />}
               </div>
+              {ssoOnly && !adminForm && (
+                <div className="mt-4 space-y-2 text-center">
+                  <p className="text-xs text-muted-foreground">{t("auth:login.ssoOnlyHint")}</p>
+                  <button type="button" className="text-xs text-muted-foreground underline" onClick={() => setAdminForm(true)}>{t("auth:login.adminLogin")}</button>
+                </div>
+              )}
             </>
           )}
         </CardContent>

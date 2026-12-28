@@ -44,3 +44,11 @@
 - **正式環境**：只能唯讀檢查（SELECT）；本機若與正式主機不同網段無法連線，不繞過 SSH 主機金鑰驗證，不索取使用者密碼。部署：`git pull && ./deploy.sh`（會自動套用遷移，目前到 `089_permission_overrides.sql`），部署後請強制重新整理。
 - **考勤與薪資規則重點**：打卡、遲到早退判定在 `server/graceRules.js` 的 `evaluateDay`（扣午休、請假時段抵銷、免計、彈性工時、需請假）；匯入寫入共用 `attendanceImportCore.js`（保留手動修改、免打卡與門禁來源不收、已改系統打卡者只收啟用日之前）；考勤確認期間的邏輯在 `server/attendanceConfirm.js`（`rangeFor`／`keyOfDateFor` 等純函式）。薪資規則與會計確認結果見 `docs/plans/payroll.md` 與 DECISIONS。
 - **郵件**：`mail_provider`＝smtp／graph；Graph 附件合計上限約 3 MB；用戶端密碼會到期；SMTP 的 OAuth2 模式只適用 Google，不能用於 Microsoft 365。
+
+## 2026-12-28 登入方式「僅單一登入」（尚未 commit，Claude Code）
+- 需求：用 M365 SSO 的人「重設密碼」沒意義且造成困擾。使用者決定：照建議做、管理員保留密碼登入。
+- 後端：migration 090（`login_settings.ssoOnly`，預設關）；`server/loginMode.js`（`isSsoOnly`：設定開啟**且**至少一個單一登入可用才生效，避免鎖死全公司；`passwordAllowed(ssoOnly, role)`：管理員永遠可以；`GET /api/auth/mode` 公開；`GET／PUT /settings/login` admin；沒有單一登入可用時開啟回 409）。`index.js`：密碼登入在驗證密碼**之後**才擋一般帳號（403 `SSO_ONLY`，才不洩漏帳號是否存在）、`PUT /auth/change-password`、`POST /employees/:id/reset-password`、`POST /accounts/:id/reset-password`（對管理員帳號仍可）、新增員工 `temporaryPassword` 回 null。
+- 前端：`hooks/useLoginMode.ts`、`Login.tsx`（僅 SSO 隱藏密碼表單，「管理員登入」連結展開）、`Layout`／`EmployeeLayout` 隱藏修改密碼（管理員除外）、`EmployeeTable`／`Accounts` 隱藏重設密碼、`settings/LoginModeCard.tsx`（「整合」分頁最上方）；三語、管理員手冊 03-settings 已補。測試 140 項（新增 1 項）。
+- 驗證：示範環境用假的 Microsoft 識別碼啟用單一登入後，確認登入頁、員工頁首、員工管理按鈕、員工密碼登入 403、管理員密碼登入 200。**未用真實 Microsoft 登入驗證過整條流程。**
+- 注意：沒有 M365 帳號的人（工讀生等）在僅單一登入下無法登入；開啟前先確認全員都能用 SSO，且至少一位管理員知道自己的密碼。
+- 2026-12-28 補充（尚未 commit）：薪資資料外洩檢查。用示範資料以主管、員工帳號掃過所有可呼叫的 GET 路由與薪資相關路由，確認沒有金額欄位外洩；發現主管的員工清單帶有 `excludeFromPayroll`（會透露誰不列入薪資計算，例如老闆），已加進 `SALARY_FIELDS`（`server/index.js`，非 admin／hr 的 JSON 回應一律移除 `monthlySalary`、`cashOutAmount`、`excludeFromPayroll`）。新增測試「主管與員工看不到任何人的薪資資料」。新增含金額的欄位或路由時：路由用 `SALARY_ROLES`／`requireRole('admin','hr')`，回應欄位名稱若會出現在主管、員工能打開的路由，要加進 `SALARY_FIELDS`。

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { BookOpen, CalendarRange, KeyRound, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLoginMode } from "@/hooks/useLoginMode";
 import ChangePasswordDialog from "@/components/ChangePasswordDialog";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -11,6 +12,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 const EmployeeLayout = () => {
   const { t } = useTranslation(["myPortal", "common"]);
   const { user, logout } = useAuth();
+  const { ssoOnly } = useLoginMode();
   const navigate = useNavigate();
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
 
@@ -33,6 +35,7 @@ const EmployeeLayout = () => {
           <Button variant="ghost" size="sm" className="text-white hover:bg-hrms-dark hover:text-white" asChild>
             <Link to="/my/help"><BookOpen className="mr-2 h-4 w-4" />{t("common:nav.help")}</Link>
           </Button>
+          {!ssoOnly && (
           <Button
             variant="ghost"
             size="sm"
@@ -42,6 +45,7 @@ const EmployeeLayout = () => {
             <KeyRound className="mr-2 h-4 w-4" />
             {t("common:actions.changePassword")}
           </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"

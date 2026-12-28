@@ -1,4 +1,5 @@
 
+import { useLoginMode } from "@/hooks/useLoginMode";
 import { useTranslation } from "react-i18next";
 import {
   Table,
@@ -76,6 +77,7 @@ const EmployeeTable = ({
   assetSummary = null
 }: EmployeeTableProps) => {
   const { t } = useTranslation(["employees", "common"]);
+  const { ssoOnly } = useLoginMode();
 
   return (
     <Card>
@@ -208,7 +210,7 @@ const EmployeeTable = ({
                           <Pencil className="h-4 w-4" />
                         </Button>
                         )}
-                        {allowEdit && employee.canManageAccount !== false && (
+                        {allowEdit && !ssoOnly && employee.canManageAccount !== false && (
                         <Button
                           variant="ghost"
                           size="icon"

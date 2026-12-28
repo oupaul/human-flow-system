@@ -56,6 +56,7 @@ const CATALOG = {
   'POST /attendance/sjdc/preview': ['attendance', '從筋斗雲取回考勤（預覽）'],
   'POST /attendance/sjdc/confirm': ['attendance', '從筋斗雲匯入考勤'],
   'POST /attendance/fill-no-punch': ['attendance', '補齊整天未打卡的上班日'],
+  'PUT /settings/login': ['settings', '修改登入方式（是否僅單一登入）'],
   'PUT /permissions/overrides': ['account', '調整權限對照表（收回或還原功能）'],
   'PUT /attendance/must-leave-settings': ['attendance', '修改「幾點後到班需請假」設定'],
   'POST /payroll/snapshots/:month/publish': ['payroll', '發布薪資單'],

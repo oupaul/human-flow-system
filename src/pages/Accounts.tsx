@@ -1,3 +1,4 @@
+import { useLoginMode } from "@/hooks/useLoginMode";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -26,6 +27,7 @@ import { ACCOUNT_ROLES, Account, AccountRole } from "@/types/accounts";
 
 const Accounts = () => {
   const { t } = useTranslation(["accounts", "common"]);
+  const { ssoOnly } = useLoginMode();
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "permissions" ? "permissions" : "accounts";
@@ -228,9 +230,11 @@ const Accounts = () => {
                           </div>
                         </TableCell>
                         <TableCell className="text-right">
+                          {(!ssoOnly || a.role === "admin") && (
                           <Button size="sm" variant="outline" disabled={busy || isSelf} onClick={() => setPendingReset(a)}>
                             <KeyRound className="mr-1 h-3 w-3" />{t("accounts:resetPassword")}
                           </Button>
+                          )}
                         </TableCell>
                       </TableRow>
                     );

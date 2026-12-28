@@ -18,6 +18,7 @@ import { registerAssetSourceRoutes } from './assetSource.js';
 import { registerTrainingRoutes, checkTrainingReminders } from './training.js';
 import { registerBonusRoutes } from './bonus.js';
 import { registerPermissionRoutes, createPermissionGate } from './permissions.js';
+import { isSsoOnly, passwordAllowed, registerLoginModeRoutes } from './loginMode.js';
 import { registerExplanationOptionRoutes } from './explanationOptions.js';
 import { trackJob } from './jobTracker.js';
 import { registerSystemStatusRoutes, registerPublicHealth, runStatusAlerts } from './systemStatus.js';
@@ -412,7 +413,8 @@ async function createEmployeeRecord(data, { canSetSalary = false, changedBy = nu
   await getOrCreateActivePeriod(employeeId, joinDate, Number(initialAnnualLeaveUsed) || 0, carriedInDays);
   await pool.execute('INSERT INTO leave_balances (employeeId) VALUES (?)', [employeeId]);
   if (canSetSalary && data.managerEmployeeId) await setManager(employeeId, data.managerEmployeeId);
-  const temporaryPassword = await syncEmployeeAccount(employeeId, email);
+  const issuedPassword = await syncEmployeeAccount(employeeId, email);
+  const temporaryPassword = (await ssoOnlyActive()) ? null : issuedPassword;   // 僅單一登入時員工不需要密碼，不顯示臨時密碼
 
   await generateOnboardingForNewEmployee(pool, employeeId, joinDate); // 最近到職的依範本產生到職清單（失敗不影響新增）
   const [newEmployee] = await pool.execute('SELECT * FROM employees WHERE id = ?', [result.insertId]);
@@ -758,6 +760,11 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(401).json({ error: '帳號或密碼錯誤' });
     }
 
+    // 「僅單一登入」模式：一般帳號不能用密碼登入（管理員保留當備援）。放在密碼驗證之後，才不會讓人試出哪些帳號存在
+    if (!passwordAllowed(await ssoOnlyActive(), user.role)) {
+      await logAudit(pool, req, { actorUsername: user.username, actorRole: user.role, category: 'login', action: 'login_failed', summary: '登入失敗：目前只允許單一登入', statusCode: 403, success: false });
+      return res.status(403).json({ error: '目前只能使用單一登入（Microsoft 或 Google）登入，請改用單一登入', code: 'SSO_ONLY' });
+    }
     loginSucceeded(loginName, req.ip);
 
     // mcp＝尚須修改密碼：這種 token 只能呼叫「查自己」與「改密碼」，其他 API 一律擋下（見 api 的 gate）
@@ -851,6 +858,9 @@ app.post('/api/auth/microsoft/token', async (req, res) => {
 // Google Workspace 單一登入：與 Microsoft 登入並存，同樣不使用 client secret（細節見 googleSso.js）。
 // 需要 GOOGLE_CLIENT_ID 與 GOOGLE_HOSTED_DOMAIN（公司網域）兩個公開設定；沒設定時登入頁不會顯示 Google 登入
 const gConfig = googleConfig();
+const ssoAvailable = () => !!(msConfig.enabled || gConfig.enabled);
+// 是否「僅單一登入」（設定開啟，且至少有一個單一登入可用）
+async function ssoOnlyActive() { return isSsoOnly(pool, ssoAvailable); }
 
 app.get('/api/auth/google/status', (req, res) => {
   res.json({ enabled: gConfig.enabled, clientId: gConfig.enabled ? gConfig.clientId : null, hostedDomain: gConfig.enabled ? gConfig.hostedDomain : null });
@@ -936,7 +946,8 @@ function requireRole(...roles) {
 // 這裡在 API 出口統一把薪資相關欄位移除（而不是只靠各路由或前端隱藏），
 // 之後新增的路由即使 SELECT * 也不會漏出去
 const SALARY_ROLES = ['admin', 'hr'];
-const SALARY_FIELDS = new Set(['monthlySalary', 'cashOutAmount']);
+// 非 admin／hr 的回應一律移除這些欄位：金額，以及「不列入薪資計算」這種會透露誰不算薪資（例如老闆）的旗標
+const SALARY_FIELDS = new Set(['monthlySalary', 'cashOutAmount', 'excludeFromPayroll']);
 const SALARY_DENIED = '主管不能設定或修改薪資';
 // 非 admin／hr 的人送來任何月薪數值，一律明確拒絕（403），而不是悄悄忽略；
 // 一般表單對這些角色隱藏月薪欄位，所以正常操作不會送到這裡
@@ -1002,7 +1013,7 @@ const approvals = createApprovalEngine({
 approvals.registerRoutes(api, { requireRole });
 setFlowApprovers(approvals.pendingApprovers);
 
-registerAccountRoutes(api, { pool, requireRole });
+registerAccountRoutes(api, { pool, requireRole, passwordAllowedFor: async (role) => passwordAllowed(await ssoOnlyActive(), role) });
 registerApprovalRoutes(api, { pool, requireRole });
 registerBackupRoutes(api, { pool, requireRole });
 registerActivityRoutes(api, { pool, requireRole });
@@ -1044,6 +1055,7 @@ api.get('/auth/me', async (req, res) => {
 // 任何登入者皆可自行修改密碼（需先驗證目前密碼）
 api.put('/auth/change-password', async (req, res) => {
   try {
+    if (!passwordAllowed(await ssoOnlyActive(), req.user.role)) return res.status(403).json({ error: '目前只能使用單一登入，不需要也不能修改密碼', code: 'SSO_ONLY' });
     const { currentPassword, newPassword } = req.body;
     if (!currentPassword || !newPassword) {
       return res.status(400).json({ error: '請輸入目前密碼與新密碼' });
@@ -1550,6 +1562,8 @@ api.post('/employees/:id/reset-password', requireRole(...STAFF_ROLES), async (re
 
     await assertCanManageEmployee(pool, req.user, employee.employeeId);
 
+    const [[account]] = await pool.execute('SELECT role FROM users WHERE employee_id = ? LIMIT 1', [employee.employeeId]);
+    if (account && !passwordAllowed(await ssoOnlyActive(), account.role)) return res.status(409).json({ error: '目前設定為僅單一登入，不需要密碼', code: 'SSO_ONLY' });
     const temporaryPassword = await syncEmployeeAccount(employee.employeeId, employee.email, { resetPassword: true });
 
     res.json({ message: '密碼已重設', username: employee.email, temporaryPassword });
@@ -4551,6 +4565,7 @@ registerTrainingRoutes(api, { pool, requireRole });
 registerBonusRoutes(api, { pool, requireRole });
 registerSystemStatusRoutes(api, { pool, requireRole });
 registerPermissionRoutes(api, { requireRole, pool, api });
+registerLoginModeRoutes({ app, api, pool, requireRole, ssoAvailable, providers: () => ({ microsoft: msConfig.enabled, google: gConfig.enabled }) });
 registerExplanationOptionRoutes(api, { pool, requireRole });
 registerChecklistRoutes(api, { pool, requireRole });
 registerDoorImportRoutes(api, { pool, requireRole, staffRoles: STAFF_ROLES, companyWide, upload: uploadImportFile });

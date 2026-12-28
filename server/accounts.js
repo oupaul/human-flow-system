@@ -56,7 +56,7 @@ async function writeAudit(pool, { targetUserId, targetUsername, action, beforeVa
   );
 }
 
-export function registerAccountRoutes(api, { pool, requireRole }) {
+export function registerAccountRoutes(api, { pool, requireRole, passwordAllowedFor }) {
   const adminOnly = requireRole('admin');
 
   api.get('/accounts', adminOnly, async (req, res) => {
@@ -157,9 +157,10 @@ export function registerAccountRoutes(api, { pool, requireRole }) {
       if (id === Number(req.user.sub)) {
         return res.status(400).json({ error: '要修改自己的密碼請到「個人設定」', code: 'SELF_MODIFY' });
       }
-      const [rows] = await pool.execute('SELECT id, username FROM users WHERE id = ?', [id]);
+      const [rows] = await pool.execute('SELECT id, username, role FROM users WHERE id = ?', [id]);
       const target = rows[0];
       if (!target) return res.status(404).json({ error: '找不到帳號' });
+      if (passwordAllowedFor && !(await passwordAllowedFor(target.role))) return res.status(409).json({ error: '目前設定為僅單一登入，不需要密碼', code: 'SSO_ONLY' });
 
       const temporaryPassword = randomPassword();
       const hash = await bcrypt.hash(temporaryPassword, 10);

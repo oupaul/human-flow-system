@@ -1390,4 +1390,11 @@ export const MESSAGES = [
   ['讀取我的權限失敗', 'Failed to load my permissions', '自分の権限の読み込みに失敗しました'],
   ['儲存權限調整失敗', 'Failed to save the permission change', '権限の変更の保存に失敗しました'],
   ['取得部門班表失敗', 'Failed to load the department schedule', '部署のシフト表の読み込みに失敗しました'],
+  ['目前只能使用單一登入（Microsoft 或 Google）登入，請改用單一登入', 'Only single sign-on (Microsoft or Google) is allowed right now; please use single sign-on', '現在はシングルサインオン（Microsoft または Google）のみ利用できます。シングルサインオンをご利用ください'],
+  ['目前只能使用單一登入，不需要也不能修改密碼', 'Only single sign-on is allowed right now; a password is not needed and cannot be changed', '現在はシングルサインオンのみのため、パスワードは不要で変更もできません'],
+  ['目前設定為僅單一登入，不需要密碼', 'Single sign-on only is on, so no password is needed', 'シングルサインオンのみの設定のため、パスワードは不要です'],
+  ['尚未啟用單一登入（Microsoft 或 Google），不能停用密碼登入', 'Single sign-on (Microsoft or Google) is not enabled, so password sign-in cannot be turned off', 'シングルサインオン（Microsoft または Google）が有効でないため、パスワードログインを無効にできません'],
+  ['讀取登入方式設定失敗', 'Failed to load the sign-in method setting', 'ログイン方式の設定の読み込みに失敗しました'],
+  ['儲存登入方式設定失敗', 'Failed to save the sign-in method setting', 'ログイン方式の設定の保存に失敗しました'],
+  ['登入方式設定已儲存', 'Sign-in method setting saved', 'ログイン方式の設定を保存しました'],
 ];
