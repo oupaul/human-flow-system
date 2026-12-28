@@ -28,6 +28,14 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import ThemeToggle from "@/components/ThemeToggle";
 import BackupAlert from "@/components/BackupAlert";
+import { usePermissions } from "@/hooks/usePermissions";
+
+// 側邊選單項目 → 對應的權限功能（被管理員收回就不顯示）
+const NAV_PERMISSION: Record<string, string> = {
+  "/employees": "people.employeesView", "/departments": "people.departmentsView", "/documents": "people.documents", "/checklists": "people.checklists", "/training": "people.training",
+  "/schedule": "attendance.scheduleView", "/attendance-records": "attendance.recordsView", "/attendance-review": "attendance.confirmReview", "/imports": "attendance.imports",
+  "/payroll": "payroll.view", "/bonus": "payroll.bonus", "/seniority-benefits": "payroll.benefits",
+};
 
 const NAV_COLLAPSED_KEY = "hrms.navCollapsed";
 const readCollapsed = (): Record<string, boolean> => {
@@ -42,6 +50,7 @@ const Layout = () => {
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const isMobile = useIsMobile();
   const { user, logout } = useAuth();
+  const { revoked } = usePermissions();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -93,7 +102,7 @@ const Layout = () => {
       { to: "/system-status", icon: <HeartPulse className="h-5 w-5" />, label: t("nav.systemStatus") },
       { to: "/settings", icon: <SettingsIcon className="h-5 w-5" />, label: t("nav.settings") },
     ] : [] },
-  ].filter((g) => g.items.length > 0);
+  ].map((g) => ({ ...g, items: g.items.filter((item) => !(NAV_PERMISSION[item.to] && revoked.has(NAV_PERMISSION[item.to]))) })).filter((g) => g.items.length > 0);
 
   const isActivePath = (to: string) => (to === "/" ? location.pathname === "/" : location.pathname === to || location.pathname.startsWith(`${to}/`));
   const toggleGroup = (key: string) => setCollapsed((c) => {

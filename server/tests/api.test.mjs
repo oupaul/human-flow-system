@@ -4836,3 +4836,50 @@ test('筋斗雲 API 匯入請假與加班：轉換、預覽不寫入、確認才
     await pool.query('UPDATE employees SET attendanceAccount = ?, attendanceSource = ?, attendanceSourceSince = ? WHERE employeeId = ?', [orig.attendanceAccount, orig.attendanceSource, orig.attendanceSourceSince, eid]);
   }
 });
+
+test('權限微調：管理員可收回主管與人資的功能（只能收回），後端擋下、可還原，新增路由必須列入對照', async () => {
+  const get = (role, path) => as(role, 'GET', path);
+  const put = (role, body) => as(role, 'PUT', '/permissions/overrides', body);
+  try {
+    // 覆蓋檢查：主管或人資能用的路由都要對應到功能；對應不能蓋到沒有主管、人資限制的路由（自己的資料、員工共用）
+    const { routes } = await expectStatus(get('admin', '/permissions/coverage'), 200);
+    const unmapped = routes.filter((r) => (r.roles.includes('hr') || r.roles.includes('manager')) && !r.item).map((r) => `${r.method} ${r.path}`);
+    assert.deepEqual(unmapped, [], `有主管或人資能用的路由沒有列入 permissionRoutes.js：${unmapped.join('、')}`);
+    const overlap = routes.filter((r) => r.item && r.roles.length === 0).map((r) => `${r.method} ${r.path}`);
+    assert.deepEqual(overlap, [], `對應樣式蓋到沒有角色限制的路由（可能是員工自己的功能）：${overlap.join('、')}`);
+
+    // 權限：只有管理員能改；只能調整人資與主管、且有對應路由的格子
+    await expectStatus(put('hr', { item: 'people.employeesView', role: 'manager', revoked: true }), 403);
+    await expectStatus(put('admin', { item: 'people.employeesView', role: 'employee', revoked: true }), 400);
+    await expectStatus(put('admin', { item: 'people.noSuchItem', role: 'manager', revoked: true }), 400);
+    await expectStatus(put('admin', { item: 'my.apply', role: 'manager', revoked: true }), 400);
+    await expectStatus(put('admin', { item: 'people.employeesImport', role: 'manager', revoked: true }), 400);   // 主管本來就沒有這個功能
+
+    // 預設：主管能看員工
+    await expectStatus(get('mgr', '/employees'), 200);
+    assert.deepEqual((await expectStatus(get('mgr', '/permissions/me'), 200)).revoked, []);
+    // 收回主管的「員工資料檢視」：主管被擋、人資與管理員不受影響
+    await expectStatus(put('admin', { item: 'people.employeesView', role: 'manager', revoked: true }), 200);
+    const blocked = await get('mgr', '/employees');
+    assert.equal(blocked.s, 403);
+    assert.equal(blocked.d.code, 'PERMISSION_REVOKED');
+    await expectStatus(get('hr', '/employees'), 200);
+    await expectStatus(get('admin', '/employees'), 200);
+    assert.deepEqual((await expectStatus(get('mgr', '/permissions/me'), 200)).revoked, ['people.employeesView']);
+    // 對照表顯示已收回與可調整
+    const catalog = await expectStatus(get('admin', '/permissions'), 200);
+    const item = catalog.groups.find((g) => g.key === 'people').items.find((i) => i.key === 'employeesView');
+    assert.deepEqual([item.revoked.manager, item.revoked.hr, item.adjustable.manager, item.adjustable.hr], [true, false, true, true]);
+    // 收回人資的某功能：人資被擋
+    await expectStatus(put('admin', { item: 'attendance.recordsView', role: 'hr', revoked: true }), 200);
+    assert.equal((await get('hr', '/attendance/records?year=2026&month=1')).s, 403);
+    await expectStatus(get('admin', '/attendance/records?year=2026&month=1'), 200);
+    // 還原
+    await expectStatus(put('admin', { item: 'people.employeesView', role: 'manager', revoked: false }), 200);
+    await expectStatus(get('mgr', '/employees'), 200);
+    await expectStatus(put('admin', { reset: true }), 200);
+    await expectStatus(get('hr', '/attendance/records?year=2026&month=1'), 200);
+  } finally {
+    await pool.query('DELETE FROM permission_overrides');
+  }
+});

@@ -1455,3 +1455,12 @@ CREATE TABLE IF NOT EXISTS sjdc_cloud_settings (
   password VARCHAR(255) NULL,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
+
+-- 權限對照表的收回設定（見 migrations/089_permission_overrides.sql）
+CREATE TABLE IF NOT EXISTS permission_overrides (
+  itemKey VARCHAR(80) NOT NULL,
+  role VARCHAR(20) NOT NULL,
+  updatedBy VARCHAR(100) NULL,
+  updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (itemKey, role)
+);

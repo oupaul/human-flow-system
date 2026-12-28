@@ -11,6 +11,8 @@
 //   negativeOnly：呼叫會真的做事（例如重新計算、儲存設定），只用在「應該被擋」的角色上
 //   沒有 probe：無法安全地自動呼叫（例如送出申請），只靠人工維護
 // 說明文字（功能名稱與條件）放在前端的翻譯檔，這裡只放代號，避免後端另外維護三種語言。
+import { itemForRoute, itemsWithRoutes } from './permissionRoutes.js';
+
 export const ROLES = ['admin', 'hr', 'manager', 'employee'];
 export const LEVELS = ['all', 'dept', 'self', 'none'];
 export const NOTES = ['needsEmployee', 'gm', 'flow', 'reviewers', 'taskOwner', 'flowPerson'];
@@ -122,13 +124,86 @@ for (const g of PERMISSIONS) {
   }
 }
 
-// 給前端：不含 probe（測試用的內部資訊）
-export const catalogForClient = () => ({
+// ---- 管理員微調：只能「收回」（主管、人資的某功能關閉），不能放寬；程式原本寫死的檢查仍然有效，所以只會更嚴格 ----
+export const ADJUSTABLE_ROLES = ['hr', 'manager'];
+export const itemId = (group, key) => `${group}.${key}`;
+const catalogItems = () => PERMISSIONS.flatMap((g) => g.items.map((i) => ({ ...i, group: g.group, id: itemId(g.group, i.key) })));
+
+// 這個功能對這個角色能不能調整：要有對應的路由，且預設是「全部」或「同部門」（自己的資料與沒有的功能不開放調整）
+export const isAdjustable = (item, role) => itemsWithRoutes().has(item.id) && ['all', 'dept'].includes(item.levels[role]);
+
+let cache = null; let cachedAt = 0;
+async function loadOverrides(pool) {
+  if (cache && Date.now() - cachedAt < 30000) return cache;
+  const [rows] = await pool.query('SELECT itemKey, role FROM permission_overrides');
+  cache = new Set(rows.map((r) => `${r.itemKey}|${r.role}`)); cachedAt = Date.now();
+  return cache;
+}
+const invalidate = () => { cache = null; };
+
+// 放在登入驗證之後、所有路由之前：這個角色的這個功能被收回就擋下
+export const createPermissionGate = (pool) => async (req, res, next) => {
+  try {
+    const role = req.user?.role;
+    if (!ADJUSTABLE_ROLES.includes(role)) return next();
+    const item = itemForRoute(req.method, req.path);
+    if (!item || !(await loadOverrides(pool)).has(`${item}|${role}`)) return next();
+    res.status(403).json({ error: '這個功能已被管理員關閉', code: 'PERMISSION_REVOKED', item });
+  } catch (error) { next(error); }
+};
+
+// 給前端：不含 probe；附上哪些格子可調整、哪些已被收回
+export const catalogForClient = (revoked = new Set()) => ({
   roles: ROLES,
-  groups: PERMISSIONS.map((g) => ({ key: g.group, items: g.items.map((i) => ({ key: i.key, levels: i.levels, notes: i.notes ?? [] })) })),
+  adjustableRoles: ADJUSTABLE_ROLES,
+  groups: PERMISSIONS.map((g) => ({ key: g.group, items: g.items.map((i) => {
+    const id = itemId(g.group, i.key);
+    return {
+      key: i.key, levels: i.levels, notes: i.notes ?? [],
+      adjustable: Object.fromEntries(ADJUSTABLE_ROLES.map((r) => [r, isAdjustable({ ...i, id }, r)])),
+      revoked: Object.fromEntries(ADJUSTABLE_ROLES.map((r) => [r, revoked.has(`${id}|${r}`)])),
+    };
+  }) })),
 });
 
-// 管理員專用：權限對照表只是說明，不能在畫面上改權限
-export function registerPermissionRoutes(api, { requireRole }) {
-  api.get('/permissions', requireRole('admin'), (req, res) => res.json(catalogForClient()));
+export function registerPermissionRoutes(api, { requireRole, pool }) {
+  const fail = (res, error, fallback) => { console.error(`${fallback}:`, error); res.status(500).json({ error: fallback, detail: error.message }); };
+  api.get('/permissions', requireRole('admin'), async (req, res) => {
+    try { invalidate(); res.json(catalogForClient(await loadOverrides(pool))); } catch (error) { fail(res, error, '讀取權限對照表失敗'); }
+  });
+  // 目前登入者被收回的功能（前端用來隱藏選單與按鈕）；只有人資與主管會有
+  api.get('/permissions/me', async (req, res) => {
+    try {
+      const role = req.user.role;
+      const revoked = ADJUSTABLE_ROLES.includes(role) ? [...(await loadOverrides(pool))].filter((k) => k.endsWith(`|${role}`)).map((k) => k.split('|')[0]) : [];
+      res.json({ revoked });
+    } catch (error) { fail(res, error, '讀取我的權限失敗'); }
+  });
+  // 收回或還原：body { item: '群組.key', role: 'hr'|'manager', revoked: true|false }；{ reset: true } 全部還原
+  api.put('/permissions/overrides', requireRole('admin'), async (req, res) => {
+    try {
+      if (req.body?.reset === true) { await pool.execute('DELETE FROM permission_overrides'); invalidate(); return res.json({ message: '已還原全部預設' }); }
+      const { item, role, revoked } = req.body ?? {};
+      const found = catalogItems().find((i) => i.id === item);
+      if (!found || !ADJUSTABLE_ROLES.includes(role)) return res.status(400).json({ error: '找不到這個功能或角色' });
+      if (!isAdjustable(found, role)) return res.status(400).json({ error: '這個功能不開放調整' });
+      if (revoked) await pool.execute('INSERT INTO permission_overrides (itemKey, role, updatedBy) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE updatedBy = VALUES(updatedBy), updatedAt = NOW()', [item, role, req.user.username ?? null]);
+      else await pool.execute('DELETE FROM permission_overrides WHERE itemKey = ? AND role = ?', [item, role]);
+      invalidate();
+      res.json({ message: revoked ? '已收回' : '已還原' });
+    } catch (error) { fail(res, error, '儲存權限調整失敗'); }
+  });
+  // 自動測試用：列出每支路由允許的角色與對應的功能，找出「主管或人資能用、卻沒有對應功能」的路由
+  api.get('/permissions/coverage', requireRole('admin'), (req, res) => {
+    const routes = [];
+    for (const layer of api.stack) {
+      if (!layer.route) continue;
+      const roles = [...new Set(layer.route.stack.flatMap((l) => l.handle?.roles ?? []))];
+      for (const method of Object.keys(layer.route.methods)) {
+        const path = typeof layer.route.path === 'string' ? layer.route.path : String(layer.route.path);
+        routes.push({ method: method.toUpperCase(), path, roles, item: typeof layer.route.path === 'string' ? itemForRoute(method.toUpperCase(), path.replace(/:[A-Za-z_]+\([^)]*\)/g, ':p')) : null });
+      }
+    }
+    res.json({ routes });
+  });
 }

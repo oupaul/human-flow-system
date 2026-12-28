@@ -1380,4 +1380,13 @@ export const MESSAGES = [
   ['不支援的資料類型', 'Unsupported data type', 'サポートされていないデータ種別です'],
   ['取回筋斗雲資料失敗', 'Failed to fetch data from the cloud service', '筋斗雲からのデータ取得に失敗しました'],
   ['匯入筋斗雲資料失敗', 'Failed to import data from the cloud service', '筋斗雲からのデータ取込に失敗しました'],
+  ['這個功能已被管理員關閉', 'This feature has been turned off by the administrator', 'この機能は管理者によって無効にされています'],
+  ['找不到這個功能或角色', 'Feature or role not found', '機能またはロールが見つかりません'],
+  ['這個功能不開放調整', 'This feature cannot be adjusted', 'この機能は調整できません'],
+  ['已還原全部預設', 'All defaults restored', 'すべて既定に戻しました'],
+  ['已收回', 'Revoked', '取り消しました'],
+  ['已還原', 'Restored', '元に戻しました'],
+  ['讀取權限對照表失敗', 'Failed to load the permission matrix', '権限対照表の読み込みに失敗しました'],
+  ['讀取我的權限失敗', 'Failed to load my permissions', '自分の権限の読み込みに失敗しました'],
+  ['儲存權限調整失敗', 'Failed to save the permission change', '権限の変更の保存に失敗しました'],
 ];

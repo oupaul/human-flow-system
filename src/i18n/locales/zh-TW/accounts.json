@@ -105,7 +105,7 @@
   },
   "matrix": {
     "title": "權限對照表",
-    "description": "每個功能在四種角色的存取範圍。這張表只是說明，不能在這裡修改權限；要調整某個人的權限，請到「帳號」分頁變更他的角色。",
+    "description": "每個功能在四種角色的存取範圍。按「調整權限」可以把「人資」「主管」的某個功能關閉（只能收回、不能放寬）；要調整某個人的角色，請到「帳號」分頁。",
     "search": "搜尋功能名稱",
     "highlight": "突顯角色",
     "allRoles": "全部角色",
@@ -133,7 +133,25 @@
       "self": "可使用，只看得到自己的資料",
       "none": "沒有這個功能的權限"
     },
-    "printedAt": "列印時間：{{at}}"
+    "printedAt": "列印時間：{{at}}",
+    "edit": "調整權限",
+    "doneEditing": "結束調整",
+    "resetAll": "全部還原預設",
+    "revoke": "關閉",
+    "restore": "還原",
+    "revokedShort": "已關閉",
+    "revokedHint": "管理員已關閉這個功能（程式預設是開放的）",
+    "editHint": "調整模式：可以把「人資」「主管」的某個功能關閉，關閉後後端會直接擋下（顯示「這個功能已被管理員關閉」）。只能收回、不能放寬；管理員與員工不能調整；沒有「關閉」按鈕的格子代表程式限定、不開放調整。",
+    "changedCount": "目前有 {{count}} 個功能被調整過（紅色「已關閉」）。",
+    "confirmRevokeTitle": "關閉「{{role}}」的「{{item}}」？",
+    "confirmRevokeBody": "關閉後，該角色的所有帳號立刻不能使用這個功能（選單與按鈕會隱藏，直接呼叫也會被擋）。隨時可以還原。",
+    "confirmRestoreTitle": "還原「{{role}}」的「{{item}}」？",
+    "confirmRestoreBody": "還原成程式預設的權限。",
+    "revoked": "已關閉",
+    "restored": "已還原",
+    "resetTitle": "全部還原成預設？",
+    "resetBody": "目前被調整的 {{count}} 個功能都會還原成程式預設的權限。",
+    "resetDone": "已全部還原預設"
   },
   "permissions": {
     "groups": {

@@ -48,6 +48,7 @@ interface EmployeeTableProps {
   onTerminateEmployee: (employee: Employee) => void;
   onResetPassword: (employee: Employee) => void;
   canEditAccount?: boolean;
+  allowEdit?: boolean; // 管理員收回「員工資料」編輯時為 false：隱藏編輯、重設密碼、離職、刪除
   onAccountChanged?: () => void;
   // 人資與管理員：顯示「薪資與投保」欄，點了直接開薪資視窗
   showCompensation?: boolean;
@@ -66,6 +67,7 @@ const EmployeeTable = ({
   onTerminateEmployee,
   onResetPassword,
   canEditAccount = false,
+  allowEdit = true,
   onAccountChanged,
   showCompensation = false,
   onOpenCompensation,
@@ -196,7 +198,7 @@ const EmployeeTable = ({
                         >
                           <FileText className="h-4 w-4" />
                         </Button>
-                        {employee.canEdit !== false && (
+                        {allowEdit && employee.canEdit !== false && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -206,7 +208,7 @@ const EmployeeTable = ({
                           <Pencil className="h-4 w-4" />
                         </Button>
                         )}
-                        {employee.canManageAccount !== false && (
+                        {allowEdit && employee.canManageAccount !== false && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -216,7 +218,7 @@ const EmployeeTable = ({
                           <KeyRound className="h-4 w-4" />
                         </Button>
                         )}
-                        {employee.active && employee.canManageAccount !== false && (
+                        {allowEdit && employee.active && employee.canManageAccount !== false && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -226,7 +228,7 @@ const EmployeeTable = ({
                             <UserX className="h-4 w-4 text-hrms-warning" />
                           </Button>
                         )}
-                        {employee.canManageAccount !== false && (
+                        {allowEdit && employee.canManageAccount !== false && (
                         <Button
                           variant="ghost"
                           size="icon"

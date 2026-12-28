@@ -105,7 +105,7 @@
   },
   "matrix": {
     "title": "Permission table",
-    "description": "What each of the four roles can access, feature by feature. This table is for reference only and cannot change permissions; to change someone’s access, change their role in the Accounts tab.",
+    "description": "What each of the four roles can access, feature by feature. Press “Adjust permissions” to turn off a feature for HR or managers (you can only take features away). To change someone’s role, use the Accounts tab.",
     "search": "Search features",
     "highlight": "Highlight role",
     "allRoles": "All roles",
@@ -133,7 +133,25 @@
       "self": "Allowed; only their own data",
       "none": "No access to this feature"
     },
-    "printedAt": "Printed: {{at}}"
+    "printedAt": "Printed: {{at}}",
+    "edit": "Adjust permissions",
+    "doneEditing": "Done adjusting",
+    "resetAll": "Restore all defaults",
+    "revoke": "Turn off",
+    "restore": "Restore",
+    "revokedShort": "Off",
+    "revokedHint": "The administrator turned this feature off (the built-in default is allowed)",
+    "editHint": "Adjust mode: turn off a feature for HR or managers and the backend blocks it outright (“This feature has been turned off by the administrator”). You can only take features away, never add them; administrators and employees cannot be adjusted; cells without a “Turn off” button are fixed by the program.",
+    "changedCount": "{{count}} feature(s) are currently adjusted (red “Off”).",
+    "confirmRevokeTitle": "Turn off “{{item}}” for {{role}}?",
+    "confirmRevokeBody": "All accounts of that role lose this feature immediately (menus and buttons are hidden, and direct calls are blocked). You can restore it at any time.",
+    "confirmRestoreTitle": "Restore “{{item}}” for {{role}}?",
+    "confirmRestoreBody": "Restores the built-in default permission.",
+    "revoked": "Turned off",
+    "restored": "Restored",
+    "resetTitle": "Restore everything to defaults?",
+    "resetBody": "The {{count}} adjusted feature(s) go back to the built-in permissions.",
+    "resetDone": "All defaults restored"
   },
   "permissions": {
     "groups": {

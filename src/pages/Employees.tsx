@@ -11,6 +11,7 @@ import {
   Employee
 } from "@/types/employee";
 import { useEmployees } from "@/hooks/useEmployees";
+import { usePermissions } from "@/hooks/usePermissions";
 import CredentialsDialog from "@/components/CredentialsDialog";
 import { useEmployeeFilters } from "@/hooks/useEmployeeFilters";
 import EmployeeFilters from "@/components/employees/EmployeeFilters";
@@ -33,6 +34,7 @@ const Employees = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [isMapAccountsOpen, setIsMapAccountsOpen] = useState(searchParams.get("mapAccounts") === "1");
   const { user } = useAuth();
+  const { can } = usePermissions();
   const {
     searchTerm,
     setSearchTerm,
@@ -193,12 +195,14 @@ const Employees = () => {
               <Upload className="mr-2 h-4 w-4" /> {t("employees:page.bulkImport")}
             </Button>
           )}
+          {can("people.employeesEdit") && (
           <Button className="bg-hrms-accent" onClick={() => {
             setFormData(emptyFormData);
             setIsAddEmployeeOpen(true);
           }}>
             <Plus className="mr-2 h-4 w-4" /> {t("employees:page.addEmployee")}
           </Button>
+          )}
         </div>
       </div>
 
@@ -223,7 +227,8 @@ const Employees = () => {
         onDeleteEmployee={handleDeleteEmployee}
         onTerminateEmployee={handleTerminateEmployee}
         onResetPassword={handleResetPassword}
-        canEditAccount={!user?.restrictedManager}
+        canEditAccount={!user?.restrictedManager && can("people.employeesEdit")}
+        allowEdit={can("people.employeesEdit")}
         onAccountChanged={loadEmployees}
         showCompensation={showComp}
         showSalary={showSalary}

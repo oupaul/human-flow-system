@@ -17,7 +17,7 @@ import { registerDocumentRoutes, checkDocumentReminders } from './employeeDocume
 import { registerAssetSourceRoutes } from './assetSource.js';
 import { registerTrainingRoutes, checkTrainingReminders } from './training.js';
 import { registerBonusRoutes } from './bonus.js';
-import { registerPermissionRoutes } from './permissions.js';
+import { registerPermissionRoutes, createPermissionGate } from './permissions.js';
 import { registerExplanationOptionRoutes } from './explanationOptions.js';
 import { trackJob } from './jobTracker.js';
 import { registerSystemStatusRoutes, registerPublicHealth, runStatusAlerts } from './systemStatus.js';
@@ -921,12 +921,14 @@ async function authMiddleware(req, res, next) {
 const STAFF_ROLES = ['admin', 'hr', 'manager'];
 
 function requireRole(...roles) {
-  return (req, res, next) => {
+  const middleware = (req, res, next) => {
     if (!roles.includes(req.user.role)) {
       return res.status(403).json({ error: '權限不足' });
     }
     next();
   };
+  middleware.roles = roles;   // 供「權限覆蓋測試」列出每支路由允許哪些角色（見 permissions.js 的 coverage）
+  return middleware;
 }
 
 // 薪資與折現金額屬敏感資料：只有 admin/hr 看得到、能修改。
@@ -965,6 +967,7 @@ api.use((req, res, next) => {
   req.user = { ...req.user, role: 'employee', realRole: req.user.role };
   next();
 });
+api.use(createPermissionGate(pool));   // 管理員在「權限對照表」收回的功能（只能收回、不能放寬）
 api.use(auditMiddleware(pool));
 // 帳號被標記「必須先改密碼」時，只放行查自己與改密碼
 api.use((req, res, next) => {
@@ -4541,7 +4544,7 @@ registerAssetSourceRoutes(api, { pool, requireRole });
 registerTrainingRoutes(api, { pool, requireRole });
 registerBonusRoutes(api, { pool, requireRole });
 registerSystemStatusRoutes(api, { pool, requireRole });
-registerPermissionRoutes(api, { requireRole });
+registerPermissionRoutes(api, { requireRole, pool, api });
 registerExplanationOptionRoutes(api, { pool, requireRole });
 registerChecklistRoutes(api, { pool, requireRole });
 registerDoorImportRoutes(api, { pool, requireRole, staffRoles: STAFF_ROLES, companyWide, upload: uploadImportFile });
