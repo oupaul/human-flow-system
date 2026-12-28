@@ -1,7 +1,7 @@
 # HANDOFF（目前狀態，每次覆寫成最新）
 
 ## 更新時間 / 使用工具
-2026-12-28 / Claude Code。最新功能 commit：`3393888`（main，已 push，工作區乾淨）。測試 141 項全過。
+2026-12-28 / Claude Code。最新功能 commit：`c1ad60b`（main，已 push，工作區乾淨）。測試 141 項全過。
 更早的逐項施工紀錄已從本檔移除，可用 `git log -p -- docs/ai/HANDOFF.md` 查；決策與原因見 `DECISIONS.md`。
 
 ## 目前目標
