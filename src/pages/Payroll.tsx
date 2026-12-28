@@ -5,6 +5,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Download, Lock, LockOpen, RefreshCw, Trash2, Upload, AlertTriangle, CloudDownload, Printer, Send } from "lucide-react";
+import RevokedNotice from "@/components/RevokedNotice";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -52,10 +54,11 @@ const downloadText = (filename: string, text: string) => {
   URL.revokeObjectURL(url);
 };
 
-const Payroll = () => {
+const PayrollPage = () => {
   const { t } = useTranslation(["payroll", "common"]);
   const fmtLeave = useLeaveAmount();
   const { user } = useAuth();
+  const { can } = usePermissions();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
   const activeTab = tabParam === "rates" || tabParam === "rules" ? tabParam : "snapshots";
@@ -223,8 +226,8 @@ const Payroll = () => {
       <Tabs value={activeTab} onValueChange={(v) => setSearchParams(v === "snapshots" ? {} : { tab: v })}>
         <TabsList>
           <TabsTrigger value="snapshots">{t("payroll:tabs.snapshots")}</TabsTrigger>
-          <TabsTrigger value="rules">{t("payroll:tabs.rules")}</TabsTrigger>
-          <TabsTrigger value="rates">{t("payroll:tabs.rates")}</TabsTrigger>
+          {can("payroll.edit") && <TabsTrigger value="rules">{t("payroll:tabs.rules")}</TabsTrigger>}
+          {can("payroll.rates") && <TabsTrigger value="rates">{t("payroll:tabs.rates")}</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="snapshots" className="space-y-6">
@@ -246,10 +249,10 @@ const Payroll = () => {
             </CardHeader>
             <CardContent className="flex items-center gap-3">
               <Input type="month" value={month} max={currentMonth()} onChange={(e) => setMonth(e.target.value)} className="w-48" />
-              <Button onClick={handleGenerateClick} disabled={busy || !month} className="bg-hrms-accent">
+              {can("payroll.edit") && <Button onClick={handleGenerateClick} disabled={busy || !month} className="bg-hrms-accent">
                 <RefreshCw className="mr-2 h-4 w-4" /> {t("payroll:snapshots.generate")}
-              </Button>
-              <Button variant="outline" onClick={() => setGridOpen((v) => !v)} disabled={!month}>{gridOpen ? t("payroll:grid.hide") : t("payroll:grid.show")}</Button>
+              </Button>}
+              {can("payroll.edit") && <Button variant="outline" onClick={() => setGridOpen((v) => !v)} disabled={!month}>{gridOpen ? t("payroll:grid.hide") : t("payroll:grid.show")}</Button>}
             </CardContent>
           </Card>
 
@@ -303,9 +306,9 @@ const Payroll = () => {
                       {s.status === "pending_review" ? null : s.status === "draft" ? (
                         <>
                           {reviewRequired
-                            ? <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: "submit", month: s.month })}><Send className="mr-1 h-4 w-4" />{t("payroll:review.submit")}</Button>
-                            : <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: "lock", month: s.month })}><Lock className="mr-1 h-4 w-4" />{t("payroll:snapshots.lock")}</Button>}
-                          <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: "delete", month: s.month })}><Trash2 className="h-4 w-4" /></Button>
+                            ? can("payroll.review") && <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: "submit", month: s.month })}><Send className="mr-1 h-4 w-4" />{t("payroll:review.submit")}</Button>
+                            : can("payroll.lock") && <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: "lock", month: s.month })}><Lock className="mr-1 h-4 w-4" />{t("payroll:snapshots.lock")}</Button>}
+                          {can("payroll.edit") && <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: "delete", month: s.month })}><Trash2 className="h-4 w-4" /></Button>}
                         </>
                       ) : user?.role === "admin" ? (
                         <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: "unlock", month: s.month })}><LockOpen className="mr-1 h-4 w-4" />{t("payroll:snapshots.unlock")}</Button>
@@ -342,9 +345,9 @@ const Payroll = () => {
                 {detail.status === "locked" && <PublishPayslipsPanel month={detail.month} />}
                 {detail.review && (
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {detail.review.canSubmit && <Button size="sm" onClick={() => setConfirm({ kind: "submit", month: detail.month })}><Send className="mr-1 h-4 w-4" />{t("payroll:review.submit")}</Button>}
-                    {detail.review.canWithdraw && <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: "withdraw", month: detail.month })}>{t("payroll:review.withdraw")}</Button>}
-                    {detail.review.canReview && (
+                    {can("payroll.review") && detail.review.canSubmit && <Button size="sm" onClick={() => setConfirm({ kind: "submit", month: detail.month })}><Send className="mr-1 h-4 w-4" />{t("payroll:review.submit")}</Button>}
+                    {can("payroll.review") && detail.review.canWithdraw && <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: "withdraw", month: detail.month })}>{t("payroll:review.withdraw")}</Button>}
+                    {can("payroll.review") && detail.review.canReview && (
                       <>
                         <Button size="sm" onClick={() => setReviewNote({ kind: "approve", month: detail.month, note: "" })}>{t("payroll:review.approve")}</Button>
                         <Button size="sm" variant="outline" onClick={() => setReviewNote({ kind: "return", month: detail.month, note: "" })}>{t("payroll:review.return")}</Button>
@@ -405,14 +408,14 @@ const Payroll = () => {
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {i.overtimePay === null ? "—" : <DetailHover item={i} kind="overtime" onOpen={() => setDetailItem(i)}>{money(i.overtimePay)}<span className="text-muted-foreground"> ({i.overtimeHours}h)</span></DetailHover>}
-                            {detail.status === "draft" && <InlineRecordsDialog month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
+                            {detail.status === "draft" && can("payroll.edit") && <InlineRecordsDialog month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {i.allowancePay === null ? "—" : <DetailHover item={i} kind="allowance" onOpen={() => setDetailItem(i)}>{money(i.allowancePay)}<span className="text-muted-foreground"> ({i.allowanceDays}{t("common:table.days")})</span></DetailHover>}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {i.lateDeduction === null ? "—" : <DetailHover item={i} kind="late" onOpen={() => setDetailItem(i)}>-{money(i.lateDeduction)}<span className="text-muted-foreground"> ({i.lateHours}h)</span></DetailHover>}
-                            {detail.status === "draft" && <InlineInputsPopover month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
+                            {detail.status === "draft" && can("payroll.edit") && <InlineInputsPopover month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {(() => {
@@ -434,11 +437,11 @@ const Payroll = () => {
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {i.leaveDeduction === null ? "—" : <DetailHover item={i} kind="leave" onEditLeave={detail.status === "draft" ? (date) => setRecordsFor({ item: i, date }) : undefined} onOpen={() => setDetailItem(i)}>{i.leaveDeduction > 0 ? "-" : ""}{money(i.leaveDeduction)}<span className="text-muted-foreground"> ({fmtLeave(i.leaveDays)})</span></DetailHover>}
-                            {detail.status === "draft" && <InlineRecordsDialog month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
+                            {detail.status === "draft" && can("payroll.edit") && <InlineRecordsDialog month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-xs">
                             {i.adjustmentAdd === null && i.adjustmentDeduct === null ? "—" : <DetailHover item={i} kind="adjust" onOpen={() => setDetailItem(i)}>{`+${money(i.adjustmentAdd ?? 0)} / -${money(i.adjustmentDeduct ?? 0)}`}</DetailHover>}
-                            {detail.status === "draft" && <InlineInputsPopover month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
+                            {detail.status === "draft" && can("payroll.edit") && <InlineInputsPopover month={detail.month} employeeId={i.employeeId} employeeName={i.employeeName} onApplied={() => generate(detail.month, detail.items.map((x) => x.employeeId))} />}
                           </TableCell>
                           <TableCell className="font-medium">{money(i.grossPay)}</TableCell>
                           <TableCell className="whitespace-nowrap text-xs">{money(i.reportedSalary)}</TableCell>
@@ -762,5 +765,8 @@ const Payroll = () => {
     </div>
   );
 };
+
+// 管理員收回「薪資（查看）」時只顯示說明
+const Payroll = () => (usePermissions().can("payroll.view") ? <PayrollPage /> : <RevokedNotice />);
 
 export default Payroll;

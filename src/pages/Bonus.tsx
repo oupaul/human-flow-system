@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import RevokedNotice from "@/components/RevokedNotice";
+import { usePermissions } from "@/hooks/usePermissions";
 import CreateDialog from "@/components/bonus/CreateDialog";
 import SheetDetail from "@/components/bonus/SheetDetail";
 import { bonusApi } from "@/services/bonusApi";
@@ -16,7 +18,7 @@ import { BonusDetail, BonusSummary } from "@/types/bonus";
 import { Employee } from "@/types/employee";
 
 // 績效獎金（人資與管理員）：每季一張獎金表，獎金池依績效評比分配，核定後隨發放月份薪資發放
-const Bonus = () => {
+const BonusPage = () => {
   const { t } = useTranslation(["bonus", "common"]);
   const [params, setParams] = useSearchParams();
   const sheetId = Number(params.get("sheet")) || null;
@@ -76,5 +78,8 @@ const Bonus = () => {
     </div>
   );
 };
+
+// 管理員收回「績效獎金」時只顯示說明
+const Bonus = () => (usePermissions().can("payroll.bonus") ? <BonusPage /> : <RevokedNotice />);
 
 export default Bonus;

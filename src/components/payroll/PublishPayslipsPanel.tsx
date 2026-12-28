@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { PayslipStatus } from "@/types/payslip";
 // 發布薪資單（鎖定後才能發布）：發布時通知員工（信裡不含金額）、可撤回、可看誰看過
 const PublishPayslipsPanel = ({ month }: { month: string }) => {
   const { t } = useTranslation(["payroll", "common"]);
+  const { can } = usePermissions();
   const [status, setStatus] = useState<PayslipStatus | null>(null);
   const [dialog, setDialog] = useState<"publish" | "views" | "mail" | null>(null);
   const [payDate, setPayDate] = useState("");
@@ -39,13 +41,13 @@ const PublishPayslipsPanel = ({ month }: { month: string }) => {
           <Badge>{t("payroll:payslip.published", { date: String(status?.publishedAt).slice(0, 10) })}</Badge>
           {status?.payDate && <span className="text-xs text-muted-foreground">{t("payroll:payslip.payDate", { date: status.payDate })}</span>}
           <Button size="sm" variant="outline" onClick={() => setDialog("views")}>{t("payroll:payslip.viewStatus")}</Button>
-          <Button size="sm" variant="outline" onClick={() => setDialog("mail")}>{t("payroll:payslip.mail.open")}</Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => payslipApi.unpublish(month), t("payroll:payslip.unpublished"))}>{t("payroll:payslip.unpublish")}</Button>
+          {can("payroll.payslipMail") && <Button size="sm" variant="outline" onClick={() => setDialog("mail")}>{t("payroll:payslip.mail.open")}</Button>}
+          {can("payroll.edit") && <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => payslipApi.unpublish(month), t("payroll:payslip.unpublished"))}>{t("payroll:payslip.unpublish")}</Button>}
         </>
       ) : (
         <>
           <Badge variant="outline">{t("payroll:payslip.notPublished")}</Badge>
-          <Button size="sm" onClick={() => { setPayDate(""); setDialog("publish"); }}>{t("payroll:payslip.publish")}</Button>
+          {can("payroll.edit") && <Button size="sm" onClick={() => { setPayDate(""); setDialog("publish"); }}>{t("payroll:payslip.publish")}</Button>}
         </>
       )}
 

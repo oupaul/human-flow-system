@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { ArrowLeft, CheckCircle2, Plus, Send, Trash2, Upload, Undo2, XCircle } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -57,6 +58,7 @@ const Row = ({ row, locked, onSave, onRemove }: { row: BonusRow; locked: boolean
 // 一張獎金表的明細：獎金池與合計、每人的評比與額外獎勵、匯入、核定與取消核定
 const SheetDetail = ({ data, employees, departments, onChange, onBack }: { data: BonusDetail; employees: Employee[]; departments: string[]; onChange: (d: BonusDetail | null) => void; onBack: () => void }) => {
   const { t } = useTranslation(["bonus", "common"]);
+  const { can } = usePermissions();   // 核定、退回、重新開放可被管理員收回（績效獎金的核定權限）
   const { sheet, rows, totals } = data;
   const review = data.review;
   const approved = sheet.status === "approved";
@@ -87,12 +89,12 @@ const SheetDetail = ({ data, employees, departments, onChange, onBack }: { data:
         <div className="ml-auto flex gap-2">
           {!locked && <Button variant="outline" onClick={() => setImporting(true)}><Upload className="mr-1 h-4 w-4" />{t("detail.import")}</Button>}
           {!locked && <Button variant="outline" onClick={() => setAdding(true)}><Plus className="mr-1 h-4 w-4" />{t("detail.addPeople")}</Button>}
-          {review?.directApprove && <Button disabled={totals.total <= 0} onClick={() => setConfirmApprove(true)}><CheckCircle2 className="mr-1 h-4 w-4" />{t("detail.approve")}</Button>}
+          {can("payroll.bonusApprove") && review?.directApprove && <Button disabled={totals.total <= 0} onClick={() => setConfirmApprove(true)}><CheckCircle2 className="mr-1 h-4 w-4" />{t("detail.approve")}</Button>}
           {review?.canSubmit && <Button disabled={totals.total <= 0} onClick={() => setConfirmSubmit(true)}><Send className="mr-1 h-4 w-4" />{t("detail.submit")}</Button>}
           {sheet.status === "pending_review" && review?.canWithdraw && <Button variant="outline" onClick={() => act(() => bonusApi.withdraw(sheet.id), t("detail.withdrawn"))}><Undo2 className="mr-1 h-4 w-4" />{t("detail.withdraw")}</Button>}
-          {sheet.status === "pending_review" && review?.canReview && <Button variant="outline" onClick={() => setReturning("")}><XCircle className="mr-1 h-4 w-4" />{t("detail.return")}</Button>}
-          {sheet.status === "pending_review" && review?.canReview && <Button onClick={() => setConfirmApprove(true)}><CheckCircle2 className="mr-1 h-4 w-4" />{t("detail.reviewApprove")}</Button>}
-          {approved && <Button variant="outline" onClick={() => act(() => bonusApi.reopen(sheet.id), t("detail.reopened"))}><Undo2 className="mr-1 h-4 w-4" />{t("detail.reopen")}</Button>}
+          {can("payroll.bonusApprove") && sheet.status === "pending_review" && review?.canReview && <Button variant="outline" onClick={() => setReturning("")}><XCircle className="mr-1 h-4 w-4" />{t("detail.return")}</Button>}
+          {can("payroll.bonusApprove") && sheet.status === "pending_review" && review?.canReview && <Button onClick={() => setConfirmApprove(true)}><CheckCircle2 className="mr-1 h-4 w-4" />{t("detail.reviewApprove")}</Button>}
+          {can("payroll.bonusApprove") && approved && <Button variant="outline" onClick={() => act(() => bonusApi.reopen(sheet.id), t("detail.reopened"))}><Undo2 className="mr-1 h-4 w-4" />{t("detail.reopen")}</Button>}
         </div>
       </div>
 
