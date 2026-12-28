@@ -4692,3 +4692,79 @@ test('Microsoft 365（Graph）寄信：設定驗證與遮蔽、取得 token 並�
     clearGraphTokens();
   }
 });
+
+test('筋斗雲 API 匯入考勤：設定遮蔽、額度估算、取回一次預覽、確認才寫入且不再呼叫雲端、略過規則', async () => {
+  const { monthsOf, toRecords, previewImport, confirmImport, CloudError } = await import('../sjdcCloud.js');
+  const hrUser = { sub: 9001, username: 'hr-test' }; const otherUser = { sub: 9002, username: 'other' };
+  const failure = (promise) => promise.then(() => null, (e) => e);
+  const eid = who.a.eid;
+  const [[orig]] = await pool.query('SELECT attendanceAccount, attendanceSource, attendanceSourceSince FROM employees WHERE employeeId = ?', [eid]);
+  await pool.query("UPDATE employees SET attendanceAccount = 'CLOUD-A', attendanceSource = 'import', attendanceSourceSince = NULL, active = TRUE WHERE employeeId = ?", [eid]);
+  const realFetch = globalThis.fetch;
+  const calls = [];
+  let reply = () => ({ status: '0', data: [] });
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).includes('cloud.example.test')) return realFetch(url, init);
+    calls.push({ url: String(url), body: new URLSearchParams(init.body) });
+    return new Response(JSON.stringify(reply(calls.at(-1))), { status: 200 });
+  };
+  const row = (date, inT, outT, extra = {}) => ({ emp_id: 'CLOUD-A', emp_name: '甲', working_date: date, clock_in_time: inT ? `${date} ${inT}` : '', clock_out_time: outT ? `${date} ${outT}` : '', working_start_time: `${date} 09:00`, working_end_time: `${date} 18:00`, clock_in_loc: '總公司', clock_out_loc: '總公司', ...extra });
+  const q = (sql, params) => pool.query(sql, params).then(([r]) => r);
+  try {
+    // 設定：只有管理員；不回傳明文；網址驗證
+    await expectStatus(as('hr', 'GET', '/settings/sjdc-cloud'), 403);
+    await expectStatus(as('admin', 'PUT', '/settings/sjdc-cloud', { website: '10.0.0.1', apikey: 'k', userid: 'u', password: 'p' }), 400);
+    await expectStatus(as('admin', 'PUT', '/settings/sjdc-cloud', { website: 'https://cloud.example.test/', apikey: 'key-1', userid: 'user-1', password: 'pass-1' }), 200);
+    const shown = await expectStatus(as('admin', 'GET', '/settings/sjdc-cloud'), 200);
+    assert.deepEqual([shown.website, shown.userid, shown.hasApikey, shown.hasPassword, shown.configured], ['cloud.example.test', 'user-1', true, true, true]);
+    assert.ok(!JSON.stringify(shown).includes('pass-1') && !JSON.stringify(shown).includes('key-1'));
+    await expectStatus(as('admin', 'PUT', '/settings/sjdc-cloud', { website: 'cloud.example.test', userid: 'user-1' }), 200);   // 密碼、apikey 留空維持原值
+    // 額度估算：跨兩個月＝每人 2
+    assert.equal(monthsOf('2093-01-26', '2093-02-25'), 0, '未來的日子不取');
+    assert.equal(monthsOf('2020-01-26', '2020-02-25'), 2);
+    assert.equal(monthsOf('2020-01-01', '2020-01-31'), 1);
+    // 資料轉換：同一天多班次取最早簽到、最晚簽退
+    const merged = toRecords([row('2020-01-06', '08:55', '12:00'), row('2020-01-06', '13:00', '18:10', { working_start_time: '2020-01-06 13:00' })]);
+    assert.deepEqual([merged.length, merged[0].clockIn, merged[0].clockOut, merged[0].shiftStart, merged[0].shiftEnd, merged[0].status], [1, '08:55', '18:10', '09:00', '18:00', 'normal']);
+
+    // 取回預覽（呼叫雲端一次）
+    const day = (n) => `2020-01-${String(n).padStart(2, '0')}`;
+    await q("INSERT INTO attendance_records (employeeId, date, status, clockIn, clockOut, manualEdited) VALUES (?, ?, 'normal', '10:00', '18:00', TRUE)", [eid, day(8)]);   // 已手動修改
+    await q("INSERT INTO attendance_records (employeeId, date, status, clockIn, clockOut) VALUES (?, ?, 'normal', '09:00', '18:00')", [eid, day(9)]);                // 已有打卡
+    reply = () => ({ status: '0', data: [row(day(6), '08:58', '18:05'), row(day(7), '', ''), row(day(8), '09:00', '18:00'), row(day(9), '', ''), row(day(10), '09:00', ''), { ...row(day(6), '09:00', '18:00'), emp_id: 'NOBODY' }] });
+    await expectStatus(as('mgr', 'POST', '/attendance/sjdc/preview', { from: day(1), to: day(31) }), 403);
+    assert.equal((await failure(previewImport(pool, hrUser, { from: '2020-01-01', to: '2093-01-01' }))).status, 400);   // 超過 93 天
+    const preview = await previewImport(pool, hrUser, { from: day(1), to: day(31), employeeIds: [eid] });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, 'https://cloud.example.test/WebService/atd/get_AtdPunchData.ashx');
+    assert.deepEqual([calls[0].body.get('apikey'), calls[0].body.get('userid'), calls[0].body.get('password'), calls[0].body.get('emp_id'), calls[0].body.get('rtn_all_records_by_shift'), calls[0].body.get('date_st')], ['key-1', 'user-1', 'pass-1', 'CLOUD-A', 'Y', day(1)]);
+    assert.deepEqual([preview.days, preview.willImport, preview.skippedEdited, preview.skippedHasPunch, preview.noPunchDays, preview.quotaUsed], [5, 3, 1, 1, 2, 1]);
+    assert.equal((await q("SELECT COUNT(*) n FROM attendance_records WHERE employeeId = ? AND date = ?", [eid, day(6)]))[0].n, 0, '預覽不寫入');
+
+    // 確認：寫入，不再呼叫雲端；只能確認一次；別人不能確認
+    assert.equal((await failure(confirmImport(pool, otherUser, preview.token))).status, 404);
+    const done = await confirmImport(pool, hrUser, preview.token);
+    assert.equal(calls.length, 1, '確認不會再呼叫雲端');
+    assert.equal(done.imported, 3);
+    const saved = Object.fromEntries((await q("SELECT DATE_FORMAT(date, '%Y-%m-%d') d, status, clockIn, clockOut, clockInLocation FROM attendance_records WHERE employeeId = ?", [eid])).map((r) => [r.d, r]));
+    assert.deepEqual([saved[day(6)].status, String(saved[day(6)].clockIn).slice(0, 5), saved[day(6)].clockInLocation], ['normal', '08:58', '總公司']);
+    assert.equal(saved[day(7)].status, 'missing', '班表有排班但沒打卡的日子也補上缺卡');
+    assert.equal(String(saved[day(8)].clockIn).slice(0, 5), '10:00', '已手動修改的不覆蓋');
+    assert.equal(String(saved[day(9)].clockIn).slice(0, 5), '09:00', '本系統已有打卡、雲端這天沒打卡時不覆蓋');
+    assert.equal((await failure(confirmImport(pool, hrUser, preview.token))).status, 404);
+
+    // 雲端拒絕：顯示原因
+    reply = () => ({ status: '-1', msg: 'apikey 無效' });
+    const refused = await failure(previewImport(pool, hrUser, { from: day(1), to: day(31), employeeIds: [eid] }));
+    assert.ok(refused instanceof CloudError && refused.status === 400 && refused.detail.includes('apikey 無效'));
+    // 沒有人可匯入
+    await pool.query("UPDATE employees SET attendanceSource = 'none' WHERE employeeId = ?", [eid]);
+    assert.equal((await failure(previewImport(pool, hrUser, { from: day(1), to: day(31), employeeIds: [eid] }))).status, 400);
+  } finally {
+    globalThis.fetch = realFetch;
+    await pool.query("DELETE FROM attendance_records WHERE employeeId = ? AND date LIKE '2020-01%'", [eid]);
+    await pool.query("DELETE FROM import_logs WHERE fileName LIKE '筋斗雲 API%'");
+    await pool.query('DELETE FROM sjdc_cloud_settings');
+    await pool.query('UPDATE employees SET attendanceAccount = ?, attendanceSource = ?, attendanceSourceSince = ? WHERE employeeId = ?', [orig.attendanceAccount, orig.attendanceSource, orig.attendanceSourceSince, eid]);
+  }
+});

@@ -47,6 +47,8 @@ import {
   createOutingRequest, listOutingRequests, reviewOutingRequest,
 } from './punchRequests.js';
 import { detectPunchExceptions, listPunchExceptions } from './punchExceptions.js';
+import { applyAttendanceRecords } from './attendanceImportCore.js';
+import { registerSjdcCloudRoutes } from './sjdcCloud.js';
 import { autoFillNoPunchDays, registerNoPunchFillRoutes } from './noPunchFill.js';
 import { getCompliance } from './compliance.js';
 import { getPunchStats } from './punchStats.js';
@@ -2629,47 +2631,9 @@ api.post('/attendance/import', requireRole(...STAFF_ROLES), companyWide(pool), (
       return res.status(400).json({ error: '檔案中沒有可匯入的考勤資料' });
     }
 
-    const [employeeRows] = await pool.execute(
-      'SELECT employeeId, attendanceAccount, attendanceSource, attendanceSourceSince FROM employees WHERE attendanceAccount IS NOT NULL'
-    );
-    const accountMap = new Map(employeeRows.map((e) => [e.attendanceAccount, e.employeeId]));
-    const employeeById = new Map(employeeRows.map((e) => [e.employeeId, e]));
-    // 已改用系統打卡的員工，啟用日（含）之後以系統打卡為準：匯入檔裡這段日期的資料略過，避免蓋掉打卡紀錄；啟用日之前仍可匯入
-    const skippedSystem = new Set();
     const dryRun = req.body.dryRun === '1' || req.body.dryRun === 'true';
-    // 已手動修改過的日期，匯入不覆蓋
-    const [editedRows] = await pool.execute("SELECT employeeId, date FROM attendance_records WHERE manualEdited = TRUE");
-    const editedKeys = new Set(editedRows.map((r) => `${r.employeeId}|${String(r.date).slice(0, 10)}`));
-    let skippedEdited = 0;
-
-    let imported = 0;
-    const unmatchedAccounts = new Set();
-    const unmatchedNames = new Map();
-    for (const record of records) {
-      const employeeId = accountMap.get(record.account);
-      if (!employeeId) {
-        unmatchedAccounts.add(record.account);
-        if (record.name) unmatchedNames.set(record.account, record.name);
-        continue;
-      }
-      if (employeeById.get(employeeId)?.attendanceSource === 'none') { skippedSystem.add(employeeId); continue; } // 免打卡的人不收打卡資料
-      if (employeeById.get(employeeId)?.attendanceSource === 'door') { skippedSystem.add(employeeId); continue; } // 來源是門禁匯入的人不收筋斗雲考勤，避免互相覆蓋
-      if (!importAllowed(employeeById.get(employeeId), record.date)) {
-        skippedSystem.add(employeeId);
-        continue;
-      }
-      if (editedKeys.has(`${employeeId}|${record.date}`)) { skippedEdited += 1; continue; }
-      if (dryRun) { imported += 1; continue; }
-      await pool.execute(
-        `INSERT INTO attendance_records (employeeId, date, shiftStart, shiftEnd, clockIn, clockOut, status, note, clockInLocation, clockOutLocation)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE shiftStart = VALUES(shiftStart), shiftEnd = VALUES(shiftEnd),
-           clockIn = VALUES(clockIn), clockOut = VALUES(clockOut), status = VALUES(status), note = VALUES(note),
-           clockInLocation = VALUES(clockInLocation), clockOutLocation = VALUES(clockOutLocation)`,
-        [employeeId, record.date, record.shiftStart, record.shiftEnd, record.clockIn, record.clockOut, record.status, record.note, record.clockInLocation ?? null, record.clockOutLocation ?? null]
-      );
-      imported += 1;
-    }
+    const applied = await applyAttendanceRecords(pool, records, { dryRun });
+    const { imported, skippedEdited, unmatchedAccounts, unmatchedNames, skippedSystem } = applied;
 
     if (!dryRun) {
       await writeImportLog(pool, { kind: 'attendance', fileName: req.file.originalname, actor: req.user.username, total: records.length, imported, skipped: records.length - imported,
@@ -2989,6 +2953,7 @@ api.get('/attendance/grace-rules', requireRole('admin', 'hr'), async (req, res) 
 });
 registerAttendanceConfirmRoutes(api, { pool, requireRole });
 registerNoPunchFillRoutes(api, { pool, requireRole });
+registerSjdcCloudRoutes(api, { pool, requireRole, companyWide });
 registerAttendanceCorrectionRoutes(api, { pool, requireRole });
 api.get('/attendance/grace-settings', requireRole('admin', 'hr'), async (req, res) => {
   try { res.json(await getOffsiteSettings(pool)); } catch (error) { graceRuleError(res, error, '讀取外出打卡設定失敗'); }

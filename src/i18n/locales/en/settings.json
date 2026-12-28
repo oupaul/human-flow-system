@@ -203,5 +203,18 @@
     "clientSecret": "Client secret",
     "sender": "Sender mailbox (a dedicated shared mailbox is recommended)",
     "graphLimits": "Attachments are limited to about 3 MB in total (payslip PDFs are fine). The client secret expires and mail will fail after that, so note its expiry date in Azure. Use “Send test” here or the payslip test mail to verify."
+  },
+  "sjdcCloud": {
+    "title": "Cloud service connection (API)",
+    "description": "Fetches attendance punches from the cloud service through its API. The address, API key, login account and password are stored in the database; the API key and password are never shown. Administrators only.",
+    "website": "Address (domain name)",
+    "userid": "Login account",
+    "apikey": "API key",
+    "password": "Login password",
+    "hint": "A dedicated cloud service account is recommended. Punch data uses the cloud service’s “attendance export” quota per person per month, and an estimate is shown before importing. “Test connection” fetches no data and uses no quota.",
+    "test": "Test connection",
+    "testOk": "The cloud service connection works",
+    "testReply": "The cloud service replied as follows (check whether it is an account or key problem)",
+    "testFail": "Cannot connect to the cloud service"
   }
 }

@@ -676,5 +676,28 @@
     "confirm": "確認補齊 {{count}} 筆",
     "done": "已補齊 {{count}} 筆缺卡",
     "auto": "自動補：每 6 小時補最近 35 天（匯入與門禁來源，預設關閉）"
+  },
+  "sjdcCloud": {
+    "title": "從外勤筋斗雲匯入考勤（API）",
+    "description": "選起迄日與人員，直接從筋斗雲取回打卡資料，不用先匯出 Excel。班表有排班卻整天沒打卡的日子也會補成缺卡。遲到、早退用本系統的規則計算。",
+    "notConfigured": "還沒設定筋斗雲連線。",
+    "goSettings": "到系統設定 → 整合",
+    "people": "匯入人員：已選 {{picked}} / {{total}} 位",
+    "selectAll": "全選",
+    "clear": "全部取消",
+    "quota": "預估扣筋斗雲「考勤匯出」額度：{{people}} 人 × {{months}} 個月 ＝ 約 {{total}} 筆（跨月每人每月各扣一次，取回一次、確認不會再扣）",
+    "noPeople": "這個區間沒有可匯入的人員（需要設定考勤帳號，且出勤來源為外部匯入）。",
+    "fetch": "取回並預覽",
+    "fetching": "向筋斗雲取回中…",
+    "fetchFailed": "取回筋斗雲考勤失敗",
+    "previewTitle": "預覽：尚未寫入",
+    "previewHint": "資料已暫存，{{minutes}} 分鐘內按「確認匯入」才會寫入，確認不會再向筋斗雲取資料。",
+    "summary": "{{from}} ～ {{to}}：取回 {{people}} 位的 {{days}} 天資料，將寫入 {{count}} 天。",
+    "noPunch": "其中整天沒打卡 {{noPunch}} 天、只缺上班或下班卡 {{oneSide}} 天。",
+    "skipped": "略過：已手動修改 {{edited}} 天、薪資已鎖定 {{locked}} 天、本系統已有打卡而雲端沒有 {{hasPunch}} 天。",
+    "unmatched": "找不到對應員工的考勤帳號：{{accounts}}",
+    "quotaUsed": "本次約使用額度 {{total}} 筆（人 × 月）。",
+    "confirm": "確認匯入 {{count}} 天",
+    "done": "已匯入 {{count}} 天的考勤"
   }
 }

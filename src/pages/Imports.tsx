@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import LeaveImportPreviewDialog from "@/components/LeaveImportPreviewDialog";
 import DoorImportPanel from "@/components/imports/DoorImportPanel";
 import GenericImportPanel from "@/components/imports/GenericImportPanel";
+import SjdcCloudPanel from "@/components/imports/SjdcCloudPanel";
 import ImportBatchesCard from "@/components/imports/ImportBatchesCard";
 import { Link } from "react-router-dom";
 import { attendanceAccountApi } from "@/services/attendanceAccountApi";
@@ -166,6 +167,8 @@ const Imports = () => {
             onRefresh={async () => overtimeFile && setOvertimePreview(await overtime.preview(overtimeFile, overtimeMode))} />
         </CardContent>
       </Card>
+
+      <SjdcCloudPanel onDone={loadLogs} />
 
       <DoorImportPanel onDone={loadLogs} />
 

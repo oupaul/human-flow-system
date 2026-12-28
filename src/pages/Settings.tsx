@@ -31,6 +31,7 @@ import ApprovalCard from "@/components/settings/ApprovalCard";
 import BackupCard from "@/components/settings/BackupCard";
 import PayslipMailCard from "@/components/settings/PayslipMailCard";
 import AssetSourceCard from "@/components/settings/AssetSourceCard";
+import SjdcCloudCard from "@/components/settings/SjdcCloudCard";
 import ApprovalFlowCard from "@/components/settings/ApprovalFlowCard";
 
 const emptyForm: NotificationSettingsFormData = {
@@ -406,6 +407,7 @@ const Settings = () => {
         </TabsContent>
         <TabsContent value="integrations" className="space-y-6">
           <AssetSourceCard />
+          <SjdcCloudCard />
         </TabsContent>
         <TabsContent value="branding" className="space-y-6">
           <BrandingCard />

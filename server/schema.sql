@@ -1445,3 +1445,13 @@ ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS graph_tenant_id VARCH
 ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS graph_client_id VARCHAR(100) NULL;
 ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS graph_client_secret VARCHAR(255) NULL;
 ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS graph_sender VARCHAR(255) NULL;
+
+-- 外勤筋斗雲 API 連線設定（見 migrations/088_sjdc_cloud.sql）
+CREATE TABLE IF NOT EXISTS sjdc_cloud_settings (
+  id INT PRIMARY KEY DEFAULT 1,
+  website VARCHAR(255) NULL,
+  apikey VARCHAR(255) NULL,
+  userid VARCHAR(100) NULL,
+  password VARCHAR(255) NULL,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);

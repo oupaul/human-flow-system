@@ -676,5 +676,28 @@
     "confirm": "Fill {{count}} record(s)",
     "done": "Filled {{count}} missing-punch record(s)",
     "auto": "Auto-fill: every 6 hours, last 35 days (imported and door-access sources; off by default)"
+  },
+  "sjdcCloud": {
+    "title": "Import attendance from the cloud service (API)",
+    "description": "Pick a date range and people and fetch punches straight from the cloud service, with no Excel export. Scheduled shifts with no punch at all become missing-punch days. Late and early leave are computed with this system’s rules.",
+    "notConfigured": "The cloud service connection is not set up yet.",
+    "goSettings": "Go to Settings → Integrations",
+    "people": "People to import: {{picked}} of {{total}} selected",
+    "selectAll": "Select all",
+    "clear": "Clear",
+    "quota": "Estimated “attendance export” quota: {{people}} people × {{months}} month(s) = about {{total}} (charged once per person per month; fetching once and confirming does not charge again)",
+    "noPeople": "No one can be imported for this range (they need an attendance account and an imported attendance source).",
+    "fetch": "Fetch and preview",
+    "fetching": "Fetching from the cloud service…",
+    "fetchFailed": "Failed to fetch attendance from the cloud service",
+    "previewTitle": "Preview: nothing written yet",
+    "previewHint": "The data is held temporarily. Press “Import” within {{minutes}} minutes to write it; confirming does not fetch from the cloud service again.",
+    "summary": "{{from}} – {{to}}: fetched {{days}} days for {{people}} people; {{count}} days will be written.",
+    "noPunch": "{{noPunch}} days have no punch at all and {{oneSide}} days miss a clock-in or clock-out.",
+    "skipped": "Skipped: {{edited}} manually edited days, {{locked}} days in locked payroll, {{hasPunch}} days where this system has punches but the cloud has none.",
+    "unmatched": "Attendance accounts that match no employee: {{accounts}}",
+    "quotaUsed": "About {{total}} quota used (person × month).",
+    "confirm": "Import {{count}} days",
+    "done": "Imported attendance for {{count}} days"
   }
 }

@@ -323,3 +323,11 @@
 - 後端：migration 087（`notification_settings` 加 `mail_provider`（預設 smtp）、`graph_tenant_id`、`graph_client_id`、`graph_client_secret`、`graph_sender`）。`server/graphMail.js`（client credentials 取 token 並快取、`sendViaGraph` 呼叫 sendMail、附件合計 3 MB 上限、429／503 照 Retry-After 重試一次、401 清快取重試、錯誤轉中文說明；Node 內建 fetch，沒有新套件）。`notifications.js`：HR 通知、個人通知、`sendMailDirect`（薪資單、測試）依 provider 分流；`mailConfigured`／`isSmtpConfigured` 同時認 SMTP 與 Graph。`/settings/notifications` GET／PUT 多 graph 欄位（密碼不回傳、留空維持原值、驗證租用戶／用戶端 ID、密碼、寄件信箱）。
 - 前端：設定頁「郵件寄送方式」（SMTP／Microsoft 365）與 Graph 欄位；三語；管理員手冊 03-settings 補 Azure 設定步驟。測試 135 項（新增 1 項，fetch 以 stub 取代，沒有真的連 Microsoft）。
 - 未驗證：**沒有用真實 Azure 設定實際寄過信**，部署後請先用「傳送測試通知」與薪資單「寄測試信給我」驗證。Azure 憑證（租用戶／用戶端 ID、密碼、寄件信箱）只在設定頁輸入，不得寫入專案檔案。
+
+## 2026-12-28 從筋斗雲（API）匯入考勤（尚未 commit，Claude Code）
+- 需求：資料匯入新增「從筋斗雲選時間區間透過 API 匯入」。使用者要求先做打卡，請假、加班接著做（尚未開始）。API 文件在 `~/Dropbox/Claude Code/SJDC/`（考勤 2.0 v1.8 PDF；SJDC 專案 `app/src/sjdc.js`、`attendance.js` 是既有呼叫範例）。
+- API：`POST https://<網址>/WebService/atd/get_AtdPunchData.ashx`（表單 apikey、userid、password、date_st、date_ed、emp_id 逗號分隔、rtn_shift_info=Y、rtn_all_records_by_shift=Y）；額度「考勤匯出」按「人×月」扣（26～25 跨兩個月＝每人 2）。
+- 後端：migration 088（`sjdc_cloud_settings`：website、apikey、userid、password）。`server/attendanceImportCore.js`（從 Excel 匯入路由抽出的共用寫入 `applyAttendanceRecords`，新增 isLocked、keepPunches 選項）；`server/sjdcCloud.js`（設定 GET／PUT／測試、`callCloud`、`toRecords`（多班次取最早簽到最晚簽退）、`monthsOf`、`eligiblePeople`（有考勤帳號、來源 import，或 system 且啟用日晚於起日）、`previewImport`（向雲端取一次，暫存 15 分鐘，每次最多 93 天／300 人，分 40 人一批）、`confirmImport`（不再呼叫雲端，只能確認一次，寫匯入紀錄）；路由 `/settings/sjdc-cloud`（admin）、`/attendance/sjdc/people|preview|confirm`（admin／hr＋companyWide）。網址只收網域名稱（拒絕 IP）。
+- 前端：設定「整合」分頁 `SjdcCloudCard`；資料匯入頁最上方 `SjdcCloudPanel`（日期＋本期／上一期、人員勾選、額度估算、取回並預覽、確認）；三語、人資手冊 08-imports、管理員手冊 03-settings 已補。測試 136 項（新增 1 項，fetch 以 stub 取代，沒有真的連筋斗雲）。
+- 未驗證：**沒有用真實筋斗雲帳號實際呼叫過**（會扣額度）；「測試連線」用不存在的員工帳號查很早以前的一天，假設不回資料就不扣額度、可能回錯誤訊息（畫面會顯示原文），實際回應待部署後確認。憑證只在設定頁輸入，不得寫入專案檔案。
+- 下一步：請假（`get_EmpLeaveData2`）、加班（`get_EmpOTData2`）接 API，餵給既有 `importLeaves`／加班匯入；SJDC 的 `saveSheets` 可參考欄位（`leave_sn`、`start_dttm`、`end_dttm`、`leave_data_status` 1,2,3；加班 `ot_sn`、`ot_data_status` 2,3；`last_syn_dttm` 必填可給 2000-01-01）。額度按筆扣。
