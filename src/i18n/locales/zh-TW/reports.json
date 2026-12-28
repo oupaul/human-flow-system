@@ -678,8 +678,8 @@
     "auto": "自動補：每 6 小時補最近 35 天（匯入與門禁來源，預設關閉）"
   },
   "sjdcCloud": {
-    "title": "從外勤筋斗雲匯入考勤（API）",
-    "description": "選起迄日與人員，直接從筋斗雲取回打卡資料，不用先匯出 Excel。班表有排班卻整天沒打卡的日子也會補成缺卡。遲到、早退用本系統的規則計算。",
+    "title": "從外勤筋斗雲匯入（API）：考勤、請假、加班",
+    "description": "選資料類型、起迄日與人員，直接從筋斗雲取回，不用先匯出 Excel。打卡：班表有排班卻整天沒打卡的日子會補成缺卡，遲到、早退用本系統的規則計算。請假、加班：只取「已生效」的單，寫成本系統正式的紀錄，重複匯入不會重複。",
     "notConfigured": "還沒設定筋斗雲連線。",
     "goSettings": "到系統設定 → 整合",
     "people": "匯入人員：已選 {{picked}} / {{total}} 位",
@@ -698,6 +698,23 @@
     "unmatched": "找不到對應員工的考勤帳號：{{accounts}}",
     "quotaUsed": "本次約使用額度 {{total}} 筆（人 × 月）。",
     "confirm": "確認匯入 {{count}} 天",
-    "done": "已匯入 {{count}} 天的考勤"
+    "done": "已匯入 {{count}} 天的考勤",
+    "kind": "資料類型",
+    "kindPunch": "考勤打卡",
+    "kindLeave": "請假",
+    "kindOvertime": "加班",
+    "balanceMode": "餘額處理",
+    "balanceApply": "核准並扣抵餘額（建議）",
+    "balanceNone": "只建立紀錄，不動餘額",
+    "quotaSheet": "請假、加班按「取回的筆數」扣筋斗雲「考勤匯出」額度，事前無法估算；建議縮小日期區間或只勾需要的人。只取「已生效」的單。",
+    "doneSheet": "已匯入 {{count}} 筆",
+    "sheetSummary": "{{from}} ～ {{to}}：{{people}} 位、取回 {{rows}} 筆，將匯入 {{count}} 筆（已存在而略過 {{existing}} 筆）。",
+    "sheetStatus": "狀態不是「已生效」而略過：{{list}}",
+    "unmatchedTypes": "本系統找不到對應的假別：{{types}}（請先到假別管理建立同名假別）",
+    "failedRows": "有 {{count}} 筆無法匯入，例如：{{first}}",
+    "balanceApplyNote": "確認後會比照系統內核准：扣抵特休、補休等餘額並納入薪資。",
+    "balanceNoneNote": "確認後只建立已核准的紀錄（供薪資與統計），不動餘額。",
+    "quotaUsedRows": "本次取回 {{total}} 筆，約使用額度 {{total}} 筆。",
+    "confirmSheet": "確認匯入 {{count}} 筆"
   }
 }

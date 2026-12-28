@@ -2953,7 +2953,7 @@ api.get('/attendance/grace-rules', requireRole('admin', 'hr'), async (req, res) 
 });
 registerAttendanceConfirmRoutes(api, { pool, requireRole });
 registerNoPunchFillRoutes(api, { pool, requireRole });
-registerSjdcCloudRoutes(api, { pool, requireRole, companyWide });
+registerSjdcCloudRoutes(api, { pool, requireRole, companyWide, deps: { applyLeave: applyLeaveStatus, applyOvertime: applyOvertimeStatus, calculateCompHours } });
 registerAttendanceCorrectionRoutes(api, { pool, requireRole });
 api.get('/attendance/grace-settings', requireRole('admin', 'hr'), async (req, res) => {
   try { res.json(await getOffsiteSettings(pool)); } catch (error) { graceRuleError(res, error, '讀取外出打卡設定失敗'); }

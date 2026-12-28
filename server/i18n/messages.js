@@ -1377,4 +1377,7 @@ export const MESSAGES = [
   ['讀取可匯入人員失敗', 'Failed to load importable employees', '取込可能な従業員の読み込みに失敗しました'],
   ['取回筋斗雲考勤失敗', 'Failed to fetch attendance from the cloud service', '筋斗雲からの勤怠取得に失敗しました'],
   ['匯入筋斗雲考勤失敗', 'Failed to import attendance from the cloud service', '筋斗雲からの勤怠取込に失敗しました'],
+  ['不支援的資料類型', 'Unsupported data type', 'サポートされていないデータ種別です'],
+  ['取回筋斗雲資料失敗', 'Failed to fetch data from the cloud service', '筋斗雲からのデータ取得に失敗しました'],
+  ['匯入筋斗雲資料失敗', 'Failed to import data from the cloud service', '筋斗雲からのデータ取込に失敗しました'],
 ];

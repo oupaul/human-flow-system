@@ -4768,3 +4768,71 @@ test('筋斗雲 API 匯入考勤：設定遮蔽、額度估算、取回一次預
     await pool.query('UPDATE employees SET attendanceAccount = ?, attendanceSource = ?, attendanceSourceSince = ? WHERE employeeId = ?', [orig.attendanceAccount, orig.attendanceSource, orig.attendanceSourceSince, eid]);
   }
 });
+
+test('筋斗雲 API 匯入請假與加班：轉換、預覽不寫入、確認才寫入、重複匯入不會重複', async () => {
+  const { previewSheets, confirmImport, toLeaveRecords, toOvertimeRecords } = await import('../sjdcCloud.js');
+  const hrUser = { sub: 9001, username: 'hr-test' };
+  const eid = who.a.eid;
+  const [[orig]] = await pool.query('SELECT attendanceAccount, attendanceSource, attendanceSourceSince FROM employees WHERE employeeId = ?', [eid]);
+  await pool.query("UPDATE employees SET attendanceAccount = 'CLOUD-A', attendanceSource = 'import', attendanceSourceSince = NULL, active = TRUE WHERE employeeId = ?", [eid]);
+  await pool.query("INSERT INTO sjdc_cloud_settings (id, website, apikey, userid, password) VALUES (1, 'cloud.example.test', 'k', 'u', 'p') ON DUPLICATE KEY UPDATE website = VALUES(website)");
+  const [[type]] = await pool.query('SELECT id, name FROM leave_types ORDER BY id LIMIT 1');
+  const realFetch = globalThis.fetch;
+  const calls = [];
+  let reply = () => ({ status: '0', data: [] });
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).includes('cloud.example.test')) return realFetch(url, init);
+    calls.push({ url: String(url), body: new URLSearchParams(init.body) });
+    return new Response(JSON.stringify(reply()), { status: 200 });
+  };
+  // 加班核准用簡單的替身（真正的核准邏輯在伺服器行程裡）
+  const deps = { applyOvertime: async (id, { approver, reviewNote }) => pool.execute("UPDATE overtime_applications SET status = 'approved', approver = ?, reviewNote = ? WHERE id = ?", [approver, reviewNote, id]), calculateCompHours: (h) => h, applyLeave: async () => { throw new Error('不應呼叫'); } };
+  const count = (table, col) => pool.query(`SELECT COUNT(*) n FROM ${table} WHERE employeeId = ? AND ${col} LIKE '2020-02%'`, [eid]).then(([[r]]) => r.n);
+  try {
+    // 轉換
+    const L = toLeaveRecords([{ emp_id: 'X', emp_name: '甲', leave_type_name: '特休', start_dttm: '2020-02-10 09:00', end_dttm: '2020-02-10 18:00', leave_days: '1', leave_hours: '8', reason: '旅遊', leave_data_status: '2' }, { emp_id: '', leave_type_name: '特休' }]);
+    assert.deepEqual([L.length, L[0].startDateTime, L[0].endDateTime, L[0].days, L[0].status, L[0].reason], [1, '2020-02-10 09:00:00', '2020-02-10 18:00:00', 1, '已生效', '旅遊']);
+    const O = toOvertimeRecords([{ emp_id: 'X', start_dttm: '2020-02-11 18:00', end_dttm: '2020-02-11 20:00', total_hours: '2', actual_start_dttm: '2020-02-11 18:00', actual_end_dttm: '2020-02-11 20:30', actual_total_hours: '2.5', ot_compensation: '2', ot_type_name: '休息日加班', ot_data_status: '2' }]);
+    assert.deepEqual([O[0].date, O[0].startTime, O[0].endTime, O[0].hours, O[0].compensation, O[0].onHoliday, O[0].status], ['2020-02-11', '18:00', '20:30', 2.5, 'comp', true, '已生效']);
+
+    // 請假：取回一次，預覽不寫入
+    reply = () => ({ status: '0', data: [
+      { emp_id: 'CLOUD-A', emp_name: '甲', leave_type_name: type.name, start_dttm: '2020-02-10 09:00', end_dttm: '2020-02-10 18:00', leave_days: '1', leave_hours: '8', reason: '事由', leave_data_status: '2' },
+      { emp_id: 'CLOUD-A', emp_name: '甲', leave_type_name: '不存在的假別', start_dttm: '2020-02-12 09:00', end_dttm: '2020-02-12 18:00', leave_days: '1', leave_data_status: '2' },
+      { emp_id: 'CLOUD-A', emp_name: '甲', leave_type_name: type.name, start_dttm: '2020-02-13 09:00', end_dttm: '2020-02-13 18:00', leave_days: '1', leave_data_status: '1' },
+    ] });
+    const lp = await previewSheets(pool, hrUser, 'leave', { from: '2020-02-01', to: '2020-02-29', employeeIds: [eid], balanceMode: 'none' }, deps);
+    assert.equal(calls.length, 1);
+    assert.ok(calls[0].url.endsWith('/WebService/atd/get_EmpLeaveData2.ashx'));
+    assert.deepEqual([calls[0].body.get('data_status'), calls[0].body.get('last_syn_dttm'), calls[0].body.get('emp_id'), calls[0].body.get('date_st')], ['2', '2000-01-01 00:00:00', 'CLOUD-A', '2020-02-01']);
+    assert.deepEqual([lp.fetchedRows, lp.willImport, lp.unmatchedTypes, lp.skippedStatus['審核中'], lp.quotaUsed], [3, 1, ['不存在的假別'], 1, 3]);
+    assert.equal(await count('leave_applications', 'startDate'), 0, '預覽不寫入');
+    const done = await confirmImport(pool, hrUser, lp.token, deps);
+    assert.equal(calls.length, 1, '確認不再呼叫雲端');
+    assert.deepEqual([done.kind, done.imported], ['leave', 1]);
+    const [[saved]] = await pool.query("SELECT status, source, startTime, days FROM leave_applications WHERE employeeId = ? AND startDate = '2020-02-10'", [eid]);
+    assert.deepEqual([saved.status, saved.source, String(saved.startTime).slice(0, 5), Number(saved.days)], ['approved', 'import', '09:00', 1]);
+    // 再匯入同一筆：視為已存在
+    const again = await previewSheets(pool, hrUser, 'leave', { from: '2020-02-01', to: '2020-02-29', employeeIds: [eid], balanceMode: 'none' }, deps);
+    assert.deepEqual([again.willImport, again.existing], [0, 1]);
+
+    // 加班
+    reply = () => ({ status: '0', data: [{ emp_id: 'CLOUD-A', emp_name: '甲', start_dttm: '2020-02-11 18:00', end_dttm: '2020-02-11 20:00', total_hours: '2', actual_start_dttm: '2020-02-11 18:00', actual_end_dttm: '2020-02-11 20:30', actual_total_hours: '2.5', ot_compensation: '1', ot_type_name: '工作日加班', reason: '趕工', ot_data_status: '2' }] });
+    const op = await previewSheets(pool, hrUser, 'overtime', { from: '2020-02-01', to: '2020-02-29', employeeIds: [eid], balanceMode: 'apply' }, deps);
+    assert.ok(calls.at(-1).url.endsWith('/WebService/atd/get_EmpOTData2.ashx'));
+    assert.equal(op.willImport, 1);
+    assert.equal(await count('overtime_applications', 'date'), 0, '預覽不寫入');
+    const od = await confirmImport(pool, hrUser, op.token, deps);
+    assert.deepEqual([od.kind, od.imported], ['overtime', 1]);
+    const [[ot]] = await pool.query("SELECT status, hours, onHoliday, compensationType FROM overtime_applications WHERE employeeId = ? AND date = '2020-02-11'", [eid]);
+    assert.deepEqual([ot.status, Number(ot.hours), !!ot.onHoliday, ot.compensationType], ['approved', 2.5, false, 'pay']);
+    await assert.rejects(previewSheets(pool, hrUser, 'bogus', { from: '2020-02-01', to: '2020-02-29' }, deps), /不支援/);
+  } finally {
+    globalThis.fetch = realFetch;
+    await pool.query("DELETE FROM leave_applications WHERE employeeId = ? AND startDate LIKE '2020-02%'", [eid]);
+    await pool.query("DELETE FROM overtime_applications WHERE employeeId = ? AND date LIKE '2020-02%'", [eid]);
+    await pool.query("DELETE FROM import_logs WHERE fileName LIKE '筋斗雲 API%'");
+    await pool.query('DELETE FROM sjdc_cloud_settings');
+    await pool.query('UPDATE employees SET attendanceAccount = ?, attendanceSource = ?, attendanceSourceSince = ? WHERE employeeId = ?', [orig.attendanceAccount, orig.attendanceSource, orig.attendanceSourceSince, eid]);
+  }
+});

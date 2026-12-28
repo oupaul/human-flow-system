@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import { applyAttendanceRecords } from './attendanceImportCore.js';
 import { lockedChecker } from './importCommon.js';
-import { writeImportLog } from './externalImport.js';
+import { writeImportLog, importLeaves, importOvertime } from './externalImport.js';
 import { suggestForUnmatched } from './attendanceAccounts.js';
 
 export class CloudError extends Error { constructor(status, message, detail) { super(message); this.status = status; this.detail = detail; } }
@@ -115,12 +115,51 @@ export function monthsOf(from, to) {
   return (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)) + 1;
 }
 
+// 請假、加班（kind 為 leave、overtime）：筋斗雲回傳每筆一個紀錄，額度按「筆」扣，事前無法估算
+const num = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v));
+const seconds = (v) => (v ? (String(v).length === 16 ? `${v}:00` : String(v)) : null);
+const STATUS = { 1: '審核中', 2: '已生效', 3: '已撤銷' };
+
+// 轉成和 Excel 請假匯入相同的格式（importLeaves 的輸入）
+export function toLeaveRecords(rows) {
+  return rows.filter((r) => r?.emp_id && r.leave_type_name && r.start_dttm && r.end_dttm).map((r) => ({
+    account: String(r.emp_id), name: r.emp_name ?? null, leaveType: String(r.leave_type_name).trim(),
+    startDateTime: seconds(r.start_dttm), endDateTime: seconds(r.end_dttm), days: num(r.leave_days), hours: num(r.leave_hours), minutes: null,
+    status: STATUS[String(r.leave_data_status)] ?? null, reason: r.reason || null,
+  }));
+}
+
+// 轉成和 Excel 加班匯入相同的格式（importOvertime 的輸入）；優先用「實際」的加班時間與時數（比照 Excel 的「認定」）
+export function toOvertimeRecords(rows) {
+  const out = [];
+  for (const r of rows) {
+    const start = String(r?.actual_start_dttm || r?.start_dttm || ''); const end = String(r?.actual_end_dttm || r?.end_dttm || '');
+    if (!r?.emp_id || start.length < 16 || end.length < 16) continue;
+    out.push({
+      account: String(r.emp_id), name: r.emp_name ?? null, date: start.slice(0, 10), startTime: start.slice(11, 16), endTime: end.slice(11, 16),
+      hours: num(r.actual_total_hours) > 0 ? num(r.actual_total_hours) : num(r.total_hours),
+      reason: r.reason || r.remark || null, status: STATUS[String(r.ot_data_status)] ?? null,
+      compensation: String(r.ot_compensation) === '2' ? 'comp' : 'pay', compHours: null, onHoliday: !/工作日/.test(String(r.ot_type_name ?? '')),
+    });
+  }
+  return out;
+}
+
+const SHEETS = {
+  leave: { api: 'atd/get_EmpLeaveData2', label: '請假', logKind: 'leave', convert: toLeaveRecords },
+  overtime: { api: 'atd/get_EmpOTData2', label: '加班', logKind: 'overtime', convert: toOvertimeRecords },
+};
+
 // 可以向雲端取的人：有考勤帳號、來源是外部匯入；已改用系統打卡的人只有「啟用日之前」的資料才收，所以區間起日早於啟用日才列入
-export async function eligiblePeople(pool, from) {
+// 請假、加班（sheets）的對應只看考勤帳號，不限出勤來源（和 Excel 匯入一致）
+export async function eligiblePeople(pool, from, sheets = false) {
+  const sourceRule = sheets
+    ? "(attendanceSource <> 'system' OR (attendanceSourceSince IS NOT NULL AND attendanceSourceSince > ?))"
+    : "(attendanceSource = 'import' OR (attendanceSource = 'system' AND attendanceSourceSince IS NOT NULL AND attendanceSourceSince > ?))";
   const [rows] = await pool.query(
     `SELECT employeeId, name, department, attendanceAccount AS account, attendanceSource AS source FROM employees
      WHERE attendanceAccount IS NOT NULL AND attendanceAccount <> '' AND (active = TRUE OR terminationDate >= ?)
-       AND (attendanceSource = 'import' OR (attendanceSource = 'system' AND attendanceSourceSince IS NOT NULL AND attendanceSourceSince > ?))
+       AND ${sourceRule}
      ORDER BY employeeId`, [from, from]);
   return rows;
 }
@@ -167,11 +206,53 @@ export async function previewImport(pool, user, { from, to, employeeIds }) {
   return { token, expiresInMinutes: PREVIEW_TTL_MS / 60000, ...summary, suggestions: await suggestForUnmatched(pool, applied.unmatchedNames) };
 }
 
-export async function confirmImport(pool, user, token) {
+// 請假、加班：向雲端取回（每筆扣一次額度）、用既有的匯入邏輯試算（不寫入）、暫存，確認才寫入。deps：{ applyLeave, applyOvertime, calculateCompHours }
+export async function previewSheets(pool, user, kind, { from, to, employeeIds, balanceMode }, deps) {
+  const sheet = SHEETS[kind];
+  if (!sheet) throw new CloudError(400, '不支援的資料類型');
+  checkRange(from, to);
+  const settings = await getCloudSettings(pool);
+  if (!cloudConfigured(settings)) throw new CloudError(409, '尚未設定筋斗雲連線（系統設定 → 整合）');
+  const people = (await eligiblePeople(pool, from, true)).filter((p) => !Array.isArray(employeeIds) || employeeIds.length === 0 || employeeIds.includes(p.employeeId));
+  if (people.length === 0) throw new CloudError(400, '沒有可以匯入的人員（需要設定考勤帳號，且出勤來源為外部匯入）');
+  if (people.length > MAX_PEOPLE) throw new CloudError(400, '一次最多 300 人，請分批匯入');
+  const rows = [];
+  for (let i = 0; i < people.length; i += CHUNK) {
+    const chunk = people.slice(i, i + CHUNK);
+    const out = await callCloud(settings, sheet.api, { date_st: from, date_ed: to, last_syn_dttm: '2000-01-01 00:00:00', data_status: '2', emp_id: chunk.map((p) => p.account).join(',') });
+    rows.push(...(out.data ?? []));
+  }
+  const accounts = new Set(people.map((p) => p.account));
+  const records = sheet.convert(rows.filter((r) => accounts.has(String(r.emp_id))));
+  const mode = balanceMode === 'none' ? 'none' : 'apply';
+  const trial = kind === 'leave'
+    ? await importLeaves(pool, records, { dryRun: true, balanceMode: mode, actor: user.username, applyLeave: deps.applyLeave })
+    : await importOvertime(pool, records, { dryRun: true, balanceMode: mode, actor: user.username, applyOvertime: deps.applyOvertime, calculateCompHours: deps.calculateCompHours });
+  prune();
+  if (previews.size >= 20) previews.delete(previews.keys().next().value);
+  const token = crypto.randomBytes(16).toString('hex');
+  const summary = {
+    kind, from, to, people: people.length, fetchedRows: rows.length, willImport: trial.imported, existing: trial.existing, balanceMode: mode,
+    unmatchedAccounts: trial.unmatchedAccounts, unmatchedTypes: trial.unmatchedTypes ?? [], skippedStatus: trial.skippedStatus, skippedSystemEmployees: trial.skippedSystem.length,
+    failed: trial.failed.slice(0, 20), quotaUsed: rows.length, items: (trial.items ?? []).slice(0, 12),
+  };
+  previews.set(token, { userId: user.sub, kind, records, balanceMode: mode, label: `${sheet.label} ${from}～${to}`, createdAt: Date.now(), summary });
+  return { token, expiresInMinutes: PREVIEW_TTL_MS / 60000, ...summary, suggestions: await suggestForUnmatched(pool, new Map(records.filter((r) => trial.unmatchedAccounts.includes(r.account) && r.name).map((r) => [r.account, r.name]))) };
+}
+
+export async function confirmImport(pool, user, token, deps = {}) {
   prune();
   const p = previews.get(String(token ?? ''));
   if (!p || p.userId !== user.sub) throw new CloudError(404, '預覽已過期，請重新取回資料');
   previews.delete(token);   // 只能確認一次；確認不再呼叫雲端，不會多扣額度
+  if (p.kind === 'leave' || p.kind === 'overtime') {
+    const done = p.kind === 'leave'
+      ? await importLeaves(pool, p.records, { dryRun: false, balanceMode: p.balanceMode, actor: user.username, applyLeave: deps.applyLeave })
+      : await importOvertime(pool, p.records, { dryRun: false, balanceMode: p.balanceMode, actor: user.username, applyOvertime: deps.applyOvertime, calculateCompHours: deps.calculateCompHours });
+    await writeImportLog(pool, { kind: SHEETS[p.kind].logKind, fileName: `筋斗雲 API ${p.label}`, actor: user.username, total: done.total, imported: done.imported, skipped: done.total - done.imported,
+      summary: { source: 'sjdc-api', existing: done.existing, balanceMode: p.balanceMode, failed: done.failed.length, quotaUsed: p.summary.quotaUsed } });
+    return { kind: p.kind, imported: done.imported, existing: done.existing, failed: done.failed.length };
+  }
   const isLocked = await lockedChecker(pool);
   const applied = await applyAttendanceRecords(pool, p.records, { dryRun: false, isLocked, keepPunches: true });
   await writeImportLog(pool, { kind: 'attendance', fileName: `筋斗雲 API ${p.label}`, actor: user.username, total: p.records.length, imported: applied.imported, skipped: p.records.length - applied.imported,
@@ -179,7 +260,7 @@ export async function confirmImport(pool, user, token) {
   return { imported: applied.imported, skippedEdited: applied.skippedEdited, skippedLocked: applied.skippedLocked, skippedHasPunch: applied.skippedHasPunch };
 }
 
-export function registerSjdcCloudRoutes(api, { pool, requireRole, companyWide }) {
+export function registerSjdcCloudRoutes(api, { pool, requireRole, companyWide, deps = {} }) {
   const fail = (res, error, fallback) => {
     if (error instanceof CloudError) return res.status(error.status).json({ error: error.message, ...(error.detail ? { detail: error.detail } : {}) });
     console.error(`${fallback}:`, error);
@@ -198,14 +279,18 @@ export function registerSjdcCloudRoutes(api, { pool, requireRole, companyWide })
     try {
       const from = String(req.query.from ?? ''); const to = String(req.query.to ?? '');
       checkRange(from, to);
-      const people = await eligiblePeople(pool, from);
+      const kind = String(req.query.kind ?? 'punch');
+      const people = await eligiblePeople(pool, from, kind === 'leave' || kind === 'overtime');
       res.json({ people, months: monthsOf(from, to), configured: cloudConfigured(await getCloudSettings(pool)) });
     } catch (error) { fail(res, error, '讀取可匯入人員失敗'); }
   });
   api.post('/attendance/sjdc/preview', requireRole('admin', 'hr'), companyWide(pool), async (req, res) => {
-    try { res.json(await previewImport(pool, req.user, req.body ?? {})); } catch (error) { fail(res, error, '取回筋斗雲考勤失敗'); }
+    try {
+      const kind = String(req.body?.kind ?? 'punch');
+      res.json(kind === 'punch' ? await previewImport(pool, req.user, req.body ?? {}) : await previewSheets(pool, req.user, kind, req.body ?? {}, deps));
+    } catch (error) { fail(res, error, '取回筋斗雲資料失敗'); }
   });
   api.post('/attendance/sjdc/confirm', requireRole('admin', 'hr'), companyWide(pool), async (req, res) => {
-    try { res.json({ message: '匯入完成', ...(await confirmImport(pool, req.user, req.body?.token)) }); } catch (error) { fail(res, error, '匯入筋斗雲考勤失敗'); }
+    try { res.json({ message: '匯入完成', ...(await confirmImport(pool, req.user, req.body?.token, deps)) }); } catch (error) { fail(res, error, '匯入筋斗雲資料失敗'); }
   });
 }

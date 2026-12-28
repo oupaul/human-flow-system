@@ -678,8 +678,8 @@
     "auto": "Auto-fill: every 6 hours, last 35 days (imported and door-access sources; off by default)"
   },
   "sjdcCloud": {
-    "title": "Import attendance from the cloud service (API)",
-    "description": "Pick a date range and people and fetch punches straight from the cloud service, with no Excel export. Scheduled shifts with no punch at all become missing-punch days. Late and early leave are computed with this system’s rules.",
+    "title": "Import from the cloud service (API): attendance, leave, overtime",
+    "description": "Pick the data type, date range and people and fetch straight from the cloud service, with no Excel export. Punches: scheduled shifts with no punch become missing-punch days, and late/early leave use this system’s rules. Leave and overtime: only “in effect” forms are fetched and written as regular records; re-importing does not duplicate them.",
     "notConfigured": "The cloud service connection is not set up yet.",
     "goSettings": "Go to Settings → Integrations",
     "people": "People to import: {{picked}} of {{total}} selected",
@@ -698,6 +698,23 @@
     "unmatched": "Attendance accounts that match no employee: {{accounts}}",
     "quotaUsed": "About {{total}} quota used (person × month).",
     "confirm": "Import {{count}} days",
-    "done": "Imported attendance for {{count}} days"
+    "done": "Imported attendance for {{count}} days",
+    "kind": "Data type",
+    "kindPunch": "Attendance punches",
+    "kindLeave": "Leave",
+    "kindOvertime": "Overtime",
+    "balanceMode": "Balances",
+    "balanceApply": "Approve and deduct balances (recommended)",
+    "balanceNone": "Create records only, leave balances alone",
+    "quotaSheet": "Leave and overtime use the cloud service’s “attendance export” quota per record fetched, which cannot be estimated beforehand; narrow the date range or pick only the people you need. Only “in effect” forms are fetched.",
+    "doneSheet": "Imported {{count}} record(s)",
+    "sheetSummary": "{{from}} – {{to}}: {{people}} people, {{rows}} fetched, {{count}} will be imported ({{existing}} skipped as already existing).",
+    "sheetStatus": "Skipped because the status is not “in effect”: {{list}}",
+    "unmatchedTypes": "Leave types with no match in this system: {{types}} (create a leave type with the same name first)",
+    "failedRows": "{{count}} record(s) cannot be imported, for example: {{first}}",
+    "balanceApplyNote": "On confirmation they are approved like in-system requests: balances such as annual and comp leave are deducted and payroll includes them.",
+    "balanceNoneNote": "On confirmation only approved records are created (for payroll and statistics); balances are untouched.",
+    "quotaUsedRows": "Fetched {{total}} record(s), using about {{total}} quota.",
+    "confirmSheet": "Import {{count}} record(s)"
   }
 }
