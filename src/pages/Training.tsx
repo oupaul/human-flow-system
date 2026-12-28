@@ -1,3 +1,5 @@
+import RevokedNotice from "@/components/RevokedNotice";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -15,7 +17,7 @@ import { TrainingCourse } from "@/types/training";
 import { Employee } from "@/types/employee";
 
 // 教育訓練（人資與管理員）：必修達成與到期、上課紀錄、課程目錄
-const Training = () => {
+const TrainingPage = () => {
   const { t } = useTranslation(["training", "common"]);
   const [params, setParams] = useSearchParams();
   const tab = ["records", "courses"].includes(params.get("tab") ?? "") ? (params.get("tab") as string) : "compliance";
@@ -58,5 +60,8 @@ const Training = () => {
     </div>
   );
 };
+
+// 管理員收回「教育訓練」時只顯示說明（選單已隱藏，這是直接開網址的情況）
+const Training = () => (usePermissions().can("people.training") ? <TrainingPage /> : <RevokedNotice />);
 
 export default Training;

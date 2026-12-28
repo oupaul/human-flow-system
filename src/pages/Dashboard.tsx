@@ -21,6 +21,7 @@ import { useCompTimeExpiringSoon } from "@/hooks/useCompTimeExpiringSoon";
 import { useSeniorityBenefitsOpen } from "@/hooks/useSeniorityBenefitsOpen";
 import { useHolidayBenefitsOpen } from "@/hooks/useHolidayBenefitsOpen";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePermissions } from "@/hooks/usePermissions";
 import SystemStatusBanner from "@/components/SystemStatusBanner";
 import { toast } from "sonner";
 import PunchCard from "@/components/PunchCard";
@@ -58,9 +59,10 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const { expiringSoon } = useCompTimeExpiringSoon(30);
   const { user } = useAuth();
+  const { can } = usePermissions();
   const canSeeBenefits = user?.role === "admin" || user?.role === "hr";
-  const seniorityOpen = useSeniorityBenefitsOpen(canSeeBenefits);
-  const holidayOpen = useHolidayBenefitsOpen(canSeeBenefits);
+  const seniorityOpen = useSeniorityBenefitsOpen(canSeeBenefits && can("payroll.benefits"));   // 福利提醒被管理員收回時不要去查
+  const holidayOpen = useHolidayBenefitsOpen(canSeeBenefits && can("payroll.benefits"));
 
   useEffect(() => {
     loadDashboardData();
@@ -129,9 +131,9 @@ const Dashboard = () => {
       <ApprovalInbox />
 
       <MyTasksCard />
-      {canSeeBenefits && <ChecklistSummaryCard />}
-      {canSeeBenefits && <TrainingSummaryCard />}
-      {canSeeBenefits && <DocumentExpiryCard />}
+      {canSeeBenefits && can("people.checklists") && <ChecklistSummaryCard />}
+      {canSeeBenefits && can("people.training") && <TrainingSummaryCard />}
+      {canSeeBenefits && can("people.documents") && <DocumentExpiryCard />}
 
       {/* 統計卡片：點擊直接跳到對應的功能頁面 */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

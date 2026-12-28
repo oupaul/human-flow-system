@@ -1,3 +1,5 @@
+import RevokedNotice from "@/components/RevokedNotice";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -31,7 +33,7 @@ export const StateBadge = ({ doc }: { doc: Pick<EmployeeDocument, "state" | "day
 };
 
 // 合約與證照：員工的定期契約、試用期、工作證、專業證照等有到期日的文件（只有人資與管理員）
-const Documents = () => {
+const DocumentsPage = () => {
   const { t } = useTranslation(["documents", "common"]);
   const [searchParams, setSearchParams] = useSearchParams();
   const employeeFilter = searchParams.get("employeeId") ?? "";
@@ -173,5 +175,8 @@ const Documents = () => {
     </div>
   );
 };
+
+// 管理員收回「合約與證照」時只顯示說明
+const Documents = () => (usePermissions().can("people.documents") ? <DocumentsPage /> : <RevokedNotice />);
 
 export default Documents;

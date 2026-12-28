@@ -13,6 +13,7 @@ import { EmployeeFormData } from "@/types/employee";
 import { useAuth } from "@/contexts/AuthContext";
 import { canViewSalary } from "@/services/authApi";
 import CompensationSummaryCard from "@/components/employees/CompensationSummaryCard";
+import { usePermissions } from "@/hooks/usePermissions";
 import EmployeeDocumentsLink from "@/components/documents/EmployeeDocumentsLink";
 import EmployeeAssetsPanel from "@/components/employees/EmployeeAssetsPanel";
 import EmployeeTrainingLink from "@/components/training/EmployeeTrainingLink";
@@ -33,6 +34,7 @@ const EmployeeDetailSheet = ({
 }: EmployeeDetailSheetProps) => {
   const { t } = useTranslation(["employees", "common"]);
   const { user } = useAuth();
+  const { can } = usePermissions();
   if (!employee) return null;
 
   return (
@@ -141,8 +143,8 @@ const EmployeeDetailSheet = ({
             )}
 
             {/* 相關資料（合約與證照、教育訓練、借用中的設備）放在基本資料之後，基本資料不會被推到畫面下方 */}
-            {canViewSalary(user?.role) && <EmployeeDocumentsLink employeeId={employee.employeeId} />}
-            {canViewSalary(user?.role) && <EmployeeTrainingLink employeeId={employee.employeeId} />}
+            {canViewSalary(user?.role) && can("people.documents") && <EmployeeDocumentsLink employeeId={employee.employeeId} />}
+            {canViewSalary(user?.role) && can("people.training") && <EmployeeTrainingLink employeeId={employee.employeeId} />}
             {canViewSalary(user?.role) && <EmployeeAssetsPanel employeeId={employee.employeeId} />}
 
             {user?.role === "admin" && (

@@ -1,3 +1,5 @@
+import RevokedNotice from "@/components/RevokedNotice";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -20,7 +22,7 @@ import { Employee } from "@/types/employee";
 const errorText = (e: unknown) => (e instanceof Error ? e.message : undefined);
 
 // 到離職清單（人資與管理員）：新增員工與辦理離職時依範本自動產生的待辦，與範本維護
-const Checklists = () => {
+const ChecklistsPage = () => {
   const { t } = useTranslation(["checklists", "common"]);
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "templates" ? "templates" : "runs";
@@ -126,5 +128,8 @@ const Checklists = () => {
     </div>
   );
 };
+
+// 管理員收回「到離職清單」時只顯示說明
+const Checklists = () => (usePermissions().can("people.checklists") ? <ChecklistsPage /> : <RevokedNotice />);
 
 export default Checklists;
