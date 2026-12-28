@@ -154,5 +154,9 @@
     "light": "Light",
     "dark": "Dark",
     "system": "Match system"
+  },
+  "permission": {
+    "revokedTitle": "This feature has been turned off",
+    "revokedBody": "This feature is not available to your role right now. Contact an administrator if you need it."
   }
 }

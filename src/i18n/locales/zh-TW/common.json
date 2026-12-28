@@ -154,5 +154,9 @@
     "light": "淺色",
     "dark": "深色",
     "system": "跟隨系統"
+  },
+  "permission": {
+    "revokedTitle": "管理員已關閉這個功能",
+    "revokedBody": "這個功能目前沒有開放給你的角色使用。如有需要請洽管理員。"
   }
 }

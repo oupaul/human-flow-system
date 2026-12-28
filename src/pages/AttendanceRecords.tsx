@@ -15,6 +15,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch } from "@/lib/apiClient";
 import { useLeaveAmount } from "@/lib/leaveAmount";
 import { leaveWindowText } from "@/lib/leaveWindowText";
+import RevokedNotice from "@/components/RevokedNotice";
+import { usePermissions } from "@/hooks/usePermissions";
 import { fmtDuration } from "@/lib/workTime";
 import FillNoPunchDialog from "@/components/attendance/FillNoPunchDialog";
 import PeriodQuickButtons from "@/components/attendance/PeriodQuickButtons";
@@ -36,11 +38,13 @@ const emptyForm: Form = { id: null, employeeId: "", date: "", status: "normal", 
 
 // 考勤紀錄：看全部人（主管只看自己部門）每天的上下班時間，管理員、人資可手動修改、新增、還原或刪除單筆。
 // 修改必填原因並留下紀錄；已手動修改的日期重新匯入時不會被覆蓋；已鎖定薪資月份不能改
-const AttendanceRecords = () => {
+const AttendanceRecordsPage = () => {
   const { t } = useTranslation(["reports", "common"]);
   const fmtLeave = useLeaveAmount();
   const { user } = useAuth();
-  const canEdit = user?.role === "admin" || user?.role === "hr";
+  const { can } = usePermissions();
+  const isStaff = user?.role === "admin" || user?.role === "hr";
+  const canEdit = isStaff && can("attendance.recordsEdit");   // 手動新增、修改、刪除；管理員收回時整頁唯讀
   const [month, setMonth] = useState(currentMonth());
   // 日期範圍（選填，可跨月，最多 92 天）：只填起日就是從那天起到當月底，只填迄日就是從當月初到那天；兩個都沒填就看整個月
   const [fillOpen, setFillOpen] = useState(false);
@@ -130,7 +134,7 @@ const AttendanceRecords = () => {
         <h1 className="text-2xl font-bold tracking-tight">{t("reports:attendanceRecords.title")}</h1>
         <div className="flex gap-2">
           <Button variant="outline" onClick={exportCsv} disabled={shown.length === 0}><Download className="mr-2 h-4 w-4" />{t("common:actions.export")}</Button>
-          {canEdit && <Button variant="outline" onClick={() => setFillOpen(true)}>{t("reports:fillNoPunch.button")}</Button>}
+          {isStaff && can("attendance.fillNoPunch") && <Button variant="outline" onClick={() => setFillOpen(true)}>{t("reports:fillNoPunch.button")}</Button>}
           {canEdit && <Button className="bg-hrms-accent" onClick={() => setForm({ ...emptyForm, date: `${month}-01` })}><Plus className="mr-2 h-4 w-4" />{t("reports:attendanceRecords.add")}</Button>}
         </div>
       </div>
@@ -258,5 +262,8 @@ const AttendanceRecords = () => {
     </div>
   );
 };
+
+// 管理員收回「考勤紀錄（查看）」時只顯示說明
+const AttendanceRecords = () => (usePermissions().can("attendance.recordsView") ? <AttendanceRecordsPage /> : <RevokedNotice />);
 
 export default AttendanceRecords;

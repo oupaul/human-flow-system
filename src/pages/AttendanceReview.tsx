@@ -15,6 +15,8 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import RevokedNotice from "@/components/RevokedNotice";
+import { usePermissions } from "@/hooks/usePermissions";
 import ExplanationOptionsDialog from "@/components/attendance/ExplanationOptionsDialog";
 import { fmtDuration } from "@/lib/workTime";
 import PeriodQuickButtons from "@/components/attendance/PeriodQuickButtons";
@@ -30,7 +32,7 @@ const previousMonth = () => {
 };
 
 // 考勤核對（人資、管理員）：看每個人本月的確認進度，逐筆核對員工的異常說明
-const AttendanceReview = () => {
+const AttendanceReviewPage = () => {
   const { t } = useTranslation(["reports", "common"]);
   // 從人事成本的遲到明細跳來：?month=&employee=&date=，自動開啟該員工的核對視窗並標示那一天
   const [params] = useSearchParams();
@@ -331,5 +333,8 @@ const AttendanceReview = () => {
     </div>
   );
 };
+
+// 管理員收回「考勤核對」時只顯示說明（選單已隱藏，這是直接開網址的情況）
+const AttendanceReview = () => (usePermissions().can("attendance.confirmReview") ? <AttendanceReviewPage /> : <RevokedNotice />);
 
 export default AttendanceReview;
