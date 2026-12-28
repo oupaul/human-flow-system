@@ -793,7 +793,7 @@ const LeaveManagement = () => {
                           <div className="flex gap-2 justify-end">
                             <HistoryLink entityType="leave_application" entityId={application.id} />
                             {application.status === 'pending' && application.reviewable === false && <ReviewBlockNote code={application.reviewBlock} />}
-                            {application.status === 'pending' && application.reviewable !== false && (
+                            {application.status === 'pending' && can("leave.review") && application.reviewable !== false && (
                               <>
                                 <Button
                                   size="sm"
@@ -970,7 +970,7 @@ const LeaveManagement = () => {
                         <TableCell className="text-right">
                           <HistoryLink entityType="overtime_application" entityId={application.id} />
                           {application.status === 'pending' && application.reviewable === false && <ReviewBlockNote code={application.reviewBlock} />}
-                          {application.status === 'pending' && application.reviewable !== false && (
+                          {application.status === 'pending' && can("leave.review") && application.reviewable !== false && (
                             <div className="flex gap-2 justify-end">
                               <Button
                                 size="sm"

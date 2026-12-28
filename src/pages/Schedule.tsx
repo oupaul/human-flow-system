@@ -25,6 +25,7 @@ import { scheduleApi } from "@/services/scheduleApi";
 import { holidayApi } from "@/services/holidayApi";
 import { departmentApi } from "@/services/departmentApi";
 import { currentMonthStr } from "@/lib/taipeiDate";
+import { usePermissions } from "@/hooks/usePermissions";
 import { CellInput, MonthSchedule, OffType, ScheduleCell, ScheduleIssue } from "@/types/schedule";
 
 // 變形工時：二週／四週／八週的週期天數
@@ -51,7 +52,9 @@ const Schedule = () => {
   // admin／HR 可排全公司；主管只能排自己部門（後端同樣限制）
   const isManager = user?.role === "manager";
   const ownDepartment = user?.department ?? "";
-  const canManageShifts = user?.role === "admin" || user?.role === "hr";
+  const { can } = usePermissions();
+  const isStaffAdmin = user?.role === "admin" || user?.role === "hr";
+  const canManageShifts = isStaffAdmin && can("attendance.shiftTypesEdit");   // 班別（上下班時間）的維護；管理員收回時只能檢視
 
   // 從人事成本的假日排班津貼明細跳來：?month=&employee=&date=，切到該月、捲到該員工那一列，能編輯時直接開啟那一格
   const [params] = useSearchParams();
@@ -59,7 +62,7 @@ const Schedule = () => {
   const [linkCell, setLinkCell] = useState<{ employeeId: string; date: string } | null>(() => (params.get("employee") && /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? { employeeId: params.get("employee")!, date: params.get("date")! } : null));
   const [month, setMonth] = useState(linkMonth ?? currentMonthStr());
   const [department, setDepartment] = useState(isManager && ownDepartment ? ownDepartment : "all");
-  const canEdit = canManageShifts || (isManager && !!ownDepartment && department === ownDepartment);
+  const canEdit = can("attendance.scheduleEdit") && (isStaffAdmin || (isManager && !!ownDepartment && department === ownDepartment));   // 排班、填班、發布；管理員收回時整頁唯讀
   const [mode, setMode] = useState("all");
   const [departments, setDepartments] = useState<string[]>([]);
   const [data, setData] = useState<MonthSchedule | null>(null);
@@ -232,7 +235,7 @@ const Schedule = () => {
             {departments.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
           </SelectContent>
         </Select>
-        {isManager && !canEdit && <span className="self-center text-sm text-muted-foreground">{t("schedule:page.ownDepartmentOnly")}</span>}
+        {isManager && !canEdit && <span className="self-center text-sm text-muted-foreground">{t(can("attendance.scheduleEdit") ? "schedule:page.ownDepartmentOnly" : "schedule:page.editRevoked")}</span>}
         <Select value={mode} onValueChange={setMode}>
           <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
           <SelectContent>
