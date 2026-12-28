@@ -29,7 +29,7 @@ import LanguageSwitcher from "@/components/LanguageSwitcher";
 import ThemeToggle from "@/components/ThemeToggle";
 import BackupAlert from "@/components/BackupAlert";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useLoginMode } from "@/hooks/useLoginMode";
+import { useCanChangePassword } from "@/hooks/useCanChangePassword";
 
 // 側邊選單項目 → 對應的權限功能（被管理員收回就不顯示）
 const NAV_PERMISSION: Record<string, string> = {
@@ -52,7 +52,7 @@ const Layout = () => {
   const isMobile = useIsMobile();
   const { user, logout } = useAuth();
   const { revoked } = usePermissions();
-  const { ssoOnly } = useLoginMode();
+  const canChangePassword = useCanChangePassword();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -213,7 +213,7 @@ const Layout = () => {
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{user?.username}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {(!ssoOnly || user?.role === "admin") && (
+                {canChangePassword && (
                 <DropdownMenuItem onClick={() => setIsChangePasswordOpen(true)}>
                   <KeyRound className="mr-2 h-4 w-4" />
                   {t("actions.changePassword")}
