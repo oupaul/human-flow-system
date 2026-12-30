@@ -59,6 +59,10 @@ const SjdcSyncDialog = ({ open, onOpenChange, month, department }: { open: boole
             {plan.summary.unknownDays > 0 && <p className="text-amber-800">{t("schedule:sjdc.unknownDays", { count: plan.summary.unknownDays })}</p>}
             {plan.summary.draftDays > 0 && <p className="text-muted-foreground">{t("schedule:sjdc.draftDays", { count: plan.summary.draftDays })}</p>}
             {plan.summary.withoutCells > 0 && <p className="text-muted-foreground">{t("schedule:sjdc.withoutCells", { count: plan.summary.withoutCells })}</p>}
+            {plan.groups.available && plan.eligible.length > 0 && <p className="text-xs text-muted-foreground">{t("schedule:sjdc.groupsSeen", { list: Object.entries(plan.eligible.reduce<Record<string, number>>((m, e) => { const g = e.group || t("schedule:sjdc.noGroup"); m[g] = (m[g] ?? 0) + 1; return m; }, {})).map(([g, n]) => `${g}×${n}`).join("、") })}</p>}
+            {plan.groups.filter && plan.groups.available && <p className="text-amber-800">{t("schedule:sjdc.groupFilter", { group: plan.groups.filter, count: plan.groups.excluded.length })}{plan.groups.excluded.length > 0 && `：${plan.groups.excluded.map((e) => `${e.name}（${e.group || t("schedule:sjdc.noGroup")}）`).join("、")}`}</p>}
+            {plan.groups.filter && !plan.groups.available && <p className="font-medium text-red-700">{t("schedule:sjdc.groupUnavailable", { group: plan.groups.filter })}{plan.groups.error ? `（${plan.groups.error}）` : ""}</p>}
+            {!plan.groups.available && !plan.groups.filter && plan.groups.error && <p className="text-xs text-muted-foreground">{t("schedule:sjdc.groupUnknown", { error: plan.groups.error })}</p>}
             {plan.notEligible > 0 && <p className="text-muted-foreground">{t("schedule:sjdc.notEligible", { count: plan.notEligible })}</p>}
             {plan.orphans > 0 && <p className="text-amber-800">{t("schedule:sjdc.orphans", { count: plan.orphans })}</p>}
             {plan.unmapped.length > 0 && <p className="text-red-700">{t("schedule:sjdc.unmapped", { list: plan.unmapped.map((u) => u.key).join("、") })}</p>}
@@ -71,7 +75,7 @@ const SjdcSyncDialog = ({ open, onOpenChange, month, department }: { open: boole
             <p className="font-medium">{t("schedule:sjdc.compareTitle")}</p>
             <p className="text-xs text-muted-foreground">{t("schedule:sjdc.compareHint")}</p>
             <div className="grid max-h-28 grid-cols-2 gap-1 overflow-y-auto text-xs">
-              {plan.eligible.map((e) => <label key={e.employeeId} className="flex items-center gap-2"><Checkbox checked={picked.has(e.employeeId)} onCheckedChange={() => toggle(e.employeeId)} />{e.name}（{e.account}）</label>)}
+              {plan.eligible.map((e) => <label key={e.employeeId} className="flex items-center gap-2"><Checkbox checked={picked.has(e.employeeId)} onCheckedChange={() => toggle(e.employeeId)} />{e.name}（{e.account}{e.group ? `・${e.group}` : ""}）</label>)}
             </div>
             <label className="flex items-center gap-2 text-xs"><Checkbox checked={seed} onCheckedChange={(v) => setSeed(v === true)} />{t("schedule:sjdc.seed")}</label>
             <Button size="sm" variant="outline" disabled={busy || picked.size === 0 || picked.size > 10} onClick={runCompare}>{t("schedule:sjdc.compareRun", { count: picked.size })}</Button>
@@ -101,7 +105,7 @@ const SjdcSyncDialog = ({ open, onOpenChange, month, department }: { open: boole
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>{t("common:actions.close")}</Button>
           <Button variant="outline" disabled={busy} onClick={load}>{t("schedule:sjdc.refresh")}</Button>
-          <Button disabled={busy || !plan || plan.personsToPush === 0} onClick={() => push(plan?.quota.overCap)}>{plan?.quota.overCap ? t("schedule:sjdc.pushAnyway") : t("schedule:sjdc.push")}</Button>
+          <Button disabled={busy || !plan || plan.personsToPush === 0 || (!!plan.groups.filter && !plan.groups.available)} onClick={() => push(plan?.quota.overCap)}>{plan?.quota.overCap ? t("schedule:sjdc.pushAnyway") : t("schedule:sjdc.push")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

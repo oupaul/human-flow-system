@@ -294,6 +294,11 @@
     "compareNote": "筋斗雲只回傳「已發布」的班表；名稱不一致時，請到設定的「班別對照」調整。",
     "seed": "同時把「一致」的格子記為已同步（第一次同步前建議勾選，之後只推有差異的）",
     "cloudLocations": "筋斗雲的指定地點：{{list}}",
-    "seeded": "已把 {{count}} 格一致的內容記為已同步。"
+    "seeded": "已把 {{count}} 格一致的內容記為已同步。",
+    "groupsSeen": "員工在筋斗雲的考勤群組：{{list}}",
+    "noGroup": "沒有群組",
+    "groupFilter": "只同步群組「{{group}}」：排除 {{count}} 位不在這個群組的員工",
+    "groupUnavailable": "無法讀取筋斗雲的員工群組，已設定只同步群組「{{group}}」，所以不能同步",
+    "groupUnknown": "無法讀取員工的考勤群組：{{error}}"
   }
 }

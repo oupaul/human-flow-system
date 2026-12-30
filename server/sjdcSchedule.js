@@ -12,9 +12,9 @@ const today = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10
 const json = (text, fallback) => { try { return text ? JSON.parse(text) : fallback; } catch { return fallback; } };
 
 export async function getScheduleSyncSettings(pool) {
-  const [[row]] = await pool.query('SELECT enabled, autoOnPublish, defaultClass, shiftMap, offNames, quotaCap, locName, offAliases FROM sjdc_schedule_settings WHERE id = 1');
+  const [[row]] = await pool.query('SELECT enabled, autoOnPublish, defaultClass, shiftMap, offNames, quotaCap, locName, offAliases, groupName FROM sjdc_schedule_settings WHERE id = 1');
   return {
-    enabled: !!row?.enabled, autoOnPublish: !!row?.autoOnPublish, defaultClass: row?.defaultClass || '正常班', locName: row?.locName ?? '',
+    enabled: !!row?.enabled, autoOnPublish: !!row?.autoOnPublish, defaultClass: row?.defaultClass || '正常班', locName: row?.locName ?? '', groupName: row?.groupName ?? '',
     shiftMap: json(row?.shiftMap, {}), offNames: { ...OFF_DEFAULTS, ...json(row?.offNames, {}) }, offAliases: { ...ALIAS_DEFAULTS, ...json(row?.offAliases, {}) }, quotaCap: Number(row?.quotaCap ?? 3000),
   };
 }
@@ -28,6 +28,7 @@ export async function saveScheduleSyncSettings(pool, body) {
   const offNames = {};
   for (const key of Object.keys(OFF_DEFAULTS)) offNames[key] = clean(body.offNames?.[key]) || OFF_DEFAULTS[key];
   const locName = clean(body.locName).slice(0, 100);
+  const groupName = String(body.groupName ?? '').trim().slice(0, 100);
   const offAliases = {};
   for (const key of Object.keys(OFF_DEFAULTS)) {
     const given = body.offAliases?.[key];
@@ -36,9 +37,9 @@ export async function saveScheduleSyncSettings(pool, body) {
   const cap = Number(body.quotaCap);
   if (!Number.isInteger(cap) || cap < 0 || cap > 1000000) throw new CloudError(400, '每月額度上限必須是 0 以上的整數');
   await pool.execute(
-    `INSERT INTO sjdc_schedule_settings (id, enabled, autoOnPublish, defaultClass, shiftMap, offNames, quotaCap, locName, offAliases) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), autoOnPublish = VALUES(autoOnPublish), defaultClass = VALUES(defaultClass), shiftMap = VALUES(shiftMap), offNames = VALUES(offNames), quotaCap = VALUES(quotaCap), locName = VALUES(locName), offAliases = VALUES(offAliases)`,
-    [body.enabled === true, body.enabled === true && body.autoOnPublish === true, defaultClass, JSON.stringify(shiftMap), JSON.stringify(offNames), cap, locName, JSON.stringify(offAliases)]);
+    `INSERT INTO sjdc_schedule_settings (id, enabled, autoOnPublish, defaultClass, shiftMap, offNames, quotaCap, locName, offAliases, groupName) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), autoOnPublish = VALUES(autoOnPublish), defaultClass = VALUES(defaultClass), shiftMap = VALUES(shiftMap), offNames = VALUES(offNames), quotaCap = VALUES(quotaCap), locName = VALUES(locName), offAliases = VALUES(offAliases), groupName = VALUES(groupName)`,
+    [body.enabled === true, body.enabled === true && body.autoOnPublish === true, defaultClass, JSON.stringify(shiftMap), JSON.stringify(offNames), cap, locName, JSON.stringify(offAliases), groupName]);
 }
 
 // 本月（日曆月）本系統已用的額度：成功推送的人月數
@@ -108,10 +109,40 @@ export async function expectedSchedule(pool, { month, department, employeeIds, f
   return { settings, people, unmapped, stats, start, to };
 }
 
+// 每位員工在筋斗雲所屬的考勤群組（取得員工帳號資料 API 的 atd_group_name）。讀不到時回傳 { map: null, error }，不擋預覽
+async function loadGroups(pool, accounts) {
+  if (accounts.length === 0) return { map: new Map(), error: null };
+  const cloud = await getCloudSettings(pool);
+  if (!cloudConfigured(cloud)) return { map: null, error: '尚未設定筋斗雲連線（系統設定 → 整合）' };
+  try {
+    const map = new Map();
+    for (let i = 0; i < accounts.length; i += 500) {
+      const out = await callCloud(cloud, 'get_UserData', { emp_ids: accounts.slice(i, i + 500).join(',') });
+      for (const u of out.data ?? []) map.set(String(u.user_id), String(u.atd_group_name ?? ''));
+    }
+    return { map, error: null };
+  } catch (error) {
+    return { map: null, error: error instanceof CloudError ? `${error.message}${error.detail ? `：${error.detail}` : ''}` : String(error.message ?? error) };
+  }
+}
+
 // 要不要推：算出每個人「和上次推送不同」的格子（只算今天以後）
 export async function planScheduleSync(pool, { month, department, employeeIds } = {}) {
   const exp = await expectedSchedule(pool, { month, department, employeeIds, fromDate: today() });
-  const { settings, people, unmapped, stats, start, to } = exp;
+  const { settings, unmapped, stats, start, to } = exp;
+  let people = exp.people;
+  // 考勤群組：顯示每位員工的群組；設定了「只同步這個群組」就排除不在群組的人（讀不到群組時不篩選，但推送會被擋下）
+  const grp = await loadGroups(pool, [...people.values()].map((p) => p.account));
+  const eligible = [...people.values()].map((p) => ({ employeeId: p.employeeId, name: p.name, account: p.account, group: grp.map ? (grp.map.get(p.account) ?? '') : null }));
+  const excluded = [];
+  if (settings.groupName && grp.map) {
+    people = new Map([...people].filter(([, p]) => {
+      const g = grp.map.get(p.account) ?? '';
+      if (g === settings.groupName) return true;
+      excluded.push({ employeeId: p.employeeId, name: p.name, group: g });
+      return false;
+    }));
+  }
   const [synced] = await pool.query("SELECT employeeId, DATE_FORMAT(date, '%Y-%m-%d') AS date, payload FROM sjdc_schedule_sync WHERE date BETWEEN ? AND ?", [start, to]);
   const syncedBy = new Map(synced.map((r) => [`${r.employeeId}|${r.date}`, r.payload]));
   const pending = [];
@@ -127,7 +158,7 @@ export async function planScheduleSync(pool, { month, department, employeeIds } 
   return {
     month, from: start, to, settings: { enabled: settings.enabled, autoOnPublish: settings.autoOnPublish, quotaCap: settings.quotaCap },
     people: pending.map((p) => ({ employeeId: p.employeeId, name: p.name, account: p.account, cells: p.cells, changed: p.changed.length })),
-    eligible: [...people.values()].map((p) => ({ employeeId: p.employeeId, name: p.name, account: p.account })),
+    eligible, groups: { filter: settings.groupName, available: !!grp.map, error: grp.error, excluded },
     totalPeople: people.size, personsToPush: pending.length, changedCells: pending.reduce((n, p) => n + p.changed.length, 0),
     unchangedPeople: people.size - pending.length, orphans, unmapped: [...unmapped.values()],
     notEligible: stats.notEligible, summary: { derivedWorkDays: stats.derivedWorkDays, blankRestDays: stats.blankRestDays, unknownDays: stats.unknownDays, draftDays: stats.draftDays, withoutCells: stats.withoutCells },
@@ -149,6 +180,7 @@ export async function pushScheduleSync(pool, user, { month, department, employee
   const cloud = await getCloudSettings(pool);
   if (!cloudConfigured(cloud)) throw new CloudError(409, '尚未設定筋斗雲連線（系統設定 → 整合）');
   const plan = await planScheduleSync(pool, { month, department, employeeIds });
+  if (settings.groupName && !plan.groups.available) throw new CloudError(409, '無法讀取筋斗雲的員工群組，已停止同步以避免推給不在群組的人', plan.groups.error ?? undefined);
   if (plan._pending.length > MAX_PEOPLE) throw new CloudError(400, '一次最多 400 人，請分批同步');
   if (plan.quota.overCap && !force) {
     if (triggeredBy !== 'manual') {

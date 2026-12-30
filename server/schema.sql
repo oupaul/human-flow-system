@@ -1512,3 +1512,6 @@ CREATE TABLE IF NOT EXISTS sjdc_schedule_pushes (
 ALTER TABLE sjdc_schedule_settings ADD COLUMN IF NOT EXISTS locName VARCHAR(100) NOT NULL DEFAULT '';
 ALTER TABLE sjdc_schedule_settings ADD COLUMN IF NOT EXISTS offAliases TEXT NULL;
 ALTER TABLE sjdc_schedule_settings ALTER COLUMN defaultClass SET DEFAULT '正常班';
+
+-- 班表同步：只同步這個考勤群組（見 migrations/093_sjdc_schedule_group.sql）
+ALTER TABLE sjdc_schedule_settings ADD COLUMN IF NOT EXISTS groupName VARCHAR(100) NOT NULL DEFAULT '';

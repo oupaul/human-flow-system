@@ -43,6 +43,7 @@ const SjdcScheduleCard = () => {
         <label className="flex items-center gap-3 text-sm"><Switch checked={form.autoOnPublish} disabled={!form.enabled} onCheckedChange={(v) => setForm({ ...form, autoOnPublish: v })} />{t("settings:sjdcSchedule.autoOnPublish")}</label>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1"><Label>{t("settings:sjdcSchedule.defaultClass")}</Label><Input value={form.defaultClass} onChange={(e) => setForm({ ...form, defaultClass: e.target.value })} /></div>
+          <div className="space-y-1"><Label>{t("settings:sjdcSchedule.groupName")}</Label><Input value={form.groupName} placeholder={t("settings:sjdcSchedule.groupNamePlaceholder")} onChange={(e) => setForm({ ...form, groupName: e.target.value })} /></div>
           <div className="space-y-1"><Label>{t("settings:sjdcSchedule.locName")}</Label><Input value={form.locName} placeholder={t("settings:sjdcSchedule.locNamePlaceholder")} onChange={(e) => setForm({ ...form, locName: e.target.value })} /></div>
           <div className="space-y-1"><Label>{t("settings:sjdcSchedule.quotaCap")}</Label><Input type="number" min={0} value={form.quotaCap} onChange={(e) => setForm({ ...form, quotaCap: Number(e.target.value) })} /></div>
         </div>

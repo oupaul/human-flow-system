@@ -1412,4 +1412,5 @@ export const MESSAGES = [
   ['一次最多比對 10 位（每位會扣一筆額度）', 'Compare at most 10 people at a time (each uses one quota)', '一度に比較できるのは最大10人です（1人につき枠を1件消費します）'],
   ['這些員工沒有可比對的班表（需要出勤來源為外部匯入、有考勤帳號，且這個月有已發布的格子）', 'These employees have no schedule to compare (they need an imported attendance source, an attendance account and published cells this month)', '比較できるシフトがありません（外部取込の出勤元・勤怠アカウント・今月の公開済みセルが必要です）'],
   ['與筋斗雲比對班表失敗', 'Failed to compare the schedule with the cloud service', '筋斗雲とのシフト比較に失敗しました'],
+  ['無法讀取筋斗雲的員工群組，已停止同步以避免推給不在群組的人', 'Cannot read the employees’ groups from the cloud service; sync was stopped to avoid pushing to people outside the group', '筋斗雲から従業員のグループを取得できないため、グループ外の人へ送信しないよう同期を停止しました'],
 ];

@@ -237,6 +237,8 @@
     "limits": "Shift class names and holiday types must already exist in the cloud service and belong to the employee’s attendance group, otherwise that employee fails (the reason is shown). Dates cannot be earlier than today; cleared cells cannot be deleted in the cloud service; days that already have leave or overtime there are skipped; each person-month pushed uses one quota, so only people with changes are pushed. Only employees whose attendance source is “imported” and who have an attendance account are pushed.",
     "locName": "Assigned work location name (as set on the cloud roster)",
     "locNamePlaceholder": "blank = none",
-    "offAliases": "Synonyms for day-off types (separated by “、”; treated as the same when comparing and never overwritten)"
+    "offAliases": "Synonyms for day-off types (separated by “、”; treated as the same when comparing and never overwritten)",
+    "groupName": "Only sync this attendance group (name in the cloud service)",
+    "groupNamePlaceholder": "blank = no filter"
   }
 }

@@ -4990,10 +4990,11 @@ test('班表同步到筋斗雲：週末與假日有設定、其他空白視為�
   const offCell = (eid, date) => pool.query("INSERT INTO work_schedules (employeeId, date, kind, offType, published) VALUES (?, ?, 'off', 'rest_day', TRUE)", [eid, date]);
   const realFetch = globalThis.fetch;
   const calls = [];
-  let replies = {}; let scheduleReply = { status: '0', data: [] };
+  let replies = {}; let scheduleReply = { status: '0', data: [] }; let userReply = { status: '0', data: [] };
   globalThis.fetch = async (url, init) => {
     if (!String(url).includes('cloud.example.test')) return realFetch(url, init);
     const body = new URLSearchParams(init.body);
+    if (String(url).includes('get_UserData')) return new Response(JSON.stringify(userReply), { status: 200 });   // 員工所屬群組（不算在 calls 裡）
     if (String(url).includes('get_AtdSchedule')) { calls.push({ url: String(url), get: Object.fromEntries(body) }); return new Response(JSON.stringify(scheduleReply), { status: 200 }); }
     const data = JSON.parse(body.get('data'));
     calls.push({ url: String(url), data });
@@ -5085,6 +5086,22 @@ test('班表同步到筋斗雲：週末與假日有設定、其他空白視為�
     assert.deepEqual([afterSeed.personsToPush, afterSeed.changedCells], [1, 1]);
     await pushScheduleSync(pool, user, { month, employeeIds: [who.a.eid] });
     assert.deepEqual(calls.at(-1).data[0].atd_data, [{ atd_work_date: other, loc_name: '測試辦公室', class_name: '正常班' }]);
+
+    // 只同步這個考勤群組：預覽顯示每位員工的群組、排除不在群組的人；讀不到群組時不能推
+    const full = { enabled: true, defaultClass: '正常班', shiftMap: { [s2.insertId]: '晚班' }, locName: '測試辦公室', quotaCap: 3000 };
+    await saveScheduleSyncSettings(pool, { ...full, groupName: '甲群組' });
+    userReply = { status: '0', data: [{ user_id: 'CLOUD-A', atd_group_name: '甲群組' }, { user_id: 'CLOUD-C', atd_group_name: '乙群組' }] };
+    const grouped = await planScheduleSync(pool, { month });
+    assert.deepEqual(grouped.eligible.map((e) => [e.account, e.group]).sort(), [['CLOUD-A', '甲群組'], ['CLOUD-C', '乙群組']]);
+    assert.deepEqual([grouped.groups.available, grouped.groups.excluded.map((e) => e.employeeId)], [true, [cEid]]);
+    assert.equal(grouped.people.some((x) => x.employeeId === cEid), false, '不在群組的人不會被推');
+    userReply = { status: '-1', msg: '無權限' };
+    const blocked = await planScheduleSync(pool, { month });
+    assert.equal(blocked.groups.available, false);
+    await assert.rejects(pushScheduleSync(pool, user, { month }), /無法讀取筋斗雲的員工群組/);
+    userReply = { status: '0', data: [] };
+    await saveScheduleSyncSettings(pool, { ...full, groupName: '' });
+    assert.equal((await planScheduleSync(pool, { month })).groups.excluded.length, 0, '沒設定群組就不篩選');
 
     // 額度上限：超過要確認，發布時自動推會略過
     const used = (await planScheduleSync(pool, { month })).quota.usedThisMonth;

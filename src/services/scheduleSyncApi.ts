@@ -1,12 +1,13 @@
 import { apiFetch } from "@/lib/apiClient";
 
-export interface ScheduleSyncSettings { enabled: boolean; autoOnPublish: boolean; defaultClass: string; locName: string; shiftMap: Record<string, string>; offNames: Record<string, string>; offAliases: Record<string, string[]>; quotaCap: number }
+export interface ScheduleSyncSettings { enabled: boolean; autoOnPublish: boolean; defaultClass: string; locName: string; groupName: string; shiftMap: Record<string, string>; offNames: Record<string, string>; offAliases: Record<string, string[]>; quotaCap: number }
 export interface ScheduleSyncPlan {
   month: string; from: string; to: string; totalPeople: number; personsToPush: number; changedCells: number; unchangedPeople: number; notEligible: number; orphans: number;
   unmapped: { type: string; key: string }[];
   people: { employeeId: string; name: string; account: string; cells: number; changed: number }[];
   quota: { estimate: number; usedThisMonth: number; cap: number; overCap: boolean };
-  eligible: { employeeId: string; name: string; account: string }[];
+  eligible: { employeeId: string; name: string; account: string; group: string | null }[];
+  groups: { filter: string; available: boolean; error: string | null; excluded: { employeeId: string; name: string; group: string }[] };
   summary: { derivedWorkDays: number; blankRestDays: number; unknownDays: number; draftDays: number; withoutCells: number };
 }
 export interface ScheduleCompare {
