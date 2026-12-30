@@ -18,10 +18,11 @@ const TONE: Record<MailState, string> = {
   queued: "border-slate-300 bg-slate-50 text-slate-700",
   noEmail: "border-amber-300 bg-amber-50 text-amber-800",
   badDomain: "border-amber-300 bg-amber-50 text-amber-800",
+  notPublished: "border-slate-300 bg-slate-50 text-slate-600",
   noPassword: "border-amber-300 bg-amber-50 text-amber-800",
   inactive: "border-slate-300 bg-slate-50 text-slate-600",
 };
-const ORDER: MailState[] = ["ready", "failed", "queued", "sent", "noPassword", "badDomain", "noEmail", "inactive"];
+const ORDER: MailState[] = ["ready", "failed", "queued", "sent", "noPassword", "notPublished", "badDomain", "noEmail", "inactive"];
 
 // 以 email 寄送加密 PDF 薪資單：預覽收件名單、寄測試信給自己、逐人寄送（背景執行，畫面定時更新進度）、重寄失敗的
 const PayslipMailDialog = ({ month, open, onClose }: { month: string; open: boolean; onClose: () => void }) => {

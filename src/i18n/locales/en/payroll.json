@@ -696,7 +696,8 @@
         "noEmail": "No email",
         "badDomain": "Domain not allowed",
         "noPassword": "No password",
-        "inactive": "Left the company"
+        "inactive": "Left the company",
+        "notPublished": "Not published to this person"
       },
       "sendSelected": "Send selected ({{count}})",
       "selectAll": "Select everyone who can be sent",
@@ -717,7 +718,11 @@
       "cleared": "PDF password cleared",
       "clear": "Clear password",
       "warn": "Do not use your ID number, birthday or login password. After you change it, only PDFs sent from then on use the new password; PDFs already sent keep the old one."
-    }
+    },
+    "publishedTrial": "Trial published {{date}} ({{count}} only)",
+    "publishAll": "Publish to everyone",
+    "onlyPicked": "Publish only to selected people (for testing; others cannot see it and are not notified)",
+    "onlyPickedHint": "{{count}} selected. When the test looks fine, press “Publish to everyone”."
   },
   "officialPending": {
     "title": "A newer official insurance rate or bracket table has not been imported",

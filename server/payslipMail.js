@@ -108,6 +108,8 @@ async function buildRows(pool, month, snapshot) {
   const [pw] = await pool.execute(`SELECT employeeId FROM payslip_pdf_passwords WHERE employeeId IN (${mark})`, ids);
   const [logs] = await pool.execute(
     "SELECT employeeId, status, reason, attempts, DATE_FORMAT(sentAt, '%Y-%m-%d %H:%i') AS sentAt, TIMESTAMPDIFF(MINUTE, lastAttemptAt, NOW()) AS minutesAgo FROM payslip_mail_log WHERE month = ?", [month]);
+  const [tg] = await pool.execute('SELECT employeeId FROM payslip_publish_targets WHERE snapshotId = ?', [snapshot.id]);
+  const targetSet = tg.length > 0 ? new Set(tg.map((t) => t.employeeId)) : null;   // 試行發布：只有名單內的人能寄
   const empBy = new Map(emps.map((e) => [e.employeeId, e]));
   const hasPw = new Set(pw.map((r) => r.employeeId));
   const logBy = new Map(logs.map((l) => [l.employeeId, l]));
@@ -118,6 +120,7 @@ async function buildRows(pool, month, snapshot) {
     let reason = null;
     if (log?.status === 'sent') state = 'sent';
     else if (!e || !e.active) { state = 'inactive'; reason = '已離職或停用'; }
+    else if (targetSet && !targetSet.has(item.employeeId)) { state = 'notPublished'; reason = '試行發布，尚未發布給這位'; }
     else if (!validEmail(e.email)) { state = 'noEmail'; reason = '沒有 email'; }
     else if (s.domains.length === 0 || !s.domains.includes(domainOf(e.email))) { state = 'badDomain'; reason = `網域 ${domainOf(e.email)} 不在允許清單`; }
     else if (!hasPw.has(item.employeeId)) { state = 'noPassword'; reason = '員工還沒設定 PDF 密碼'; }

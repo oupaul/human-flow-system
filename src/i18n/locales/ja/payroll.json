@@ -696,7 +696,8 @@
         "noEmail": "メールなし",
         "badDomain": "ドメイン不許可",
         "noPassword": "パスワード未設定",
-        "inactive": "退職済み"
+        "inactive": "退職済み",
+        "notPublished": "この人には未公開"
       },
       "sendSelected": "選択分を送信（{{count}}）",
       "selectAll": "送信可能な人をすべて選択",
@@ -717,7 +718,11 @@
       "cleared": "PDF パスワードを削除しました",
       "clear": "パスワードを削除",
       "warn": "身分証番号・誕生日・ログインパスワードは使わないでください。変更後は、それ以降に送信する PDF から新しいパスワードになり、送信済みの PDF は古いパスワードのままです。"
-    }
+    },
+    "publishedTrial": "試験公開 {{date}}（{{count}} 名のみ）",
+    "publishAll": "全員に公開",
+    "onlyPicked": "選択した人のみに公開（テスト用。他の人には見えず、通知もされません）",
+    "onlyPickedHint": "{{count}} 名を選択中。問題なければ「全員に公開」を押してください。"
   },
   "officialPending": {
     "title": "公式の新しい保険料率または標準報酬等級表が未取り込みです",

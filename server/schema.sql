@@ -1515,3 +1515,11 @@ ALTER TABLE sjdc_schedule_settings ALTER COLUMN defaultClass SET DEFAULT '正常
 
 -- 班表同步：只同步這個考勤群組（見 migrations/093_sjdc_schedule_group.sql）
 ALTER TABLE sjdc_schedule_settings ADD COLUMN IF NOT EXISTS groupName VARCHAR(100) NOT NULL DEFAULT '';
+
+-- 薪資單試行發布（見 migrations/094_payslip_publish_targets.sql）
+CREATE TABLE IF NOT EXISTS payslip_publish_targets (
+  snapshotId INT NOT NULL,
+  employeeId VARCHAR(50) NOT NULL,
+  PRIMARY KEY (snapshotId, employeeId),
+  FOREIGN KEY (snapshotId) REFERENCES payroll_snapshots(id) ON DELETE CASCADE
+);

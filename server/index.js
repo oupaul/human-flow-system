@@ -4545,7 +4545,7 @@ const payslipFail = (res, error, fallback) => {
   return res.status(500).json({ error: fallback, detail: error.message });
 };
 api.post('/payroll/snapshots/:month/publish', requireRole(...SALARY_ROLES), async (req, res) => {
-  try { res.json({ message: '薪資單已發布', ...(await publishPayslips(pool, req.user, req.params.month, req.body.payDate)) }); } catch (error) { payslipFail(res, error, '發布薪資單失敗'); }
+  try { res.json({ message: '薪資單已發布', ...(await publishPayslips(pool, req.user, req.params.month, req.body.payDate, req.body.employeeIds)) }); } catch (error) { payslipFail(res, error, '發布薪資單失敗'); }
 });
 api.post('/payroll/snapshots/:month/unpublish', requireRole(...SALARY_ROLES), async (req, res) => {
   try { await unpublishPayslips(pool, req.params.month); res.json({ message: '已撤回薪資單' }); } catch (error) { payslipFail(res, error, '撤回薪資單失敗'); }

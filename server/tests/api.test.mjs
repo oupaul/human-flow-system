@@ -2473,13 +2473,36 @@ test('薪資單：鎖定後才能發布、員工要再驗證身分才能看自�
   const rates = { laborRate: 12.5, laborEmploymentRate: 1, laborEmployeeShare: 20, laborEmployerShare: 70, laborEmployerOnlyRate: 0.445, healthRate: 5.17, healthEmployeeShare: 30, healthEmployerShare: 60, healthAvgDependents: 0.56, healthDependentCap: 3, pensionEmployerRate: 6 };
   for (const [key, value] of Object.entries(rates)) await pool.query('INSERT INTO insurance_rates (effectiveDate, rateKey, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['2020-01-01', key, value]);
   await pool.query("INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage, fixedItems) VALUES (?, '2025-10-01', 40000, 40100, 40100, 40100, ?)", [eid, JSON.stringify([{ name: '自備筆電', amount: 1500, kind: 'add', includeInInsured: true, includeInHourly: false, taxable: true }])]);
-  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [eid] }), 201);
+  const other = who.mgr.eid;   // 第二位：用來測試「只發布給指定人員」
+  await pool.query("INSERT INTO employee_compensation (employeeId, effectiveDate, monthlySalary, laborInsuredSalary, healthInsuredSalary, pensionWage) VALUES (?, '2025-10-01', 30000, 30300, 30300, 30300)", [other]);
+  await expectStatus(as('hr', 'POST', '/payroll/snapshots', { month, employeeIds: [eid, other] }), 201);
 
   // 還沒鎖定不能發布；只有人資與管理員能發布
   await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/publish`, {}), 409);
   await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/lock`), 200);
   await expectStatus(as('a', 'POST', `/payroll/snapshots/${month}/publish`, {}), 403);
   await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/publish`, { payDate: 'oops' }), 400);
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/publish`, { employeeIds: ['NOPE'] }), 400);
+
+  // 試行發布：只發布給指定的人（先測試用），其他人看不到也開不了，人資看得到誰可見
+  const trial = await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/publish`, { employeeIds: [eid] }), 200);
+  assert.deepEqual([trial.partial, trial.visible], [true, 1]);
+  assert.equal((await expectStatus(as('a', 'GET', '/my-payslips'), 200)).payslips.length, 1);
+  assert.deepEqual((await expectStatus(as('mgr', 'GET', '/my-payslips'), 200)).payslips, [], '沒被選到的人看不到');
+  await expectStatus(as('mgr', 'POST', '/my-payslips/unlock', { password: PASSWORD }), 200);
+  await expectStatus(as('mgr', 'POST', `/my-payslips/${month}/open`), 404, '沒被選到的人也開不了');
+  const tStatus = await expectStatus(as('hr', 'GET', `/payroll/snapshots/${month}/payslip-status`), 200);
+  assert.deepEqual([tStatus.targets, tStatus.rows.map((r) => [r.employeeId, r.visible]).sort()], [[eid], [[eid, true], [other, false]].sort()]);
+  // 試行發布期間寄信：沒被選到的人不能寄
+  const trialMail = await expectStatus(as('hr', 'GET', `/payslip-mail/${month}`), 200);
+  assert.equal(trialMail.rows.find((r) => r.employeeId === other).state, 'notPublished');
+  // 再發布給全部：另一位這時才看得到
+  const everyone = await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/publish`, { payDate: `${month}-05` }), 200);
+  assert.deepEqual([everyone.partial, everyone.visible], [false, 2]);
+  assert.equal((await expectStatus(as('mgr', 'GET', '/my-payslips'), 200)).payslips.length, 1);
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/publish`, { employeeIds: [eid] }), 409);   // 已發布給全部，不能縮小
+  await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/unpublish`), 200);
+
 
   // 發布前員工看不到
   assert.deepEqual((await expectStatus(as('a', 'GET', '/my-payslips'), 200)).payslips, []);
@@ -2519,8 +2542,8 @@ test('薪資單：鎖定後才能發布、員工要再驗證身分才能看自�
   assert.deepEqual((await expectStatus(as('a', 'GET', '/my-payslips'), 200)).payslips, [], '解除鎖定就收回發布');
 
   await expectStatus(as('hr', 'DELETE', `/payroll/snapshots/${month}`), 200);
-  await pool.query('DELETE FROM payslip_views WHERE employeeId = ?', [eid]);
-  await pool.query("DELETE FROM employee_compensation WHERE employeeId = ? AND effectiveDate = '2025-10-01'", [eid]);
+  await pool.query('DELETE FROM payslip_views WHERE employeeId IN (?, ?)', [eid, other]);
+  await pool.query("DELETE FROM employee_compensation WHERE employeeId IN (?, ?) AND effectiveDate = '2025-10-01'", [eid, other]);
 });
 
 test('官方費率與級距待更新：記錄在狀態表、畫面提示讀得到、月結檢查會提醒，匯入後清掉', async () => {

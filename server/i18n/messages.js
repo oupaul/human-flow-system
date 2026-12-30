@@ -1413,4 +1413,6 @@ export const MESSAGES = [
   ['這些員工沒有可比對的班表（需要出勤來源為外部匯入、有考勤帳號，且這個月有已發布的格子）', 'These employees have no schedule to compare (they need an imported attendance source, an attendance account and published cells this month)', '比較できるシフトがありません（外部取込の出勤元・勤怠アカウント・今月の公開済みセルが必要です）'],
   ['與筋斗雲比對班表失敗', 'Failed to compare the schedule with the cloud service', '筋斗雲とのシフト比較に失敗しました'],
   ['無法讀取筋斗雲的員工群組，已停止同步以避免推給不在群組的人', 'Cannot read the employees’ groups from the cloud service; sync was stopped to avoid pushing to people outside the group', '筋斗雲から従業員のグループを取得できないため、グループ外の人へ送信しないよう同期を停止しました'],
+  ['選到不在這個月份試算裡的員工', 'Some selected employees are not in this month’s calculation', '選択した従業員がこの月の試算に含まれていません'],
+  ['已經發布給全部員工，要縮小範圍請先撤回', 'Already published to everyone; withdraw first to narrow the audience', '全員に公開済みです。対象を絞るには先に取り下げてください'],
 ];

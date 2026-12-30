@@ -696,7 +696,8 @@
         "noEmail": "沒有 email",
         "badDomain": "網域不符",
         "noPassword": "未設密碼",
-        "inactive": "已離職"
+        "inactive": "已離職",
+        "notPublished": "尚未發布給這位"
       },
       "sendSelected": "寄送勾選的（{{count}}）",
       "selectAll": "全選可寄送的人",
@@ -717,7 +718,11 @@
       "cleared": "PDF 密碼已清除",
       "clear": "清除密碼",
       "warn": "請不要使用身分證字號、生日或登入密碼。更改密碼後，只有之後寄出的 PDF 會用新密碼，已經寄出的仍是舊密碼。"
-    }
+    },
+    "publishedTrial": "試行發布 {{date}}（僅 {{count}} 人）",
+    "publishAll": "發布給全部員工",
+    "onlyPicked": "只發布給指定人員（先測試用，其他人看不到、也不通知）",
+    "onlyPickedHint": "已選 {{count}} 位。測試沒問題後，再按「發布給全部員工」。"
   },
   "officialPending": {
     "title": "官方有新版本的保險費率或投保級距還沒匯入",
