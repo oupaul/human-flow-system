@@ -51,6 +51,8 @@ const CATALOG = {
   'POST /comp-time-grants': ['leave', '手動核給補休'],
   'PUT /attendance/grace-settings': ['attendance', '修改外出打卡寬限設定'],
   'PUT /attendance/fill-no-punch-settings': ['attendance', '修改「整天未打卡自動補」開關'],
+  'PUT /settings/sjdc-schedule': ['settings', '修改班表同步到筋斗雲的設定'],
+  'POST /schedule/sjdc/push': ['schedule', '同步班表到筋斗雲'],
   'PUT /settings/sjdc-cloud': ['settings', '修改筋斗雲連線設定'],
   'POST /settings/sjdc-cloud/test': ['settings', '測試筋斗雲連線'],
   'POST /attendance/sjdc/preview': ['attendance', '從筋斗雲取回考勤（預覽）'],

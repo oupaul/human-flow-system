@@ -26,6 +26,8 @@ import { holidayApi } from "@/services/holidayApi";
 import { departmentApi } from "@/services/departmentApi";
 import { currentMonthStr } from "@/lib/taipeiDate";
 import { usePermissions } from "@/hooks/usePermissions";
+import SjdcSyncDialog from "@/components/schedule/SjdcSyncDialog";
+import { scheduleSyncApi } from "@/services/scheduleSyncApi";
 import { CellInput, MonthSchedule, OffType, ScheduleCell, ScheduleIssue } from "@/types/schedule";
 
 // 變形工時：二週／四週／八週的週期天數
@@ -64,6 +66,9 @@ const Schedule = () => {
   const [department, setDepartment] = useState(isManager && ownDepartment ? ownDepartment : "all");
   const canEdit = can("attendance.scheduleEdit") && (isStaffAdmin || (isManager && !!ownDepartment && department === ownDepartment));   // 排班、填班、發布；管理員收回時整頁唯讀
   const [mode, setMode] = useState("all");
+  const [syncStatus, setSyncStatus] = useState<{ enabled: boolean; autoOnPublish: boolean } | null>(null);
+  const [syncOpen, setSyncOpen] = useState(false);
+  useEffect(() => { if (isStaffAdmin) scheduleSyncApi.status().then(setSyncStatus).catch(() => setSyncStatus(null)); }, [isStaffAdmin]);   // 只有人資、管理員會看到「同步到筋斗雲」
   const [departments, setDepartments] = useState<string[]>([]);
   const [data, setData] = useState<MonthSchedule | null>(null);
   const [holidayNames, setHolidayNames] = useState<Record<string, string>>({});
@@ -189,6 +194,7 @@ const Schedule = () => {
     try {
       const result = await scheduleApi.publish(month, department === "all" ? undefined : department);
       toast.success(t("schedule:publish.done", { count: result.published }));
+      if (syncStatus?.enabled && syncStatus.autoOnPublish) toast.info(t("schedule:sjdc.autoStarted"));
       setPublishOpen(false);
       setPublishAck(false);
       await load();
@@ -249,6 +255,7 @@ const Schedule = () => {
           {canEdit && <Button variant="outline" onClick={() => setExcelOpen(true)}><FileSpreadsheet className="mr-2 h-4 w-4" />{t("schedule:page.excel")}</Button>}
           {canEdit && <Button variant="outline" onClick={() => setFillOpen(true)}><Wand2 className="mr-2 h-4 w-4" />{t("schedule:page.quickFill")}</Button>}
           {canEdit && <Button variant="outline" className="text-red-600 hover:text-red-700" onClick={() => setClearOpen(true)} disabled={unpublished === 0}><Trash2 className="mr-2 h-4 w-4" />{t("schedule:page.clear")}</Button>}
+          {isStaffAdmin && syncStatus?.enabled && <Button variant="outline" onClick={() => setSyncOpen(true)}>{t("schedule:sjdc.button")}</Button>}
           {canEdit && <Button className="bg-hrms-accent" onClick={() => setPublishOpen(true)} disabled={unpublished === 0}><Send className="mr-2 h-4 w-4" />{t("schedule:page.publish")}{unpublished > 0 && `（${unpublished}）`}</Button>}
         </div>
       </div>
@@ -361,6 +368,7 @@ const Schedule = () => {
         onClose={() => setActive(null)}
       />
 
+      {isStaffAdmin && <SjdcSyncDialog open={syncOpen} onOpenChange={setSyncOpen} month={month} department={department === "all" ? undefined : department} />}
       <ShiftTypesDialog open={shiftOpen} onOpenChange={setShiftOpen} canEdit={canManageShifts} onChanged={afterBulkChange} />
       <ScheduleExcelDialog open={excelOpen} onOpenChange={setExcelOpen} month={month} department={department} employees={employees} onDone={afterBulkChange} />
       <QuickFillDialog open={fillOpen} onOpenChange={setFillOpen} month={month} employees={employees} shiftTypes={data?.shiftTypes ?? []} onDone={afterBulkChange} />

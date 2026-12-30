@@ -76,7 +76,7 @@ export async function deleteShiftType(pool, id) {
 
 // ---- 班表 -----------------------------------------------------------------------------
 
-function monthRange(month) {
+export function monthRange(month) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month || ''))) throw new ScheduleError(400, '月份格式不正確（需 YYYY-MM）');
   const [y, m] = month.split('-').map(Number);
   return { from: `${month}-01`, to: new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10) };

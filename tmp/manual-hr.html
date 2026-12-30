@@ -1,0 +1,1612 @@
+<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><base href="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/"><style>
+@page { size: A4; margin: 18mm 16mm 20mm; }
+* { box-sizing: border-box; }
+body { font-family: -apple-system, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif; color: #1f2937; font-size: 10.5pt; line-height: 1.7; }
+h1 { font-size: 20pt; border-bottom: 2px solid #1e3a8a; padding-bottom: 6px; margin: 0 0 14px; color: #1e3a8a; page-break-before: always; }
+h2 { font-size: 14pt; margin: 22px 0 8px; color: #1e3a8a; }
+h3 { font-size: 11.5pt; margin: 16px 0 6px; }
+p, li { orphans: 3; widows: 3; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 9.5pt; page-break-inside: avoid; }
+th, td { border: 1px solid #cbd5e1; padding: 5px 8px; text-align: left; vertical-align: top; }
+th { background: #eff3fb; }
+blockquote { margin: 10px 0; padding: 6px 12px; border-left: 4px solid #f59e0b; background: #fffbeb; color: #78350f; }
+code { background: #f1f5f9; padding: 1px 4px; border-radius: 3px; font-size: 9.5pt; }
+img { max-width: 100%; max-height: 190mm; border: 1px solid #d1d5db; border-radius: 4px; margin: 8px 0; display: block; }
+a { color: #1d4ed8; text-decoration: none; }
+.cover { height: 235mm; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+.cover h1 { all: unset; font-size: 36pt; font-weight: 700; color: #1e3a8a; line-height: 1.3; }
+.cover p { font-size: 13pt; color: #64748b; margin-top: 12px; }
+.toc { page-break-before: always; }
+.toc h2 { font-size: 18pt; margin-top: 0; }
+.toc ol { list-style: none; padding: 0; }
+.toc li { padding: 3px 0; border-bottom: 1px dotted #cbd5e1; }
+.toc li.sub { padding-left: 22px; font-size: 9.5pt; color: #475569; border: 0; padding-top: 0; padding-bottom: 0; }
+</style></head><body>
+<div class="cover"><h1>人事管理系統<br>人資手冊</h1><p>版本日期 2026-12-30</p></div>
+<div class="toc"><h2>目錄</h2><ol><li class="">1. 快速上手與角色權限</li><li class="sub">這本手冊給誰</li><li class="sub">角色與權限</li><li class="sub">側邊選單</li><li class="sub">首次導入的建議順序</li><li class="sub">每月例行工作（總覽）</li><li class="sub">深色模式</li><li class="">2. 員工與部門管理</li><li class="sub">員工管理</li><li class="sub">部門管理</li><li class="">3. 合約與證照到期提醒</li><li class="sub">這個功能做什麼</li><li class="sub">進入方式</li><li class="sub">新增文件</li><li class="sub">到期狀態</li><li class="sub">系統什麼時候通知</li><li class="sub">續約或換證</li><li class="sub">附件與個資</li><li class="sub">建議的使用方式</li><li class="">4. 到職與離職檢查清單</li><li class="sub">這個功能做什麼</li><li class="sub">第一次使用：載入預設範本</li><li class="sub">編輯範本</li><li class="sub">什麼時候自動產生</li><li class="sub">處理清單</li><li class="sub">離職清單裡的「借用中的設備」</li><li class="sub">提醒</li><li class="sub">常見問題</li><li class="">5. 教育訓練紀錄</li><li class="sub">這個功能做什麼</li><li class="sub">建議的使用順序</li><li class="sub">課程</li><li class="sub">登錄上課紀錄</li><li class="sub">匯入既有的訓練紀錄</li><li class="sub">必修與到期</li><li class="sub">自動提醒</li><li class="sub">常見問題</li><li class="">6. 假別與請假加班簽核</li><li class="sub">申請審核</li><li class="sub">餘額與結算</li><li class="sub">設定</li><li class="sub">補休到期折算</li><li class="">7. 班表管理</li><li class="sub">做什麼</li><li class="sub">排班流程</li><li class="sub">同步到筋斗雲</li><li class="sub">與考勤的關係</li><li class="">8. 考勤紀錄與判定規則</li><li class="sub">考勤紀錄</li><li class="sub">遲到、早退怎麼判定</li><li class="sub">補齊整天沒打卡的上班日</li><li class="sub">在班時間與「幾點後到班需補請假」</li><li class="sub">彈性工時（指定人員）</li><li class="sub">考勤來源</li><li class="">9. 出勤打卡管理</li><li class="sub">今日出勤</li><li class="sub">打卡紀錄</li><li class="sub">打卡設定</li><li class="sub">缺卡與警示</li><li class="sub">申請審核（補卡、更正、公出）</li><li class="">10. 每月考勤確認與核對</li><li class="sub">流程</li><li class="sub">畫面功能</li><li class="sub">異常說明選項與更正打卡開關</li><li class="sub">確認基準：日曆月或計薪區間</li><li class="sub">單人核對</li><li class="sub">人資直接判定</li><li class="sub">逾期代為完成</li><li class="sub">重新開放</li><li class="sub">與薪資的關係</li><li class="">11. 資料匯入</li><li class="sub">該用哪一張卡片</li><li class="sub">從筋斗雲匯入（API）：考勤、請假、加班</li><li class="sub">門禁考勤匯入</li><li class="sub">通用匯入（請假、加班、已用結餘、教育訓練）</li><li class="sub">匯入紀錄與整批還原</li><li class="sub">匯入失敗怎麼查</li><li class="">12. 薪資設定</li><li class="sub">費率與級距</li><li class="sub">計薪規則</li><li class="sub">計算原則</li><li class="">13. 月結流程 SOP</li><li class="sub">流程總覽</li><li class="sub">步驟 5：月結檢查</li><li class="sub">步驟 6～8：試算、調整、鎖定</li><li class="sub">步驟 9～10：發布薪資單與寄送 PDF</li><li class="sub">步驟 11：列印與匯出</li><li class="">14. 績效獎金（季獎金）</li><li class="sub">公司規則與這個功能</li><li class="sub">整體流程</li><li class="sub">新增獎金表</li><li class="sub">績效評比怎麼來</li><li class="sub">分配怎麼算</li><li class="sub">核定與發放</li><li class="sub">注意事項</li><li class="">15. 報表與福利提醒</li><li class="sub">報表分析</li><li class="sub">福利提醒</li><li class="">16. 常見問題與疑難排解</li><li class="sub">員工與帳號</li><li class="sub">合約與證照</li><li class="sub">匯入</li><li class="sub">考勤與核對</li><li class="sub">薪資</li><li class="sub">備份與維護</li><li class="">17. 名詞表</li></ol></div>
+<section><h1 id="快速上手與角色權限">1. 快速上手與角色權限</h1><h2 id="這本手冊給誰">這本手冊給誰</h2><p>給負責人事作業的<strong>人資</strong>，也適用於<strong>管理員</strong>。員工自己的操作請看《員工手冊》。</p>
+<h2 id="角色與權限">角色與權限</h2><table>
+<thead>
+<tr>
+<th>角色</th>
+<th>能做什麼</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>員工</strong></td>
+<td>打卡、請假、加班、看自己的考勤與薪資單</td>
+</tr>
+<tr>
+<td><strong>主管</strong></td>
+<td>以上，加上審核所屬部門的請假與加班、看部門資料</td>
+</tr>
+<tr>
+<td><strong>人資</strong></td>
+<td>以上，加上全公司員工、假勤、考勤、匯入、薪資（人事成本）、福利、報表</td>
+</tr>
+<tr>
+<td><strong>管理員</strong></td>
+<td>人資的全部功能，加上帳號管理、操作紀錄、今日使用者、系統設定（備份、SSO、信件等）</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>薪資相關頁面（人事成本、薪資單）<strong>只有人資與管理員</strong>看得到。</p>
+</blockquote>
+<h2 id="側邊選單">側邊選單</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/home.jpg" alt="HR 首頁"></p>
+<table>
+<thead>
+<tr>
+<th>群組</th>
+<th>頁面</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>我的</td>
+<td>儀表板、我的入口、我的考勤、我的薪資單、出勤打卡</td>
+</tr>
+<tr>
+<td>人員與假勤</td>
+<td>員工管理、部門管理、假別管理、班表管理、合約與證照、到離職清單、教育訓練</td>
+</tr>
+<tr>
+<td>考勤</td>
+<td>考勤紀錄、考勤核對、資料匯入</td>
+</tr>
+<tr>
+<td>薪資與福利</td>
+<td>人事成本、績效獎金、福利提醒</td>
+</tr>
+<tr>
+<td>分析</td>
+<td>報表分析</td>
+</tr>
+<tr>
+<td>系統（管理員）</td>
+<td>帳號管理、操作紀錄、今日使用者、系統設定</td>
+</tr>
+</tbody></table>
+<h2 id="首次導入的建議順序">首次導入的建議順序</h2><ol>
+<li><strong>部門</strong>建立組織。</li>
+<li><strong>員工</strong>新增或匯入（含到職日、職位、Email）。</li>
+<li><strong>假別設定</strong>與國定假日，確認特休制度。</li>
+<li><strong>班表／班別</strong>與<strong>打卡設定</strong>（或決定考勤來源是匯入）。</li>
+<li><strong>人事成本 → 費率與級距</strong>、<strong>計薪規則</strong>，並為員工填薪資與投保資料。</li>
+<li>試跑一個月，用 <a href="#%E6%9C%88%E7%B5%90%E6%B5%81%E7%A8%8B-sop">月結流程</a> 走一遍。</li>
+</ol>
+<h2 id="每月例行工作總覽">每月例行工作（總覽）</h2><table>
+<thead>
+<tr>
+<th>時間</th>
+<th>工作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>月初</td>
+<td>匯入考勤（若為匯入來源）→ 寄考勤確認提醒</td>
+</tr>
+<tr>
+<td>確認期限內</td>
+<td>追蹤確認進度、核對員工說明</td>
+</tr>
+<tr>
+<td>期限後</td>
+<td>代為完成逾期者 → 月結檢查 → 試算 → 鎖定 → 發布薪資單</td>
+</tr>
+<tr>
+<td>隨時</td>
+<td>審核請假加班、處理補卡更正、福利提醒、合約與證照到期、到離職清單待辦、教育訓練到期與必修</td>
+</tr>
+</tbody></table>
+<h2 id="深色模式">深色模式</h2><p>右上角（語言選單旁）的月亮／太陽圖示可以切換外觀：<strong>淺色</strong>、<strong>深色</strong>、<strong>跟隨系統</strong>。長時間看螢幕、光線較暗的環境用深色比較舒服。</p>
+<ul>
+<li>選擇只記在<strong>這台瀏覽器</strong>，換電腦或換瀏覽器要重新選一次；預設是淺色。</li>
+<li>「跟隨系統」會依你的電腦（或手機）目前的淺色／深色設定自動切換。</li>
+<li><strong>列印</strong>（人事成本、薪資單）一律用淺色，不會印出一整片深色。</li>
+</ul>
+</section>
+<section><h1 id="員工與部門管理">2. 員工與部門管理</h1><h2 id="員工管理">員工管理</h2><p>進入「人員與假勤 → 員工管理」。</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/employees.jpg" alt="員工管理"></p>
+<h3 id="薪資與投保列表上直接看直接改">薪資與投保：列表上直接看、直接改</h3><p>員工列表有一欄「<strong>薪資與投保</strong>」（只有人資與管理員看得到），顯示目前生效的月薪，以及投保資料是否完整。<strong>月薪預設隱藏</strong>（顯示為 ••••••），避免一開頁面就被旁人看到；要看時點欄位標題旁的<strong>眼睛</strong>圖示，每次重新進入頁面又會自動隱藏。狀態標示不受影響，不必顯示金額也能看出誰缺資料：</p>
+<table>
+<thead>
+<tr>
+<th>標示</th>
+<th>意思</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>綠色「投保完整」</td>
+<td>月薪、勞保投保薪資、健保投保薪資、勞退提繳工資都已填</td>
+</tr>
+<tr>
+<td>紅色「投保未完整」</td>
+<td>少了其中一項（滑鼠移上去會寫缺哪一項），薪資試算會算不出那一項</td>
+</tr>
+<tr>
+<td>紅色「尚未設定」</td>
+<td>還沒有任何薪資紀錄</td>
+</tr>
+<tr>
+<td>灰色「不列入薪資」</td>
+<td>員工資料已勾選不列入薪資計算（例如老闆）</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>點那一格</strong>，就直接開啟「薪資與投保」視窗，不必先進詳細資料。</li>
+<li>篩選列的「<strong>薪資與投保</strong>」選「未完整」，只看需要補資料的人，並顯示人數。新進員工建議每次都查一下。</li>
+<li>開啟「員工詳細資料」時，最上方也有一張「薪資與投保」摘要卡，金額同樣預設隱藏，點旁邊的眼睛才顯示；缺的欄位用紅字標出，按鈕可以直接設定。</li>
+</ul>
+<h3 id="持有設備誰還借著公司的設備">持有設備：誰還借著公司的設備</h3><p>公司把庫存系統接到人資系統時（見管理員手冊「資產來源」），員工列表會多一欄「<strong>持有設備</strong>」，顯示這位同仁<strong>目前借用中、還沒歸還的設備件數</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>顯示</th>
+<th>意思</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>—</td>
+<td>沒有借用中的設備</td>
+</tr>
+<tr>
+<td>橘色數字</td>
+<td>有借用中的設備，都還沒逾期</td>
+</tr>
+<tr>
+<td>紅色數字</td>
+<td>其中有設備已逾期未還（滑鼠移上去會寫逾期幾件）</td>
+</tr>
+<tr>
+<td>?</td>
+<td>暫時查不到（庫存系統沒回應或金鑰有問題），滑鼠移上去看原因</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>點數字</strong>直接開啟員工詳細資料，看是哪些設備、借出日與到期日。</li>
+<li>篩選列的「<strong>持有設備</strong>」選「借用中」，只看目前借著設備的人，並顯示人數。<strong>辦理離職或調動前先篩一次</strong>，避免設備沒收回。</li>
+<li>沒有設定資產來源的公司，這一欄和篩選都不會出現。</li>
+</ul>
+<h3 id="新增員工">新增員工</h3><blockquote>
+<p>新增最近到職的員工時，系統會依範本自動產生<strong>到職清單</strong>（加保、設定薪資、建立合約…），見 <a href="#%E5%88%B0%E8%81%B7%E8%88%87%E9%9B%A2%E8%81%B7%E6%AA%A2%E6%9F%A5%E6%B8%85%E5%96%AE">到職與離職檢查清單</a>。辦理離職時同樣會產生離職清單。</p>
+</blockquote>
+<ol>
+<li>按「新增員工」。</li>
+<li>填寫<strong>姓名、員工編號、部門、職位、電子郵件、到職日</strong>（必填）。</li>
+<li>送出後系統會建立登入帳號並顯示<strong>臨時密碼（只顯示一次）</strong>，請安全地交給員工；員工首次登入需改密碼。</li>
+</ol>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/employee-add.jpg" alt="新增員工"></p>
+<h3 id="批次匯入員工csv">批次匯入員工（CSV）</h3><ol>
+<li>在員工管理頁選「匯入」，下載範本或使用自己的 CSV。</li>
+<li>必填欄位：<strong>姓名、員工編號、部門、職位、電子郵件、到職日</strong>。任何一個必填欄位空白，該列會失敗。</li>
+<li>上傳後先<strong>預覽</strong>，確認無誤再匯入；匯入完成會顯示每位員工的臨時密碼，請立即下載或記錄。</li>
+</ol>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/employee-import.jpg" alt="員工匯入"></p>
+<blockquote>
+<p>失敗時請查看結果列表中該列的原因（常見：到職日空白、員工編號重複、Email 重複、部門不存在）。</p>
+</blockquote>
+<h3 id="編輯離職考勤來源">編輯、離職、考勤來源</h3><ul>
+<li><strong>編輯</strong>：可改部門、職位、薪資、投保資料等。</li>
+<li><strong>離職</strong>：填離職日後，該員工不再出現在後續月份的計薪，當月按在職天數折算。</li>
+<li><strong>考勤來源</strong>：決定這個人的出勤資料從哪裡來——<ul>
+<li><strong>系統打卡</strong>：員工在系統打卡。</li>
+<li><strong>匯入</strong>：從筋斗雲等系統匯入。</li>
+<li><strong>門禁</strong>：匯入門禁（刷卡設備）紀錄。</li>
+<li><strong>免打卡</strong>：不計出勤。</li>
+</ul>
+</li>
+<li><strong>重設密碼</strong>：產生新的臨時密碼。</li>
+</ul>
+<h3 id="登入簡稱管理員">登入簡稱（管理員）</h3><p>管理員可在「帳號管理」為帳號設定登入簡稱（例如 <code>monica</code>），簡稱優先於 @ 前面的部分，且不可與其他帳號衝突。</p>
+<h2 id="部門管理">部門管理</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/departments.jpg" alt="部門管理"></p>
+<ul>
+<li>新增、改名、指定<strong>主管</strong>。主管會收到並審核該部門員工的請假與加班。</li>
+<li>部門有員工時不能刪除，請先調整員工部門。</li>
+</ul>
+</section>
+<section><h1 id="合約與證照到期提醒">3. 合約與證照到期提醒</h1><h2 id="這個功能做什麼">這個功能做什麼</h2><p>記錄員工<strong>有到期日的文件</strong>，快到期時<strong>自動通知人資</strong>，避免漏掉續約或換證（定期契約期滿未處理、證照過期都可能有法律風險）。</p>
+<table>
+<thead>
+<tr>
+<th>類型</th>
+<th>例子</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>定期契約</td>
+<td>第一期、第二期定期契約</td>
+</tr>
+<tr>
+<td>試用期</td>
+<td>試用期（3 個月）</td>
+</tr>
+<tr>
+<td>工作證</td>
+<td>外籍員工的居留與工作許可</td>
+</tr>
+<tr>
+<td>專業證照</td>
+<td>職業安全衛生管理員、消防管理人等法定證照</td>
+</tr>
+<tr>
+<td>其他</td>
+<td>其他有期限的文件</td>
+</tr>
+</tbody></table>
+<p>只有<strong>人資與管理員</strong>看得到這個功能。附件可能含身分證件等個資，所以每次下載都會寫入「操作紀錄」。</p>
+<h2 id="進入方式">進入方式</h2><ul>
+<li>側邊選單「人員與假勤 → <strong>合約與證照</strong>」。</li>
+<li><strong>儀表板</strong>：有逾期或進入提醒期的文件時，會自動出現「合約與證照到期」卡片，點人名直接到該員工的文件；沒有需要處理的就不佔版面。</li>
+<li><strong>員工詳細資料</strong>：有一張「合約與證照」摘要，列出目前有效的文件，按「管理」進入。</li>
+</ul>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/documents.jpg" alt="合約與證照"></p>
+<h2 id="新增文件">新增文件</h2><ol>
+<li><p>按「<strong>新增文件</strong>」。</p>
+</li>
+<li><p>選擇員工、類型，填寫<strong>文件名稱</strong>（例如「第二期定期契約」）。</p>
+</li>
+<li><p>填<strong>到期日</strong>（必填）與起始日（選填）。</p>
+</li>
+<li><p><strong>提前提醒天數</strong>：到期前幾天開始通知人資。系統依類型帶入預設值，可以修改：</p>
+<table>
+<thead>
+<tr>
+<th>類型</th>
+<th>預設提前天數</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>定期契約、其他</td>
+<td>30 天</td>
+</tr>
+<tr>
+<td>試用期</td>
+<td>14 天</td>
+</tr>
+<tr>
+<td>工作證、專業證照</td>
+<td>60 天（換證需要時間）</td>
+</tr>
+</tbody></table>
+</li>
+<li><p>視需要勾選「<strong>同時通知員工本人</strong>」、填備註、上傳<strong>附件</strong>（PDF 或圖片，5 MB 內）。</p>
+</li>
+<li><p>儲存。</p>
+</li>
+</ol>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/document-add.jpg" alt="新增合約或證照"></p>
+<h2 id="到期狀態">到期狀態</h2><table>
+<thead>
+<tr>
+<th>標示</th>
+<th>意思</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>剩 N 天（灰色）</td>
+<td>還沒到提醒期</td>
+</tr>
+<tr>
+<td>剩 N 天（橘色）</td>
+<td><strong>提醒期內</strong>，該處理了</td>
+</tr>
+<tr>
+<td>逾期 N 天（紅色）</td>
+<td>已過期仍未處理</td>
+</tr>
+<tr>
+<td>已處理（綠色）</td>
+<td>已續約、換證或不再需要，不再提醒</td>
+</tr>
+</tbody></table>
+<p>頁面上方的「已逾期 N 份」「提醒期內 N 份」可以直接點，只看那一類。篩選列也可以依<strong>類型</strong>與<strong>狀態</strong>篩選，或搜尋員工與文件名稱。</p>
+<h2 id="系統什麼時候通知">系統什麼時候通知</h2><p>每天自動檢查，<strong>不會重複轟炸</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>時機</th>
+<th>通知誰</th>
+<th>次數</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>進入提醒期（到期前 N 天）</td>
+<td>人資與管理員（通知通道）</td>
+<td>一次</td>
+</tr>
+<tr>
+<td>到期後仍未處理</td>
+<td>人資與管理員</td>
+<td>再一次</td>
+</tr>
+<tr>
+<td>試用期進入提醒期</td>
+<td>另外提醒<strong>直屬主管</strong>填寫考核結果</td>
+<td>一次</td>
+</tr>
+<tr>
+<td>勾選「通知員工本人」</td>
+<td>員工本人</td>
+<td>與上面同時</td>
+</tr>
+</tbody></table>
+<ul>
+<li>通知給主管與員工本人，需要管理員在「系統設定」開啟「<strong>寄送個人通知</strong>」並設好 SMTP。</li>
+<li><strong>已離職的員工</strong>與<strong>已處理的文件</strong>不會提醒。</li>
+<li>修改<strong>到期日</strong>或<strong>提前天數</strong>後，提醒會依新日期重新計算。</li>
+<li>通知通道若是「不發送」，仍會在儀表板與本頁看到狀態，只是不會收到信或訊息。</li>
+</ul>
+<h2 id="續約或換證">續約或換證</h2><p>到期前處理時：</p>
+<ol>
+<li>按該列的「<strong>續約／換證</strong>」。</li>
+<li>系統帶入同一位員工、類型與名稱，<strong>起始日接在舊的到期日隔天</strong>，你填新的<strong>到期日</strong>、上傳新附件。</li>
+<li>儲存後建立新的一份，舊的<strong>自動標成「已處理」</strong>，歷史完整保留。</li>
+</ol>
+<p>只是不需要再追蹤（例如試用期通過、證照不再需要）時，按列上的「<strong>標記已處理</strong>」（打勾圖示），可填處理說明。標錯了可以按「取消已處理」。</p>
+<h2 id="附件與個資">附件與個資</h2><ul>
+<li>只有人資與管理員能下載附件，<strong>每次下載都會記錄</strong>，管理員可在「操作紀錄」查到是誰、什麼時候。</li>
+<li>附件備份跟著系統的每日備份一起保存。</li>
+<li>刪除一份文件會<strong>連附件一起永久刪除</strong>；只是續約或換證，請用「續約／換證」保留歷史。</li>
+</ul>
+<h2 id="建議的使用方式">建議的使用方式</h2><ol>
+<li>先把<strong>現有員工</strong>的定期契約與法定證照一次建進去（用到期日最近的優先）。</li>
+<li>之後<strong>新進員工</strong>到職時，順手建立契約與試用期。</li>
+<li>每週看一次儀表板卡片，月初再用狀態篩選「需處理」確認沒有漏掉。</li>
+</ol>
+</section>
+<section><h1 id="到職與離職檢查清單">4. 到職與離職檢查清單</h1><h2 id="這個功能做什麼">這個功能做什麼</h2><p>新增員工、辦理離職時，系統依<strong>範本</strong>自動產生待辦，每個項目有<strong>負責人</strong>與<strong>期限</strong>。避免漏掉加保、退保、資產歸還、打卡裝置撤銷、特休結算這類「沒做不會馬上出事、但之後很麻煩」的工作。</p>
+<table>
+<thead>
+<tr>
+<th>誰</th>
+<th>看到什麼</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>人資、管理員</strong></td>
+<td>側邊選單「人員與假勤 → <strong>到離職清單</strong>」：所有員工的清單與進度；儀表板有逾期與 7 天內到期的提醒卡片</td>
+</tr>
+<tr>
+<td><strong>直屬主管、指定人員、員工本人</strong></td>
+<td>只看到<strong>指派給自己</strong>的項目，在「我的入口」（主管也在儀表板）的「<strong>我的待辦</strong>」卡片</td>
+</tr>
+</tbody></table>
+<p>只有人資與管理員能管理範本與所有清單。</p>
+<h2 id="第一次使用載入預設範本">第一次使用：載入預設範本</h2><ol>
+<li>進入「到離職清單」→「<strong>範本</strong>」分頁。</li>
+<li>按「<strong>載入預設範本</strong>」，系統建立一份「一般到職流程」與一份「一般離職流程」。</li>
+<li>依公司實際流程修改：新增、刪除、調整負責人與期限。</li>
+</ol>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/checklist-templates.jpg" alt="範本"></p>
+<p>預設內容（可全部修改）：</p>
+<table>
+<thead>
+<tr>
+<th>到職</th>
+<th>負責人</th>
+<th>期限</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>建立登入帳號並交給員工臨時密碼</td>
+<td>人資</td>
+<td>到職日前 1 天</td>
+</tr>
+<tr>
+<td>設定薪資與投保資料</td>
+<td>人資</td>
+<td>到職日</td>
+</tr>
+<tr>
+<td>辦理勞保、健保、勞退加保</td>
+<td>人資</td>
+<td>到職日</td>
+</tr>
+<tr>
+<td>建立合約與試用期</td>
+<td>人資</td>
+<td>到職日</td>
+</tr>
+<tr>
+<td>設定直屬主管與班別</td>
+<td>人資</td>
+<td>到職日</td>
+</tr>
+<tr>
+<td>準備電腦、門禁卡與座位</td>
+<td>直屬主管</td>
+<td>到職日前 1 天</td>
+</tr>
+<tr>
+<td>安排新人訓練與帶領人</td>
+<td>直屬主管</td>
+<td>到職日後 3 天</td>
+</tr>
+<tr>
+<td>閱讀並同意公司規定</td>
+<td>員工本人</td>
+<td>到職日後 7 天</td>
+</tr>
+</tbody></table>
+<table>
+<thead>
+<tr>
+<th>離職</th>
+<th>負責人</th>
+<th>期限</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>工作與文件交接、離職面談</td>
+<td>直屬主管、人資</td>
+<td>離職日前 3 天</td>
+</tr>
+<tr>
+<td>歸還公司資產</td>
+<td>直屬主管</td>
+<td>離職日</td>
+</tr>
+<tr>
+<td>撤銷打卡裝置綁定</td>
+<td>人資</td>
+<td>離職日</td>
+</tr>
+<tr>
+<td>特休與補休結算</td>
+<td>人資</td>
+<td>離職日</td>
+</tr>
+<tr>
+<td>辦理勞保、健保、勞退退保</td>
+<td>人資</td>
+<td>離職日</td>
+</tr>
+<tr>
+<td>處理合約與證照</td>
+<td>人資</td>
+<td>離職日</td>
+</tr>
+<tr>
+<td>確認最後一個月薪資</td>
+<td>人資</td>
+<td>離職日後 5 天</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>離職時，員工的<strong>登入帳號本來就會自動停用</strong>，所以離職清單裡沒有這一項；打卡裝置要另外撤銷。</p>
+</blockquote>
+<h2 id="編輯範本">編輯範本</h2><p>按範本旁的「修改」，或「新增範本」。</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/checklist-template-edit.jpg" alt="編輯範本"></p>
+<table>
+<thead>
+<tr>
+<th>欄位</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>類型</td>
+<td>到職或離職</td>
+</tr>
+<tr>
+<td>範本名稱</td>
+<td>例如「業務部到職流程」</td>
+</tr>
+<tr>
+<td>適用部門</td>
+<td>選「所有部門」或某個部門。<strong>員工的部門符合（或範本適用所有部門）的範本全部會套用</strong>，所以可以用一份共用範本加上各部門的專屬範本</td>
+</tr>
+<tr>
+<td>啟用</td>
+<td>停用後不會再產生，已產生的不受影響</td>
+</tr>
+<tr>
+<td>項目</td>
+<td>名稱、說明、<strong>負責人</strong>、<strong>期限</strong>、前往連結；可上移、下移、刪除</td>
+</tr>
+</tbody></table>
+<p><strong>負責人</strong>有四種：</p>
+<table>
+<thead>
+<tr>
+<th>負責人</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>人資</td>
+<td>人資與管理員都能完成</td>
+</tr>
+<tr>
+<td>直屬主管</td>
+<td>取員工資料裡的直屬主管；<strong>沒設定或已離職時，自動改由人資負責</strong>，不會沒人管</td>
+</tr>
+<tr>
+<td>員工本人</td>
+<td>例如「閱讀並同意公司規定」，員工自己在我的入口完成</td>
+</tr>
+<tr>
+<td>指定人員</td>
+<td>固定某個人，例如總務負責門禁卡</td>
+</tr>
+</tbody></table>
+<p><strong>期限</strong>是相對天數：到職清單相對<strong>到職日</strong>，離職清單相對<strong>離職日</strong>，負數代表之前（−3＝前 3 天）。</p>
+<p><strong>前往連結</strong>（選填）是系統內的頁面，例如 <code>/documents</code>，清單上會出現「前往」按鈕，直接帶負責人到要處理的頁面。</p>
+<h2 id="什麼時候自動產生">什麼時候自動產生</h2><table>
+<thead>
+<tr>
+<th>時機</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>新增員工</strong>（個別新增或 CSV 匯入）且<strong>到職日在最近 60 天內或未來</strong></td>
+<td>自動產生到職清單</td>
+</tr>
+<tr>
+<td><strong>辦理離職</strong>（標記為離職）</td>
+<td>自動產生離職清單</td>
+</tr>
+<tr>
+<td><strong>復職</strong></td>
+<td>還在進行中的離職項目自動標成「已略過」</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>舊員工不會自動產生</strong>：到職日在 60 天以前的員工，新增或匯入時不會一次冒出一堆逾期待辦。要補的話用「為員工建立清單」。</li>
+<li>同一位員工已經有<strong>進行中的同類清單</strong>時，不會重複產生。</li>
+<li>沒有符合的範本時不會產生任何東西，請先載入或建立範本。</li>
+<li>產生時會通知人資；指派給主管、員工本人或指定人員的項目，另外寄個人通知（需要管理員開啟「寄送個人通知」）。</li>
+</ul>
+<h2 id="處理清單">處理清單</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/checklists.jpg" alt="到離職清單"></p>
+<p>每位員工一張卡片，顯示類型、基準日、<strong>進度條</strong>與<strong>逾期項目數</strong>。逾期的卡片預設展開。</p>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>前往</strong></td>
+<td>到對應的功能頁處理（例如到「合約與證照」建立契約）</td>
+</tr>
+<tr>
+<td><strong>完成</strong></td>
+<td>標記完成，記錄完成者與時間</td>
+</tr>
+<tr>
+<td><strong>略過</strong></td>
+<td>這個項目不需要（只有人資能略過）</td>
+</tr>
+<tr>
+<td><strong>還原</strong>（箭頭圖示）</td>
+<td>取消完成或略過，回到待辦</td>
+</tr>
+<tr>
+<td><strong>刪除</strong></td>
+<td>刪掉這個項目；做完的建議保留當紀錄</td>
+</tr>
+<tr>
+<td><strong>新增項目</strong></td>
+<td>臨時加一項，指定負責人與期限</td>
+</tr>
+</tbody></table>
+<p>上方可以依<strong>類型</strong>（到職、離職）、<strong>狀態</strong>（進行中、已完成、全部）篩選，或搜尋員工。</p>
+<h3 id="為員工建立清單">為員工建立清單</h3><p>按「<strong>為員工建立清單</strong>」，選擇員工與類型，<strong>基準日</strong>選填（到職預設用到職日、離職預設用離職日）。適合：</p>
+<ul>
+<li>舊員工補到職清單；</li>
+<li><strong>預計離職</strong>的員工，在正式辦理離職前先建好清單，讓交接與面談提早開始（基準日填預定離職日）。</li>
+</ul>
+<h2 id="離職清單裡的借用中的設備">離職清單裡的「借用中的設備」</h2><p>如果公司把<strong>庫存系統</strong>接到人資系統（管理員在「系統設定 → 資產來源」設定），<strong>離職清單的卡片上方會多一塊「借用中的設備」</strong>：</p>
+<ul>
+<li>列出這位同仁還沒歸還的設備：名稱、料號、數量、借出日、到期日，逾期的標紅；</li>
+<li>還有未歸還設備時，整塊會以黃色提醒「請提醒同仁歸還後再完成離職手續」；</li>
+<li>按「<strong>開啟庫存系統</strong>」直接到庫存系統處理歸還，回來按右邊的重新整理就會更新；</li>
+<li><strong>查不到時只顯示「暫時查不到」</strong>（例如庫存系統沒開機），<strong>不會擋住離職流程</strong>，請人工確認或稍後再試。</li>
+</ul>
+<p>員工詳細資料裡也有同樣的「借用中的設備」區塊。沒有設定資產來源的公司不會出現這一塊，「歸還公司資產」維持人工確認。</p>
+<blockquote>
+<p>系統用員工資料裡的 <strong>Email</strong> 去比對庫存系統借測時填寫的「借用人 Email」。員工的 Email 要和庫存系統一致，沒填借用人的借出記錄查不到。</p>
+</blockquote>
+<h2 id="提醒">提醒</h2><table>
+<thead>
+<tr>
+<th>時機</th>
+<th>通知誰</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>清單建立</td>
+<td>人資</td>
+</tr>
+<tr>
+<td>項目<strong>逾期</strong></td>
+<td>人資（每項只通知一次），負責人（需開啟個人通知）</td>
+</tr>
+</tbody></table>
+<p>儀表板的「<strong>到離職待辦</strong>」卡片列出逾期與 7 天內到期的項目，點了直接進入清單。</p>
+<h2 id="常見問題">常見問題</h2><p><strong>新增員工後沒有出現清單</strong>
+確認有沒有啟用的範本；到職日是不是在 60 天以前；員工的部門有沒有符合範本的適用部門。</p>
+<p><strong>主管說看不到待辦</strong>
+確認員工資料的「直屬主管」有設定；沒設定時項目會由人資負責。</p>
+<p><strong>離職清單重複了</strong>
+同一位員工同類清單進行中時不會重複產生；若已處理完再次離職，才會建立新的一份。</p>
+</section>
+<section><h1 id="教育訓練紀錄">5. 教育訓練紀錄</h1><h2 id="這個功能做什麼">這個功能做什麼</h2><ul>
+<li>記錄<strong>課程</strong>與每位員工的<strong>上課紀錄</strong>（日期、時數、成績、證書編號、證書檔案）。</li>
+<li>把課程設為<strong>必修</strong>（全公司或某個部門），追蹤誰還沒完成、誰的訓練快到期或已過期需要複訓。</li>
+<li><strong>快到期、已過期、必修沒完成</strong>時自動通知人資，避免法定訓練（例如職業安全衛生教育）漏掉。</li>
+<li>員工在「我的入口」看得到自己的訓練紀錄與證書。</li>
+</ul>
+<p>進入方式：側邊選單「人員與假勤 → <strong>教育訓練</strong>」。只有<strong>人資與管理員</strong>能管理。儀表板在有需要處理的項目時，會出現「教育訓練待處理」卡片；員工詳細資料也有一塊「教育訓練」，列出這位員工需要處理的必修課程。</p>
+<h2 id="建議的使用順序">建議的使用順序</h2><ol>
+<li>先到「<strong>課程</strong>」分頁建立課程，把法定或公司規定的設為必修。</li>
+<li>到「<strong>訓練紀錄</strong>」分頁，把既有的上課紀錄補登進去（一場次可一次登錄多位員工）。</li>
+<li>之後每次辦完訓練就登錄，平常看「<strong>必修與到期</strong>」分頁處理。</li>
+</ol>
+<h2 id="課程">課程</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/training-courses.jpg" alt="課程"></p>
+<p>按「新增課程」，欄位：</p>
+<table>
+<thead>
+<tr>
+<th>欄位</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>課程名稱、類別</td>
+<td>類別有法定訓練、職業安全衛生、專業技能、新進人員、其他</td>
+</tr>
+<tr>
+<td>預設時數</td>
+<td>登錄時沒填時數就用這個</td>
+</tr>
+<tr>
+<td><strong>必修課程</strong></td>
+<td>勾選後系統才會追蹤誰有沒有完成</td>
+</tr>
+<tr>
+<td>必修對象</td>
+<td>全公司在職員工，或指定某個部門</td>
+</tr>
+<tr>
+<td><strong>到職後幾天內要完成</strong></td>
+<td>例如 30。空白＝不限期（沒有通過紀錄就算尚未完成）</td>
+</tr>
+<tr>
+<td><strong>有效月數</strong></td>
+<td>完成後幾個月到期、需要複訓。例如 12。空白＝永久有效</td>
+</tr>
+<tr>
+<td>提前提醒天數</td>
+<td>到期前幾天開始提醒，預設 60 天</td>
+</tr>
+<tr>
+<td>啟用</td>
+<td>停用後不再追蹤，但歷史紀錄保留</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p><strong>完成期限怎麼算</strong>：從「<strong>到職日</strong>」與「<strong>課程建立日</strong>」較晚的那天起算。新進員工從到職日算；課程是後來才設成必修的，既有員工從課程建立日算，不會一建立課程就全部逾期好幾百天。</p>
+</blockquote>
+<p>已有上課紀錄的課程<strong>不能刪除</strong>，請改為停用。</p>
+<h2 id="登錄上課紀錄">登錄上課紀錄</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/training-session.jpg" alt="登錄上課紀錄"></p>
+<p>「訓練紀錄」分頁按「<strong>登錄上課紀錄</strong>」（或在「必修與到期」按某一列的「登錄完成」，會自動帶入課程與員工）：</p>
+<ol>
+<li>選課程、上課日期；時數空白就用課程預設。</li>
+<li><strong>結果</strong>：通過、出席，或未通過。<strong>未通過不算完成</strong>，必修仍會顯示尚未完成。</li>
+<li>勾選<strong>參加人員</strong>（可依部門篩選、搜尋、全選目前列出的）。</li>
+<li><strong>到期日</strong>不填會依課程的有效月數自動計算；證書上有明確到期日時可以手動填。</li>
+<li>按「登錄」，一次建立多位員工的紀錄。</li>
+</ol>
+<p>之後可以在「訓練紀錄」分頁<strong>修改單筆</strong>（時數、成績、證書編號、到期日），並上傳<strong>證書或簽到表</strong>（PDF 或圖片，5 MB 內）。證書可能含個資，只有人資、管理員與員工本人能下載，每次下載都會記錄在操作紀錄。</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/training-records.jpg" alt="訓練紀錄"></p>
+<h2 id="匯入既有的訓練紀錄">匯入既有的訓練紀錄</h2><p>第一次建立資料時，把過去的上課紀錄（Excel 或 CSV）一次匯入，不用一筆一筆登錄。</p>
+<ol>
+<li><p>先到「課程」分頁建立課程；<strong>要設為必修、要有有效月數的課程請先建立</strong>，匯入時才會自動算到期日。</p>
+</li>
+<li><p>進入「考勤 → <strong>資料匯入</strong>」，在「其他來源：紙本或其他系統的…」卡片，匯入類型選「<strong>教育訓練（既有的上課紀錄）</strong>」。教育訓練頁右上角的「匯入既有紀錄」也會帶你過去。</p>
+</li>
+<li><p>按「下載範本」，照格式整理資料：</p>
+<table>
+<thead>
+<tr>
+<th>欄位</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>員編或姓名</td>
+<td>至少一個，用來對應員工；對不上的可以在預覽時手動指定</td>
+</tr>
+<tr>
+<td><strong>課程</strong></td>
+<td>要和系統裡的課程名稱一致</td>
+</tr>
+<tr>
+<td><strong>上課日期</strong></td>
+<td>必填</td>
+</tr>
+<tr>
+<td>時數</td>
+<td>沒填就用課程的預設時數</td>
+</tr>
+<tr>
+<td>結果</td>
+<td>通過／合格、出席、未通過／不合格；沒填視為通過</td>
+</tr>
+<tr>
+<td>成績、證書編號、講師或機構、備註</td>
+<td>選填</td>
+</tr>
+<tr>
+<td>到期日</td>
+<td>沒填就依課程的有效月數自動計算；證書上有明確日期時填這欄</td>
+</tr>
+</tbody></table>
+</li>
+<li><p>上傳後按「預覽匯入」：系統自動辨識欄位（可以調整）、對應員工，列出<strong>將匯入幾筆</strong>、已存在略過幾筆、有問題的列。</p>
+</li>
+<li><p><strong>找不到的課程</strong>：可以勾選「<strong>自動建立找不到的課程</strong>」，系統會建成「選修、不設有效期限」的課程，之後再到「課程」分頁改成必修與有效月數。若要到期日自動計算，請先建立課程再匯入。</p>
+</li>
+<li><p>確認無誤按「確認匯入」。</p>
+</li>
+</ol>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/import-training-preview.jpg" alt="匯入教育訓練預覽"></p>
+<ul>
+<li><strong>同一人、同一課程、同一天</strong>已有紀錄就略過，所以同一份檔案可以重複匯入。</li>
+<li>每次匯入都會出現在頁面下方的「匯入紀錄」，可以<strong>整批還原</strong>：這批新增的紀錄會刪除；匯入後被修改過、或已上傳證書的紀錄不會被覆蓋（列為衝突）；自動建立的課程，沒有其他紀錄時一併刪除。</li>
+<li>只有人資與管理員能匯入。</li>
+<li>證書檔案不能隨匯入帶進來，要到「訓練紀錄」逐筆上傳。</li>
+</ul>
+<h2 id="必修與到期">必修與到期</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/training.jpg" alt="必修與到期"></p>
+<p>預設只列出<strong>需要處理</strong>的項目：</p>
+<table>
+<thead>
+<tr>
+<th>狀態</th>
+<th>意思</th>
+<th>要做什麼</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>已過期</strong></td>
+<td>有通過紀錄，但已超過到期日</td>
+<td>安排複訓，登錄新的上課紀錄</td>
+</tr>
+<tr>
+<td><strong>尚未完成</strong></td>
+<td>超過應完成日（或課程不限期）還沒有通過紀錄</td>
+<td>安排上課並登錄</td>
+</tr>
+<tr>
+<td><strong>快到期</strong></td>
+<td>進入提醒期</td>
+<td>提早排複訓</td>
+</tr>
+<tr>
+<td><strong>寬限中</strong></td>
+<td>新進員工（或剛設成必修）還在完成期限內</td>
+<td>不用處理，期限前完成即可</td>
+</tr>
+<tr>
+<td>有效</td>
+<td>沒有問題</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<p>可以依課程、部門、狀態篩選；頁面上方的「已過期 N」「尚未完成 N」「快到期 N」可以直接點。每一列的「<strong>登錄完成</strong>」直接開啟登錄視窗。</p>
+<h2 id="自動提醒">自動提醒</h2><p>每天自動檢查，<strong>同一種情況只通知一次</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>情況</th>
+<th>通知</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>必修尚未完成</td>
+<td>人資與管理員（通知通道）</td>
+</tr>
+<tr>
+<td>訓練已過期</td>
+<td>同上</td>
+</tr>
+<tr>
+<td>訓練快到期</td>
+<td>同上</td>
+</tr>
+</tbody></table>
+<ul>
+<li>補訓後到期日改變，之後再到期時會重新提醒。</li>
+<li>員工本人也會收到自己的個人提醒（需要管理員開啟「寄送個人通知」）。</li>
+<li>已離職的員工不追蹤。</li>
+</ul>
+<h2 id="常見問題">常見問題</h2><p><strong>為什麼某個人不在必修名單裡</strong>
+必修課程若指定了部門，只有該部門的在職員工會列入；已離職的、到職日還沒到的也不列入。</p>
+<p><strong>登錄完成了還是顯示尚未完成</strong>
+確認結果是「通過」或「出席」（未通過不算）；也確認登錄的課程是同一門。</p>
+<p><strong>要改已經登錄的到期日</strong>
+在「訓練紀錄」按該筆的鉛筆圖示，修改到期日後儲存。</p>
+</section>
+<section><h1 id="假別與請假加班簽核">6. 假別與請假加班簽核</h1><p>進入「人員與假勤 → 假別管理」。頁面分三個群組：<strong>申請審核</strong>、<strong>餘額與結算</strong>、<strong>設定</strong>。</p>
+<h2 id="申請審核">申請審核</h2><h3 id="請假申請">請假申請</h3><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/leave-applications.jpg" alt="請假申請審核"></p>
+<ul>
+<li>列出所有待審核與已處理的申請，可依狀態、員工、日期篩選。</li>
+<li><strong>核准／拒絕</strong>：拒絕時請填備註，員工會看到原因。</li>
+<li>部分假別（喪假等）核准時可調整天數。</li>
+<li>不一致提示：請假日有打卡紀錄時會顯示提醒，請與員工確認。</li>
+</ul>
+<h3 id="加班申請">加班申請</h3><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/leave-overtime.jpg" alt="加班申請審核"></p>
+<ul>
+<li>核准時確認<strong>時數</strong>與<strong>領取方式</strong>（加班費／換補休）。</li>
+<li>換補休核准後，系統會開立相同小時數的補休額度（1:1，6 個月內須休畢）。</li>
+</ul>
+<blockquote>
+<p>主管只能審核所屬部門；人資可審核全公司。核准或拒絕會寄通知給員工。</p>
+</blockquote>
+<h2 id="餘額與結算">餘額與結算</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/leave-balance.jpg" alt="假別餘額"></p>
+<ul>
+<li><strong>假別餘額</strong>：查看每位員工各假別的額度、已用、剩餘；可手動調整（需留理由，會留下紀錄）。</li>
+<li><strong>特休結算</strong>：年度結束或離職時，將未休特休折算薪資。</li>
+</ul>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/leave-settlement.jpg" alt="特休結算"></p>
+<ul>
+<li><strong>假別核給</strong>：喪假、婚假、補休等「人資核給」的額度。填寫員工、假別、天數／時數、應休畢期限與證明。</li>
+</ul>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/leave-grants.jpg" alt="假別核給"></p>
+<h2 id="設定">設定</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/leave-types.jpg" alt="假別設定"></p>
+<ul>
+<li><strong>假別設定</strong>：新增或調整假別、單位、年上限、是否扣薪（扣薪比例在「人事成本 → 計薪規則」）。</li>
+<li><strong>國定假日</strong>：維護全年假日與補班日，會影響排班、考勤與加班倍率。</li>
+</ul>
+<h2 id="補休到期折算">補休到期折算</h2><p>補休逾期沒休完的部分，會依規定折算加班費，並在月結檢查中提示。</p>
+</section>
+<section><h1 id="班表管理">7. 班表管理</h1><p>進入「人員與假勤 → 班表管理」。</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/schedule.jpg" alt="班表管理"></p>
+<h2 id="做什麼">做什麼</h2><ul>
+<li>定義<strong>班別</strong>（上下班時間、午休）。</li>
+<li>為員工排班，並<strong>發布</strong>；員工只看得到已發布的班表（未來 14 天顯示在首頁）。</li>
+<li>沒有排班的員工，使用公司預設班別。</li>
+</ul>
+<h2 id="排班流程">排班流程</h2><ol>
+<li>選擇月份與部門。</li>
+<li>為每個人每一天指定班別（可複製、套用範本）。</li>
+<li>按「發布」。發布後修改會影響考勤判定，請盡量在月初前完成。</li>
+</ol>
+<h2 id="同步到筋斗雲">同步到筋斗雲</h2><p>人資系統是班表的主人，可以把「已發布」的班表<strong>單向推送</strong>到外勤筋斗雲的排班（管理員先在「系統設定 → 整合」啟用並設定班別對照）。</p>
+<ul>
+<li><strong>怎麼同步</strong>：班表頁的「<strong>同步到筋斗雲</strong>」按鈕（只有人資、管理員看得到）→ 先看<strong>預覽</strong>（要推幾位、幾格、預估扣多少「考勤匯入」額度，預覽不呼叫筋斗雲也不扣額度）→ 按「同步」。管理員也可以開「按『發布』時自動推送」，之後每次發布會在背景自動推。</li>
+<li><strong>「空白＝上班」怎麼處理</strong>：人資系統只設定週末與國定假日（排休格），其他正常上班日留空白。同步時：排休格推成筋斗雲的「假日類型」（休息日、例假日、國定假日）；<strong>週一到週五的空白（不是行事曆放假日）視為上班，用預設班別名稱（與指定地點）推送</strong>；週末或放假日沒設定的空白不推、只提醒（「排班制」二週變形員工也一樣：空白的週一到週五視為上班）；還是草稿的格子不推；<strong>整個月完全沒有已發布格子的員工視為還沒排班，不推</strong>（所以每月要先發布過週末與假日的排休格，這位員工的整個月才會同步）。預覽會寫出這些數字。</li>
+<li><strong>只推什麼</strong>：已發布、<strong>今天以後</strong>、<strong>和上次推送不同</strong>的格子；出勤來源是「外部匯入」且有考勤帳號的員工。沒有變動的人不推，省額度（筋斗雲按「一個人、一個月」扣一筆，不管改幾天）。</li>
+<li><strong>一個人失敗不影響其他人</strong>：失敗的會列出原因（例如「員工不屬於排班考勤群組」「班別名稱不存在」），修正後再按一次，只會重推失敗的人。連不上筋斗雲時會在第一位失敗後停止。</li>
+<li><strong>額度</strong>：預覽顯示「本系統記錄本月已用／上限」（上限預設 3000，是提醒用）。超過上限時手動同步要再確認一次，<strong>自動推送則直接略過並記錄</strong>。</li>
+<li><strong>與筋斗雲比對（唯讀）</strong>：同步視窗下方可以勾選最多 10 位員工，按「讀取並比對」：讀回筋斗雲目前<strong>已發布</strong>的班表，和人資系統逐日比對（一致、不同或缺、只在筋斗雲），並列出<strong>筋斗雲實際的班別名稱、假日類型名稱與指定地點</strong>，方便確認設定對不對。每位員工扣一筆「考勤匯出」額度。<strong>第一次同步前請先比對</strong>，並保持勾選「把一致的格子記為已同步」：這樣之後同步只會推真正有差異的格子（筋斗雲你已經手動排好的部分不會再被重推或覆蓋，額度也最省）。</li>
+<li><strong>要知道的限制</strong>：<ul>
+<li>過去的日期不能推。</li>
+<li><strong>清除的格子無法在筋斗雲刪除</strong>，預覽會提醒「有 N 格曾推送、現在已清除」，請到筋斗雲手動處理。</li>
+<li>筋斗雲那天已有「已生效、審核中」的請假或加班時，筋斗雲會<strong>略過該日且不回報</strong>；也就是說推送成功不代表每一天都寫入。</li>
+<li>筋斗雲上的人工修改會被覆蓋，之後請只在人資系統排班。</li>
+<li>班別名稱、假日類型必須先存在於筋斗雲，且屬於員工的考勤群組。</li>
+</ul>
+</li>
+</ul>
+<h2 id="與考勤的關係">與考勤的關係</h2><p>遲到、早退、缺卡都以<strong>當天的班別</strong>為準。<strong>請假時段會先扣除</strong>，所以半天或小時假不會被算成遲到。</p>
+</section>
+<section><h1 id="考勤紀錄與判定規則">8. 考勤紀錄與判定規則</h1><h2 id="考勤紀錄">考勤紀錄</h2><p><strong>快速選取薪資區間</strong>：篩選列有「本期」「上一期」按鈕（日期取自計薪規則的截止日，例如 11/26～12/25），按一下就把起日、迄日填好；要回到日曆月，按「清除日期」或直接改月份。</p>
+<p>進入「考勤 → 考勤紀錄」。</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/attendance-records.jpg" alt="考勤紀錄"></p>
+<ul>
+<li>可依<strong>員工、部門、日期區間</strong>篩選（日期可精確到某一天），並匯出。</li>
+<li>每一列顯示上下班時間、遲到、早退、缺卡、請假、來源（系統／匯入／門禁）。</li>
+<li><strong>手動修改</strong>：人資可修正某天的打卡時間，修改會留下操作紀錄。</li>
+</ul>
+<h2 id="遲到早退怎麼判定">遲到、早退怎麼判定</h2><p>依序考慮：</p>
+<ol>
+<li><strong>班別</strong>：以員工當天的班別（或公司預設班別）為準。</li>
+<li><strong>寬限分鐘</strong>：在寬限內不算異常，可在「出勤打卡 → 打卡設定」調整。</li>
+<li><strong>請假時段</strong>：半天或小時假先從班別扣除，不算遲到早退。</li>
+<li><strong>免計</strong>：核對時判定為「接受並免計」的日子不計入。</li>
+</ol>
+<h2 id="補齊整天沒打卡的上班日">補齊整天沒打卡的上班日</h2><p>匯入（Excel、門禁）來源的員工<strong>整天沒來</strong>時，匯入檔裡沒有那一天，考勤紀錄就不會有那筆。「考勤紀錄」頁的「<strong>補齊未打卡</strong>」按鈕會替這些日子補一筆「缺卡（未打卡（系統補））」，之後員工在「我的考勤」說明，人資核對。</p>
+<ol>
+<li>按「補齊未打卡」，選起迄日（預設是上一期），按「預覽」看會補哪些人、哪幾天。</li>
+<li>確認後按「確認補齊」。重複執行不會重複補。</li>
+</ol>
+<p><strong>不會補</strong>：時薪人員（兼職）、已核准的請假或公出、放假日與排休（排班制沒排班的日子不判斷）、不在職期間、薪資已鎖定的日期、考勤已確認的期間、已經有紀錄的日子。<strong>匯入來源只補到資料截止日</strong>（該來源最後一天有打卡資料的日期），避免還沒匯入的日子被當成沒來。之後再匯入真正的資料會直接覆蓋這筆補出來的紀錄。</p>
+<p><strong>自動補</strong>：在同一個視窗最上方有「自動補」開關，<strong>預設關閉</strong>。打開後系統每 6 小時補一次最近 35 天（匯入與門禁來源）；更早的區間用上面的按鈕補。</p>
+<h2 id="在班時間與幾點後到班需補請假">在班時間與「幾點後到班需補請假」</h2><p><strong>在班時間</strong>：考勤紀錄、考勤核對、我的考勤的逐日表都有「在班時間」欄，算法是「下班打卡 − 上班打卡，扣掉與午休 12:00～13:00 重疊的部分」（下午 1 點後才到的日子不扣午休）。缺卡的日子顯示「—」。顯示到分鐘（例如 8:25）。匯出 CSV 也有這一欄。「考勤核對」的人員清單另有該期間的<strong>總工時</strong>與<strong>平均每日</strong>（只算上下班都有打卡的日子），方便月結時看有沒有偏低。這和時薪人員的「工時」欄（計薪用）是不同的東西。</p>
+<p><strong>幾點後到班需補請假</strong>（人事成本 → 計薪規則 →「遲到、早退寬限規則」區塊）：預設關閉。打開後設定「幾點後」（例如 10:00），上班打卡晚於這個時間的日子會標示「<strong>需請假</strong>」；已核准的請假涵蓋「該到班到實際到班」的時段後，標示就會消失（只請一半仍會標示）。處理方式有兩種：</p>
+<table>
+<thead>
+<tr>
+<th>處理方式</th>
+<th>效果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>當成異常</strong>（預設）</td>
+<td>列入考勤核對與「我的考勤」的待說明異常；<strong>該日不再計遲到</strong>（避免和補請假重複扣款）；員工補請假、或人資「接受並免計」後就不再提醒</td>
+</tr>
+<tr>
+<td><strong>只標示</strong></td>
+<td>只在考勤紀錄與核對頁標示「需請假」，遲到與扣款完全照原規則，不列入待說明</td>
+</tr>
+</tbody></table>
+<p>時薪彈性人員不判定；人資已接受並免計的日子不標示。</p>
+<h2 id="彈性工時指定人員">彈性工時（指定人員）</h2><p>在「出勤打卡 → 打卡設定」的「彈性工時」卡片設定。</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/punch-settings.jpg" alt="打卡設定"></p>
+<table>
+<thead>
+<tr>
+<th>設定</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>最早／最晚上班</td>
+<td>例如 08:00 與 10:00</td>
+</tr>
+<tr>
+<td>每天應上班時數</td>
+<td>例如 8 小時</td>
+</tr>
+<tr>
+<td>午休分鐘</td>
+<td>例如 90 分鐘（班程達 6 小時以上才扣除）</td>
+</tr>
+</tbody></table>
+<ul>
+<li>在「適用人員」勾選要使用彈性工時的員工，按「儲存人員」。</li>
+<li><strong>晚於最晚上班時間才算遲到</strong>；實際工時不足規定時數時，標示「<strong>工時不足</strong>」，<strong>只標示給人資判斷，不會自動扣薪</strong>。</li>
+<li>沒有被勾選的人照原本班別判定，不受影響。</li>
+</ul>
+<h2 id="考勤來源">考勤來源</h2><p>每位員工的考勤來源在員工資料設定（見 <a href="#%E5%93%A1%E5%B7%A5%E8%88%87%E9%83%A8%E9%96%80%E7%AE%A1%E7%90%86">員工與部門管理</a>）。不同來源的資料最後都寫入同一份考勤紀錄，所以薪資計算結果一致。</p>
+</section>
+<section><h1 id="出勤打卡管理">9. 出勤打卡管理</h1><p>進入「我的 → 出勤打卡」（人資端的打卡管理）。頁面分頁：<strong>今日出勤、打卡紀錄、裝置綁定、打卡設定、缺卡與警示、申請審核、異常統計</strong>。</p>
+<h2 id="今日出勤">今日出勤</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/punch-today.jpg" alt="今日出勤"></p>
+<p>即時看到今天誰已打卡、誰還沒、誰遲到。</p>
+<h2 id="打卡紀錄">打卡紀錄</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/punch-events.jpg" alt="打卡紀錄"></p>
+<p>逐筆打卡事件（含時間、IP、裝置），可用來追查異常。</p>
+<h2 id="打卡設定">打卡設定</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/punch-settings.jpg" alt="打卡設定"></p>
+<ul>
+<li><strong>可打卡的網路範圍（IP）</strong>：限制只能在公司網路打卡。</li>
+<li><strong>裝置綁定</strong>：要求一個帳號只用登記過的裝置打卡。</li>
+<li><strong>寬限分鐘</strong>、<strong>彈性工時</strong>。</li>
+</ul>
+<h2 id="缺卡與警示">缺卡與警示</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/punch-exceptions.jpg" alt="缺卡與警示"></p>
+<p>列出缺卡與異常打卡（例如未登記裝置、不在允許網路），方便提前處理。</p>
+<h2 id="申請審核補卡更正公出">申請審核（補卡、更正、公出）</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/punch-requests.jpg" alt="申請審核"></p>
+<ul>
+<li><strong>補卡／更正打卡</strong>：核可後考勤紀錄更新為員工申請的時間。</li>
+<li><strong>公出</strong>：核可後該段時間不算缺卡。</li>
+<li>拒絕請填原因。</li>
+</ul>
+</section>
+<section><h1 id="每月考勤確認與核對">10. 每月考勤確認與核對</h1><h2 id="流程">流程</h2><ol>
+<li>確認期間結束後（預設是月底後；若改用計薪區間，則是區間結束的隔天），員工到「我的考勤」說明異常並按「確認本期考勤」。</li>
+<li>人資到「考勤 → 考勤核對」逐人核對。</li>
+<li>全部核對完成後，才能放心做薪資試算。</li>
+</ol>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/attendance-review.jpg" alt="考勤核對"></p>
+<h2 id="畫面功能">畫面功能</h2><ul>
+<li><strong>月份（或薪資月份）、確認期限</strong>：期限預設是期間結束後 3 天，可調整。月份欄旁會顯示這一期實際涵蓋的日期。</li>
+<li><strong>起日、迄日（選填）</strong>：像「考勤紀錄」一樣可以自訂區間，把任意一段日期的異常一次看全（最多 93 天）；按「回到本期」清除。自訂區間只供<strong>查看與逐日處理異常</strong>，「批次核對完成」「逾期代為完成」「寄送提醒」與員工的「確認」仍以期間為單位，所以自訂區間下這幾個按鈕會停用。</li>
+<li><strong>「本期」「上一期」快速按鈕</strong>：一按就帶入薪資區間的起訖日（按鈕上直接寫出日期，例如「本期 11/26 ～ 12/25」）。日期取自「人事成本 → 計薪規則」的截止日，不是寫死的。「本期」是包含今天的那一期，「上一期」是再往前一期：截止日當天（12/25）本期還沒結束；隔天（12/26）本期變成剛開始的 12/26 ～ 1/25，剛結束、還在核對的 11/26 ～ 12/25 就是「上一期」。確認基準是計薪區間時，按鈕會直接選到那一期的薪資月份（可以按確認與核對完成）。</li>
+<li><strong>確認基準</strong>：日曆月或計薪區間，見下一節。</li>
+<li><strong>進度</strong>：已確認、待核對、尚未確認的人數。</li>
+<li><strong>寄送提醒</strong>：對尚未確認的人寄信提醒。</li>
+<li><strong>狀態篩選</strong>：尚未確認、待核對、已核對、被退回。</li>
+<li><strong>批次核對完成</strong>：對沒有疑義的人一次完成。</li>
+<li><strong>逾期由人資完成</strong>：期限過後，對還沒確認的人代為完成。</li>
+</ul>
+<h2 id="異常說明選項與更正打卡開關">異常說明選項與更正打卡開關</h2><p>在「考勤核對」頁的設定區（確認基準下方）：</p>
+<p><strong>異常說明選項</strong>（按「異常說明選項」開啟管理視窗）：員工在「我的考勤」說明異常時的下拉選項，可以自訂。</p>
+<table>
+<thead>
+<tr>
+<th>欄位</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>名稱</td>
+<td>中文必填，英文、日文選填（沒填就顯示中文）</td>
+</tr>
+<tr>
+<td><strong>必須填寫說明</strong></td>
+<td>打開後，員工選了這個選項就一定要寫原因；關掉就變成選填備註，可以只選選項</td>
+</tr>
+<tr>
+<td>適用的異常</td>
+<td>遲到、早退、缺卡，可以分開勾；例如「忘記打卡」只勾缺卡</td>
+</tr>
+<tr>
+<td>啟用</td>
+<td>關掉後員工看不到，但<strong>不會刪除</strong>：歷史說明仍會顯示它的名稱</td>
+</tr>
+<tr>
+<td>順序</td>
+<td>用上下箭頭調整</td>
+</tr>
+</tbody></table>
+<ul>
+<li>預設有五個選項（忘記打卡、外出洽公、交通延誤、系統或設備問題、其他），<strong>全部必填</strong>，和以前一樣，你再自己調整。</li>
+<li>遲到、早退、缺卡<strong>每一種都至少要有一個啟用的選項</strong>，否則員工沒辦法說明，系統會擋下。</li>
+<li>改名會連帶改變歷史說明的顯示名稱。</li>
+<li>「人資直接判定」是系統內部用的，不會出現在員工的選單。</li>
+</ul>
+<p><strong>允許員工申請更正打卡</strong>：預設開啟。關閉後：</p>
+<ul>
+<li>員工的「我的考勤」不再顯示「申請更正」，改顯示一句提示（預設「目前未開放更正打卡申請，如需更正請洽人資」，可自訂文字）；系統也會擋下新的申請，不是只在畫面上藏起來。</li>
+<li>已經送出、還在待處理的申請仍可處理（人資核可或駁回、員工取消）。</li>
+<li>人資仍可到「考勤紀錄」直接修改打卡（要填原因、會留下紀錄）。</li>
+</ul>
+<h2 id="確認基準日曆月或計薪區間">確認基準：日曆月或計薪區間</h2><p>預設以<strong>日曆月</strong>（每月 1 日到月底）為一期。薪資計算的請假、加班卻是以<strong>計薪區間</strong>（例如 11/26 到 12/25，截止日取自「人事成本 → 計薪規則」，不另外設定）為準，兩者不一致時，月結容易漏掉考勤：例如 12 月薪資在 12/26 結算，但 12 月要到月底才算結束，這一個月的考勤就還不能確認、月結檢查也看不到。</p>
+<p>在「考勤核對」頁的「<strong>確認基準</strong>」改成「<strong>計薪區間</strong>」後：</p>
+<ul>
+<li><strong>一期就是一期薪資</strong>：選薪資月份 2026-12，期間就是 11/26～12/25；員工確認、人資核對、確認期限、提醒、月結檢查全部用同一個區間。</li>
+<li><strong>區間一結束（12/25 當天結束）就能確認</strong>，12/26 結算時資料是完整的；月結檢查只看這一期，不再多看上期的整個月。</li>
+<li>預設要看的期間是<strong>最近一個已結束的期間</strong>。</li>
+</ul>
+<p>設定時要指定「<strong>從哪個薪資月份開始</strong>」，必須是<strong>未來的月份</strong>：</p>
+<ul>
+<li>開始月份之前的月份維持日曆月，已確認的紀錄不受影響。</li>
+<li>開始的那一期，起日是「上一個日曆月的隔天」（例如從 2027-01 開始，第一期是 1/1～1/25，12/26～12/31 已經包含在 12 月的日曆月確認裡），每一天都剛好屬於一個期間，不會漏、也不會重複確認。</li>
+<li>開始月份（含）之後已經有確認紀錄時，不能再改確認基準。</li>
+<li>如果之後在「計薪規則」改了截止日，已經過去的期間範圍也會跟著變，請在期間開始之前就確定好。</li>
+</ul>
+<h2 id="單人核對">單人核對</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/attendance-review-detail.jpg" alt="核對明細"></p>
+<p>對每一個異常日做判定：</p>
+<table>
+<thead>
+<tr>
+<th>判定</th>
+<th>效果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>接受並免計</strong></td>
+<td>該日遲到／早退不計入薪資與統計</td>
+</tr>
+<tr>
+<td><strong>接受但仍計</strong></td>
+<td>收下說明，仍照原本計算</td>
+</tr>
+<tr>
+<td><strong>退回</strong></td>
+<td>請員工修改後重新確認，需填原因</td>
+</tr>
+</tbody></table>
+<h2 id="人資直接判定">人資直接判定</h2><p>員工<strong>沒有填說明</strong>的日子，人資也可以直接選「接受並免計」或「接受但仍計」，畫面會標示「人資直接判定」。員工不用先確認，人資也能完成核對。</p>
+<h2 id="逾期代為完成">逾期代為完成</h2><p>確認期限過後，人資可以對還沒確認的員工「逾期由人資完成」，系統會註明「員工逾期未確認，由人資完成」，這樣月結不會被卡住。</p>
+<h2 id="重新開放">重新開放</h2><p>已核對完成的月份若需要修改，可以「重新開放」並填理由，員工即可再次修改與確認。</p>
+<h2 id="與薪資的關係">與薪資的關係</h2><p>被判定為「免計」的遲到、早退不會被自動扣薪；月結檢查也會提示「還有考勤異常、尚未確認」與「已確認但人資尚未核對」的員工。</p>
+</section>
+<section><h1 id="資料匯入">11. 資料匯入</h1><p>進入「考勤 → 資料匯入」。不同公司使用不同的考勤與請假系統，這裡支援多種來源，<strong>最終都寫入同一份資料，所以人事成本的計算結果一致</strong>。</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/imports.jpg" alt="資料匯入"></p>
+<h2 id="該用哪一張卡片">該用哪一張卡片</h2><table>
+<thead>
+<tr>
+<th>你的資料</th>
+<th>使用的卡片</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>筋斗雲系統匯出的考勤、請假、加班</td>
+<td>筋斗雲相關卡片（原有功能，不受其他來源影響）</td>
+</tr>
+<tr>
+<td>**門禁（刷卡設備）**考勤紀錄</td>
+<td>「其他來源：門禁（刷卡設備）考勤紀錄」</td>
+</tr>
+<tr>
+<td>紙本或其他系統的<strong>請假、加班、已使用結餘</strong>，以及既有的<strong>教育訓練紀錄</strong></td>
+<td>通用匯入（請假／加班／已用結餘／教育訓練）</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>上傳到錯誤的卡片會出現 400 錯誤。例如門禁檔案不能上傳到筋斗雲考勤卡片。</p>
+</blockquote>
+<h2 id="從筋斗雲匯入api考勤請假加班">從筋斗雲匯入（API）：考勤、請假、加班</h2><p>不用先匯出 Excel，直接從外勤筋斗雲取回打卡資料。<strong>需要管理員先在「系統設定 → 整合」設定筋斗雲連線。</strong></p>
+<ol>
+<li>到「資料匯入」最上面的「從外勤筋斗雲匯入（API）」，先選<strong>資料類型</strong>：考勤打卡、請假、加班（下面的說明以打卡為主，請假與加班見最後的「請假與加班」）。</li>
+<li>選起迄日（可按「本期」「上一期」，一次最多 93 天），勾選要匯入的人員（預設全部；只列出有設定<strong>考勤帳號</strong>且出勤來源是<strong>外部匯入</strong>的人）。</li>
+<li>看「預估扣額度」：筋斗雲的「考勤匯出」額度<strong>按「人 × 月」扣</strong>，26 日到 25 日的區間跨兩個月，每人扣 2。想省額度就只勾需要的人。</li>
+<li>按「<strong>取回並預覽</strong>」：系統向筋斗雲取回資料（這一步才會扣額度），顯示會寫入幾天、整天沒打卡幾天、略過幾天、找不到對應員工的帳號。資料暫存 15 分鐘。</li>
+<li>確認沒問題按「<strong>確認匯入</strong>」才寫入；確認<strong>不會再向筋斗雲取資料</strong>，所以不會多扣額度。預覽沒確認就關掉，等於白扣，請謹慎。</li>
+</ol>
+<p>重點：</p>
+<ul>
+<li><strong>班表有排班卻整天沒打卡的日子，會補成缺卡</strong>（以筋斗雲的班表為準），員工要在「我的考勤」說明。</li>
+<li>遲到、早退用本系統的規則（寬限、外出地點）自己算，不用筋斗雲回傳的遲到分鐘數。</li>
+<li>一天有多個班別時，取最早簽到、最晚簽退。</li>
+<li><strong>不會覆蓋</strong>：已手動修改的日期、薪資已鎖定的日期；本系統已有打卡、但筋斗雲這天沒有打卡的日子也保留。</li>
+<li>門禁來源、免打卡的員工不收；已改用系統打卡的員工只收啟用日之前的資料。</li>
+<li>找不到對應員工的帳號，請到員工管理補「考勤帳號」。</li>
+</ul>
+<h3 id="請假與加班">請假與加班</h3><p>資料類型選「請假」或「加班」，其餘操作相同（日期、人員、取回並預覽、確認匯入），差別如下：</p>
+<ul>
+<li><strong>額度按「取回的筆數」扣</strong>（每筆一次），事前<strong>無法估算</strong>；建議縮小日期區間、只勾需要的人。</li>
+<li><strong>只取筋斗雲狀態為「已生效」的單</strong>；審核中、已撤銷的不取。</li>
+<li>寫成本系統正式的請假、加班紀錄，餘額與薪資的算法和員工自己在系統申請的完全相同。「<strong>餘額處理</strong>」可選：核准並扣抵餘額（建議；特休、補休餘額會跟著變動），或只建立已核准的紀錄、不動餘額（匯入過去已處理過餘額的歷史資料時選這個，避免重複扣抵）。</li>
+<li><strong>重複匯入不會重複</strong>：同一人、同假別（或同加班時段）已存在的會略過，預覽會顯示「已存在而略過幾筆」。</li>
+<li><strong>假別名稱要對得上</strong>：筋斗雲的假別名稱要和本系統的假別名稱（或代碼）相同，找不到的會列在「找不到對應的假別」，請先到假別管理建立同名假別。</li>
+<li>加班用筋斗雲的「實際加班時間與時數」（沒有就用申請的）；補償方式「補休」會開立補休額度。</li>
+<li><strong>限制</strong>：已匯入的請假、加班之後在筋斗雲被撤銷，本系統<strong>不會自動撤銷</strong>，要手動處理。</li>
+</ul>
+<h2 id="門禁考勤匯入">門禁考勤匯入</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/import-door-preview.jpg" alt="門禁匯入預覽"></p>
+<ol>
+<li>上傳門禁匯出的檔案（Excel 或 CSV）。</li>
+<li>系統自動辨識欄位並<strong>預覽</strong>：員工配對、每日首末筆打卡、無法配對的人名。</li>
+<li>無法配對的人，可建立<strong>對應（別名）</strong>，之後自動辨識。</li>
+<li>確認後匯入；員工的考勤來源需設為「門禁」。</li>
+</ol>
+<h2 id="通用匯入請假加班已用結餘教育訓練">通用匯入（請假、加班、已用結餘、教育訓練）</h2><ul>
+<li>下載範本，填入員工編號、日期、假別、時數等；有「領取方式」的加班可選加班費或補休。</li>
+<li>上傳後預覽，錯誤列會顯示原因（例如員工不存在、假別不存在、日期格式不對）。</li>
+<li>匯入的資料會直接進入已核准狀態，並更新餘額。</li>
+<li><strong>教育訓練</strong>：匯入既有的上課紀錄（課程、日期、時數、結果、證書編號、到期日），找不到的課程可自動建立，到期日沒填會依課程有效月數自動計算；詳見 <a href="#%E6%95%99%E8%82%B2%E8%A8%93%E7%B7%B4%E7%B4%80%E9%8C%84">教育訓練紀錄</a> 的「匯入既有的訓練紀錄」。只有人資與管理員能匯入。</li>
+</ul>
+<h2 id="匯入紀錄與整批還原">匯入紀錄與整批還原</h2><p>頁面下方的「匯入紀錄」列出每次匯入：時間、類型、操作者、檔名、成功／總筆數。</p>
+<ul>
+<li>點「詳情」查看這批資料改動了什麼。</li>
+<li><strong>整批還原</strong>（門禁、通用匯入適用）：撤銷整批資料。<ul>
+<li>之後被人工修改過的資料<strong>不會被覆蓋</strong>，會列為衝突讓你處理。</li>
+<li><strong>已鎖定薪資的月份不能還原</strong>。</li>
+<li>部分還原可以再次重試。</li>
+</ul>
+</li>
+</ul>
+<h2 id="匯入失敗怎麼查">匯入失敗怎麼查</h2><ol>
+<li>看結果列表中每列的「原因」。</li>
+<li>員工匯入常見：到職日、職位等必填欄位空白、Email 或員工編號重複。</li>
+<li>考勤匯入常見：員工找不到、日期格式不符、檔案放錯卡片。</li>
+</ol>
+</section>
+<section><h1 id="薪資設定">12. 薪資設定</h1><p>進入「薪資與福利 → 人事成本」。頁面分三個分頁：<strong>每月試算、計薪規則、費率與級距</strong>。</p>
+<h2 id="費率與級距">費率與級距</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/payroll-rates.jpg" alt="費率與級距"></p>
+<ul>
+<li>勞保、健保費率與負擔比例；勞保、健保投保級距；勞退提繳級距。</li>
+<li>官方公告新版本時，頁面頂端會出現黃色提示。按「<strong>從官方開放資料更新</strong>」，預覽確認後匯入。<strong>沒匯入新版本時，系統繼續用舊費率，不會報錯。</strong></li>
+<li>每位員工的<strong>月薪、投保薪資、勞退提繳工資</strong>在「員工管理」的「<strong>薪資與投保</strong>」欄設定：點員工列表那一格，或在員工詳細資料最上方的摘要卡按「設定／修改薪資與投保」。缺投保資料時，試算會出現警示。</li>
+</ul>
+<h2 id="計薪規則">計薪規則</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/payroll-rules.jpg" alt="計薪規則"></p>
+<ul>
+<li><strong>加班倍率</strong>：平日、休息日、假日各時段的倍率（可載入範本）。</li>
+<li><strong>請假扣薪比例</strong>：每個假別扣多少（例如特休 0、病假 0.5、事假 1）。</li>
+<li><strong>計薪區間</strong>：例如 10/26～11/25 對應 11 月薪資。加班與請假取該區間內<strong>已核准</strong>的資料。</li>
+<li><strong>遲到自動扣款</strong>：只使用考勤判定的遲到分鐘。</li>
+</ul>
+<h2 id="計算原則">計算原則</h2><ul>
+<li>月薪、勞保、健保、勞退按完整日曆月計算；當月到職或離職依在職天數折算。</li>
+<li>實領只扣勞健退，<strong>不含所得稅等其他扣項</strong>，試算僅供參考。</li>
+</ul>
+</section>
+<section><h1 id="月結流程-sop">13. 月結流程 SOP</h1><p>每個月照這個順序做，可以避免漏項。</p>
+<h2 id="流程總覽">流程總覽</h2><table>
+<thead>
+<tr>
+<th>步驟</th>
+<th>工作</th>
+<th>位置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>匯入考勤、請假、加班（若為匯入來源）</td>
+<td>資料匯入</td>
+</tr>
+<tr>
+<td>2</td>
+<td>寄考勤確認提醒、追蹤進度</td>
+<td>考勤核對</td>
+</tr>
+<tr>
+<td>3</td>
+<td>核對員工說明、逾期代為完成</td>
+<td>考勤核對</td>
+</tr>
+<tr>
+<td>4</td>
+<td>處理待審請假、加班、補卡</td>
+<td>假別管理、出勤打卡</td>
+</tr>
+<tr>
+<td>5</td>
+<td>看「月結檢查」，處理建議項目</td>
+<td>人事成本</td>
+</tr>
+<tr>
+<td>6</td>
+<td>產生每月試算（草稿），檢查明細</td>
+<td>人事成本</td>
+</tr>
+<tr>
+<td>7</td>
+<td>必要時調整，重新產生</td>
+<td>人事成本</td>
+</tr>
+<tr>
+<td>8</td>
+<td>鎖定試算（凍結）</td>
+<td>人事成本</td>
+</tr>
+<tr>
+<td>9</td>
+<td>發布薪資單</td>
+<td>試算明細</td>
+</tr>
+<tr>
+<td>10</td>
+<td>以 email 寄送薪資單 PDF（若啟用）</td>
+<td>試算明細</td>
+</tr>
+<tr>
+<td>11</td>
+<td>列印簽核、匯出 Excel 存檔</td>
+<td>人事成本</td>
+</tr>
+</tbody></table>
+<h2 id="步驟-5月結檢查">步驟 5：月結檢查</h2><p>選擇月份後，頁面會列出「月結檢查」：</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/payroll-snapshot.jpg" alt="月結檢查與試算"></p>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>意思</th>
+<th>處理</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>費率與級距可能不是最新的</td>
+<td>官方有新版沒匯入</td>
+<td>到「費率與級距」更新</td>
+</tr>
+<tr>
+<td>資料庫備份有問題</td>
+<td>備份沒執行或沒成功</td>
+<td>通知管理員（系統設定 → 備份）</td>
+</tr>
+<tr>
+<td>有考勤異常、還沒確認的員工</td>
+<td>檢查的是<strong>計薪區間涵蓋的確認期間</strong>：確認基準是日曆月時是區間跨到的兩個月，而且<strong>還沒結束的月份不會被檢查</strong>（所以月底前結算時，當月的考勤不在檢查範圍）；改成「計薪區間」基準後只檢查這一期，區間一結束就檢查得到</td>
+<td>寄提醒、逾期代為完成</td>
+</tr>
+<tr>
+<td>已確認、人資還沒核對完成</td>
+<td></td>
+<td>到考勤核對處理</td>
+</tr>
+<tr>
+<td>試算警示</td>
+<td>缺投保薪資、不在級距表、沒有班表</td>
+<td>補齊員工資料</td>
+</tr>
+<tr>
+<td>請假與打卡不一致的日子</td>
+<td>提醒</td>
+<td>與員工確認</td>
+</tr>
+<tr>
+<td>本月到職、離職的員工</td>
+<td>提醒</td>
+<td>人工看一眼折算</td>
+</tr>
+</tbody></table>
+<p><strong>只是提示，不會擋住你操作</strong>，但建議處理完再鎖定。</p>
+<blockquote>
+<p><strong>缺薪資或投保資料的人，點名字旁邊的「開啟薪資與投保」</strong>：「沒有薪資紀錄的員工」與「試算警示」清單裡，每個人名後面都有這個連結，直接在原頁面開啟薪資與投保視窗，補完後清單會自動更新，不必離開月結頁。（試算警示來自已產生的試算，補完後請重新產生試算才會消失。）</p>
+</blockquote>
+<blockquote>
+<p><strong>有績效獎金要發的月份</strong>：獎金表核定後，發放月份的批次輸入表會多一欄「2026 Q3 績效獎金」。核定在試算之前或之後都可以，但核定後要<strong>重新產生試算</strong>才會出現在薪資裡；詳見 <a href="#%E7%B8%BE%E6%95%88%E7%8D%8E%E9%87%91%E5%AD%A3%E7%8D%8E%E9%87%91">績效獎金（季獎金）</a>。</p>
+</blockquote>
+<h2 id="步驟-68試算調整鎖定">步驟 6～8：試算、調整、鎖定</h2><ol>
+<li>選月份，按「<strong>產生試算</strong>」，產生草稿。</li>
+<li>按「查看」檢視每人的月薪、加班費、請假扣款、遲到扣款、應發、實領、公司成本。</li>
+<li>發現錯誤：回去修正資料（考勤、請假、員工薪資），再「產生試算」重新產生。</li>
+<li>確認無誤後<strong>鎖定</strong>。鎖定後凍結，不可重新產生；更動需先「撤銷」。</li>
+</ol>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/payroll-detail.jpg" alt="試算明細"></p>
+<blockquote>
+<p>已鎖定的月份，相關的匯入<strong>不能整批還原</strong>，請注意。</p>
+</blockquote>
+<h3 id="從明細的日期直接跳去調整">從明細的日期直接跳去調整</h3><p>在試算表上，滑鼠移到遲到、加班費、假日排班津貼、請假扣款的數字，或按「查看」開啟明細，<strong>每一天的日期都可以點</strong>，會另開分頁帶你去能調整它的地方（人事成本畫面不會被關掉）：</p>
+<table>
+<thead>
+<tr>
+<th>明細</th>
+<th>點日期後</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>遲到</td>
+<td>開啟「考勤核對」，自動打開該員工當月的核對視窗，那一天標成黃色，可直接判定免計或照算</td>
+</tr>
+<tr>
+<td>加班費</td>
+<td>開啟「假別管理 → 加班申請」，篩出該員工那一天的加班申請</td>
+</tr>
+<tr>
+<td>假日排班津貼</td>
+<td>開啟「班表管理」，切到該月、捲到該員工，有權限時直接打開那一天的格子</td>
+</tr>
+<tr>
+<td>請假</td>
+<td><strong>草稿月份</strong>：在原頁開啟該員工的請假紀錄視窗，涵蓋那一天的請假標成黃色，可修改或刪除；<strong>已送審或鎖定的月份</strong>：開啟「假別管理 → 請假申請」並篩出該員工那一天</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>在別的頁面調整完之後，<strong>回到人事成本重新產生當月試算</strong>，金額才會更新（請假紀錄視窗關閉時會自動重新計算）。已鎖定的月份要先撤銷鎖定才能重新產生。</p>
+</blockquote>
+<h2 id="步驟-910發布薪資單與寄送-pdf">步驟 9～10：發布薪資單與寄送 PDF</h2><ol>
+<li>在試算明細上方「薪資單」列，按<strong>發布</strong>，設定發放日；員工即可登入看到。</li>
+<li>需要用信箱收 PDF 時，按「以 email 寄送 PDF」，系統以員工自己設定的密碼加密後寄出；沒設定密碼的人會列為「未設定」，不會寄出。</li>
+<li>寄送在背景進行，可以按「查看狀況」看結果。</li>
+<li><strong>只補發給特定幾位</strong>：在收件名單勾選人員（可勾「還沒寄」、「失敗」、「已寄出」的人；沒有 email、網域不符、沒設密碼的人不能勾），按「寄送勾選的（N）」，確認後只寄這幾位；已寄出過的會再寄一次，確認視窗會告訴你有幾位。每一列右邊的「寄送」「重寄」仍可單獨寄一位。寄送進行中時不能勾選。</li>
+<li>發現發布錯誤，可以「撤回」。</li>
+</ol>
+<h2 id="步驟-11列印與匯出">步驟 11：列印與匯出</h2><p>「列印簽核」產生給主管簽核的版本；「Excel」匯出明細存檔。</p>
+</section>
+<section><h1 id="績效獎金季獎金">14. 績效獎金（季獎金）</h1><h2 id="公司規則與這個功能">公司規則與這個功能</h2><p>公司的績效獎金規則是：<strong>每季一個獎金池，依每位同仁的績效評比，按貢獻比例分配</strong>；表現優異者可在原有獎金上增加<strong>額外獎勵</strong>；各季隨不同月份的薪資發放：</p>
+<table>
+<thead>
+<tr>
+<th>季別</th>
+<th>隨哪個月薪資發放</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Q1（1～3 月）</td>
+<td>8 月</td>
+</tr>
+<tr>
+<td>Q2（4～6 月）</td>
+<td>11 月</td>
+</tr>
+<tr>
+<td>Q3（7～9 月）</td>
+<td>次年 2 月</td>
+</tr>
+<tr>
+<td>Q4（10～12 月）</td>
+<td>次年 5 月</td>
+</tr>
+</tbody></table>
+<p>「績效獎金」功能就是照這個規則做的：<strong>每季一張獎金表</strong> → 填獎金池與每人評比 → 系統自動分配 → <strong>核定</strong>後金額進入發放月份的薪資。進入方式：側邊選單「薪資與福利 → <strong>績效獎金</strong>」，只有人資與管理員能用。</p>
+<h2 id="整體流程">整體流程</h2><ol>
+<li>季末（或評比出來後）到「績效獎金」按「<strong>新增獎金表</strong>」。</li>
+<li>填<strong>獎金池總額</strong>，帶入要發的人員。</li>
+<li>填每人的<strong>績效評比</strong>：從績效評比系統匯出的 Excel 匯入，或手動填。</li>
+<li>有額外獎勵的人，填<strong>額外獎勵</strong>金額與說明。</li>
+<li>檢查合計，沒問題按「<strong>核定</strong>」。</li>
+<li>到發放月份，在「人事成本 → 每月試算」<strong>重新產生試算</strong>，獎金就會出現在薪資裡。</li>
+</ol>
+<h2 id="新增獎金表">新增獎金表</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/bonus.jpg" alt="獎金表"></p>
+<table>
+<thead>
+<tr>
+<th>欄位</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>年度、季別</td>
+<td>每一季只能有一張獎金表</td>
+</tr>
+<tr>
+<td><strong>發放月份</strong></td>
+<td>依上表自動帶入，需要時可以修改</td>
+</tr>
+<tr>
+<td><strong>獎金池總額</strong></td>
+<td>這一季要分配的總金額，沒填可以之後再填</td>
+</tr>
+<tr>
+<td>不發放者的比例重新分配</td>
+<td>預設打勾：離職或設為不發的人，他那一份分給其他人。取消打勾＝那一份<strong>保留不發</strong></td>
+</tr>
+<tr>
+<td>帶入人員</td>
+<td>可以直接帶入某個部門的在職員工（例如研發部），也可以之後再加或匯入</td>
+</tr>
+</tbody></table>
+<h2 id="績效評比怎麼來">績效評比怎麼來</h2><h3 id="方法一從績效評比系統匯入建議">方法一：從績效評比系統匯入（建議）</h3><p>績效評比系統（維護記錄單績效評比）已經依工單的複雜度、工時等算出每位工程師的<strong>獎金分配比例</strong>。</p>
+<ol>
+<li>在績效評比系統下載該季的<strong>績效報告 Excel</strong>（「績效總覽」分頁有「工程人員」與「獎金分配比例(%)」）。</li>
+<li>在獎金表按「<strong>從績效評比系統匯入</strong>」，選擇檔案，按「預覽匯入」。</li>
+<li>系統<strong>自動辨識</strong>欄位：「工程人員」對應姓名、「獎金分配比例(%)」對應績效評比；依<strong>姓名</strong>對應員工，對不上的可以手動指定（指定後系統會記住，下次自動對應）。</li>
+<li>預覽沒問題就確認匯入。</li>
+</ol>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/bonus-import-preview.jpg" alt="匯入績效評比"></p>
+<ul>
+<li>同一個人再匯入一次會<strong>覆蓋</strong>評比，所以可以重複匯入修正。</li>
+<li>每次匯入都在「資料匯入」頁的「匯入紀錄」，可以<strong>整批還原</strong>；獎金表已核定就不能匯入或還原，要先取消核定。</li>
+<li>檔案也可以多一欄「<strong>額外獎勵</strong>」一起匯入。</li>
+</ul>
+<h3 id="方法二手動填">方法二：手動填</h3><p>在表格的「績效評比」欄直接輸入數字，離開欄位就自動儲存並重新計算。評比可以是<strong>比例、分數或權重</strong>，系統只看彼此的比值，例如 31.2、27.5、22.8 與 62.4、55、45.6 的分配結果相同。</p>
+<h2 id="分配怎麼算">分配怎麼算</h2><p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/bonus-detail.jpg" alt="獎金表明細"></p>
+<ul>
+<li><strong>分配金額 ＝ 獎金池 × 個人評比 ÷ 所有發放對象的評比合計</strong>。</li>
+<li>金額取<strong>整數</strong>，用「最大餘數法」處理尾差，<strong>分配合計一定剛好等於獎金池</strong>，不會多一塊或少一塊。</li>
+<li><strong>額外獎勵</strong>另外加上去，<strong>不影響</strong>別人的分配。</li>
+<li>頁面上方顯示：已分配、額外獎勵、合計發放、未分配（保留）。「分配合計等於獎金池」代表剛好分完。</li>
+</ul>
+<h3 id="誰會領">誰會領</h3><p>只有「<strong>在職</strong>」才發。下列情況該列會標示原因，金額為 0：</p>
+<table>
+<thead>
+<tr>
+<th>標示</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>沒有評比</td>
+<td>還沒填評比（或評比是 0）。仍可以領額外獎勵</td>
+</tr>
+<tr>
+<td>已離職</td>
+<td>目前不是在職狀態</td>
+</tr>
+<tr>
+<td>不列入薪資</td>
+<td>員工資料勾選了「不列入薪資計算」</td>
+</tr>
+<tr>
+<td>不發</td>
+<td>人資手動勾選「不發」，並填原因（例如留職停薪）</td>
+</tr>
+</tbody></table>
+<p>離職、不發的人那一份，預設<strong>重新分配給其他人</strong>；若取消打勾，那一份就保留不發，頁面會顯示「未分配（保留）」的金額。</p>
+<h2 id="核定與發放">核定與發放</h2><h3 id="先簽核有指定覆核人員時">先簽核（有指定覆核人員時）</h3><p>獎金金額大，建議由另一個人把關。這個功能<strong>沿用薪資的「覆核人員」設定</strong>（人事成本 → 計薪規則 → 覆核人員）：</p>
+<ul>
+<li><strong>有指定覆核人員</strong>：人資按「<strong>送審</strong>」，覆核人員（不能是送審的人自己）收到通知，在畫面上按「<strong>核准</strong>」，或按「<strong>退回</strong>」並寫明原因。送審期間表單不能修改，送審的人可以「取消送審」。退回後表單回到草稿，頁面上會顯示退回原因，修改後重新送審。</li>
+<li><strong>沒有指定覆核人員</strong>：維持由人資直接按「核定」，沒有送審這一步。</li>
+</ul>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/bonus-review.jpg" alt="覆核人員看到的畫面"></p>
+<p>核准（或直接核定）之後才會做下面的事。</p>
+<h3 id="核定後會發生什麼">核定後會發生什麼</h3><p>按「<strong>核定</strong>」（或覆核人員「核准」）：</p>
+<ol>
+<li><strong>每人金額凍結</strong>，之後員工離職或資料變動，已核定的結果都不會改變。</li>
+<li>金額寫入<strong>發放月份</strong>的薪資加項，名稱是「<strong>2026 Q3 績效獎金</strong>」，到「每月試算 → 批次輸入表」會看到這一欄。</li>
+<li>需要<strong>重新產生發放月份的試算</strong>，獎金才會出現在薪資與薪資單裡（獎金算進應發與申報薪資）。</li>
+</ol>
+<p>要修改已核定的獎金表，先按「<strong>取消核定</strong>」：寫進薪資的加項會一併移除，表單回到草稿，修改後再核定。</p>
+<blockquote>
+<p><strong>發放月份的薪資已鎖定或已送審時，不能核定也不能取消核定</strong>。請先處理薪資狀態，避免已發放的金額被改動。</p>
+</blockquote>
+<h3 id="員工的薪資單怎麼顯示">員工的薪資單怎麼顯示</h3><p>發放月份的薪資單（網頁、列印、寄送的 PDF）會把績效獎金<strong>單獨列成一行</strong>，用淡黃色底標示，名稱是「2026 Q3 績效獎金」，旁邊註明「隨本月薪資發放」，和全勤獎金等其他加項分開。金額仍然算在「應領合計」與實領金額裡。</p>
+<h2 id="注意事項">注意事項</h2><ul>
+<li><strong>稅務與保險</strong>：獎金屬於一次性加項，不影響勞健保投保薪資；是否課稅、有沒有二代健保補充保費，請跟會計師確認（系統目前不自動計算補充保費）。</li>
+<li>發放月份常常比季末晚 2 到 5 個月，期間有人離職很正常；<strong>核定前</strong>再看一次表單，確認在職狀態與評比。</li>
+<li>評比的來源是績效評比系統，它有自己的規則（複雜度、工時、權重）；人資系統只負責<strong>分配與發放</strong>，不改評比。</li>
+</ul>
+</section>
+<section><h1 id="報表與福利提醒">15. 報表與福利提醒</h1><h2 id="報表分析">報表分析</h2><p>進入「分析 → 報表分析」，分頁：<strong>出勤分析、請假分析、部門比較</strong>。</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/reports-attendance.jpg" alt="出勤分析"></p>
+<ul>
+<li>可選月份或區間，看遲到、早退、缺卡、加班的趨勢與排名。</li>
+<li>點圖表上的項目可以連到對應的明細頁。</li>
+</ul>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/reports-leave.jpg" alt="請假分析"></p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/reports-department.jpg" alt="部門比較"></p>
+<h2 id="福利提醒">福利提醒</h2><p>進入「薪資與福利 → 福利提醒」，分頁：<strong>提醒與核發、福利規則、節日福利</strong>。</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/benefits-records.jpg" alt="提醒與核發"></p>
+<ul>
+<li><strong>福利規則</strong>：定義每種福利與提醒（例如生日禮金、保險提醒、年度福利）、對象與提前提醒天數。</li>
+</ul>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/benefits-rules.jpg" alt="福利規則"></p>
+<ul>
+<li><strong>節日福利</strong>：春節、端午、中秋等；設定要提醒的時間與金額。</li>
+</ul>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/hr/benefits-holiday.jpg" alt="節日福利"></p>
+<ul>
+<li><strong>提醒與核發</strong>：到期的項目會出現在這裡，核發後記錄；也會在儀表板出現待辦。</li>
+<li><strong>年度發放紀錄</strong>：記錄每年每一項福利發了給誰、多少，避免重複或漏發，也可作為稽核依據。</li>
+</ul>
+</section>
+<section><h1 id="常見問題與疑難排解">16. 常見問題與疑難排解</h1><h2 id="員工與帳號">員工與帳號</h2><p><strong>員工說忘記密碼</strong>
+到員工管理，對該員工「重設密碼」，把新的臨時密碼安全交給本人。</p>
+<p><strong>員工想用簡稱登入</strong>
+支援輸入 @ 前面的部分；若與其他人重複，請員工輸入完整 Email，或由管理員在帳號管理設定登入簡稱。</p>
+<p><strong>員工 Email 沒收到通知</strong>
+確認員工 Email 正確、查看垃圾信匣；管理員確認系統設定的信件通道已啟用。</p>
+<h2 id="合約與證照">合約與證照</h2><p><strong>沒收到到期通知</strong>
+先看儀表板與「合約與證照」頁，狀態是即時的。收不到信時，確認管理員在系統設定的通知通道不是「不發送」；試用期通知主管與「通知員工本人」另外需要開啟「寄送個人通知」。員工已離職或文件已標成「已處理」也不會提醒。</p>
+<p><strong>不小心把文件標成已處理</strong>
+在該列按「取消已處理」，會回到原本的狀態繼續提醒。</p>
+<p><strong>續約後舊的契約怎麼辦</strong>
+用「續約／換證」建立新的，舊的會自動標成已處理並保留。</p>
+<h2 id="匯入">匯入</h2><p><strong>批次匯入員工整批失敗</strong>
+必填欄位（姓名、員工編號、部門、職位、電子郵件、到職日）有空白，是常見原因。看結果列表每列的原因。</p>
+<p><strong>門禁檔案無法匯入</strong>
+確認使用「其他來源：門禁（刷卡設備）考勤紀錄」卡片，而不是筋斗雲考勤卡片。</p>
+<p><strong>匯入錯資料想復原</strong>
+到匯入紀錄，對該批按「還原」；已鎖定薪資月份的不可還原。</p>
+<h2 id="考勤與核對">考勤與核對</h2><p><strong>員工說被誤判遲到</strong>
+檢查班別、寬限分鐘、請假時段與是否為彈性工時；必要時「接受並免計」。</p>
+<p><strong>有人一直沒確認考勤</strong>
+期限後使用「逾期由人資完成」。</p>
+<h2 id="薪資">薪資</h2><p><strong>試算有警示</strong>
+多半是員工缺投保薪資或勞退工資，補齊後重新產生。</p>
+<p><strong>健保差 1 元</strong>
+依級距金額四捨五入的結果，以系統顯示為準。</p>
+<p><strong>想改已鎖定的月份</strong>
+先撤銷鎖定、修正資料、重新產生，再鎖定與發布。</p>
+<h2 id="備份與維護">備份與維護</h2><p><strong>怎麼知道有備份</strong>
+管理員在「系統設定 → 備份」可看每天備份紀錄與檔案清單，可重新驗證後下載；備份有問題時，儀表板與月結檢查會提示。</p>
+</section>
+<section><h1 id="名詞表">17. 名詞表</h1><table>
+<thead>
+<tr>
+<th>名詞</th>
+<th>意思</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>計薪區間</strong></td>
+<td>加班、請假計入某月薪資的日期範圍</td>
+</tr>
+<tr>
+<td><strong>試算草稿／鎖定</strong></td>
+<td>草稿可重新產生；鎖定後凍結，薪資單以鎖定資料為準</td>
+</tr>
+<tr>
+<td><strong>投保薪資</strong></td>
+<td>勞保、健保投保級距對應的金額</td>
+</tr>
+<tr>
+<td><strong>勞退提繳工資</strong></td>
+<td>雇主提繳勞退的基準金額</td>
+</tr>
+<tr>
+<td><strong>寬限分鐘</strong></td>
+<td>遲到早退在此分鐘內不算異常</td>
+</tr>
+<tr>
+<td><strong>彈性工時</strong></td>
+<td>上班時間有範圍，但每天要上足規定時數</td>
+</tr>
+<tr>
+<td><strong>免計</strong></td>
+<td>考勤核對時判定異常不計入</td>
+</tr>
+<tr>
+<td><strong>來源</strong></td>
+<td>考勤資料來源：系統、匯入、門禁</td>
+</tr>
+<tr>
+<td><strong>整批還原</strong></td>
+<td>撤銷一次匯入的所有改動</td>
+</tr>
+<tr>
+<td><strong>核給</strong></td>
+<td>由人資發放的假別額度</td>
+</tr>
+<tr>
+<td><strong>SSO</strong></td>
+<td>用 Microsoft／Google 公司帳號登入</td>
+</tr>
+</tbody></table>
+</section>
+</body></html>

@@ -50,6 +50,7 @@ import {
 import { detectPunchExceptions, listPunchExceptions } from './punchExceptions.js';
 import { applyAttendanceRecords } from './attendanceImportCore.js';
 import { registerSjdcCloudRoutes } from './sjdcCloud.js';
+import { registerScheduleSyncRoutes, syncAfterPublish } from './sjdcSchedule.js';
 import { autoFillNoPunchDays, registerNoPunchFillRoutes } from './noPunchFill.js';
 import { getCompliance } from './compliance.js';
 import { getPunchStats } from './punchStats.js';
@@ -2914,7 +2915,11 @@ api.post('/schedule/clear-unpublished', requireRole(...STAFF_ROLES), ownSchedule
   try { res.json({ message: '已清空未發布的班表', deleted: await clearUnpublished(pool, req.body.month, req.body.department, req.scheduleScope?.today) }); } catch (error) { handleScheduleError(res, error, '清空班表失敗'); }
 });
 api.post('/schedule/publish', requireRole(...STAFF_ROLES), ownScheduleOnly(pool), async (req, res) => {
-  try { res.json({ message: '班表已發布，員工現在看得到了', published: await publishSchedule(pool, req.body.month, req.body.department) }); } catch (error) { handleScheduleError(res, error, '發布班表失敗'); }
+  try {
+    const published = await publishSchedule(pool, req.body.month, req.body.department);
+    if (published > 0) syncAfterPublish(pool, req.user, { month: req.body.month, department: req.body.department });   // 開啟「發布時推送」才會真的推（背景執行，不擋發布）
+    res.json({ message: '班表已發布，員工現在看得到了', published });
+  } catch (error) { handleScheduleError(res, error, '發布班表失敗'); }
 });
 
 // 補卡與公出：員工提出，STAFF_ROLES（主管、HR）審核
@@ -2976,6 +2981,7 @@ api.get('/attendance/grace-rules', requireRole('admin', 'hr'), async (req, res) 
 });
 registerAttendanceConfirmRoutes(api, { pool, requireRole });
 registerNoPunchFillRoutes(api, { pool, requireRole });
+registerScheduleSyncRoutes(api, { pool, requireRole });
 registerSjdcCloudRoutes(api, { pool, requireRole, companyWide, deps: { applyLeave: applyLeaveStatus, applyOvertime: applyOvertimeStatus, calculateCompHours } });
 registerAttendanceCorrectionRoutes(api, { pool, requireRole });
 api.get('/attendance/grace-settings', requireRole('admin', 'hr'), async (req, res) => {

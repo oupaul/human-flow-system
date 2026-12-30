@@ -224,5 +224,19 @@
     "noSso": "Single sign-on (Microsoft or Google) is not enabled. Set it up on the server first; otherwise turning off passwords would lock everyone out.",
     "providers": "Single sign-on currently enabled: {{list}}",
     "effect": "When on: regular accounts cannot sign in with a password, change it, or have it reset; the sign-in page shows only the single sign-on buttons; new employees no longer get a temporary password. Administrator accounts can still use a password (“Administrator sign-in” on the sign-in page) as a fallback if single sign-on breaks. Turning it off restores everything immediately."
+  },
+  "sjdcSchedule": {
+    "title": "Sync schedule to the cloud service",
+    "description": "This system is the source of truth: published schedules are pushed one way to the cloud service’s roster (import_AtdSchedule). Off by default; set up the cloud connection above first.",
+    "enabled": "Enable schedule sync",
+    "autoOnPublish": "Push automatically when “Publish” is pressed (in the background)",
+    "defaultClass": "Default cloud shift class name (for example “正常班”)",
+    "quotaCap": "Monthly “attendance import” quota cap (for warnings)",
+    "shiftMap": "Shift mapping (blank = use the default class name)",
+    "offNames": "Day-off type names in the cloud service",
+    "limits": "Shift class names and holiday types must already exist in the cloud service and belong to the employee’s attendance group, otherwise that employee fails (the reason is shown). Dates cannot be earlier than today; cleared cells cannot be deleted in the cloud service; days that already have leave or overtime there are skipped; each person-month pushed uses one quota, so only people with changes are pushed. Only employees whose attendance source is “imported” and who have an attendance account are pushed.",
+    "locName": "Assigned work location name (as set on the cloud roster)",
+    "locNamePlaceholder": "blank = none",
+    "offAliases": "Synonyms for day-off types (separated by “、”; treated as the same when comparing and never overwritten)"
   }
 }

@@ -31,7 +31,7 @@ export const ITEM_ROUTES = [
   ['attendance.shiftTypesView', [['GET', '/schedule/shift-types']]],
   ['attendance.shiftTypesEdit', [['*', '/schedule/shift-types'], ['*', '/schedule/shift-types/*']]],
   ['attendance.scheduleView', [['GET', '/schedule']]],
-  ['attendance.scheduleEdit', [['PUT', '/schedule/cells'], ['POST', '/schedule/preview'], ['POST', '/schedule/fill'], ['POST', '/schedule/pattern'], ['POST', '/schedule/coverage'], ['POST', '/schedule/duty'], ['GET', '/schedule/excel-template'], ['POST', '/schedule/excel-preview'], ['POST', '/schedule/clear-unpublished'], ['POST', '/schedule/publish']]],
+  ['attendance.scheduleEdit', [['PUT', '/schedule/cells'], ['POST', '/schedule/preview'], ['POST', '/schedule/fill'], ['POST', '/schedule/pattern'], ['POST', '/schedule/coverage'], ['POST', '/schedule/duty'], ['GET', '/schedule/excel-template'], ['POST', '/schedule/excel-preview'], ['POST', '/schedule/clear-unpublished'], ['POST', '/schedule/publish'], ['*', '/schedule/sjdc/*']]],
   ['attendance.recordsView', [['GET', '/attendance/records']]],
   ['attendance.recordsEdit', [['POST', '/attendance/records'], ['*', '/attendance/records/*']]],
   ['attendance.summary', [['GET', '/attendance/summary'], ['GET', '/attendance/exceptions'], ['GET', '/attendance/compliance'], ['GET', '/attendance/stats']]],

@@ -4973,3 +4973,137 @@ test('主管與員工看不到任何人的薪資資料：欄位被移除、薪�
   // 主管不能寫入薪資
   assert.equal((await as('mgr', 'PUT', `/employees/${peer.id}`, { ...peer, monthlySalary: 99999 })).s, 403);
 });
+
+test('班表同步到筋斗雲：週末與假日有設定、其他空白視為上班；只推已發布、今天以後、有變動的；一人失敗不影響其他人；額度上限；與筋斗雲比對', async () => {
+  const { planScheduleSync, pushScheduleSync, saveScheduleSyncSettings, compareWithCloud } = await import('../sjdcSchedule.js');
+  const { CloudError } = await import('../sjdcCloud.js');
+  const user = { username: 'hr-test' };
+  const cEid = who.mgr.eid;
+  const orig = Object.fromEntries(await Promise.all([who.a.eid, who.b.eid, cEid].map(async (eid) => [eid, (await pool.query('SELECT attendanceAccount, attendanceSource, scheduleMode FROM employees WHERE employeeId = ?', [eid]))[0][0]])));
+  await pool.query("UPDATE employees SET attendanceAccount = 'CLOUD-A', attendanceSource = 'import', scheduleMode = 'fixed' WHERE employeeId = ?", [who.a.eid]);
+  await pool.query("UPDATE employees SET attendanceAccount = 'SYS-B', attendanceSource = 'system' WHERE employeeId = ?", [who.b.eid]);
+  await pool.query("UPDATE employees SET attendanceAccount = 'CLOUD-C', attendanceSource = 'import', scheduleMode = 'fixed' WHERE employeeId = ?", [cEid]);
+  await pool.query("INSERT INTO sjdc_cloud_settings (id, website, apikey, userid, password) VALUES (1, 'cloud.example.test', 'k', 'u', 'p') ON DUPLICATE KEY UPDATE website = VALUES(website)");
+  const [s1] = await pool.query("INSERT INTO shift_types (name, shortName, startTime, endTime, breakMinutes) VALUES ('同步班一','甲','09:00','18:00',60)");
+  const [s2] = await pool.query("INSERT INTO shift_types (name, shortName, startTime, endTime, breakMinutes) VALUES ('同步班二','乙','13:00','22:00',60)");
+  const cell = (eid, date, shiftId, published = true) => pool.query("INSERT INTO work_schedules (employeeId, date, kind, shiftTypeId, published) VALUES (?, ?, 'shift', ?, ?)", [eid, date, shiftId, published]);
+  const offCell = (eid, date) => pool.query("INSERT INTO work_schedules (employeeId, date, kind, offType, published) VALUES (?, ?, 'off', 'rest_day', TRUE)", [eid, date]);
+  const realFetch = globalThis.fetch;
+  const calls = [];
+  let replies = {}; let scheduleReply = { status: '0', data: [] };
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).includes('cloud.example.test')) return realFetch(url, init);
+    const body = new URLSearchParams(init.body);
+    if (String(url).includes('get_AtdSchedule')) { calls.push({ url: String(url), get: Object.fromEntries(body) }); return new Response(JSON.stringify(scheduleReply), { status: 200 }); }
+    const data = JSON.parse(body.get('data'));
+    calls.push({ url: String(url), data });
+    return new Response(JSON.stringify(replies[data[0].emp_id] ?? { status: '0' }), { status: 200 });
+  };
+  const month = '2093-09';
+  const dates = Array.from({ length: 30 }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
+  const dow = (d) => new Date(`${d}T00:00:00Z`).getUTCDay();
+  const monday = dates.find((d) => dow(d) === 1); const tuesday = dates.find((d) => dow(d) === 2); const saturday = dates.find((d) => dow(d) === 6);
+  const weekdays = dates.filter((d) => dow(d) >= 1 && dow(d) <= 5); const weekends = dates.filter((d) => dow(d) === 0 || dow(d) === 6);
+  const derivedExpected = weekdays.filter((d) => d !== monday && d !== tuesday).length;   // 週一有班別格、週二是草稿，其餘週間空白＝上班
+  try {
+    await expectStatus(as('hr', 'GET', '/settings/sjdc-schedule'), 403);
+    assert.equal((await expectStatus(as('admin', 'GET', '/settings/sjdc-schedule'), 200)).defaultClass, '正常班');
+    await expectStatus(as('mgr', 'POST', '/schedule/sjdc/preview', { month }), 403);
+    await assert.rejects(saveScheduleSyncSettings(pool, { defaultClass: ' ', quotaCap: 3000 }), CloudError);
+    await saveScheduleSyncSettings(pool, { enabled: true, autoOnPublish: false, defaultClass: '正常班', shiftMap: { [s2.insertId]: '晚班' }, quotaCap: 3000 });
+
+    await cell(who.a.eid, monday, s1.insertId); await offCell(who.a.eid, saturday); await cell(who.a.eid, tuesday, s1.insertId, false);   // 草稿不推
+    await cell(who.b.eid, monday, s1.insertId);                                                                                            // 系統打卡來源不推
+    await cell(who.a.eid, '2020-01-07', s1.insertId);                                                                                      // 過去不推
+
+    const plan = await planScheduleSync(pool, { month });
+    assert.deepEqual([plan.personsToPush, plan.changedCells, plan.notEligible], [1, 2 + derivedExpected, 1]);
+    assert.deepEqual([plan.summary.derivedWorkDays, plan.summary.draftDays, plan.summary.blankRestDays], [derivedExpected, 1, weekends.length - 1], '空白的週間算上班、草稿不推、沒設定的週末只提醒');
+    assert.equal((await planScheduleSync(pool, { month: '2020-01' })).personsToPush, 0, '過去的日期不推');
+    assert.deepEqual(plan.people.map((p) => p.account), ['CLOUD-A']);
+
+    const out = await pushScheduleSync(pool, user, { month });
+    assert.deepEqual([out.pushed, out.failed.length], [1, 0]);
+    assert.ok(calls[0].url.endsWith('/WebService/atd/import_AtdSchedule.ashx'));
+    const sent = calls[0].data[0].atd_data;
+    assert.equal(sent.length, 2 + derivedExpected);
+    assert.deepEqual(sent.find((c) => c.atd_work_date === monday), { atd_work_date: monday, class_name: '正常班', loc_name: '' });
+    assert.deepEqual(sent.find((c) => c.atd_work_date === saturday), { atd_work_date: saturday, holiday_type_name: '休息日', loc_name: '' });
+    assert.ok(!sent.some((c) => c.atd_work_date === tuesday) && !sent.some((c) => weekends.includes(c.atd_work_date) && c.atd_work_date !== saturday), '草稿與沒設定的週末不推');
+    // 沒有變動就不再推（省額度）
+    assert.equal((await planScheduleSync(pool, { month })).personsToPush, 0);
+    assert.deepEqual([(await pushScheduleSync(pool, user, { month })).pushed, calls.length], [0, 1]);
+
+    // 改班別（有指定對照）：只推有變動的那一天
+    await pool.query("UPDATE work_schedules SET shiftTypeId = ? WHERE employeeId = ? AND date = ?", [s2.insertId, who.a.eid, monday]);
+    await pushScheduleSync(pool, user, { month });
+    assert.deepEqual(calls.at(-1).data[0].atd_data, [{ atd_work_date: monday, class_name: '晚班', loc_name: '' }]);
+    // 清掉已推送的格子：筋斗雲沒有刪除功能，只提醒
+    await pool.query("DELETE FROM work_schedules WHERE employeeId = ? AND date = ?", [who.a.eid, saturday]);
+    assert.equal((await planScheduleSync(pool, { month })).orphans, 1);
+    await offCell(who.a.eid, saturday);
+
+    // 排班制（二週變形）員工也一樣：空白的週一到週五視為上班；沒設定的週末不推
+    const wed = dates.find((d) => dow(d) === 3);
+    await cell(cEid, wed, s1.insertId);
+    await pool.query("UPDATE employees SET scheduleMode = 'rotating' WHERE employeeId = ?", [cEid]);
+    const rot = await planScheduleSync(pool, { month, employeeIds: [cEid] });
+    assert.deepEqual([rot.summary.derivedWorkDays, rot.changedCells, rot.summary.blankRestDays], [weekdays.length - 1, weekdays.length, weekends.length]);
+    await pool.query("UPDATE employees SET scheduleMode = 'fixed' WHERE employeeId = ?", [cEid]);
+
+    // 一人失敗不影響其他人；失敗的不記錄已推送
+    await pool.query("UPDATE work_schedules SET shiftTypeId = ? WHERE employeeId = ? AND date = ?", [s1.insertId, who.a.eid, monday]);
+    replies = { 'CLOUD-C': { status: '-1', msg: '員工不屬於排班考勤群組' } };
+    const mixed = await pushScheduleSync(pool, user, { month });
+    assert.deepEqual([mixed.pushed, mixed.failed.length, mixed.failed[0].employeeId], [1, 1, cEid]);
+    assert.ok(mixed.failed[0].message.includes('排班考勤群組'));
+    assert.equal((await planScheduleSync(pool, { month })).personsToPush, 1, '失敗的人下次還會推');
+    replies = {};
+
+    // 與筋斗雲比對（唯讀）：讀回已發布的班表，逐日比對（休息日同義名稱「國補」視為相同、地點也要一致），並可把一致的格子記為已同步
+    await pool.query("INSERT INTO work_schedules (employeeId, date, kind, offType, published) VALUES (?, ?, 'off', 'national_holiday', TRUE)", [who.a.eid, wed]);
+    await saveScheduleSyncSettings(pool, { enabled: true, defaultClass: '正常班', shiftMap: { [s2.insertId]: '晚班' }, locName: '測試辦公室', quotaCap: 3000 });
+    const derivedA = weekdays.filter((d) => d !== monday && d !== tuesday && d !== wed);
+    const other = derivedA[0];                                              // 一個「空白＝上班」的日子，筋斗雲排成別的班別
+    const work = (d, name = '正常班') => ({ atd_work_date: d, is_holiday: 'N', class_name: name, loc_name: '測試辦公室', workin_time: `${d} 08:00`, workoff_time: `${d} 17:00` });
+    scheduleReply = { status: '0', data: [{ emp_id: 'CLOUD-A', atd_data: [
+      work(monday), { atd_work_date: saturday, is_holiday: 'Y', holiday_type_name: '休息日' }, { atd_work_date: wed, is_holiday: 'Y', holiday_type_name: '國補' },
+      ...derivedA.filter((d) => d !== other).map((d) => work(d)), work(other, '早班'),
+    ] }] };
+    await assert.rejects(compareWithCloud(pool, { month, employeeIds: [] }), /選擇/);
+    const cmp = await compareWithCloud(pool, { month, employeeIds: [who.a.eid], seed: true });
+    assert.ok(calls.at(-1).url.endsWith('/WebService/atd/get_AtdSchedule.ashx'));
+    assert.equal(calls.at(-1).get.emp_id, 'CLOUD-A');
+    const sameExpected = 3 + derivedA.length - 1;
+    assert.deepEqual([cmp.quotaUsed, cmp.people[0].same, cmp.people[0].differ, cmp.people[0].cloudOnly, cmp.seeded], [1, sameExpected, 1, 0, sameExpected], '「國補」視為國定假日；只有被排成別的班別的那天不同');
+    assert.deepEqual(cmp.people[0].diffs.map((d) => [d.date, d.cloud, d.expected]), [[other, 'class:早班@測試辦公室', 'class:正常班@測試辦公室']]);
+    assert.deepEqual(cmp.cloudClasses.map((c) => c.name).sort(), ['早班', '正常班']);
+    assert.deepEqual(cmp.cloudHolidays.map((c) => c.name).sort(), ['休息日', '國補']);
+    assert.equal(cmp.cloudLocations[0].name, '測試辦公室');
+    // 記為已同步後：只剩真正有差異的那一天要推；推送會帶指定地點，休息日不帶
+    const afterSeed = await planScheduleSync(pool, { month, employeeIds: [who.a.eid] });
+    assert.deepEqual([afterSeed.personsToPush, afterSeed.changedCells], [1, 1]);
+    await pushScheduleSync(pool, user, { month, employeeIds: [who.a.eid] });
+    assert.deepEqual(calls.at(-1).data[0].atd_data, [{ atd_work_date: other, loc_name: '測試辦公室', class_name: '正常班' }]);
+
+    // 額度上限：超過要確認，發布時自動推會略過
+    const used = (await planScheduleSync(pool, { month })).quota.usedThisMonth;
+    await saveScheduleSyncSettings(pool, { enabled: true, defaultClass: '正常班', quotaCap: used });
+    await assert.rejects(pushScheduleSync(pool, user, { month }), /額度/);
+    assert.equal((await pushScheduleSync(pool, user, { month, triggeredBy: 'publish' })).skipped, 'quota');
+    assert.equal((await pushScheduleSync(pool, user, { month, force: true })).failed.length, 0);
+
+    // 沒有啟用就不能推
+    await saveScheduleSyncSettings(pool, { enabled: false, defaultClass: '正常班', quotaCap: 3000 });
+    await assert.rejects(pushScheduleSync(pool, user, { month }), /尚未啟用/);
+  } finally {
+    globalThis.fetch = realFetch;
+    await pool.query('DELETE FROM work_schedules WHERE date LIKE ? OR date LIKE ?', ['2093-09%', '2020-01%']);
+    await pool.query('DELETE FROM sjdc_schedule_sync');
+    await pool.query('DELETE FROM sjdc_schedule_pushes');
+    await pool.query('DELETE FROM sjdc_schedule_settings');
+    await pool.query('DELETE FROM sjdc_cloud_settings');
+    await pool.query('DELETE FROM shift_types WHERE id IN (?, ?)', [s1.insertId, s2.insertId]);
+    for (const [eid, o] of Object.entries(orig)) await pool.query('UPDATE employees SET attendanceAccount = ?, attendanceSource = ?, scheduleMode = ? WHERE employeeId = ?', [o.attendanceAccount, o.attendanceSource, o.scheduleMode, eid]);
+  }
+});

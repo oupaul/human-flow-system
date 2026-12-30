@@ -1,0 +1,748 @@
+<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><base href="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/"><style>
+@page { size: A4; margin: 18mm 16mm 20mm; }
+* { box-sizing: border-box; }
+body { font-family: -apple-system, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif; color: #1f2937; font-size: 10.5pt; line-height: 1.7; }
+h1 { font-size: 20pt; border-bottom: 2px solid #1e3a8a; padding-bottom: 6px; margin: 0 0 14px; color: #1e3a8a; page-break-before: always; }
+h2 { font-size: 14pt; margin: 22px 0 8px; color: #1e3a8a; }
+h3 { font-size: 11.5pt; margin: 16px 0 6px; }
+p, li { orphans: 3; widows: 3; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 9.5pt; page-break-inside: avoid; }
+th, td { border: 1px solid #cbd5e1; padding: 5px 8px; text-align: left; vertical-align: top; }
+th { background: #eff3fb; }
+blockquote { margin: 10px 0; padding: 6px 12px; border-left: 4px solid #f59e0b; background: #fffbeb; color: #78350f; }
+code { background: #f1f5f9; padding: 1px 4px; border-radius: 3px; font-size: 9.5pt; }
+img { max-width: 100%; max-height: 190mm; border: 1px solid #d1d5db; border-radius: 4px; margin: 8px 0; display: block; }
+a { color: #1d4ed8; text-decoration: none; }
+.cover { height: 235mm; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+.cover h1 { all: unset; font-size: 36pt; font-weight: 700; color: #1e3a8a; line-height: 1.3; }
+.cover p { font-size: 13pt; color: #64748b; margin-top: 12px; }
+.toc { page-break-before: always; }
+.toc h2 { font-size: 18pt; margin-top: 0; }
+.toc ol { list-style: none; padding: 0; }
+.toc li { padding: 3px 0; border-bottom: 1px dotted #cbd5e1; }
+.toc li.sub { padding-left: 22px; font-size: 9.5pt; color: #475569; border: 0; padding-top: 0; padding-bottom: 0; }
+</style></head><body>
+<div class="cover"><h1>人事管理系統<br>管理員手冊</h1><p>版本日期 2026-12-30</p></div>
+<div class="toc"><h2>目錄</h2><ol><li class="">1. 管理員做什麼</li><li class="sub">管理員專屬的頁面</li><li class="sub">角色比較</li><li class="sub">上線後的例行檢查</li><li class="sub">第一次設定的順序</li><li class="sub">深色模式</li><li class="">2. 帳號與權限</li><li class="sub">角色與權限</li><li class="sub">權限對照表：每個功能誰能用</li><li class="sub">常用操作</li><li class="sub">登入簡稱</li><li class="sub">離職員工</li><li class="sub">登入安全</li><li class="">3. 系統設定</li><li class="sub">瀏覽器分頁圖示與標題</li><li class="sub">簽核設定</li><li class="sub">簽核流程</li><li class="sub">薪資單 PDF 寄送</li><li class="sub">登入方式：僅單一登入</li><li class="sub">班表同步到筋斗雲</li><li class="sub">外勤筋斗雲連線（API）</li><li class="sub">資產來源（設備借用）</li><li class="sub">備份</li><li class="sub">通知設定</li><li class="">4. 備份與還原</li><li class="sub">備份怎麼運作</li><li class="sub">在畫面上看備份狀況</li><li class="sub">立即備份與測試連線</li><li class="sub">下載備份檔</li><li class="sub">還原演練（每季一次）</li><li class="sub">遷移主機與還原</li><li class="">5. 系統狀態</li><li class="sub">檢查哪些項目</li><li class="sub">儀表板提示</li><li class="sub">異常時主動通知</li><li class="sub">外部監控</li><li class="sub">常見狀況</li><li class="">6. 操作紀錄與今日使用者</li><li class="sub">操作紀錄</li><li class="sub">今日使用者</li><li class="">7. 單一登入（Microsoft、Google）</li><li class="sub">共同規則</li><li class="sub">Microsoft 365</li><li class="sub">Google Workspace</li><li class="sub">設定後怎麼驗證</li><li class="sub">常見問題</li><li class="">8. 管理員常見問題</li></ol></div>
+<section><h1 id="管理員做什麼">1. 管理員做什麼</h1><p>管理員擁有系統的<strong>全部功能</strong>：人資手冊裡的所有工作，再加上人資看不到的<strong>系統層級設定</strong>。人資日常操作請看《人資手冊》，這本手冊只說明管理員專屬的部分。</p>
+<h2 id="管理員專屬的頁面">管理員專屬的頁面</h2><p>選單最下方的「<strong>系統</strong>」群組，只有管理員看得到：</p>
+<table>
+<thead>
+<tr>
+<th>頁面</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>帳號與權限</td>
+<td>誰能登入、什麼角色、重設密碼、停用、登入簡稱</td>
+</tr>
+<tr>
+<td>操作紀錄</td>
+<td>誰在什麼時候做了什麼（稽核用）</td>
+</tr>
+<tr>
+<td>今日使用者</td>
+<td>今天有誰登入、在使用系統</td>
+</tr>
+<tr>
+<td>系統狀態</td>
+<td>資料庫、備份、通知、背景工作、整合與磁碟空間是否正常；異常時主動通知</td>
+</tr>
+<tr>
+<td>系統設定</td>
+<td>分頁標題、簽核設定與流程、薪資單 PDF 寄送、備份、通知通道</td>
+</tr>
+</tbody></table>
+<h2 id="角色比較">角色比較</h2><table>
+<thead>
+<tr>
+<th></th>
+<th>員工</th>
+<th>主管</th>
+<th>人資</th>
+<th>管理員</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>自己的打卡、請假、薪資單</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>審核同部門申請</td>
+<td></td>
+<td>✓</td>
+<td>✓（全公司）</td>
+<td>✓（全公司）</td>
+</tr>
+<tr>
+<td>員工、假勤、考勤、匯入</td>
+<td></td>
+<td>部分（同部門）</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>薪資、人事成本、福利</td>
+<td></td>
+<td></td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>帳號、稽核、系統設定</td>
+<td></td>
+<td></td>
+<td></td>
+<td>✓</td>
+</tr>
+</tbody></table>
+<h2 id="上線後的例行檢查">上線後的例行檢查</h2><table>
+<thead>
+<tr>
+<th>頻率</th>
+<th>檢查</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>每週</td>
+<td>看一次「系統狀態」是否全綠；備份有沒有每天成功</td>
+</tr>
+<tr>
+<td>每月（月結前）</td>
+<td>備份正常、費率與級距是最新的、帳號清單沒有已離職卻啟用的人</td>
+</tr>
+<tr>
+<td>有人離職／異動</td>
+<td>停用帳號、調整角色</td>
+</tr>
+<tr>
+<td>不定期</td>
+<td>看操作紀錄有無異常登入或大量修改</td>
+</tr>
+</tbody></table>
+<h2 id="第一次設定的順序">第一次設定的順序</h2><ol>
+<li>登入預設的管理員帳號，<strong>立刻改密碼</strong>。</li>
+<li>系統設定：分頁標題、<strong>通知通道</strong>（Email 或 Teams）。</li>
+<li>系統設定：<strong>簽核設定</strong>（最終簽核者），視需要建立簽核流程。</li>
+<li>系統設定：<strong>備份</strong>（NAS 上傳）並做一次<strong>還原演練</strong>（見備份與還原一章）。
+通知通道預設是「不發送」，<strong>不設定就收不到任何提醒信</strong>，詳見系統設定一章與部署文件的「上線後必做設定」。</li>
+<li>帳號與權限：把人資、主管的角色設好。</li>
+<li>視需要啟用薪資單 PDF 寄送、Microsoft／Google 單一登入。</li>
+</ol>
+<h2 id="深色模式">深色模式</h2><p>右上角（語言選單旁）的月亮／太陽圖示可以切換外觀：<strong>淺色</strong>、<strong>深色</strong>、<strong>跟隨系統</strong>。長時間看螢幕、光線較暗的環境用深色比較舒服。</p>
+<ul>
+<li>選擇只記在<strong>這台瀏覽器</strong>，換電腦或換瀏覽器要重新選一次；預設是淺色。</li>
+<li>「跟隨系統」會依你的電腦（或手機）目前的淺色／深色設定自動切換。</li>
+<li><strong>列印</strong>（人事成本、薪資單）一律用淺色，不會印出一整片深色。</li>
+</ul>
+</section>
+<section><h1 id="帳號與權限">2. 帳號與權限</h1><p>進入「系統 → 帳號與權限」。</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/admin/accounts.jpg" alt="帳號與權限"></p>
+<p>員工建立時，系統會自動產生登入帳號（預設角色為「員工」）。要讓某人成為人資或主管，在這裡調整角色。</p>
+<h2 id="角色與權限">角色與權限</h2><table>
+<thead>
+<tr>
+<th>角色</th>
+<th>可使用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>管理員</strong></td>
+<td>全部功能，含系統設定、帳號與權限、薪資</td>
+</tr>
+<tr>
+<td><strong>人資</strong></td>
+<td>管理全公司員工、假勤、考勤、班表、報表、薪資與福利；不能進入系統設定與帳號</td>
+</tr>
+<tr>
+<td><strong>主管</strong></td>
+<td>管理同部門員工與請假、班表、報表；看不到任何薪資</td>
+</tr>
+<tr>
+<td><strong>員工</strong></td>
+<td>只能使用「我的入口」</td>
+</tr>
+</tbody></table>
+<p>角色變更<strong>立即生效</strong>，對方不必重新登入。</p>
+<h2 id="權限對照表每個功能誰能用">權限對照表：每個功能誰能用</h2><p>上面的表只是大方向。要看<strong>逐項功能</strong>在四種角色的存取範圍，點頁面上方的「<strong>權限對照表</strong>」分頁：</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/admin/permissions.jpg" alt="權限對照表"></p>
+<ul>
+<li>約 75 項功能，依選單分成「我的」「人員與組織」「請假、加班與餘額」「考勤與班表」「薪資與福利」「分析」「系統」七組，可收合。</li>
+<li>每一格是該角色對這個功能的<strong>範圍</strong>：</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>符號</th>
+<th>意思</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>● 全部</td>
+<td>可使用，全公司的資料</td>
+</tr>
+<tr>
+<td>◐ 同部門</td>
+<td>可使用，<strong>部門主管只能處理自己部門</strong>的資料；最終簽核者（公司層級的主管）與其代理人不受限</td>
+</tr>
+<tr>
+<td>○ 僅自己</td>
+<td>可使用，只看得到自己的資料</td>
+</tr>
+<tr>
+<td>— 無</td>
+<td>沒有這個功能的權限</td>
+</tr>
+</tbody></table>
+<ul>
+<li>最右邊的「<strong>條件</strong>」欄寫特殊規則，例如「主管角色中，只有最終簽核者可以」「實際審核者依簽核流程決定」「需被指定為薪資覆核人員」。</li>
+<li>上方可以<strong>搜尋功能名稱</strong>，也可以<strong>突顯某個角色</strong>（那一欄會標色），勾選「只顯示這個角色用得到的功能」，就能看出「某個角色到底能做什麼」。</li>
+<li>可以<strong>匯出 CSV</strong>或<strong>列印</strong>，方便給稽核或主管核對。</li>
+</ul>
+<h3 id="調整權限把某個功能從主管或人資收回">調整權限：把某個功能從主管或人資收回</h3><p>按表上方的「<strong>調整權限</strong>」進入調整模式，「人資」「主管」兩欄的每一格（可調整的）旁邊會出現「<strong>關閉</strong>」：</p>
+<ol>
+<li>按該格的「關閉」，確認視窗會寫明「關閉『主管』的『員工資料（新增、修改、離職、刪除、重設臨時密碼）』」，按確認。</li>
+<li>這格會變成紅色「✕ 已關閉」，<strong>該角色的所有帳號立刻不能使用這個功能</strong>：側邊選單與按鈕會隱藏（目前已隱藏：選單、「員工管理」頁的新增／編輯／重設密碼／離職／刪除／批次匯入／考勤帳號對照按鈕與詳細資料的「編輯」、「請假管理」的調整餘額／重新計算／餘額核對／特休發放與刪除／手動補休刪除按鈕與請假、加班的核准／駁回按鈕、「班表管理」（收回排班後整頁唯讀，收回班別維護後班別視窗唯讀）、「考勤紀錄」（收回編輯後整頁唯讀，收回「補齊未打卡」後該按鈕隱藏）、「人事成本」（收回「薪資異動與投保薪資…」編輯後，試算、月份輸入、列表刪除、明細內的直接修改與「計薪規則」分頁隱藏；收回鎖定、送審／核定、費率與級距、薪資單寄送、發布則對應按鈕或分頁隱藏）、「績效獎金」（收回核定後核定、退回、重新開放按鈕隱藏）、「教育訓練」「合約與證照」「到離職清單」（這三項不分檢視與編輯，收回即整頁隱藏，儀表板的對應卡片與員工詳細資料裡的連結也一併隱藏）、「福利提醒」（整頁隱藏，儀表板不再查詢福利到期）；收回整個頁面的功能（例如「考勤核對」「考勤紀錄（查看）」）時，選單消失，直接開網址只會看到「管理員已關閉這個功能」；其他頁面按鈕仍會顯示，點下去會顯示「這個功能已被管理員關閉」），<strong>直接呼叫也會被後端擋下（403）</strong>。</li>
+<li>要還原按該格的「還原」；「全部還原預設」可一次清掉所有調整。</li>
+</ol>
+<p>規則：</p>
+<ul>
+<li><strong>只能收回，不能放寬</strong>：程式原本不給的功能不能打開，原因是有些功能（例如主管看薪資）有額外的資料過濾保護。</li>
+<li>管理員與員工不能調整（避免把自己鎖在外面；員工只看得到自己的資料）。</li>
+<li>沒有「關閉」按鈕的格子，代表是程式限定、不開放調整（例如「僅自己」的功能）。</li>
+<li>關閉一個功能會連帶影響依賴它的畫面，例如關閉「員工資料（查看）」，主管在其他頁面需要選員工的下拉選單也會讀不到。調整前請先想清楚，改完用該角色的帳號實際試一次。</li>
+<li>每次調整都會記在「操作紀錄」；調整表上以紅色「已關閉」顯示，並統計目前調整了幾項。</li>
+</ul>
+<p>要調整某個人的角色（例如把主管改成員工），仍請到「帳號」分頁變更角色。</p>
+<blockquote>
+<p><strong>這張表是被自動測試保證的</strong>（預設值）：系統每次更新前，測試會用真實的管理員、人資、主管、員工帳號去呼叫每個功能，確認「表上寫沒有的真的被擋、表上寫有的沒有被擋」。所以表上的內容和系統實際行為一致，不是人工維護的說明。</p>
+</blockquote>
+<h2 id="常用操作">常用操作</h2><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>變更角色</strong></td>
+<td>在列表的角色欄選新角色，確認後生效</td>
+</tr>
+<tr>
+<td><strong>停用／啟用</strong></td>
+<td>停用後該帳號立即無法登入，已登入的也會被登出；資料不會刪除</td>
+</tr>
+<tr>
+<td><strong>重設密碼</strong></td>
+<td>產生一組隨機臨時密碼，<strong>只顯示這一次</strong>，把它交給本人；下次登入必須先改密碼</td>
+</tr>
+<tr>
+<td><strong>登入簡稱</strong></td>
+<td>為帳號設定短的登入名稱，例如 <code>monica</code></td>
+</tr>
+</tbody></table>
+<blockquote>
+<p><strong>為了避免把自己鎖在外面</strong>：不能修改自己的角色、停用自己，也不能替自己重設密碼；系統也會保留至少一個啟用中的管理員。</p>
+</blockquote>
+<h2 id="登入簡稱">登入簡稱</h2><p>員工平常可以輸入完整 Email，或 @ 前面的部分登入。如果某人想用更短的名稱（例如 <code>monica.lu</code> 只想用 <code>monica</code>），管理員可以為該帳號設定簡稱：</p>
+<ul>
+<li>簡稱優先於 @ 前面的部分；</li>
+<li>不能與其他人的簡稱、完整帳號衝突；</li>
+<li>只影響<strong>密碼登入</strong>，不影響 Microsoft、Google 單一登入；</li>
+<li>鎖定與操作紀錄仍用正式帳號名稱。</li>
+</ul>
+<h2 id="離職員工">離職員工</h2><p>離職時：人資在員工管理填離職日，管理員到這裡<strong>停用帳號</strong>。不建議刪除帳號，以免遺失操作紀錄的對應。</p>
+<h2 id="登入安全">登入安全</h2><ul>
+<li>同一帳號連續輸入錯誤 <strong>5 次</strong>，暫停密碼登入 15 分鐘；來源 IP 與帳號合計也有上限。</li>
+<li>臨時密碼隨機產生，只顯示一次。</li>
+<li>敏感頁面（例如薪資單）會要求員工再驗證一次身分。</li>
+</ul>
+</section>
+<section><h1 id="系統設定">3. 系統設定</h1><p>進入「系統 → 系統設定」。頁面分成 <strong>5 個分頁</strong>，點上方的標籤切換；網址會記住目前的分頁（例如 <code>/settings?tab=backup</code>），重新整理仍停在同一個分頁。</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/admin/settings.jpg" alt="系統設定"></p>
+<table>
+<thead>
+<tr>
+<th>分頁</th>
+<th>內容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>通知與寄信</strong>（預設）</td>
+<td>通知設定（通道、SMTP、Teams）、薪資單 PDF 寄送</td>
+</tr>
+<tr>
+<td><strong>簽核</strong></td>
+<td>簽核設定（最終簽核者、代理人）、簽核流程</td>
+</tr>
+<tr>
+<td><strong>備份</strong></td>
+<td>備份設定、NAS 上傳、近 30 天備份紀錄、主機上的備份檔</td>
+</tr>
+<tr>
+<td><strong>整合</strong></td>
+<td>資產來源（庫存系統）</td>
+</tr>
+<tr>
+<td><strong>外觀</strong></td>
+<td>瀏覽器分頁圖示與標題</td>
+</tr>
+</tbody></table>
+<p><strong>分頁上的小圓點</strong>：標籤旁出現<strong>紅點</strong>代表該分頁有異常，<strong>黃點</strong>代表需要注意（資料來自「系統狀態」頁，例如備份異常、通知通道沒設定）。看到圓點就點進去處理。「系統狀態」頁的「前往處理」也會直接帶你到對應的分頁。</p>
+<p>下面各節依分頁順序說明。</p>
+<h2 id="瀏覽器分頁圖示與標題">瀏覽器分頁圖示與標題</h2><ul>
+<li>上傳自訂的圖示（PNG、ICO、SVG、JPG、WEBP，上限 256 KB，建議正方形）。</li>
+<li>設定<strong>分頁標題</strong>（最多 50 字），登入頁也會顯示。留空儲存即還原預設。</li>
+<li>更新後其他人重新整理即可看到；瀏覽器偶爾會暫存舊圖示。</li>
+</ul>
+<h2 id="簽核設定">簽核設定</h2><table>
+<thead>
+<tr>
+<th>設定</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>最終簽核者</strong></td>
+<td>審核管理員與主管申請的人（例如總經理）。<strong>沒設定時，管理員與主管的申請由管理員審核</strong></td>
+</tr>
+<tr>
+<td><strong>代理簽核者</strong></td>
+<td>最終簽核者出差或請假時代為審核；可設定<strong>代理起訖日</strong>，或在最終簽核者當天有已核准的請假時自動生效。代理期間主管身分的代理人可查看全公司申請</td>
+</tr>
+<tr>
+<td><strong>逾期提醒天數</strong></td>
+<td>申請超過這個天數沒審核，每天上午提醒簽核者與 HR 通知管道；0 代表不提醒</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>若原本設定的最終簽核者已離職、停用，畫面會提示重新選擇。</p>
+</blockquote>
+<p>基本原則：<strong>任何人都不能審核自己的申請</strong>；管理員與主管的申請由最終簽核者審核；最終簽核者的申請由其他管理員審核；主管只能審核同部門員工。</p>
+<h2 id="簽核流程">簽核流程</h2><p>依申請類型與條件指定多層簽核關卡。<strong>由上往下（順序數字小的優先）比對，第一條符合的生效</strong>；都不符合時沿用上方簽核設定的原本規則。修改流程不影響進行中的申請。</p>
+<ol>
+<li>按「<strong>新增流程</strong>」，填流程名稱與順序。</li>
+<li>設定條件（留空代表不限）：申請類型（請假／加班／補卡／公出）、假別、天數或時數範圍、申請人部門、申請人角色。</li>
+<li>依序加入<strong>簽核關卡</strong>，每一關可以是：直屬主管、HR、指定人員、最終簽核者；多人時可選「任一人簽即可」或「全部都要簽」。</li>
+<li>啟用。</li>
+</ol>
+<p>例如「請假 3 天以上」：第 1 關直屬主管，第 2 關 HR。</p>
+<p><strong>試算</strong>：下方的「試算：誰會簽這張單」可以選擇申請人、類型與天數，確認流程符合預期。找不到簽核人時，會改交給最終簽核者。</p>
+<h2 id="薪資單-pdf-寄送">薪資單 PDF 寄送</h2><p>讓人資可以把<strong>加密的 PDF 薪資單</strong>用 Email 寄給員工。</p>
+<ol>
+<li>先確認「通知設定」的 SMTP 已設定；否則無法寄送（畫面會有黃色提醒）。</li>
+<li>開啟「啟用以 email 寄送加密 PDF 薪資單」。</li>
+<li>填寫<strong>允許寄送的 email 網域</strong>（多個用逗號分隔，例如 <code>example.com</code>）。只有這些網域的信箱會收到薪資單，其他的員工會被略過，避免寄到個人或錯誤的信箱。</li>
+<li>儲存。</li>
+</ol>
+<p>運作方式：</p>
+<ul>
+<li>由人資在「發布薪資單」後手動按下寄送，寄送前會列出收件名單；</li>
+<li>密碼由<strong>員工自己設定</strong>，信裡沒有金額也沒有密碼；PDF 在記憶體產生，寄出後不留存；</li>
+<li>員工沒有設定 PDF 密碼，就不會被寄送。</li>
+</ul>
+<h2 id="登入方式僅單一登入">登入方式：僅單一登入</h2><p>「整合」分頁最上方的「<strong>登入方式</strong>」。預設是「密碼＋單一登入」並存（現狀）。公司全員都用 Microsoft 或 Google 帳號登入時，可以打開「<strong>僅單一登入</strong>」：</p>
+<ul>
+<li><strong>一般帳號</strong>不能用密碼登入（登入頁只顯示單一登入按鈕）、不能修改密碼、不能被重設密碼；員工頁首的「修改密碼」、員工管理與帳號頁的「重設密碼」按鈕隱藏；新增員工不再顯示臨時密碼。</li>
+<li><strong>管理員帳號保留密碼登入</strong>：登入頁點「管理員登入」就會出現帳號密碼欄，作為單一登入出問題時的備援。請確認至少有一位管理員知道自己的密碼。</li>
+<li><strong>用單一登入（Microsoft／Google）登入的人，右上角使用者選單不再顯示「修改密碼」</strong>（不論有沒有開「僅單一登入」，因為他們不需要密碼）；管理員要改自己的備援密碼，請用「管理員登入」以密碼登入後再改。</li>
+<li>一般帳號用密碼登入（密碼正確時）會看到「目前只能使用單一登入」；密碼錯誤仍是一般失敗訊息。</li>
+<li><strong>必須先在伺服器啟用 Microsoft 或 Google 單一登入</strong>才能打開；沒有可用的單一登入時開關是停用的，也不會生效，避免把全公司鎖在外面。</li>
+<li>關閉開關立即恢復原狀；已經登入的人不受影響（下次登入才套用）。</li>
+<li>沒有 M365 帳號的人（例如工讀生）在這個模式下就無法登入，請先確認全員都能用單一登入；否則不要開。</li>
+</ul>
+<h2 id="班表同步到筋斗雲">班表同步到筋斗雲</h2><p>「整合」分頁，緊接在筋斗雲連線下面（要先設定好連線）。人資系統為主，把<strong>已發布</strong>的班表單向推送到筋斗雲的排班；預設<strong>關閉</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>設定</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>啟用班表同步</td>
+<td>打開後班表頁才會出現「同步到筋斗雲」按鈕</td>
+</tr>
+<tr>
+<td>按「發布」時自動推送</td>
+<td>發布後在背景推送；額度會超過上限時自動略過並記錄</td>
+</tr>
+<tr>
+<td>預設的筋斗雲班別名稱</td>
+<td>預設「正常班」（請依筋斗雲實際的班別名稱填寫）：所有上班格都用這個名稱</td>
+</tr>
+<tr>
+<td>指定上班地點名稱</td>
+<td>筋斗雲排班上的「指定地點」。推送會覆蓋該日班表，<strong>沒填的話原本的指定地點會被清掉</strong>，所以筋斗雲有指定地點就要填同樣的名稱</td>
+</tr>
+<tr>
+<td>休息日類型的同義名稱</td>
+<td>例如筋斗雲有「國補」（國定假日補假），填在國定假日那欄：比對時視為相同，也不會被覆蓋</td>
+</tr>
+<tr>
+<td>班別對照</td>
+<td>每個班別可指定不同的筋斗雲班別名稱；留空＝用預設</td>
+</tr>
+<tr>
+<td>休息日類型名稱</td>
+<td>休息日、例假日、國定假日在筋斗雲的名稱（預設就是這三個名稱）</td>
+</tr>
+<tr>
+<td>每月額度上限</td>
+<td>「考勤匯入」每月上限（預設 3000），<strong>只是提醒與擋自動推送用</strong>；本系統只能記錄自己用掉的額度，不含別人或別的系統用的</td>
+</tr>
+</tbody></table>
+<p>筋斗雲沒有「列出班別」的 API，名稱只能手動對照，<strong>必須和筋斗雲完全一致</strong>，而且屬於員工的考勤群組，否則該員工推送會失敗（畫面會列出原因）。第一次建議用<strong>一位測試員工、未來一天</strong>試推，確認班別名稱正確、推上去的班表在筋斗雲是否為「已發布」狀態，再擴大。</p>
+<h2 id="外勤筋斗雲連線api">外勤筋斗雲連線（API）</h2><p>讓人資可以從「資料匯入」直接從筋斗雲取回考勤打卡。設定在「整合」分頁：<strong>網址（網域名稱）、登入帳號、API 金鑰（apikey）、登入密碼</strong>。apikey 與密碼存在資料庫，畫面不顯示，留空表示維持原值；只有管理員能改。</p>
+<ul>
+<li>建議使用<strong>專用的筋斗雲帳號</strong>，不要用個人帳號密碼。</li>
+<li>「測試連線」只確認帳號被接受，不取資料、不扣額度；若筋斗雲有回應但回覆了錯誤，畫面會顯示它的原文，請自行判斷是帳號、金鑰還是其他問題。</li>
+<li>打卡資料按「人 × 月」扣筋斗雲的「考勤匯出」額度，匯入前會先顯示估算。</li>
+<li>伺服器要能連到筋斗雲的網址（443）。</li>
+</ul>
+<h2 id="資產來源設備借用">資產來源（設備借用）</h2><p>讓離職清單與員工詳細資料顯示「這位同仁還借著哪些設備」。人資系統<strong>不存</strong>資產資料，只在需要時去庫存系統查，並用員工的 <strong>Email</strong> 比對。</p>
+<p><strong>設定步驟</strong></p>
+<ol>
+<li>在<strong>庫存系統</strong>（管理員）：「系統整合（API）」→「產生金鑰」，<strong>立刻複製</strong>（只顯示一次）。建議同一頁填「允許的來源 IP」＝人資系統所在主機。</li>
+<li>在<strong>人資系統</strong>：系統設定 → 資產來源 → 選「庫存系統（API）」，填庫存系統網址（例如 <code>http://主機位址:5000</code>，不用加 <code>/api/…</code>）與剛才的金鑰 → 儲存。</li>
+<li>按「<strong>測試連線</strong>」，成功會顯示庫存系統的版本。</li>
+<li>庫存系統借測時填「<strong>借用人 Email</strong>」；既有的借出中記錄到「借出中」頁補填。</li>
+</ol>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/admin/asset-source.jpg" alt="資產來源設定"></p>
+<p><strong>要注意</strong></p>
+<ul>
+<li>金鑰在人資系統是<strong>加密保存</strong>，儲存後不會再顯示；要換就直接輸入新的。庫存系統重新產生金鑰後，這裡要同步更新，否則會顯示「庫存系統不接受這把金鑰」。</li>
+<li>庫存系統回「不允許這台主機查詢」表示來源 IP 限制沒包含人資系統主機。</li>
+<li>只提供<strong>唯讀</strong>查詢，人資系統看不到也不能改庫存、價格或發票。</li>
+<li>查詢失敗不影響離職流程，畫面只顯示「暫時查不到」與原因。</li>
+<li>選「不使用」就關閉，離職清單維持人工確認。</li>
+<li>其他公司沒有使用這套庫存系統時：選「不使用」；若有別的資產系統，只要實作 <code>docs/integrations/asset-provider.md</code> 的格式就能接。</li>
+</ul>
+<h2 id="備份">備份</h2><p>見 <a href="#%E5%82%99%E4%BB%BD%E8%88%87%E9%82%84%E5%8E%9F">備份與還原</a>。</p>
+<h2 id="通知設定">通知設定</h2><p>員工送出請假或加班申請時，主動通知簽核者與 HR。</p>
+<table>
+<thead>
+<tr>
+<th>通知通道</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>不發送</strong></td>
+<td>不寄任何通知</td>
+</tr>
+<tr>
+<td><strong>Email（SMTP 或 Microsoft 365）</strong></td>
+<td>用「<strong>郵件寄送方式</strong>」選：SMTP 郵件伺服器（一般帳密或 OAuth2），或 <strong>Microsoft 365（Graph）</strong></td>
+</tr>
+<tr>
+<td><strong>Microsoft Teams</strong></td>
+<td>發到指定的 Teams 頻道</td>
+</tr>
+</tbody></table>
+<p><strong>用 Microsoft 365（Graph）寄信</strong>：郵件寄送方式選「Microsoft 365（Graph）」，填入租用戶 ID、用戶端 ID、用戶端密碼、寄件信箱。以 Azure 應用程式的身分寄信，不需要 SMTP 主機與埠；通知、個人通知、薪資單 PDF 都走這個方式。</p>
+<ul>
+<li><p>Azure 端（請 IT 協助）：在 Entra ID 註冊應用程式並建立「用戶端密碼」；API 權限加 Microsoft Graph 的 <strong>Mail.Send（應用程式權限）</strong> 並「代表組織授與管理員同意」。</p>
+</li>
+<li><p><strong>強烈建議</strong>請 Exchange 管理員用「應用程式存取原則」，把這個應用程式限制只能用<strong>專用共用信箱</strong>（例如 <code>hr-noreply</code>）寄信；否則它可以用任何人的名義寄信。寄件信箱請用專用信箱，不要用個人信箱。</p>
+</li>
+<li><p>用戶端密碼會到期（Azure 最長 24 個月），到期後寄信會失敗，請記下到期日；密碼欄位留空表示不變更。</p>
+</li>
+<li><p>附件合計上限約 3 MB（薪資單 PDF 沒問題）；伺服器要能連到 <code>login.microsoftonline.com</code> 與 <code>graph.microsoft.com</code> 的 443。</p>
+</li>
+<li><p>設定後按「傳送測試通知」，或到薪資單 PDF 寄送按「寄測試信給我」驗證。</p>
+</li>
+<li><p>「<strong>寄送個人通知</strong>」開啟後，新申請會寄給簽核者、審核結果寄給申請人（使用員工資料的 Email），需要先設定好 SMTP 或 Microsoft 365。</p>
+</li>
+<li><p>設定完成後先按「<strong>傳送測試通知</strong>」確認收得到，再儲存。</p>
+</li>
+<li><p>教育訓練的「必修未完成、快到期、已過期」提醒，給人資的走這個通知通道；員工本人的個人提醒需要開啟「寄送個人通知」。</p>
+</li>
+<li><p>合約與證照到期提醒、到離職清單的建立與逾期通知，給<strong>人資</strong>的都走這個通知通道；給<strong>直屬主管</strong>（試用期考核、到離職待辦）與<strong>員工本人</strong>的提醒，需要開啟「寄送個人通知」。</p>
+</li>
+</ul>
+</section>
+<section><h1 id="備份與還原">4. 備份與還原</h1><h2 id="備份怎麼運作">備份怎麼運作</h2><ul>
+<li>系統每天自動備份<strong>資料庫</strong>與<strong>請假附件</strong>，主機上保留數天（畫面會顯示確切時間與保留天數）。</li>
+<li>啟用 <strong>NAS 上傳</strong>後，備份會再複製到 SMB 分享資料夾，並可設定 NAS 保留天數。</li>
+<li>備份由獨立的 backup 服務執行；備份檔含員工與薪資資料，請妥善保管。</li>
+</ul>
+<h2 id="在畫面上看備份狀況">在畫面上看備份狀況</h2><p>「系統設定 → <strong>備份</strong>」分頁：</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/admin/settings-backup.jpg" alt="備份分頁"></p>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>狀態列</strong></td>
+<td>綠色「備份正常」、黃色「有狀況」、紅色「可能已中斷」，並顯示最近一次成功時間與連續天數</td>
+</tr>
+<tr>
+<td><strong>近 30 天色塊</strong></td>
+<td>每天一格（左舊右新）：<strong>綠色</strong>有備份、<strong>紅色</strong>失敗、<strong>灰色</strong>沒有備份（今天還沒到備份時間是虛線框）。啟用 NAS 上傳時，下面多一排細的色塊代表上傳結果。<strong>點一格</strong>，下方顯示那一天的時間、大小與失敗原因</td>
+</tr>
+<tr>
+<td><strong>主機上實際存在的備份檔</strong></td>
+<td>每次備份一列，資料庫與附件各有大小與<strong>下載</strong>鈕；預設只列<strong>最近 7 份</strong>，其餘按「顯示全部」展開；滑鼠停在日期上可看完整檔名</td>
+</tr>
+<tr>
+<td><strong>連線測試／主機備份／NAS 上傳</strong></td>
+<td>各自的最近結果</td>
+</tr>
+</tbody></table>
+<p>備份有問題時，儀表板與人事成本的<strong>月結檢查</strong>也會提示，不會被悄悄忽略。</p>
+<h2 id="立即備份與測試連線">立即備份與測試連線</h2><ul>
+<li>「<strong>立即備份</strong>」：馬上執行一次。要先儲存設定。</li>
+<li>「<strong>測試連線</strong>」：驗證 NAS 主機、分享資料夾與帳密。</li>
+<li>備份服務沒在執行時，畫面會提示「請在主機上檢查 backup 服務」。</li>
+</ul>
+<h2 id="下載備份檔">下載備份檔</h2><p>按檔案旁的「下載」。為了保護資料，<strong>下載前會要求再輸入一次密碼</strong>。</p>
+<blockquote>
+<p><strong>檔案大小看起來和上面顯示的不同？</strong> 上面顯示的是資料庫與附件各自的大小；檔案清單顯示的是壓縮後的實際檔案大小。</p>
+</blockquote>
+<h2 id="還原演練每季一次">還原演練（每季一次）</h2><p>從來沒還原過的備份，不能算是備份。用腳本在<strong>隔離環境</strong>驗證：</p>
+<ol>
+<li>在這一頁下載最近一份<strong>資料庫</strong>與<strong>附件</strong>備份（要再輸入密碼），放到同一個資料夾。</li>
+<li>在有 Docker 的電腦、專案資料夾執行：<code>scripts/restore-drill.sh 備份資料夾路徑</code>。</li>
+<li>腳本檢查備份檔是否完整、還原資料庫與附件、啟動後端，核對員工與管理員帳號、每個附件檔案是否都在，並印出各資料表筆數與最近一筆操作紀錄時間，最後顯示「演練通過」或哪項沒過。</li>
+<li><strong>看數字合不合理</strong>：員工人數、最近操作時間要符合實際；最近操作時間離備份時間太久，代表備份可能是空的或太舊。</li>
+<li>演練環境跑完會自動刪除；<strong>請刪除下載的備份檔</strong>（含全公司個資與薪資）。</li>
+</ol>
+<h2 id="遷移主機與還原">遷移主機與還原</h2><p>換新主機時：</p>
+<ol>
+<li>在新主機部署系統（取得程式碼並設定好 <code>.env</code>）。</li>
+<li>把<strong>最新的資料庫備份檔</strong>（<code>db-…sql.gz</code>）與<strong>附件備份</strong>（<code>uploads-…tar.gz</code>）複製到新主機。</li>
+<li>啟動資料庫後，把備份匯入資料庫；解壓縮附件到附件資料夾。</li>
+<li>啟動系統、登入驗證：員工、請假、薪資紀錄是否齊全。</li>
+<li>重新設定 NAS 與通知。</li>
+</ol>
+<blockquote>
+<p><strong>建議每季做一次還原演練</strong>：用備份在測試機還原一次，確認備份真的可用。沒做過還原的備份，不算有備份。
+具體指令與細節請參考專案的部署文件（<code>DEPLOY.md</code>）。</p>
+</blockquote>
+</section>
+<section><h1 id="系統狀態">5. 系統狀態</h1><p>進入「系統 → <strong>系統狀態</strong>」，一個畫面看完各項服務現在是否正常。<strong>只有管理員看得到</strong>。頁面每分鐘自動更新，也可以按右上角「立即檢查」。</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/admin/system-status.jpg" alt="系統狀態"></p>
+<p>頂端的色塊是總狀態：<strong>綠色</strong>全部正常、<strong>黃色</strong>有項目需要注意、<strong>紅色</strong>有項目異常。旁邊顯示最後檢查的時間與服務已經執行多久。</p>
+<h2 id="檢查哪些項目">檢查哪些項目</h2><table>
+<thead>
+<tr>
+<th>分類</th>
+<th>項目</th>
+<th>怎麼判斷</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>核心服務</td>
+<td>後端服務</td>
+<td>顯示版本與 Node 版本</td>
+</tr>
+<tr>
+<td></td>
+<td>資料庫</td>
+<td>實際跑一個查詢：連不上＝異常；回應超過 0.5 秒或連線數超過上限的 80%＝注意</td>
+</tr>
+<tr>
+<td>備份</td>
+<td>備份服務</td>
+<td>備份服務的心跳在 90 秒內；沒有＝異常</td>
+</tr>
+<tr>
+<td></td>
+<td>最近一次備份</td>
+<td>超過 36 小時沒有成功備份，或從來沒有備份＝異常</td>
+</tr>
+<tr>
+<td></td>
+<td>上傳到 NAS</td>
+<td>沒設定＝未啟用；最近兩天都失敗＝注意</td>
+</tr>
+<tr>
+<td></td>
+<td>備份資料夾空間</td>
+<td>剩餘低於 15％＝注意、低於 5％＝異常；讀不到（沒掛載）＝注意</td>
+</tr>
+<tr>
+<td>通知</td>
+<td>通知通道</td>
+<td>沒設定通道或設定不完整＝注意；最近一次寄送失敗＝異常</td>
+</tr>
+<tr>
+<td>背景工作</td>
+<td>每個定時工作（提醒、費率檢查、清理紀錄等）</td>
+<td>顯示最後執行時間與結果；最近一次失敗＝異常；超過預期間隔 2 倍沒有執行＝<strong>停擺</strong>，異常</td>
+</tr>
+<tr>
+<td>整合</td>
+<td>資產來源（庫存系統）</td>
+<td>實際連線測試；連不上＝異常；沒啟用＝未啟用</td>
+</tr>
+<tr>
+<td></td>
+<td>Microsoft／Google 單一登入</td>
+<td>只看有沒有設定，不實際登入</td>
+</tr>
+<tr>
+<td>儲存空間</td>
+<td>附件資料夾空間</td>
+<td>剩餘低於 15％＝注意、低於 5％＝異常</td>
+</tr>
+</tbody></table>
+<p>「通知通道」與「背景工作」最值得留意：這兩處壞了最安靜，提醒信沒寄出去，沒有人會發現。</p>
+<p>有問題的項目旁邊會有「<strong>前往處理</strong>」，直接帶你到對應的設定頁。</p>
+<h2 id="儀表板提示">儀表板提示</h2><p>管理員的儀表板頂端，有異常時會出現<strong>紅色</strong>橫幅（只有需要注意時是黃色），顯示有幾項，點一下就到這個頁面。全部正常時不會出現。</p>
+<h2 id="異常時主動通知">異常時主動通知</h2><p>不用一直盯著畫面。系統每 5 分鐘檢查一次，並用「系統設定 → 通知設定」選的通道通知你：</p>
+<ul>
+<li>項目從正常<strong>變成異常</strong>：通知一次。</li>
+<li><strong>持續異常</strong>：每 24 小時再通知一次，不會一直洗版。</li>
+<li><strong>恢復正常</strong>：通知一次。</li>
+<li>同一時間有多項異常會合併成一封信。</li>
+</ul>
+<p><strong>例外與限制：</strong></p>
+<ul>
+<li><strong>備份</strong>有自己每天一次的警示，這裡只顯示、不重複通知。</li>
+<li><strong>通知通道沒設定時，不會有任何通知</strong>；通道本身壞掉時，警示也寄不出去。所以建議再搭配下面的外部監控。</li>
+<li>「注意」等級（黃色）不會通知，只會顯示在頁面與儀表板。</li>
+</ul>
+<h2 id="外部監控">外部監控</h2><p>頁面最下方有一個<strong>監控網址</strong>（<code>/api/health/status</code>）。用外部監控服務（例如 Uptime Kuma）定期呼叫它：</p>
+<ul>
+<li><strong>正常回 200</strong>，有任何異常項目回 <strong>503</strong>。</li>
+<li>不需要登入，回應只有「正常或異常」，<strong>不會透露任何內部資訊</strong>。</li>
+<li>就算整個系統掛了，外部監控也會發現（呼叫不到），並通知你。</li>
+</ul>
+<h2 id="常見狀況">常見狀況</h2><table>
+<thead>
+<tr>
+<th>看到</th>
+<th>可能原因與處理</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>背景工作「停擺」</td>
+<td>後端剛重啟後暫時沒輪到執行不算停擺；持續超過預期間隔 2 倍才會標異常。請看後端容器的記錄（<code>docker compose logs backend</code>）</td>
+</tr>
+<tr>
+<td>背景工作「最近一次執行失敗」</td>
+<td>畫面會顯示錯誤訊息；下一次成功後自動恢復正常</td>
+</tr>
+<tr>
+<td>備份服務「沒有在執行」</td>
+<td>備份容器停了：<code>docker compose up -d backup</code></td>
+</tr>
+<tr>
+<td>備份資料夾「讀不到」</td>
+<td>備份資料夾沒有掛載，重新執行 <code>./deploy.sh</code></td>
+</tr>
+<tr>
+<td>通知通道「最近一次寄送失敗」</td>
+<td>到「系統設定 → 通知設定」按測試通知，依錯誤訊息修正（密碼、主機、Webhook 網址）</td>
+</tr>
+<tr>
+<td>資產來源「連不上」</td>
+<td>庫存系統沒有開、網址或金鑰錯誤、網路不通；到「系統設定 → 資產來源」測試連線</td>
+</tr>
+</tbody></table>
+</section>
+<section><h1 id="操作紀錄與今日使用者">6. 操作紀錄與今日使用者</h1><h2 id="操作紀錄">操作紀錄</h2><p>進入「系統 → 操作紀錄」。記錄<strong>誰、什麼時候、從哪個 IP 做了什麼</strong>，只有管理員看得到，保留 2 年後自動清除。</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/admin/audit-logs.jpg" alt="操作紀錄"></p>
+<h3 id="記錄哪些事">記錄哪些事</h3><p>登入（含失敗）、帳號與權限、員工與部門、請假加班、排班、考勤打卡、薪資與福利、系統設定。會寫入操作的<strong>修改前後明細</strong>。</p>
+<h3 id="怎麼查">怎麼查</h3><table>
+<thead>
+<tr>
+<th>篩選</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>日期區間</td>
+<td>預設最近 7 天</td>
+</tr>
+<tr>
+<td>操作者帳號</td>
+<td>查某個人做過什麼</td>
+</tr>
+<tr>
+<td>分類</td>
+<td>登入、帳號與權限、員工與部門、請假加班、排班、考勤打卡、薪資福利、系統設定</td>
+</tr>
+<tr>
+<td>結果</td>
+<td>成功或失敗</td>
+</tr>
+<tr>
+<td>關鍵字</td>
+<td>搜尋說明、對象（員工編號、月份等）或 IP</td>
+</tr>
+</tbody></table>
+<ul>
+<li>點一筆可以看修改前後的差異。</li>
+<li>「<strong>匯出 CSV</strong>」最多 2 萬筆，供稽核存檔。</li>
+</ul>
+<h3 id="什麼時候該看">什麼時候該看</h3><ul>
+<li>員工反映「我的資料被改了」。</li>
+<li>薪資或考勤與預期不同，要追查是誰、何時改的。</li>
+<li>懷疑帳號被盜用：看登入失敗與陌生 IP。</li>
+<li>人員離職交接，確認他做過的重要操作。</li>
+</ul>
+<h2 id="今日使用者">今日使用者</h2><p>進入「系統 → 今日使用者」，可以看到<strong>今天有誰登入、在使用系統</strong>。</p>
+<p><img src="file:///Users/oushoushuo/Dropbox/Claude%20Code/human-flow-system/public/manual/images/admin/online-users.jpg" alt="今日使用者"></p>
+<ul>
+<li>上方顯示<strong>目前線上人數</strong>（幾分鐘內有動作）與所選日期使用過系統的人數；可切換日期、搜尋姓名、帳號、部門或 IP。</li>
+<li>列表欄位：狀態（線上／離線）、使用者、角色、<strong>第一次</strong>（當天第一次使用）、<strong>最後動作</strong>、IP、登入方式（密碼或單一登入）。</li>
+<li>只開著畫面沒有操作，不算使用中。</li>
+<li>只記錄<strong>誰、什麼時候、哪個 IP</strong> 使用系統，<strong>不記錄看了哪些頁面或資料</strong>；保留一段時間後自動清除。詳細操作請看操作紀錄。</li>
+</ul>
+</section>
+<section><h1 id="單一登入microsoftgoogle">7. 單一登入（Microsoft、Google）</h1><p>系統支援三種登入方式並存：<strong>帳號密碼</strong>、<strong>Microsoft 365 單一登入</strong>、<strong>Google Workspace 單一登入</strong>。</p>
+<h2 id="共同規則">共同規則</h2><ul>
+<li>員工的<strong>帳號要先在系統裡建立</strong>，且 Email 與 SSO 帳號一致；找不到對應帳號時會提示聯絡管理員。</li>
+<li>單一登入<strong>不會自動建立帳號</strong>，也不會自動給角色。</li>
+<li>登入後的角色與權限仍由系統的「帳號與權限」決定。</li>
+<li>單一登入不受密碼登入的失敗鎖定影響。</li>
+</ul>
+<h2 id="microsoft-365">Microsoft 365</h2><p>登入頁出現「使用 Microsoft 帳號登入」按鈕。限制為公司的 Microsoft 租用戶。設定值（租用戶與應用程式）放在伺服器的環境變數 <code>.env</code>，請參考 <code>.env.example</code> 的變數名稱，<strong>請勿把金鑰寫進文件</strong>。</p>
+<h2 id="google-workspace">Google Workspace</h2><p>登入頁出現 Google 登入按鈕。</p>
+<ul>
+<li>綁定<strong>公司網域</strong>：只有該 Google Workspace 網域的帳號可以登入，個人 Gmail 不行。</li>
+<li>同時要求 Google 回報 Email 已驗證，並驗證網域（<code>hd</code>）與 Email 網域一致。</li>
+<li>設定值（用戶端 ID 與允許的網域）在 <code>.env</code> 的 <code>GOOGLE_*</code> 變數；留空則不顯示 Google 按鈕。</li>
+</ul>
+<h2 id="設定後怎麼驗證">設定後怎麼驗證</h2><ol>
+<li>找一位測試員工，確認系統已有他的帳號（Email 相同）。</li>
+<li>在登入頁用單一登入登入，應進入對應角色的畫面。</li>
+<li>用非公司網域的帳號測試，應被拒絕。</li>
+</ol>
+<h2 id="常見問題">常見問題</h2><p><strong>按了 Google 登入，顯示找不到帳號</strong>
+員工的帳號 Email 與 Google 帳號不同；請核對帳號與員工資料的 Email。</p>
+<p><strong>登入頁沒有 Google 按鈕</strong>
+<code>.env</code> 沒有設定用戶端 ID 與網域，設定後重新部署。</p>
+<p><strong>單一登入的員工看薪資單怎麼驗證</strong>
+他們會用單一登入重新驗證，不需要密碼。</p>
+</section>
+<section><h1 id="管理員常見問題">8. 管理員常見問題</h1><p><strong>忘記管理員密碼</strong>
+如果還有另一個管理員，請對方在「帳號與權限」重設。若只有一個管理員，需要在主機上依部署文件的步驟處理，請聯絡負責維運的人。</p>
+<p><strong>新員工建立後無法登入</strong>
+確認員工的 Email 正確、帳號狀態為「啟用中」，並請人資把臨時密碼交給本人；第一次登入要先改密碼。</p>
+<p><strong>員工離職後要做什麼</strong>
+人資填離職日，管理員停用帳號。不要刪除，以保留操作紀錄的對應。</p>
+<p><strong>收不到系統通知信</strong>
+檢查系統設定的通知通道與 SMTP，按「傳送測試通知」；再看垃圾信件匣，以及員工資料的 Email 是否正確。</p>
+<p><strong>備份顯示「有狀況」或「可能已中斷」</strong>
+先看哪一天缺少，並到主機確認 backup 服務是否正在執行；如果只是 NAS 上傳失敗，主機上仍有備份，但請盡快處理。</p>
+<p><strong>想知道是誰改了某筆資料</strong>
+操作紀錄用員工編號或月份當關鍵字搜尋，查看該筆的修改前後。</p>
+<p><strong>主管反映看不到其他部門</strong>
+這是設計如此。需要跨部門時，把他設為最終簽核者或代理簽核者，或請人資協助。</p>
+<p><strong>薪資單 PDF 寄不出去</strong>
+確認通知設定的 SMTP 已設定、PDF 寄送已啟用、員工 Email 網域在允許清單內，且員工已設定自己的 PDF 密碼。</p>
+<p><strong>要升級系統版本</strong>
+在主機上更新程式碼並執行部署腳本（<code>git pull</code> → <code>./deploy.sh</code>），部署前請先確認最近的備份成功。</p>
+</section>
+</body></html>
