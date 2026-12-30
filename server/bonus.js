@@ -232,7 +232,7 @@ export function registerBonusRoutes(api, { pool, requireRole }) {
       canSubmit: required && sheet.status === 'draft',
       directApprove: !required && sheet.status === 'draft',
       canWithdraw: sheet.status === 'pending_review' && (user.role === 'admin' || sheet.submittedBy === user.username),
-      canReview: sheet.status === 'pending_review' && reviewer && sheet.submittedBy !== user.username,
+      canReview: sheet.status === 'pending_review' && reviewer && (sheet.submittedBy !== user.username || user.role === 'admin'),   // 被指定的管理員可覆核自己送審的
       isReviewer: reviewer,
     };
   };

@@ -1,7 +1,7 @@
 // 簽核與部門權限。
 //
 // 審核規則（請假、加班、補卡、公出）：
-//   1. 任何人都不能審核自己的申請
+//   1. 任何人都不能審核自己的申請（例外：身為管理員的最終簽核者，或尚未設定最終簽核者時的管理員，沒有更高的人可簽）
 //   2. 管理員（admin）與主管（manager）的申請，由最終簽核者審核
 //   3. 最終簽核者自己的申請，由其他管理員審核
 //   4. 其他人的申請：管理員、HR、最終簽核者可審；主管只能審同部門
@@ -110,7 +110,7 @@ export async function getScope(pool, user) {
 // 回傳 null 表示可以審核，否則回傳原因代碼
 export function reviewBlock(scope, applicant) {
   if (!STAFF_ROLES.includes(scope.role)) return 'not_staff';
-  if (scope.employeeId && applicant.employeeId === scope.employeeId) return 'self';
+  if (scope.employeeId && applicant.employeeId === scope.employeeId && !(scope.role === 'admin' && (scope.isGm || !scope.gmId))) return 'self';
   if (scope.gmId && applicant.employeeId === scope.gmId) return scope.role === 'admin' ? null : 'gm_application';
   if (applicant.role === 'admin' || applicant.role === 'manager') {
     if (scope.gmId) return scope.isGm || scope.isDeputy ? null : 'needs_gm';

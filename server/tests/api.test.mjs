@@ -91,11 +91,13 @@ before(async () => {
 
 after(async () => { smtp.close(); await pool.end(); });
 
-test('未指定最終簽核者：主管的申請由管理員審，不能審自己的', async () => {
+test('未指定最終簽核者：主管的申請由管理員審；管理員沒有更高的人可簽，可以簽自己的，其他人不行', async () => {
   const own = await applyLeave('admin');
-  assert.equal((await review('admin', own)).d.code, 'REVIEW_SELF');
+  assert.equal((await review('hr', own)).d.code, 'REVIEW_NEEDS_ADMIN', 'HR 不能審管理員的申請');
+  assert.equal((await review('admin', own)).s, 200, '管理員（最高管理者）可以審自己的申請');
+  await sleep(800); mails.length = 0;   // 等自審的結果通知信寄完再清掉
   const mgr = await applyLeave('mgr');
-  await mailTo('admin', 'admin2', 'admin2'); // admin 自己的單只通知另一位管理員；mgr 的單兩位都通知
+  await mailTo('admin', 'admin2');   // mgr 的單兩位管理員都通知
   assert.equal((await review('hr', mgr)).d.code, 'REVIEW_NEEDS_ADMIN');
 });
 

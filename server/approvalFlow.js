@@ -80,8 +80,11 @@ function effectiveType(step, applicantId, ctx) {
 }
 
 function isEligible(step, user, applicantId, ctx) {
-  if (user.employeeId && user.employeeId === applicantId) return false;
-  switch (effectiveType(step, applicantId, ctx)) {
+  const self = !!user.employeeId && user.employeeId === applicantId;
+  const type = effectiveType(step, applicantId, ctx);
+  // 不能審核自己的申請；例外：最終簽核者（或尚未設定最終簽核者時的管理員）本人是「管理員」，沒有更高的人可簽，可以簽自己的
+  if (self && (type !== 'final' || user.role !== 'admin' || (ctx.config.gmId && applicantId !== ctx.config.gmId))) return false;
+  switch (type) {
     case 'manager':
     case 'person':
       return step.approverIds.includes(user.employeeId) && !step.approvals.some((a) => a.employeeId === user.employeeId);
@@ -107,7 +110,7 @@ function waitingFor(step, applicantId, ctx) {
     const { gmId, deputyId, deputyActive } = ctx.config;
     people = gmId && applicantId !== gmId
       ? [gmId, deputyActive ? deputyId : null].filter((id) => id && id !== applicantId).map((id) => ctx.accounts.get(id)).filter(Boolean)
-      : ctx.admins.filter((a) => a.employeeId !== applicantId || !applicantId);
+      : ctx.admins;
   }
   return { type, names: people.map((p) => p.name || p.username), emails: people.map((p) => p.email || p.username).filter((v) => String(v).includes('@')) };
 }
