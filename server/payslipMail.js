@@ -29,7 +29,7 @@ export async function ensurePayslipMailSchema(pool) {
 export function validatePdfPassword(password) {
   const p = String(password ?? '');
   if (p.length < MIN_PASSWORD_LENGTH) throw new PayslipError(400, `密碼至少 ${MIN_PASSWORD_LENGTH} 個字元`);
-  if (p.length > 64) throw new PayslipError(400, '密碼最多 64 個字元');
+  if (p.length > 100) throw new PayslipError(400, '密碼最多 100 個字元');   // AES-256 PDF 上限是 127；加密後的密文遠小於資料欄位 400
   if (!/^[\x21-\x7e]+$/.test(p)) throw new PayslipError(400, '密碼只能用英文字母、數字與符號（不能有空白或中文），避免有些 PDF 閱讀器打不開');
   if (/^\d+$/.test(p)) throw new PayslipError(400, '密碼不能全部是數字，請加入英文字母');
   if (new Set(p).size < 3) throw new PayslipError(400, '密碼太簡單，請使用更多種不同的字元');

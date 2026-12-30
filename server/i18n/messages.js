@@ -813,7 +813,7 @@ export const MESSAGES = [
   ['取得今日使用者失敗', 'Failed to load the user activity', '本日の利用者の取得に失敗しました'],
   ['尚未設定 SMTP 郵件伺服器', 'The SMTP mail server is not configured', 'SMTP メールサーバーが設定されていません'],
   ['密碼至少 {0} 個字元', 'The password must be at least {0} characters', 'パスワードは {0} 文字以上にしてください'],
-  ['密碼最多 64 個字元', 'The password can be at most 64 characters', 'パスワードは 64 文字以内にしてください'],
+  ['密碼最多 100 個字元', 'The password can be at most 100 characters', 'パスワードは 100 文字以内にしてください'],
   ['密碼只能用英文字母、數字與符號（不能有空白或中文），避免有些 PDF 閱讀器打不開', 'Use only letters, digits and symbols (no spaces or Chinese characters) so every PDF reader can open the file', '英字・数字・記号のみ使用できます（空白や日本語・中国語は不可）。PDF リーダーで開けない場合があるためです'],
   ['密碼不能全部是數字，請加入英文字母', 'The password cannot be all digits; add letters', 'パスワードを数字のみにはできません。英字を含めてください'],
   ['密碼太簡單，請使用更多種不同的字元', 'The password is too simple; use more different characters', 'パスワードが単純すぎます。より多くの種類の文字を使ってください'],

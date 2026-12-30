@@ -2805,7 +2805,10 @@ test('以 email 寄送加密 PDF 薪資單：員工自訂密碼、網域限制�
 
   // 員工設定自己的 PDF 密碼：要先驗證身分、規則、保存的是密文
   await expectStatus(as('b', 'PUT', '/my-payslips/pdf-password', { password: 'Secret-pass1' }), 403, '沒驗證身分');
-  for (const bad of ['short1A', '12345678', 'has space1', '密碼密碼密碼密碼ab']) await expectStatus(as('a', 'PUT', '/my-payslips/pdf-password', { password: bad }), 400, bad);
+  for (const bad of ['short1A', '12345678', 'has space1', '密碼密碼密碼密碼ab', 'Ab1'.repeat(34)]) await expectStatus(as('a', 'PUT', '/my-payslips/pdf-password', { password: bad }), 400, bad);
+  const longPw = ('Ab1!'.repeat(25));   // 100 字元：剛好是上限，要能存、也能還原
+  await expectStatus(as('a', 'PUT', '/my-payslips/pdf-password', { password: longPw }), 200);
+  assert.equal(decryptPassword((await pool.query('SELECT passwordEnc FROM payslip_pdf_passwords WHERE employeeId = ?', [a.eid]))[0][0].passwordEnc), longPw);
   await expectStatus(as('a', 'PUT', '/my-payslips/pdf-password', { password: 'Secret-pass1' }), 200);
   assert.equal((await expectStatus(as('a', 'GET', '/my-payslips/pdf-password'), 200)).set, true);
   const [[stored]] = await pool.query('SELECT passwordEnc FROM payslip_pdf_passwords WHERE employeeId = ?', [a.eid]);
