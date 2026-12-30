@@ -53,6 +53,9 @@ const loadSnapshot = async (pool, month) => {
 };
 
 const isReviewer = (settings, user) => !!user.employeeId && settings.reviewers.some((r) => r.employeeId === user.employeeId);
+// 製表與覆核要不同人；例外：被指定為覆核人員的「管理員」（最高管理者）可以覆核自己送審的
+const mayReviewOwn = (user) => user.role === 'admin';
+const blockedAsSubmitter = (snapshot, user) => snapshot.submittedBy === user.username && !mayReviewOwn(user);
 
 // 這位使用者對這份試算能做的事（畫面據此顯示按鈕）
 export async function reviewAbilities(pool, snapshot, user) {
@@ -63,7 +66,7 @@ export async function reviewAbilities(pool, snapshot, user) {
     required,
     canSubmit: required && snapshot.status === 'draft',
     canWithdraw: snapshot.status === 'pending_review' && (user.role === 'admin' || snapshot.submittedBy === user.username),
-    canReview: snapshot.status === 'pending_review' && reviewer && snapshot.submittedBy !== user.username,
+    canReview: snapshot.status === 'pending_review' && reviewer && !blockedAsSubmitter(snapshot, user),
     isReviewer: reviewer,
     directLock: !required && snapshot.status === 'draft',
   };
@@ -95,7 +98,7 @@ async function assertReviewer(pool, snap, user) {
   if (snap.status !== 'pending_review') throw new ReviewError(409, '該月份目前不是待覆核狀態');
   const settings = await getReviewSettings(pool);
   if (!isReviewer(settings, user)) throw new ReviewError(403, '您不是被指定的薪資覆核人員');
-  if (snap.submittedBy === user.username) throw new ReviewError(403, '製表人與覆核人不能是同一個人');
+  if (blockedAsSubmitter(snap, user)) throw new ReviewError(403, '製表人與覆核人不能是同一個人');
 }
 
 export async function approveSnapshot(pool, month, user, note) {

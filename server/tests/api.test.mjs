@@ -1726,6 +1726,17 @@ test('薪資覆核流程：指定覆核人員、送審凍結、核准即鎖定�
   d = await detail('hr');
   assert.deepEqual([d.status, d.returnNote, d.returnedBy, d.submittedBy], ['draft', '請補上獎金', who.boss.email, null]);
 
+  // 例外：被指定為覆核人員的管理員，可以覆核自己送審的（人資不行，上面已驗證）
+  await expectStatus(setReviewers([who.boss.eid, who.hr.eid, who.admin.eid]), 200);
+  await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/submit`), 200);
+  assert.equal((await detail('admin')).review.canReview, true, '管理員送審後自己也能覆核');
+  await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/return`, { note: '自己退回重做' }), 200);
+  await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/submit`), 200);
+  await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/approve`, { note: '最高管理者自行覆核' }), 200);
+  assert.equal((await detail('admin')).status, 'locked');
+  await expectStatus(as('admin', 'POST', `/payroll/snapshots/${month}/unlock`), 200);
+  await expectStatus(setReviewers([who.boss.eid, who.hr.eid]), 200);
+
   // 取消送審：製表人自己或管理員
   await expectStatus(as('hr', 'POST', `/payroll/snapshots/${month}/submit`), 200);
   await expectStatus(as('boss', 'POST', `/payroll/snapshots/${month}/withdraw`), 403);

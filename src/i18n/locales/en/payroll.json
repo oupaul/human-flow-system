@@ -489,7 +489,7 @@
   },
   "reviewSettings": {
     "title": "Payroll review settings",
-    "description": "With reviewers designated, the preparer (HR) must submit first and a reviewer approves it before it locks; the preparer and reviewer cannot be the same person. With nobody designated, direct locking stays.",
+    "description": "With reviewers designated, the preparer (HR) must submit first and a reviewer approves it before it locks; the preparer and reviewer cannot be the same person (exception: a designated administrator may review their own submission). With nobody designated, direct locking stays.",
     "reviewers": "Reviewers",
     "reviewersHint": "Only active employees with an admin or HR login; only designated people see Approve and Return.",
     "roleAdmin": " (admin)",
