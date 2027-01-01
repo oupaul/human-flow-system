@@ -70,6 +70,7 @@ const RequestsTab = () => {
             <SelectItem value="pending">{t("punch:requests.status.pending")}</SelectItem>
             <SelectItem value="approved">{t("punch:requests.status.approved")}</SelectItem>
             <SelectItem value="rejected">{t("punch:requests.status.rejected")}</SelectItem>
+            <SelectItem value="cancelled">{t("punch:requests.status.cancelled")}</SelectItem>
             <SelectItem value="all">{t("punch:events.statusAll")}</SelectItem>
           </SelectContent>
         </Select>

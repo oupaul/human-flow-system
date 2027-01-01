@@ -167,7 +167,7 @@ async function applicantOf(pool, employeeId) {
   return { ...(rows[0] ?? { employeeId }), role };
 }
 
-export function createApprovalEngine({ pool, appliers, notifyPending, notifyResult }) {
+export function createApprovalEngine({ pool, appliers, notifyPending, notifyResult, cancelNotice }) {
   const locks = new Map(); // 同一張申請的簽核依序處理（本系統只有一個後端行程）
   const withLock = async (key, work) => {
     const previous = locks.get(key) ?? Promise.resolve();
@@ -220,6 +220,7 @@ export function createApprovalEngine({ pool, appliers, notifyPending, notifyResu
     return withLock(`${kind}:${id}`, async () => {
       const application = await findApplication(pool, kind, id);
       if (!application) throw new AccessError('找不到該筆申請', 404, 'NOT_FOUND');
+      if (application.status === 'cancelled') throw new AccessError('申請人已取消這筆申請，不能再審核', 409, 'CANCELLED');
       if (!['approved', 'rejected', 'pending'].includes(input.status)) throw new AccessError('審核動作不正確', 400, 'BAD_ACTION');
       const steps = (await stepsOf(kind, [application.id])).get(application.id) ?? [];
       const name = await reviewerName(pool, user);
@@ -285,29 +286,51 @@ export function createApprovalEngine({ pool, appliers, notifyPending, notifyResu
     });
   }
 
+  // 申請人取消自己還在等審的申請：只限本人、狀態仍是待審核，且沒有任何一關已有人簽過（含會簽的部分簽核）
+  async function cancel(user, kind, id) {
+    return withLock(`${kind}:${id}`, async () => {
+      const application = await findApplication(pool, kind, id);
+      if (!application) throw new AccessError('找不到該筆申請', 404, 'NOT_FOUND');
+      if (!user.employeeId || application.employeeId !== user.employeeId) throw new AccessError('只能取消自己的申請', 403, 'CANCEL_NOT_OWNER');
+      if (application.status !== 'pending') throw new AccessError('這筆申請已經有審核結果或已取消，無法再取消', 409, 'CANCEL_NOT_PENDING');
+      const steps = (await stepsOf(kind, [application.id])).get(application.id) ?? [];
+      if (steps.some((s) => s.approvals.length > 0 || s.status === 'approved')) throw new AccessError('已有簽核人處理過這筆申請，無法取消，請聯絡簽核人', 409, 'CANCEL_ALREADY_REVIEWED');
+      const notice = await cancelNotice?.(kind, id);   // 要在關卡被跳過之前查出目前通知誰
+      await pool.execute(`UPDATE ${KINDS[kind].table} SET status = 'cancelled' WHERE id = ? AND status = 'pending'`, [id]);
+      await pool.execute("UPDATE approval_steps SET status = 'skipped' WHERE requestType = ? AND requestId = ? AND status IN ('pending', 'waiting')", [kind, id]);
+      notice?.();
+      return { done: true };
+    });
+  }
+
   // 申請清單：附上能不能審、目前第幾關在等誰
   async function annotate(user, kind, rows) {
     const base = await annotateReviewable(pool, user, rows);
     const map = await stepsOf(kind, rows.map((r) => r.id));
-    if (map.size === 0) return base;
-    const ctx = await loadContext(pool);
     const [[me]] = await pool.execute('SELECT employee_id AS employeeId FROM users WHERE id = ?', [user.sub]);
     const actor = { employeeId: me?.employeeId ?? null, role: user.realRole ?? user.role };
+    // 本人的待審申請，而且還沒有任何一關被簽過，才能取消（後端 cancel 會再檢查一次）
+    const withCancel = (row) => {
+      const steps = map.get(row.id) ?? [];
+      return { ...row, cancellable: row.status === 'pending' && !!actor.employeeId && row.employeeId === actor.employeeId && !steps.some((s) => s.approvals.length > 0 || s.status === 'approved') };
+    };
+    if (map.size === 0) return base.map(withCancel);
+    const ctx = await loadContext(pool);
     return base.map((row) => {
       const steps = map.get(row.id);
-      if (!steps) return row;
+      if (!steps) return withCancel(row);
       const current = steps.find((s) => s.status === 'pending');
       if (row.status === 'pending' && current) {
         const eligible = isEligible(current, actor, row.employeeId, ctx);
         const waiting = waitingFor(current, row.employeeId, ctx);
-        return {
+        return withCancel({
           ...row, reviewable: eligible,
           reviewBlock: eligible ? null : actor.employeeId === row.employeeId ? 'self' : 'not_your_step',
           approvalProgress: { stepNo: current.stepNo, total: steps.length, waitingType: waiting.type, waitingNames: waiting.names },
-        };
+        });
       }
       const eligible = actor.employeeId !== row.employeeId && (actor.role === 'admin' || isEligible({ ...steps.at(-1), approvals: [] }, actor, row.employeeId, ctx));
-      return { ...row, reviewable: eligible, reviewBlock: eligible ? null : 'not_your_step' };
+      return withCancel({ ...row, reviewable: eligible, reviewBlock: eligible ? null : 'not_your_step' });
     });
   }
 
@@ -440,6 +463,14 @@ export function createApprovalEngine({ pool, appliers, notifyPending, notifyResu
         res.json(await inbox(req.user));
       } catch (error) { fail(res, error, '取得待簽清單失敗'); }
     });
+    api.post('/approvals/:kind/:id/cancel', async (req, res) => {
+      try {
+        const { kind, id } = req.params;
+        if (!KINDS[kind]) return res.status(404).json({ error: '找不到該筆申請' });
+        await cancel(req.user, kind, Number(id));
+        res.json({ message: '申請已取消' });
+      } catch (error) { fail(res, error, '取消申請失敗'); }
+    });
     api.post('/approvals/:kind/:id', async (req, res) => {
       try {
         const { kind, id } = req.params;
@@ -453,5 +484,5 @@ export function createApprovalEngine({ pool, appliers, notifyPending, notifyResu
     });
   }
 
-  return { createFor, review, annotate, inbox, pendingApprovers, isStepApprover, registerRoutes };
+  return { createFor, review, cancel, annotate, inbox, pendingApprovers, isStepApprover, registerRoutes };
 }

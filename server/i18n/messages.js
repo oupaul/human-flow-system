@@ -1110,6 +1110,12 @@ export const MESSAGES = [
   ['主管只能排自己部門的班表', 'Managers can only schedule their own department', 'マネージャーは自部署のシフトのみ作成できます'],
 
   // ---- 多層簽核 ----
+  ['申請人已取消這筆申請，不能再審核', 'The applicant has cancelled this request, so it can no longer be reviewed', '申請者が取り消したため、審査できません'],
+  ['只能取消自己的申請', 'You can only cancel your own requests', '自分の申請のみ取り消せます'],
+  ['這筆申請已經有審核結果或已取消，無法再取消', 'This request has already been decided or cancelled and can no longer be cancelled', 'この申請はすでに結果が出ているか取り消し済みのため、取り消せません'],
+  ['已有簽核人處理過這筆申請，無法取消，請聯絡簽核人', 'An approver has already acted on this request, so it cannot be cancelled. Please contact the approver', 'すでに承認者が処理したため取り消せません。承認者にご連絡ください'],
+  ['申請已取消', 'Request cancelled', '申請を取り消しました'],
+  ['取消申請失敗', 'Failed to cancel the request', '申請の取り消しに失敗しました'],
   ['找不到該筆申請', 'Request not found', '申請が見つかりません'],
   ['目前這一關不是由您簽核', 'You are not the approver for the current step', '現在の段階の承認者ではありません'],
   ['只有最後一關的簽核者或管理員可以更改已完成的申請', 'Only the last-step approver or an administrator can change a completed request', '完了した申請は最終段階の承認者か管理者のみ変更できます'],

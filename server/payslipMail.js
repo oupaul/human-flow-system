@@ -189,19 +189,22 @@ export async function startSend(pool, actor, month, { employeeIds, resend } = {}
   return { queued: targets.length, skipped: rows.length - targets.length };
 }
 
-// 測試信：用虛構資料與隨機密碼，寄給操作者自己（網域也要在允許清單內），確認郵件伺服器、附件與密碼都正常
+// 測試信：用虛構資料，寄給操作者自己（網域也要在允許清單內），確認郵件伺服器、附件與密碼都正常。
+// 操作者自己設定過 PDF 密碼就用那組（可順便驗證自己的密碼打得開，也不會在畫面上顯示）；沒設定才用隨機密碼並顯示在畫面上
 export async function sendTest(pool, user) {
   const s = await readSettings(pool);
   if (s.domains.length === 0) throw new PayslipError(409, '請先在系統設定指定允許寄送的 email 網域');
   if (!(await isSmtpConfigured(pool))) throw new PayslipError(409, '尚未設定郵件寄送（系統設定 → 通知）');
-  const [[me]] = await pool.execute('SELECT e.email, e.name FROM users u JOIN employees e ON e.employeeId = u.employee_id WHERE u.id = ?', [user.sub]);
+  const [[me]] = await pool.execute('SELECT e.email, e.name, e.employeeId FROM users u JOIN employees e ON e.employeeId = u.employee_id WHERE u.id = ?', [user.sub]);
   if (!me || !validEmail(me.email)) throw new PayslipError(400, '你的帳號沒有對應的員工 email，無法寄測試信');
   if (!s.domains.includes(domainOf(me.email))) throw new PayslipError(400, `你的 email 網域 ${domainOf(me.email)} 不在允許清單內`);
-  const password = `Test${crypto.randomBytes(4).toString('hex')}`;
+  const [[own]] = me.employeeId ? await pool.execute('SELECT passwordEnc FROM payslip_pdf_passwords WHERE employeeId = ?', [me.employeeId]) : [[null]];
+  const usedOwnPassword = !!own;
+  const password = usedOwnPassword ? decryptPassword(own.passwordEnc) : `Test${crypto.randomBytes(4).toString('hex')}`;
   const slip = { month: '2000-01', payDate: null, employeeId: 'SAMPLE', employeeName: '範例員工', department: '範例部門', earnings: [{ key: 'salary', amount: 40000 }, { key: 'overtime', amount: 1200, hours: 2 }], deductions: [{ key: 'labor', amount: 970 }, { key: 'health', amount: 622 }], totalEarnings: 41200, totalDeductions: 1592, net: 39608, insured: { labor: 40100, health: 40100, pension: 40100 }, serviceDays: null };
   const pdf = await renderPayslipPdf(slip, { password, company: (await getBranding(pool)).siteTitle || '' });
   await sendMailDirect(pool, { to: me.email, subject: '【測試】薪資單（加密 PDF）', text: `${mailText(me.name, '範例')}\n\n※ 這是測試信，內容是虛構的範例資料。`, attachments: [{ filename: 'payslip-sample.pdf', content: pdf, contentType: 'application/pdf' }] });
-  return { sentTo: me.email, password };
+  return { sentTo: me.email, password: usedOwnPassword ? null : password, usedOwnPassword };
 }
 
 export function registerPayslipMailRoutes(api, { pool, requireRole, salaryRoles }) {

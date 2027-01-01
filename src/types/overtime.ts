@@ -11,8 +11,9 @@ export interface OvertimeApplication {
   onHoliday: boolean;
   compensationType: "pay" | "comp";
   compHours: number | null;
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "approved" | "rejected" | "cancelled";
   approver?: string;
+  cancellable?: boolean;
   reviewable?: boolean;
   reviewBlock?: string | null;
   approvalProgress?: ApprovalProgress;

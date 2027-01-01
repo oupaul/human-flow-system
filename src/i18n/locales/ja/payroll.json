@@ -701,7 +701,8 @@
       },
       "sendSelected": "選択分を送信（{{count}}）",
       "selectAll": "送信可能な人をすべて選択",
-      "confirmResendNote": "そのうち {{count}} 人はすでに送信済みで、再送されます。"
+      "confirmResendNote": "そのうち {{count}} 人はすでに送信済みで、再送されます。",
+      "testOwnPassword": "このテスト PDF はご自身で設定した PDF パスワードで暗号化されています。そのパスワードで開いてください。"
     },
     "pdfPassword": {
       "title": "PDF 給与明細のパスワード",

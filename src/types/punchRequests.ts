@@ -1,5 +1,5 @@
 import type { ApprovalProgress } from "@/types/approvalFlow";
-export type RequestStatus = "pending" | "approved" | "rejected";
+export type RequestStatus = "pending" | "approved" | "rejected" | "cancelled";
 
 export interface CorrectionRequest {
   id: number;
@@ -11,6 +11,7 @@ export interface CorrectionRequest {
   requestedTime: string;
   reason: string;
   status: RequestStatus;
+  cancellable?: boolean;
   reviewable?: boolean;
   reviewBlock?: string | null;
   approvalProgress?: ApprovalProgress;
@@ -28,6 +29,7 @@ export interface OutingRequest {
   destination: string;
   reason: string | null;
   status: RequestStatus;
+  cancellable?: boolean;
   reviewable?: boolean;
   reviewBlock?: string | null;
   approvalProgress?: ApprovalProgress;

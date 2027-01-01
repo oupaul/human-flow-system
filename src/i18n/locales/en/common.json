@@ -67,7 +67,8 @@
     "approved": "Approved",
     "rejected": "Rejected",
     "active": "Active",
-    "inactive": "Inactive"
+    "inactive": "Inactive",
+    "cancelled": "Cancelled"
   },
   "role": {
     "admin": "Admin",
@@ -159,5 +160,13 @@
   "permission": {
     "revokedTitle": "This feature has been turned off",
     "revokedBody": "This feature is not available to your role right now. Contact an administrator if you need it."
+  },
+  "cancelRequest": {
+    "button": "Cancel request",
+    "title": "Cancel this request?",
+    "description": "The request will be voided and approvers no longer need to act on it. Submit a new request if you still need it.",
+    "keep": "Keep it",
+    "confirm": "Cancel request",
+    "done": "Request cancelled"
   }
 }

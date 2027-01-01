@@ -701,7 +701,8 @@
       },
       "sendSelected": "Send selected ({{count}})",
       "selectAll": "Select everyone who can be sent",
-      "confirmResendNote": "{{count}} of them were already sent and will be sent again."
+      "confirmResendNote": "{{count}} of them were already sent and will be sent again.",
+      "testOwnPassword": "This test PDF is encrypted with the PDF password you set yourself. Open it with that password."
     },
     "pdfPassword": {
       "title": "PDF payslip password",

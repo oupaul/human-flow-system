@@ -701,7 +701,8 @@
       },
       "sendSelected": "寄送勾選的（{{count}}）",
       "selectAll": "全選可寄送的人",
-      "confirmResendNote": "其中 {{count}} 位已經寄出過，會再寄一次。"
+      "confirmResendNote": "其中 {{count}} 位已經寄出過，會再寄一次。",
+      "testOwnPassword": "這封測試 PDF 是用你自己設定的 PDF 密碼加密的，請用那組密碼開啟。"
     },
     "pdfPassword": {
       "title": "PDF 薪資單密碼",

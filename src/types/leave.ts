@@ -29,8 +29,9 @@ export interface LeaveApplication {
   endTime?: string;
   days: number;
   reason: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   approver?: string;
+  cancellable?: boolean;
   reviewable?: boolean;
   reviewBlock?: string | null;
   approvalProgress?: ApprovalProgress;

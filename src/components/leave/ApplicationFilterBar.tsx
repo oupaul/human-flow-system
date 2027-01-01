@@ -32,6 +32,7 @@ const ApplicationFilterBar = ({ filters, onChange, total, departments, leaveType
             <SelectItem value="pending">{t("common:status.pending")}</SelectItem>
             <SelectItem value="approved">{t("common:status.approved")}</SelectItem>
             <SelectItem value="rejected">{t("common:status.rejected")}</SelectItem>
+            <SelectItem value="cancelled">{t("common:status.cancelled")}</SelectItem>
             <SelectItem value="all">{t("leaveManagement:filters.allStatus")}</SelectItem>
           </SelectContent>
         </Select>

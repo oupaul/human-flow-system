@@ -2835,6 +2835,17 @@ test('以 email 寄送加密 PDF 薪資單：員工自訂密碼、網域限制�
   assert.equal(testPdf.subarray(0, 5).toString(), '%PDF-');
   assert.ok(testPdf.includes('/Encrypt'));
   assert.ok(!testMail.body.includes(test.password), '密碼不能在信裡');
+  assert.equal(test.usedOwnPassword, false);
+  // 操作者自己設定過 PDF 密碼：測試信改用那組（回應不再帶密碼）
+  await expectStatus(as('hr', 'POST', '/my-payslips/unlock', { password: PASSWORD }), 200);
+  await expectStatus(as('hr', 'PUT', '/my-payslips/pdf-password', { password: 'HrOwn-pass-1' }), 200);
+  const ownTest = await expectStatus(as('hr', 'POST', '/payslip-mail/test'), 200);
+  assert.equal(ownTest.password, null);
+  assert.equal(ownTest.usedOwnPassword, true);
+  const [ownMail] = await takeMails(1);
+  assert.ok(pdfOf(ownMail).includes('/Encrypt'));
+  assert.ok(!ownMail.body.includes('HrOwn-pass-1'));
+  await expectStatus(as('hr', 'DELETE', '/my-payslips/pdf-password'), 200);
 
   // 寄送：只寄給可寄的人；信裡沒有密碼；員工的密碼不會出現在信或回應
   const sent = await expectStatus(as('hr', 'POST', `/payslip-mail/${month}/send`, {}), 200);
@@ -5161,5 +5172,54 @@ test('班表同步到筋斗雲：週末與假日有設定、其他空白視為�
     await pool.query('DELETE FROM sjdc_cloud_settings');
     await pool.query('DELETE FROM shift_types WHERE id IN (?, ?)', [s1.insertId, s2.insertId]);
     for (const [eid, o] of Object.entries(orig)) await pool.query('UPDATE employees SET attendanceAccount = ?, attendanceSource = ?, scheduleMode = ? WHERE employeeId = ?', [o.attendanceAccount, o.attendanceSource, o.scheduleMode, eid]);
+  }
+});
+
+test('申請人取消待審的申請：只限本人、還沒有人簽過才行；取消後不能再審核，流程中的單也一樣', async () => {
+  mails.length = 0;
+  // 一般規則（沒走流程）
+  const id = await applyLeave('a', '2027-11-01');
+  let row = (await expectStatus(as('a', 'GET', '/leave-applications'), 200)).find((r) => r.id === id);
+  assert.equal(row.cancellable, true);
+  assert.equal((await as('b', 'POST', `/approvals/leave/${id}/cancel`)).s, 403, '別人不能取消');
+  assert.equal((await as('mgr', 'POST', `/approvals/leave/${id}/cancel`)).s, 403, '主管也不能替員工取消');
+  assert.equal((await as('a', 'POST', '/approvals/nope/1/cancel')).s, 404);
+  await expectStatus(as('a', 'POST', `/approvals/leave/${id}/cancel`), 200);
+  assert.equal((await statusOf(id)).status, 'cancelled');
+  row = (await expectStatus(as('a', 'GET', '/leave-applications'), 200)).find((r) => r.id === id);
+  assert.equal(row.cancellable, false);
+  assert.equal((await as('a', 'POST', `/approvals/leave/${id}/cancel`)).d.code, 'CANCEL_NOT_PENDING', '不能重複取消');
+  assert.equal((await review('admin', id)).d.code, 'CANCELLED', '取消的單不能再核准');
+  assert.equal((await review('admin', id, 'pending')).s, 409, '也不能被改回待審');
+  assert.equal((await expectStatus(as('a', 'GET', '/leave-applications/search?status=cancelled'), 200)).rows.some((r) => r.id === id), true);
+  // 已核准的不能取消
+  const approved = await applyLeave('a', '2027-11-02');
+  await expectStatus(review('mgr', approved), 200);
+  assert.equal((await as('a', 'POST', `/approvals/leave/${approved}/cancel`)).d.code, 'CANCEL_NOT_PENDING');
+
+  // 加班
+  const ot = (await expectStatus(as('a', 'POST', '/overtime-applications', { date: '2027-11-22', startTime: '18:00', endTime: '20:00', reason: 't', compensationType: 'pay' }), 200)).id;
+  await expectStatus(as('a', 'POST', `/approvals/overtime/${ot}/cancel`), 200);
+  assert.equal((await pool.query('SELECT status FROM overtime_applications WHERE id = ?', [ot]))[0][0].status, 'cancelled');
+
+  // 走流程的單：第一關還沒簽可取消；有人簽過就不行
+  const flowId = (await expectStatus(as('admin', 'POST', '/approval-flows', flow({ name: '取消測試', priority: 5, steps: [{ type: 'person', employeeIds: [who.b.eid], mode: 'any' }, { type: 'hr' }] })), 201)).id;
+  try {
+    const first = await longLeave('a', '2027-11-08', '2027-11-10');
+    await expectStatus(as('a', 'POST', `/approvals/leave/${first}/cancel`), 200);
+    assert.equal((await statusOf(first)).status, 'cancelled');
+    const [steps] = await pool.query("SELECT status FROM approval_steps WHERE requestType = 'leave' AND requestId = ?", [first]);
+    assert.ok(steps.every((s) => s.status === 'skipped'));
+    assert.equal((await expectStatus(as('b', 'GET', '/approvals/pending'), 200)).filter((i) => i.id === first).length, 0, '取消後不在待簽清單');
+    assert.equal((await act('b', first)).d.code, 'CANCELLED');
+
+    const second = await longLeave('a', '2027-11-15', '2027-11-17');
+    await expectStatus(act('b', second), 200);   // 第一關簽過
+    const progressed = (await expectStatus(as('a', 'GET', '/leave-applications'), 200)).find((r) => r.id === second);
+    assert.equal(progressed.cancellable, false);
+    assert.equal((await as('a', 'POST', `/approvals/leave/${second}/cancel`)).d.code, 'CANCEL_ALREADY_REVIEWED');
+    assert.equal((await statusOf(second)).status, 'pending');
+  } finally {
+    await as('admin', 'DELETE', `/approval-flows/${flowId}`);
   }
 });

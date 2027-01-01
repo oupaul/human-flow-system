@@ -18,7 +18,7 @@ function filters(kind, query, user) {
   const where = [];
   const params = [];
   if (user.role === 'employee') { where.push(`${a}.employeeId = ?`); params.push(user.employeeId); }
-  if (['pending', 'approved', 'rejected'].includes(query.status)) { where.push(`${a}.status = ?`); params.push(query.status); }
+  if (['pending', 'approved', 'rejected', 'cancelled'].includes(query.status)) { where.push(`${a}.status = ?`); params.push(query.status); }
   const q = String(query.q ?? '').trim();
   if (q) { where.push(`(e.name LIKE ? OR ${a}.employeeId LIKE ?)`); params.push(`%${q}%`, `%${q}%`); }
   if (query.department) { where.push('e.department = ?'); params.push(String(query.department)); }

@@ -50,11 +50,11 @@ export async function listCorrectionRequests(pool, { employeeId, status }) {
   const where = [];
   const params = [];
   if (employeeId) { where.push('r.employeeId = ?'); params.push(employeeId); }
-  if (['pending', 'approved', 'rejected'].includes(status)) { where.push('r.status = ?'); params.push(status); }
+  if (['pending', 'approved', 'rejected', 'cancelled'].includes(status)) { where.push('r.status = ?'); params.push(status); }
   const [rows] = await pool.execute(
     `SELECT r.*, e.name AS employeeName, e.department FROM punch_correction_requests r
      LEFT JOIN employees e ON e.employeeId = r.employeeId ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-     ORDER BY FIELD(r.status, 'pending', 'approved', 'rejected'), r.id DESC LIMIT 300`, params
+     ORDER BY FIELD(r.status, 'pending', 'approved', 'rejected', 'cancelled'), r.id DESC LIMIT 300`, params
   );
   return rows.map((r) => ({ ...r, requestedTime: String(r.requestedTime).slice(0, 5) }));
 }
@@ -103,11 +103,11 @@ export async function listOutingRequests(pool, { employeeId, status }) {
   const where = [];
   const params = [];
   if (employeeId) { where.push('r.employeeId = ?'); params.push(employeeId); }
-  if (['pending', 'approved', 'rejected'].includes(status)) { where.push('r.status = ?'); params.push(status); }
+  if (['pending', 'approved', 'rejected', 'cancelled'].includes(status)) { where.push('r.status = ?'); params.push(status); }
   const [rows] = await pool.execute(
     `SELECT r.*, e.name AS employeeName, e.department FROM outing_applications r
      LEFT JOIN employees e ON e.employeeId = r.employeeId ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-     ORDER BY FIELD(r.status, 'pending', 'approved', 'rejected'), r.id DESC LIMIT 300`, params
+     ORDER BY FIELD(r.status, 'pending', 'approved', 'rejected', 'cancelled'), r.id DESC LIMIT 300`, params
   );
   return rows;
 }

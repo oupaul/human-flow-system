@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { apiFetch } from "@/lib/apiClient";
 
 export interface ApplicationFilters {
-  status: "pending" | "approved" | "rejected" | "all";
+  status: "pending" | "approved" | "rejected" | "cancelled" | "all";
   q: string;
   department: string;
   leaveTypeId: string;

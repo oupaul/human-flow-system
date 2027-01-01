@@ -181,7 +181,8 @@
     "status": {
       "pending": "承認待ち",
       "approved": "承認済み",
-      "rejected": "差し戻し"
+      "rejected": "差し戻し",
+      "cancelled": "取り消し済み"
     }
   },
   "extras": {

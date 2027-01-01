@@ -14,6 +14,7 @@ import { useLeaveAmount } from "@/lib/leaveAmount";
 import ReviewBlockNote from "@/components/ReviewBlockNote";
 import ApprovalProgressNote from "@/components/approvals/ApprovalProgressNote";
 import HistoryLink from "@/components/audit/HistoryLink";
+import CancelRequestButton from "@/components/approvals/CancelRequestButton";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -441,6 +442,8 @@ const LeaveManagement = () => {
             <span className="text-red-500">{t("common:status.rejected")}</span>
           </>
         );
+      case 'cancelled':
+        return <span className="text-muted-foreground">{t("common:status.cancelled")}</span>;
       default:
         return <span className="text-yellow-500">{t("common:status.pending")}</span>;
     }
@@ -792,6 +795,7 @@ const LeaveManagement = () => {
                         <TableCell className="text-right">
                           <div className="flex gap-2 justify-end">
                             <HistoryLink entityType="leave_application" entityId={application.id} />
+                            <CancelRequestButton kind="leave" id={application.id} cancellable={application.cancellable} onDone={() => loadAllData()} />
                             {application.status === 'pending' && application.reviewable === false && <ReviewBlockNote code={application.reviewBlock} />}
                             {application.status === 'pending' && can("leave.review") && application.reviewable !== false && (
                               <>
@@ -969,6 +973,7 @@ const LeaveManagement = () => {
                         </TableCell>
                         <TableCell className="text-right">
                           <HistoryLink entityType="overtime_application" entityId={application.id} />
+                          <CancelRequestButton kind="overtime" id={application.id} cancellable={application.cancellable} onDone={() => loadAllData()} />
                           {application.status === 'pending' && application.reviewable === false && <ReviewBlockNote code={application.reviewBlock} />}
                           {application.status === 'pending' && can("leave.review") && application.reviewable !== false && (
                             <div className="flex gap-2 justify-end">

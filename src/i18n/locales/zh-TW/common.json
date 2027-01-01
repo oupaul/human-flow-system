@@ -67,7 +67,8 @@
     "approved": "已核准",
     "rejected": "已拒絕",
     "active": "在職",
-    "inactive": "已離職"
+    "inactive": "已離職",
+    "cancelled": "已取消"
   },
   "role": {
     "admin": "管理者",
@@ -159,5 +160,13 @@
   "permission": {
     "revokedTitle": "管理員已關閉這個功能",
     "revokedBody": "這個功能目前沒有開放給你的角色使用。如有需要請洽管理員。"
+  },
+  "cancelRequest": {
+    "button": "取消申請",
+    "title": "取消這筆申請？",
+    "description": "取消後這筆申請會作廢，簽核人不需要再處理；如果還要申請，請重新送出。",
+    "keep": "不取消",
+    "confirm": "確認取消",
+    "done": "申請已取消"
   }
 }

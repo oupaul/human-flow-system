@@ -5,7 +5,7 @@ import { sendPersonal, sendNotification } from './notifications.js';
 import { getApprovalConfig, loadApplicants, reviewBlock } from './accessControl.js';
 import { KINDS, findApplication } from './applications.js';
 
-const STATUS_LABEL = { approved: '已核准', rejected: '已退回', pending: '改回待審核' };
+const STATUS_LABEL = { approved: '已核准', rejected: '已退回', pending: '改回待審核', cancelled: '已取消' };
 const FOOTER = '\n\n請登入 HR 系統查看。（系統自動寄出，請勿回覆）';
 
 // 該通知哪些簽核者：只挑「有權限審這個人」的人，並依 同部門主管 → HR → 管理員 的順序取第一組，避免全部轟炸
@@ -46,6 +46,21 @@ export function notifyPending(pool, kind, id) {
     await sendPersonal(pool, await recipientsFor(pool, kind, item), `待簽核：${item.name} 的${label}申請`,
       `${item.name}（${item.employeeId}）送出${label}申請：\n${item.summary}${FOOTER}`);
   });
+}
+
+// 申請人取消待審的申請：通知目前該簽的人不用再處理。要在關卡被跳過之前呼叫，回傳「取消成功後才寄」的函式
+export async function cancelNotice(pool, kind, id) {
+  try {
+    const item = await findApplication(pool, kind, id);
+    if (!item) return null;
+    const recipients = await recipientsFor(pool, kind, item);
+    const { label } = KINDS[kind];
+    return () => safely(() => sendPersonal(pool, recipients, `已取消：${item.name} 的${label}申請`,
+      `${item.name}（${item.employeeId}）已取消${label}申請，不需要再簽核：\n${item.summary}${FOOTER}`));
+  } catch (error) {
+    console.error('[簽核通知] 取消通知準備失敗：', error.message);
+    return null;
+  }
 }
 
 export function notifyResult(pool, kind, id, reviewer) {

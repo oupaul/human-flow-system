@@ -75,7 +75,7 @@ import {
   assertCanManageEmployee, companyWide, departmentFilter, registerApprovalRoutes,
   scopeCondition, annotateManageable, ownScheduleOnly, assertCellsInScope,
 } from './accessControl.js';
-import { notifyPending, notifyResult, runOverdueReminders, setFlowApprovers } from './approvalNotify.js';
+import { notifyPending, notifyResult, cancelNotice, runOverdueReminders, setFlowApprovers } from './approvalNotify.js';
 import { createApprovalEngine, ensureFlowSchema } from './approvalFlow.js';
 import { microsoftConfig, verifyIdToken, emailFromClaims, SsoError } from './microsoftSso.js';
 import { googleConfig, verifyGoogleIdToken } from './googleSso.js';
@@ -1004,6 +1004,7 @@ const approvals = createApprovalEngine({
   pool,
   notifyPending: (kind, id) => notifyPending(pool, kind, id),
   notifyResult: (kind, id, approver) => notifyResult(pool, kind, id, approver),
+  cancelNotice: (kind, id) => cancelNotice(pool, kind, id),
   appliers: {
     leave: applyLeaveStatus,
     overtime: applyOvertimeStatus,

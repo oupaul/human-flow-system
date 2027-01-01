@@ -181,7 +181,8 @@
     "status": {
       "pending": "待審核",
       "approved": "已核准",
-      "rejected": "已退回"
+      "rejected": "已退回",
+      "cancelled": "已取消"
     }
   },
   "extras": {

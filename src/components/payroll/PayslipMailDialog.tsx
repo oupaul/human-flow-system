@@ -32,7 +32,7 @@ const PayslipMailDialog = ({ month, open, onClose }: { month: string; open: bool
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ ids?: string[]; resend?: boolean; count: number; sent?: number } | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [testResult, setTestResult] = useState<{ sentTo: string; password: string } | null>(null);
+  const [testResult, setTestResult] = useState<{ sentTo: string; password: string | null; usedOwnPassword?: boolean } | null>(null);
 
   const load = useCallback(async () => {
     try { setData(await payslipApi.mailPreview(month)); setError(null); }
@@ -103,7 +103,9 @@ const PayslipMailDialog = ({ month, open, onClose }: { month: string; open: bool
             {testResult && (
               <div className="rounded-md border border-blue-300 bg-blue-50 p-3 text-sm text-blue-900">
                 <p>{t("payroll:payslip.mail.testSent", { to: testResult.sentTo })}</p>
-                <p className="mt-1">{t("payroll:payslip.mail.testPassword")}<code className="ml-1 rounded bg-white px-1.5 py-0.5 font-mono">{testResult.password}</code></p>
+                {testResult.password
+                  ? <p className="mt-1">{t("payroll:payslip.mail.testPassword")}<code className="ml-1 rounded bg-white px-1.5 py-0.5 font-mono">{testResult.password}</code></p>
+                  : <p className="mt-1">{t("payroll:payslip.mail.testOwnPassword")}</p>}
               </div>
             )}
             <div className="max-h-[45vh] overflow-auto rounded-md border">

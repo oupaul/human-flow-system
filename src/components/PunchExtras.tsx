@@ -15,6 +15,7 @@ import { scheduleApi } from "@/services/scheduleApi";
 import { punchRequestApi } from "@/services/punchRequestApi";
 import { todayStr, toLocalDateStr } from "@/lib/taipeiDate";
 import { ScheduleCell } from "@/types/schedule";
+import CancelRequestButton from "@/components/approvals/CancelRequestButton";
 import { CorrectionRequest, OutingRequest } from "@/types/punchRequests";
 
 // 員工自助頁：我的班表（已發布）、補卡申請、公出申請與我的申請紀錄。只有使用系統打卡的員工才會顯示
@@ -96,12 +97,14 @@ const PunchExtras = () => {
                 <div key={`c${r.id}`} className="flex items-center gap-2">
                   {statusBadge(r.status)}<span>{t("punch:extras.correctionLine", { date: r.workDate, type: t(`punch:types.${r.type}`), time: r.requestedTime })}</span>
                   {r.reviewNote && <span className="text-xs text-muted-foreground">（{r.reviewNote}）</span>}
+                  <CancelRequestButton kind="correction" id={r.id} cancellable={r.cancellable} onDone={load} />
                 </div>
               ))}
               {outings.map((r) => (
                 <div key={`o${r.id}`} className="flex items-center gap-2">
                   {statusBadge(r.status)}<span>{t("punch:extras.outingLine", { start: r.startDate, end: r.endDate, destination: r.destination })}</span>
                   {r.reviewNote && <span className="text-xs text-muted-foreground">（{r.reviewNote}）</span>}
+                  <CancelRequestButton kind="outing" id={r.id} cancellable={r.cancellable} onDone={load} />
                 </div>
               ))}
             </div>

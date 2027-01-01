@@ -67,7 +67,8 @@
     "approved": "承認済み",
     "rejected": "却下",
     "active": "在職中",
-    "inactive": "退職済み"
+    "inactive": "退職済み",
+    "cancelled": "取り消し済み"
   },
   "role": {
     "admin": "管理者",
@@ -159,5 +160,13 @@
   "permission": {
     "revokedTitle": "この機能は無効にされています",
     "revokedBody": "この機能は現在あなたのロールでは利用できません。必要な場合は管理者にご連絡ください。"
+  },
+  "cancelRequest": {
+    "button": "申請を取り消す",
+    "title": "この申請を取り消しますか？",
+    "description": "申請は無効になり、承認者の対応は不要になります。必要な場合は改めて申請してください。",
+    "keep": "取り消さない",
+    "confirm": "取り消す",
+    "done": "申請を取り消しました"
   }
 }
